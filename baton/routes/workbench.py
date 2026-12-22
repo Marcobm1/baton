@@ -20,7 +20,7 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 
-from .. import branches, chat_commands, chat_mentions, chat_skills, file_views, git_actions, same_computer, text_search, workbench
+from .. import branches, chat_commands, chat_files, chat_mentions, chat_skills, elsewhere, file_views, git_actions, same_computer, text_search, workbench
 from ..agent_chat import CHAT_AGENTS, helpers_running
 from ..agents import repo_key
 from ..chat_history import text_pattern
@@ -38,6 +38,7 @@ actions = git_actions.Actions()
 FOLDER = Query("", max_length=300)
 PATH = Query("", max_length=1000)
 SCOPES = ("working", "branch", "turn", "commit")
+ATTACHED = "attached:"
 
 
 async def folder_of(ctx: AppContext, key: str) -> Path:
@@ -59,6 +60,22 @@ async def answer(ctx: AppContext, fn: Callable[..., Any], *args: Any) -> Any:
 
 def here(request: Request) -> bool:
     return same_computer.is_here(request.client.host if request.client else "", request.headers.get("x-forwarded-for", ""))
+
+
+async def to_read(ctx: AppContext, request: Request, key: str, path: str) -> tuple[Path, str]:
+    """HX-92: (folder, path in it) of a file the panel only reads: one of a folder, one that went with a
+    message (`attached:<chat>`), or one outside that he opened by hand (`outside:<ticket>`, here only)."""
+    if key.startswith(ATTACHED):
+        found = await asyncio.to_thread(chat_files.find, ctx.settings.data_dir, f"{key.removeprefix(ATTACHED)}/{path}")
+        if found is None:
+            raise HTTPException(404, ctx.t["wb_err_gone"])
+        return found[0].parent, found[0].name
+    if key.startswith(elsewhere.PREFIX):
+        if not here(request):
+            raise HTTPException(404, ctx.t["wb_err_folder"])
+        real = await answer(ctx, ctx.elsewhere.file, key, path)
+        return real.parent, real.name
+    return await folder_of(ctx, key), path
 
 
 def private(data: Any) -> JSONResponse:
@@ -253,9 +270,29 @@ async def skills(folder: str = FOLDER, q: str = Query("", max_length=80), name: 
 
 
 @router.get("/api/workbench/file")
-async def file(folder: str = FOLDER, path: str = PATH, whole: bool = False, ctx: AppContext = CTX):
-    where = await folder_of(ctx, folder)
-    return private(await answer(ctx, workbench.read_file, where, path, whole))
+async def file(request: Request, folder: str = FOLDER, path: str = PATH, whole: bool = False, ctx: AppContext = CTX):
+    where, path = await to_read(ctx, request, folder, path)
+    got = await answer(ctx, workbench.read_file, where, path, whole)
+    return private({**got, "mark": ""} if folder.startswith((ATTACHED, elsewhere.PREFIX)) else got)       # no mark, no editing
+
+
+@router.post("/api/workbench/outside")
+async def outside_file(request: Request, ctx: AppContext = CTX):
+    """HX-92: a file outside the folder, to read. {path} -> its whole path, to show him; {ask} -> he said
+    yes to that one, and the page gets the ticket for it."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    if not here(request):
+        raise HTTPException(403, ctx.t["wb_err_not_here"])
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    said = body if isinstance(body, dict) else {}
+    if isinstance(said.get("ask"), str):
+        return private(await answer(ctx, ctx.elsewhere.open, said["ask"]))
+    if not isinstance(said.get("path"), str):
+        raise HTTPException(400, ctx.t["wb_err_full_path"])
+    return private(await answer(ctx, ctx.elsewhere.ask, said["path"]))
 
 
 @router.post("/api/workbench/file")
@@ -287,21 +324,21 @@ async def file_new(request: Request, ctx: AppContext = CTX):
 
 
 @router.get("/api/workbench/raw")
-async def raw(folder: str = FOLDER, path: str = PATH, download: bool = False, ctx: AppContext = CTX):
+async def raw(request: Request, folder: str = FOLDER, path: str = PATH, download: bool = False, ctx: AppContext = CTX):
     """The file as it is: a PDF, sound or video to show, or any file to keep."""
-    where = await folder_of(ctx, folder)
+    where, path = await to_read(ctx, request, folder, path)
     target, mime = await answer(ctx, file_views.raw, where, path)
     shown = not download and mime != "application/octet-stream"
     headers = {"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"}
     if mime != "application/pdf":                  # the browser's own PDF reader does not open under one
         headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; media-src 'self'; sandbox"
-    return FileResponse(target, media_type=mime, filename=target.name, headers=headers,
+    return FileResponse(target, media_type=mime, filename=chat_files.shown_name(target.name) if folder.startswith(ATTACHED) else target.name, headers=headers,
                         content_disposition_type="inline" if shown else "attachment")
 
 
 @router.get("/api/workbench/image")
-async def image(folder: str = FOLDER, path: str = PATH, ctx: AppContext = CTX):
-    where = await folder_of(ctx, folder)
+async def image(request: Request, folder: str = FOLDER, path: str = PATH, ctx: AppContext = CTX):
+    where, path = await to_read(ctx, request, folder, path)
     target, mime = await answer(ctx, lambda: workbench.image(where, workbench.named(where, path)))
     return FileResponse(target, media_type=mime, headers={
         "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store",

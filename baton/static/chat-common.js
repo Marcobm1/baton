@@ -2414,9 +2414,16 @@ SOFTWARE.
     var over = 0;
     function wanted(ev) {
       var types = ev.dataTransfer ? Array.from(ev.dataTransfer.types || []) : [];
-      return !textarea.disabled && (types.indexOf("Files") >= 0 || types.indexOf("text/uri-list") >= 0);
+      return !textarea.disabled && ["Files", "text/uri-list", "text/x-huo-path"].some(function (one) { return types.indexOf(one) >= 0; });
     }
     function lit(on) { root.classList.toggle("is-dropping", on); }
+    // HX-92: a file or folder of the side panel, written as "@" writes it, where he was writing.
+    function mention(path) {
+      var said = (/\s/.test(path) ? '@"' + path + '"' : "@" + path) + " ", before = textarea.value.slice(0, textarea.selectionStart);
+      textarea.focus();
+      textarea.setRangeText((before && !/\s$/.test(before) ? " " : "") + said, textarea.selectionStart, textarea.selectionEnd, "end");
+      textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    }
     root.addEventListener("dragenter", function (ev) { if (wanted(ev)) { ev.preventDefault(); over += 1; lit(true); } });
     root.addEventListener("dragleave", function () { over = Math.max(0, over - 1); if (!over) lit(false); });
     root.addEventListener("dragover", function (ev) { if (wanted(ev)) { ev.preventDefault(); ev.dataTransfer.dropEffect = "copy"; } });
@@ -2425,6 +2432,8 @@ SOFTWARE.
       lit(false);
       if (!wanted(ev)) return;
       if (ev.dataTransfer.files.length) { ev.preventDefault(); addFiles(ev.dataTransfer.files); textarea.focus(); return; }
+      var path = ev.dataTransfer.getData("text/x-huo-path");
+      if (path) { ev.preventDefault(); mention(path); return; }
       var id = chatOf(ev.dataTransfer.getData("text/uri-list"));
       if (!id) return;
       ev.preventDefault();
@@ -2510,7 +2519,7 @@ SOFTWARE.
         var urls = [], rest = [];
         (files || []).forEach(function (f) {
           var url = "/api/chat-files/" + f.at.split("/").map(encodeURIComponent).join("/");
-          if (f.kind === "image") urls.push(url); else rest.push({ name: f.name, size: f.size, sent: url });
+          if (f.kind === "image") urls.push(url); else rest.push({ name: f.name, size: f.size, sent: url, at: f.at });
         });
         shots(container, urls);
         if (!rest.length) return;
@@ -2521,6 +2530,12 @@ SOFTWARE.
           link.target = "_blank";
           link.rel = "noopener";
           link.appendChild(docChip(d, null));
+          // HX-92: seen beside the conversation; with Ctrl or the middle button, on its own as before.
+          link.addEventListener("click", function (ev) {
+            if (!window.HuoPanel || ev.button || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return;
+            ev.preventDefault();
+            window.HuoPanel.attached(d);
+          });
           row.appendChild(link);
         });
         container.appendChild(row);

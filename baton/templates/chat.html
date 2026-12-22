@@ -477,7 +477,7 @@
   {% if is_agent and can_chat %}
   {# HX-20: the side panel. Empty until it is opened (static/workbench.js). #}
   <div class="wb-backdrop" data-panel-backdrop></div>
-  <aside id="workbench" class="workbench" data-workbench aria-label="{{ t.wb_panel }}" hidden></aside>
+  <aside id="workbench" class="workbench" data-workbench data-disk="{{ disk }}" aria-label="{{ t.wb_panel }}" hidden></aside>
   {% endif %}
 </div>
 {% endblock %}

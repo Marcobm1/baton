@@ -41,11 +41,11 @@ def test_two_at_least_three_at_most_and_none_twice(huo):  # noqa: F811
 
 def test_every_order_can_come_out(monkeypatch):
     sides = [chat_compare.Side("claude-code", m, "") for m in "abc"]
-    seen = set()
+    seen, draws = set(), []
+    monkeypatch.setattr(chat_compare.secrets, "randbelow", lambda n: draws.pop(0))
     for first in range(3):
         for second in range(2):
-            draws = iter([first, second])
-            monkeypatch.setattr(chat_compare.secrets, "randbelow", lambda n: next(draws))
+            draws[:] = [first, second]
             seen.add("".join(s.model for s in chat_compare.new("q", sides).sides))
     assert len(seen) == 6
 

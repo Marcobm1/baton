@@ -42,6 +42,7 @@ from .agent_updates import AgentUpdates
 from .alerts import AlertEngine, local_gpu_busy
 from .devices import Devices
 from .docker_watch import DockerWatch
+from .elsewhere import Elsewhere
 from .flow_runs import Flows, needs_items
 from .git_lines import GitLines
 from .guard_watch import GuardWatch, default_roots
@@ -672,6 +673,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         namer=Namer(chat_history, settings.data_dir, lambda: notifier.plain.queue, notifier.plain.skip_reason),
         checkpoints=checkpoints,
         git_lines=lines,
+        elsewhere=Elsewhere(settings.data_dir),
         terminals=terminals,
         web_views=web_views,
         townhall=townhall_svc,

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request
 from fastapi.responses import JSONResponse, Response
 
 from .. import pwa, quotas
@@ -12,6 +12,19 @@ from ..task_queue import ordered_queue
 from .deps import CTX, AppContext
 
 router = APIRouter()
+
+# HX-42: the frame that draws a diagram an agent wrote. It has no origin, so it reads nothing of
+# Huo; its scripts are Huo's two files and it cannot ask the network for anything else.
+DIAGRAM_CSP = ("default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; "
+               "frame-ancestors 'self'; sandbox allow-scripts")
+
+
+@router.get("/diagram-frame")
+async def diagram_frame(request: Request, ctx: AppContext = CTX):
+    response = ctx.page(request, "diagram_frame.html", "chat")
+    response.headers["Content-Security-Policy"] = DIAGRAM_CSP
+    return response
+
 
 # GN-209: what GET /api/tasks shows of each task. An allow-list, not a deny-list:
 # a field added to Task later stays private until it is named here. Never the

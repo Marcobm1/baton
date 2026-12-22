@@ -65,6 +65,8 @@ def test_colours_live_only_in_the_token_file():
         assert not re.search(r"\b(rgba?|hsla?)\(", text), path.name
     # Scripts: only the white a photo gets under a transparent PNG before it becomes a JPEG.
     for path in sorted(STATIC.glob("*.js")):
+        if path.name.startswith("mermaid-"):                          # Mermaid's own file, unchanged (HX-42)
+            continue
         found = [h for h in re.findall(r"[\"'](#[0-9a-fA-F]{3,8})[\"']", path.read_text(encoding="utf-8"))]
         assert found == (["#fff"] if path.name == "chat-common.js" else []), (path.name, found)
 

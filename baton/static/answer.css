@@ -71,3 +71,13 @@
 .paper-night .md-table :is(th, td) { padding: .45rem .75rem; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); vertical-align: top; text-wrap: pretty; }
 .paper-night .md-table :is(th, td):first-child { padding-left: 0; } .paper-night .md-table :is(th, td):last-child { padding-right: 0; }
 .paper-night .md-table tr:last-child td { border-bottom: 0; }
+
+/* HX-42: a diagram of an answer. */
+.diagram-frame { position: fixed; left: -4000px; top: 0; width: 1600px; height: 1200px; border: 0; visibility: hidden; pointer-events: none; }
+.code-block.is-drawn > :is(pre, .code-more), .code-block.is-drawn :is([data-code-wrap]), .code-block:not(.is-drawn) > .diagram { display: none; }
+.diagram { overflow-x: auto; scrollbar-width: thin; } .code-block .diagram > button { display: block; width: 100%; padding: .6rem 1rem 1rem; border: 0; border-radius: 0; background: none; cursor: zoom-in; } .code-block .diagram > button:hover { background: none; filter: none; }
+.diagram img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+.diagram-box { width: max-content; max-width: calc(100vw - 2rem); max-height: calc(100dvh - 2rem); padding: 0; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--panel); color: var(--ink); box-shadow: var(--shadow); }
+.diagram-box::backdrop { background: var(--scrim); } .diagram-box > div { overflow: auto; max-width: calc(100vw - 2rem); max-height: calc(100dvh - 5rem); padding: 0 1.5rem 1.5rem; outline: none; } .diagram-box img { display: block; max-width: none; margin: 0 auto; }
+.diagram-box > button { display: grid; place-items: center; width: 40px; height: 40px; margin: .25rem .25rem 0 auto; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); } .diagram-box > button:hover { background: var(--row-hover); color: var(--ink); } .diagram-box .icon { width: 18px; height: 18px; }
+@media (max-width: 899px) { .diagram-box > button { width: 44px; height: 44px; } }

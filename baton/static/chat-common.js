@@ -130,7 +130,9 @@ SOFTWARE.
     var more = folded ? '<button type="button" class="code-more" data-code-more>' +
                esc(str("code_show_all", "Show all")) + " · " + code.length + "</button>" : "";
     return '<div class="code-block' + (wrap ? " is-wrap" : "") + (folded ? " is-folded" : "") + '"' +
-           (long ? ' data-code-key="' + esc(codeKey(lang, code)) + '"' : "") + '>' + head +
+           (long ? ' data-code-key="' + esc(codeKey(lang, code)) + '"' : "") +
+           // HX-42: a whole diagram, for diagram.js to draw.
+           (closed && String(lang).toLowerCase() === "mermaid" ? ' data-diagram=""' : "") + '>' + head +
            '<pre><code>' + codeHtml(lang, code, closed) + '</code></pre>' + more + '</div>';
   }
 
@@ -308,6 +310,7 @@ SOFTWARE.
       while (body.children.length > same) body.lastElementChild.remove();
       if (same < next.length) body.insertAdjacentHTML("beforeend", next.slice(same).join(""));
     }
+    if (window.HuoDiagram && body.querySelector('[data-diagram=""]')) window.HuoDiagram.scan(body);
     // One element per piece, or the next call draws everything again.
     body._mdBlocks = body.children.length === next.length ? next : null;
   }

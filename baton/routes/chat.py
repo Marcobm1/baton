@@ -50,6 +50,7 @@ from .deps import CTX, AppContext
 from . import workers as workers_routes
 from .model_lists import groups
 from .pulls import brought, usual_agent
+from .voice import button as voice_button
 from .workbench import here
 
 router = APIRouter()
@@ -479,7 +480,7 @@ async def chat_page(
                 if start else None),
         selected_folder=folder, dressed=projects.dressed(kept), pinned_projects=await asyncio.to_thread(projects.pinned, ctx.settings.data_dir),
         chosen_here=bool(start) and not request.query_params.get("agent") and not active_thread, linked_prompt=linked_prompt, linked_hidden=linked_hidden, linked_model=model[:200] if is_agent else "", linked_docs=linked_docs, local_folders=local_folders, alt_agents=alt_agents, chat_js=chat_js, find_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("find_")},
-        own_enter=own["chat_enter"], more_strings=more, shared_strings={k[4:]: v for k, v in ctx.t.items() if k.startswith("shr_")}, keys_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("keys_")},
+        voice=await asyncio.to_thread(voice_button, ctx), own_enter=own["chat_enter"], more_strings=more, shared_strings={k[4:]: v for k, v in ctx.t.items() if k.startswith("shr_")}, keys_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("keys_")},
         wb_strings={k: v for k, v in ctx.t.items() if k.startswith("wb_")}, pull_strings={k[3:]: v for k, v in ctx.t.items() if k.startswith("pw_")},
         approval=approval, container_confirm=container_confirm, goal_checks=goal_checks,
         terminal_ready=ctx.terminal_ready, editor_ready=is_agent and await asyncio.to_thread(here, request),

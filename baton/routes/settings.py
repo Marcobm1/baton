@@ -21,12 +21,13 @@ from ..worktree_cleanup import MAX_DAYS
 from . import agent_tools
 from .deps import CTX, AppContext
 from .outside import connect
+from .voice import view as voice_view
 
 router = APIRouter()
 STATIC = Path(__file__).resolve().parent.parent / "static"
 
 # (section, its name, its icon), in the order of the page.
-SECTIONS = (("general", "st_general", "settings"), ("look", "st_look", "look"), ("agents", "agv_title", "bot"), ("chats", "set_chats", "chat"), ("projects", "cp_title", "projects"), ("mcp", "mcp_title", "plug"), ("keys", "keys_title", "keyboard"),
+SECTIONS = (("general", "st_general", "settings"), ("look", "st_look", "look"), ("agents", "agv_title", "bot"), ("chats", "set_chats", "chat"), ("projects", "cp_title", "projects"), ("voice", "voc_title", "mic"), ("mcp", "mcp_title", "plug"), ("keys", "keys_title", "keyboard"),
             ("notices", "set_notices", "bell"), ("access", "set_access", "lock"), ("storage", "st_storage", "disk"),
             ("updates", "st_updates", "reload"), ("diagnostics", "st_diagnostics", "activity"))
 
@@ -40,7 +41,7 @@ _ROWS = (
     ("look-font", "look", "st_look_font", ""), ("look-mono", "look", "st_look_mono", ""), ("look-still", "look", "st_look_still", ""),
     ("look-awake", "look", "st_look_awake", "st_look_awake_hint"), ("look-buzz", "look", "st_look_buzz", "st_look_buzz_hint"),
     ("agents", "agents", "agv_title", ""), ("projects", "projects", "cp_title", "cp_list_hint"), ("project-add", "projects", "cp_add", "cp_github_hint"),
-    ("mcp-add", "mcp", "mcp_add", "mcp_note"), ("mcp-found", "mcp", "mcp_found", "mcp_found_hint"),
+    ("voice-models", "voice", "voc_models", "voc_models_hint"), ("mcp-add", "mcp", "mcp_add", "mcp_note"), ("mcp-found", "mcp", "mcp_found", "mcp_found_hint"),
     ("own-notices", "notices", "own_push", "own_push_hint"), ("notify", "notices", "ntf_title", "ntf_quiet_hours"),
     ("sessions", "access", "so_title", "dv_hint"), ("reach", "access", "dv_reach", ""), ("api-tokens", "access", "apitok_title", "apitok_hint"),
     ("outside-connect", "access", "out_connect", "out_connect_hint"), ("agent-guard", "access", "guard_title", "guard_hint"),
@@ -49,7 +50,7 @@ _ROWS = (
     ("day", "diagnostics", "st_day", ""), ("programs", "diagnostics", "st_programs", "st_programs_top"), ("log", "diagnostics", "st_log", "st_log_find"),
     ("background-errors", "diagnostics", "bg_errors_title", ""), ("flaky-tests", "diagnostics", "flaky_title", ""),
 )
-_OWN = {"chats": "chats", "computer": "storage", "keys": "keys", "outside": "access"}
+_OWN = {"voice": "voice", "chats": "chats", "computer": "storage", "keys": "keys", "outside": "access"}
 _TAGS = re.compile(r"<[^>]+>")
 
 
@@ -120,6 +121,7 @@ async def render(request: Request, ctx: AppContext, *, section: str = "", status
         signed_out_notice=t["so_done"] if ask.get("signedout") == "1" else "",
         api_tokens=[one for one in tokens if one["scope"] == READ], api_token_error=api_token_error,
         api_token_created=api_token_created if api_token_created and api_token_created["scope"] == READ else None,
+        voice=await asyncio.to_thread(voice_view, ctx), voice_words={key[4:]: text for key, text in t.items() if key.startswith("voc_")},
         outside=outside_view(ctx, tokens, api_token_created, ask.get("token") == "gone"),
         api_token_revoked=ask.get("token") == "revoked",
         shortcuts=ctx.shortcuts.page(), shortcut_groups=[(group, t[f"keys_group_{group}"]) for group in keys.GROUPS],

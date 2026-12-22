@@ -75,6 +75,7 @@ from .pulls import Pulls
 from .ping import Scheduler, find_agy, find_claude, find_codex, refresh as refresh_quota_reading
 from .reach import Reach
 from .routes import AppContext, register_routes
+from .voice import Voice
 from .routes import pull_watch as pull_watch_routes
 from .routes import agent_tools as agent_tools_routes
 from .routes import learn_session as learn_session_routes, chat_projects as chat_projects_routes
@@ -715,6 +716,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     ctx.clones = project_sources.Clones(lambda clone: chat_projects_routes.cloned(ctx, clone))
     ctx.following = project_sources.Following(lambda folder: chat_projects_routes.brought(ctx, folder))
     runner.add_update_guard(ctx.clones.running)
+    ctx.voice = Voice(settings.data_dir, models.gpus)
+    runner.add_update_guard(lambda: bool(ctx.voice.models.now))        # HX-64: a model half got
     # HX-69: his MCP servers. What a task left of them when the computer stopped goes now.
     ctx.mcp = McpServers(settings.data_dir, settings.env_file)
     ctx.mcp.sweep()
@@ -795,6 +798,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         steps.run("Town Hall schedules", townhall_svc.tick_schedules)
         steps.run("chat sends at reset", lambda: chat_resend.run_due(ctx))
         steps.run("followed pull requests", lambda: pull_watch_routes.tick(ctx))       # HX-67
+        steps.run("dictation", ctx.voice.tidy)                                           # HX-64
         steps.run("projects that follow GitHub", lambda: chat_projects_routes.tick(ctx))
         steps.run("Town Hall orchestration", orchestration.tick)
         # OpenCode Go's usage endpoint and agy's /usage are free to ask: keep
@@ -878,6 +882,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
             await asyncio.to_thread(telegram_approvals.stop)
         await asyncio.to_thread(keep_awake.stop)     # lets the PC sleep again
         await asyncio.to_thread(ctx.clones.close_all)    # a clone half made goes
+        await asyncio.to_thread(ctx.voice.close)
         await asyncio.to_thread(terminals.close_all)     # nor a dev server of a terminal
         await asyncio.to_thread(web_views.close_all)     # nor the browser behind the web view
         await asyncio.to_thread(keeper.closing)          # HX-76: what each was in the middle of, before they end

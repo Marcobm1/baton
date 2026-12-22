@@ -49,6 +49,7 @@ from ..sse import PING
 from . import once
 from . import race as race_routes
 from .deps import CTX, AppContext
+from .voice import button as voice_button
 
 _log = logging.getLogger(__name__)
 router = APIRouter()
@@ -325,7 +326,7 @@ async def task_new(
     ask_in_chat = (prompt_links.chat_href("\n\n".join(p for p in (title, details) if p))
                    if shared and (title or details) else "")
     return ctx.page(
-        request, "task_new.html", "tasks", repos=repos, selected=repo,
+        request, "task_new.html", "tasks", repos=repos, selected=repo, voice=await asyncio.to_thread(voice_button, ctx),
         folders=[] if status_task_id else folders, folder_agents=FOLDER_AGENTS,
         local=local, available=available, oc_models=oc_list, oc_groups=oc_groups,
         oc_selected=oc_default, oc_payg_initial=oc_default.startswith("opencode/"),

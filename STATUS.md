@@ -19,8 +19,8 @@ links:
 
 ## Done recently
 - 2026-12-22: HX-69: MCP servers are written once in Settings, with their agents and projects, a try-out and a way to bring in the ones an agent has; every new conversation gets them, and they ask as always
+- 2026-12-22: HX-64: A microphone beside Send and in New task: what he says is written where he was writing, by this computer, with a model downloaded once from Settings.
 - 2026-12-22: HX-85: Pictures, files and words shared from another app of the phone or the PC open in the message of a new conversation, and go to another one or to a task.
-- 2026-12-22: HX-68: projects are added, cloned, created and put on GitHub (private by default) from the page; each has its own agent, model, permissions, copy, icon and pin, and can follow GitHub
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -140,8 +140,8 @@ links:
 
 ## Log
 - 2026-12-22 (claude-code): HX-69: baton/mcp_servers.py, mcp_try.py, mcp_read.py, mcp_start.py, routes/mcp.py, static/mcp-servers.js; docs/mcp-servers.md
+- 2026-12-22 (claude-code): HX-64: HX-64: voice.py, routes/voice.py, static/voice.js, voice-models.js, docs/dictation.md; a section Dictation in Settings
 - 2026-12-22 (claude-code): HX-85: HX-85: pwa.py (the worker takes the share), static/chat-shared.js, POST /api/shared-words, docs/offline-and-share.md; a prompt link is no longer lost
 - 2026-12-22 (claude-code): HX-68: baton/projects.py, project_sources.py, routes/chat_projects.py, static/projects.js; docs/chat-projects.md
 - 2026-12-22 (claude-code): HX-77: HX-77: signed-in devices one by one, a QR code to add a phone, and the address they use.
 - 2026-12-22 (claude-code): HX-81: HX-81: shortcuts that can be changed, new keys, F6 between areas, Enter can start a line.
-- 2026-12-22 (claude-code): HX-75: HX-75: one settings page with search; language at once; sizes and widths of each device; log, programs, disk and charts.

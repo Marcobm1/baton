@@ -1152,6 +1152,14 @@ Read [chat-projects.md](chat-projects.md).
 - Left out: files into a task (a task takes only words), and iOS, where a web app cannot be in the share sheet.
 - Not tried on his phone: the share sheet itself. The form it sends is what the test sends.
 
+## HX-64 | Dictation, with the voice turned into text on this computer
+
+- llama.cpp's own server writes down speech, and he has it for the local models: no other program to install, trust or keep up to date.
+- The models are pinned (commit, size, SHA-256) and come at his press. Tried for real: the download from Hugging Face and the 0.6B with llama.cpp of 22/12, on a processor.
+- The server lives five minutes after the last word, has its own port and its own key for each run, and uses the graphics card only when it fits beside what is there.
+- The recording is never on the disk. When something fails, the page still has it and offers to try again.
+- Left out: the recording itself to a model, services on the internet with keys, going over the text with another model, and writing while he speaks.
+
 ## HX-69 | One list of MCP servers for every agent
 
 **How it works.** `/settings#mcp` keeps one list (`mcp-servers.json` in the data folder, 0600, outside the database). A server is a program of

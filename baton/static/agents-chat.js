@@ -415,7 +415,8 @@
   document.addEventListener("huo:ask-aside", function (ev) {        // HX-45: about what he selected
     openAside();
     if (!aside) return;
-    aside.input.value = quoted(ev.detail.text) + "\n\n";
+    var asked = aside.input.value.trimEnd();         // a question he was writing stays
+    aside.input.value = (asked ? asked + "\n\n" : "") + quoted(ev.detail.text) + "\n\n";
     aside.input.focus();
     aside.input.setSelectionRange(aside.input.value.length, aside.input.value.length);
   });

@@ -381,7 +381,16 @@ The picture of a turn uses a copy of the index, and the copy now keeps the index
 a file whose size and second did not change only when the index is not newer than it: with a newer copy, an
 edit of the same length in the second git wrote its index was missing from the picture, and from going back.
 
-Tests: `tests/test_gn234_safe_reads.py`.
+Since git 2.54 a hook can also be a line of the config (`hook.<name>.command`), and `core.hooksPath` does not
+switch those off. GN-236: Huo's git is told `hook.<event>.enabled=false` for each event (a git later than 2.54
+obeys it), the pictures of a turn get their names without `git update-ref`, going back writes the files
+through `apart()` too, and `planted()` knows these lines. It also took as Git LFS anything that began like it;
+now it is what `git lfs install` writes, to the letter. The one gap left: with git 2.54, a line planted between
+Huo's look and his own commit, the moment he presses it.
+
+Git LFS stores what a picture holds in the repository's own `.git/lfs`, so going back finds it.
+
+Tests: `tests/test_gn234_safe_reads.py`, `tests/test_gn236_config_hooks.py`.
 
 ## What an agent leaves for his next `git` (GN-235, 2026-12-22)
 
@@ -389,19 +398,24 @@ GN-234 covers what Huo reads. A line that an agent wrote in `.git/config`, or a 
 waits for the next `git` of his terminal, his editor or a task. `baton/git_lines.py` tells him.
 
 - **What it looks at:** the lines of the repository's own config that make some git command run a program
-  (filters, pager, aliases, ssh command, credential helper, `include`, `ext::` addresses...) and any hook that is
-  not a sample. What `git lfs install` writes is left out only when it is that text exactly.
-- **What is new:** the first look at a repository learns what is there, and that is his. Later, a new line, a
-  known one with another value or a hook that changed is new. `git_lines` keeps digests, never values.
-- **When:** at the end of each turn of a chat in a container, when that chat closes, and with the audit every
-  10 minutes for every repository. It opens an alert (`guard_config_added`), which cannot be snoozed, and the
-  conversations of that folder show it until he answers: "Remove it" or "It is mine".
-- **Tasks:** only what appeared while a confined agent had the folder stops them. A hooks path that `npm
-  install` set in his terminal, or in a task on this computer, is told and stops nothing.
-- Removing takes exactly the lines he was shown. A hook is renamed to `<name>.removed`, so it can be read.
+  (filters, pager, aliases with `!`, ssh command, credential helper, `include`, `hook.*`, `ext::` addresses...), also
+  in `config.worktree`; any hook that is not a sample; what `core.hooksPath` and `include.path` point to; and where
+  `.git` says that its data is. Values that agents and tools write every day and run nothing (`core.pager cat`,
+  `credential.useHttpPath`...) are left out, and what `git lfs install` writes, only when it is that text exactly.
+- **What is new:** the first look at a repository learns what is there, and that is his, unless a confined agent
+  already has the folder. Huo looks before it gives a folder to one. Later, a new line, a known one with another
+  value or a hook that changed is new. `git_lines` keeps digests, never values.
+- **When:** at the end of each turn of a chat in a container, when that chat closes, before a task, and with
+  the audit every 10 minutes for every repository. It opens an alert (`guard_config_added`), which cannot be
+  snoozed, and the conversations of that folder show it until he answers: "Remove it" or "It is mine".
+- **Tasks:** what appeared while a confined agent had the repository holds its tasks in the queue, which say what
+  they wait for; they do not fail. It is looked at again before Huo commits the work of a task that was already
+  running. A hooks path that `npm install` set in his terminal is told and holds nothing.
+- Removing takes exactly the lines he was shown. A hook is renamed to `<name>.removed`, so it can be read, and
+  when it is one of his that has changed, the page says so.
 
-What it does not see: something an agent planted before the first look, a program of the working tree that his own
-hooks call (`.husky/pre-commit`), which is in Changes like any other file, and the config of a submodule.
+What it does not see: something planted before the first look, and a script that one of his own lines calls from
+somewhere else (only the folder of `core.hooksPath` and the file of `include.path` are followed).
 
 Tests: `tests/test_gn235_git_lines.py`.
 

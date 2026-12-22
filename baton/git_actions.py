@@ -36,8 +36,10 @@ MAX_MESSAGE = 5000
 CONFIG_NETWORK = re.compile(r"^(http\..*|remote\..*\.(pushurl|mirror)|push\..*)$", re.IGNORECASE)
 REPO_KEY = re.compile(r"^[\w.-]+/[\w.-]+$")
 STOPPED = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply", "BISECT_LOG")
-# What `git lfs install` writes in .git/hooks/pre-push: the one local hook that may run.
-LFS_HOOK = re.compile(r"#!/bin/sh\ncommand -v git-lfs >/dev/null 2>&1 \|\| \{ [^\n`$]* \}\ngit lfs pre-push \"\$@\"\n*")
+# What `git lfs install` writes in .git/hooks/pre-push: the one local hook that may run. To the letter:
+# only the words of its message can change.
+LFS_HOOK = re.compile(r"""#!/bin/sh\ncommand -v git-lfs >/dev/null 2>&1 \|\| \{ (?:echo|printf) >&2(?: "(?:[^"\\\n`$]|\\n)*")+; """
+                      r"""exit \d; \}\ngit lfs pre-push "\$@"\n*""")
 ACTIONS = {"commit": ("commit",), "push": ("push",), "pull": ("pull",), "pr": ("pr",),
            "commit_push": ("commit", "push"), "push_pr": ("push", "pr"),
            "commit_push_pr": ("commit", "push", "pr")}

@@ -117,6 +117,8 @@ def test_the_name_shows_by_itself_in_the_list_and_the_header(chromium, huo):  # 
             page.get_by_role("menuitem", name="Another name").click()
             expect(page.locator(".thread-title").first).to_have_text("Sesión en iPhone")
             expect(page.locator("[data-chat-title]")).to_have_text("Sesión en iPhone")
+            app.state.ctx.chat_history.rename_thread(tid, "Desde el móvil")          # another device
+            expect(page.locator(".thread-title").first).to_have_text("Desde el móvil")
         finally:
             page.close()
 

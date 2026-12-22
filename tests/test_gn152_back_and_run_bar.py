@@ -143,10 +143,9 @@ def test_run_bar_two_step_stop(phone):
     assert box["y"] + box["height"] <= tab_top
     stop = bar.locator("[data-step-go]")
     assert stop.bounding_box()["height"] >= 44
-    stop.click()
+    stop.evaluate("b => { b.click(); b.click(); }")      # the second, too soon after asking, is ignored
     expect(stop).to_have_text("Stop now")
     expect(bar.locator("[data-step-hint]")).to_have_text("The agent stops; unfinished changes are deleted.")
-    stop.click()                                   # too soon after asking: ignored
     bar.locator("[data-step-keep]").click()
     expect(stop).to_have_text("Stop")
     assert posts == []

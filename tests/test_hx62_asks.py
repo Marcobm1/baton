@@ -258,7 +258,7 @@ def test_what_he_writes_into_the_turn_answers_the_card(huo):  # noqa: F811
         asked = next(iter(chat.pending))
         sent = client.post(f"/api/agents/{cid}/prompt", headers=headers, json={"text": "Not that, use make test", "steer": True})
         assert sent.json()["steered"] is True
-        _wait(lambda: not chat.busy)
+        _wait(lambda live=chat: not live.busy)
         assert [e["outcome"] for e in chat.events if e["type"] == "permission_done" and e["id"] == asked] == ["denied"]
         assert any(e["type"] == "user" and e.get("steered") for e in chat.events)
     # Waiting its turn is not an answer.

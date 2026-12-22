@@ -83,9 +83,9 @@ def test_every_agent_is_told_until_he_turns_it_off(huo, monkeypatch):  # noqa: F
         assert given(agent).endswith(chat_visuals.HINT)
     assert '"off": false' in client.get("/chat?agent=claude-code").text
 
-    assert client.post("/machines/own", data={"key": "chat_visuals", "csrf": "no"}).status_code == 403
-    assert 'id="own-chat_visuals"' in client.get("/machines").text
-    client.post("/machines/own", data={"key": "chat_visuals", "csrf": headers["X-Baton-CSRF"]})      # an empty box is off
+    assert client.post("/settings/own", data={"key": "chat_visuals", "csrf": "no"}).status_code == 403
+    assert 'id="own-chat_visuals"' in client.get("/settings").text
+    client.post("/settings/own", data={"key": "chat_visuals", "csrf": headers["X-Baton-CSRF"]})      # an empty box is off
     assert own_settings.get(app.state.ctx.settings.data_dir, "chat_visuals") is False
     for agent in ("claude-code", "codex"):
         _start(huo, agent)

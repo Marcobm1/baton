@@ -41,7 +41,7 @@ def _signed_in(app, key: str = "secret-1") -> TestClient:
 
 def test_token_carries_its_generation():
     tok = auth.make_session_token("k", generation=3, now=1000, max_age=60)
-    assert tok.startswith("v3.3.")
+    assert tok.startswith("v4.3.")
     assert auth.verify_session_token(tok, "k", generation=3, now=1030)
     assert not auth.verify_session_token(tok, "k", generation=4, now=1030)
     assert not auth.verify_session_token(tok, "k", generation=0, now=1030)
@@ -84,15 +84,15 @@ def test_button_signs_out_other_devices_and_keeps_this_one(tmp_path, monkeypatch
     desk = _signed_in(app)
     assert phone.get("/", follow_redirects=False).status_code == 200
 
-    page = desk.get("/machines").text
+    page = desk.get("/settings").text
     assert 'action="/machines/sign-out-all"' in page
     r = desk.post("/machines/sign-out-all", data={"csrf": _csrf(page)}, follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == "/machines?signedout=1#sessions"
+    assert r.status_code == 303 and r.headers["location"] == "/settings?signedout=1#sessions"
     set_cookie = r.headers.get("set-cookie", "").lower()
     assert "httponly" in set_cookie and "samesite=strict" in set_cookie
 
     # This device stays in with its fresh cookie; the other one is sent to /login.
-    done = desk.get("/machines?signedout=1")
+    done = desk.get("/settings?signedout=1")
     assert done.status_code == 200 and "Every other device is signed out." in done.text
     assert phone.get("/", follow_redirects=False).status_code == 303
     assert phone.get("/api/projects").status_code == 401
@@ -110,7 +110,7 @@ def test_sign_out_all_needs_csrf_and_a_session(tmp_path, monkeypatch):
     desk = _signed_in(app)
     assert desk.post("/machines/sign-out-all", data={"csrf": "bad"}).status_code == 403
     # Without a cookie the middleware refuses before the route runs.
-    real = _csrf(desk.get("/machines").text)
+    real = _csrf(desk.get("/settings").text)
     assert TestClient(app).post("/machines/sign-out-all", data={"csrf": real}).status_code == 401
     # Nothing was bumped: the desk is still signed in.
     assert desk.get("/", follow_redirects=False).status_code == 200
@@ -126,7 +126,7 @@ def test_without_an_access_key_the_card_says_so(tmp_path, monkeypatch):
     monkeypatch.setattr(github.Hub, "load", no_projects)
     app = web.create_app(Settings(data_dir=tmp_path / "data", codex_home=tmp_path, self_update=False))
     client = TestClient(app)
-    page = client.get("/machines").text
+    page = client.get("/settings").text
     assert "Sign-in is off" in page
     assert 'action="/machines/sign-out-all"' not in page
     assert client.post("/machines/sign-out-all", data={"csrf": _csrf(page)}).status_code == 404

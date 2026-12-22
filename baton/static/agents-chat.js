@@ -919,7 +919,10 @@
     renderContext();
     renderCold();
     // The model and effort chips open and close with the turn (GN-46).
-    if (was !== on) syncComposer();
+    if (was !== on) {
+      syncComposer();
+      if (composer) composer.redraw("mode");      // open since before: its places wait for the turn, and now do not
+    }
   }
 
   // --------------------------------------------------------------- goal
@@ -1458,7 +1461,7 @@
       { id: "model", title: T.lbl_model, select: modelSel, label: function () { return chat ? modelLabel(chat.model) : selectedLabel(modelSel); }, isLocked: function () { return !!chat && (busy || changing); }, selectExtra: function () { return { catalogTabs: catalogTabs(), star: window.HuoAgents && {
           name: window.HuoAgents.words.agm_fav, has: function (model) { return starred.indexOf(model) >= 0; },
           set: function (model, on) { return window.HuoAgents.mark(agent, model, "fav", on).then(renewModels); } } }; },
-        settings: window.HuoAgents && { href: "/machines#agent-" + agent, name: window.HuoAgents.words.agm_settings },
+        settings: window.HuoAgents && { href: "/settings#agent-" + agent, name: window.HuoAgents.words.agm_settings },
         opened: function (body) {
           // The line goes over the search and the list, inside what scrolls on a phone.
           if (window.HuoAgents) window.HuoAgents.notice(agent, body, function () {
@@ -1529,6 +1532,7 @@
             wrow.type = "button";
             wrow.setAttribute("role", "switch");
             wrow.setAttribute("aria-checked", on ? "true" : "false");
+            wrow.disabled = !!chat && busy;       // another container, so it waits for the turn like the places
             var whead = el("span", "cc-pop-mode-head");
             whead.appendChild(el("span", "cc-pop-mode-title", T.open_web_label + ": " + (on ? T.open_web_state_on : T.open_web_state_off)));
             wrow.appendChild(whead);

@@ -54,7 +54,7 @@ def test_machines_preview_and_clean_recheck_guards(tmp_path, monkeypatch, caplog
         # No lifespan: the route test must not dispatch the fake queued tasks.
         client = TestClient(app)
         csrf = {"csrf": ctx.csrf_token}
-        assert "2 worktrees can be removed" in client.get("/machines").text
+        assert "2 worktrees can be removed" in client.get("/settings").text
         assert clean.is_dir() and store.get("clean").worktree == str(clean)
         assert client.post("/machines/worktrees/clean").status_code == 403
         assert client.post("/machines/worktrees/clean", data=csrf,

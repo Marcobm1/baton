@@ -1010,6 +1010,39 @@ Read ["Branches, commits and turns" in workbench.md](workbench.md#branches-commi
 - Not tried on Windows: a switch with a file open in another program, and a big repository with Git LFS (900 s at most).
 - Tests: `tests/test_hx65_branches.py`.
 
+## HX-75 | One settings page with search: language, type and widths, logs, processes, charts, storage
+
+- `/settings` is a page of its own (`baton/routes/settings.py`, `templates/settings.html`, `static/settings.js`, `settings.css`) with nine
+  sections, a search box and one section at a time; `/machines` keeps the alerts and the computers, with the last 24 hours of each. An old
+  address (`/machines#self-update`) is sent to the same row by `machines.js`. The forms keep their addresses under `/machines/…`.
+- A new row goes in `_ROWS` of `routes/settings.py` too (Ctrl+K reads it; a test checks that every one is on the page). One of `own_settings`
+  is added there by itself.
+- `ctx.speak(lang)` changes the language of all that is running: it replaces the words inside the same dictionaries. Whoever is built with
+  `strings(...)` or `lang=` and lives as long as the app has to be in its list in `web.py`.
+- Sizes, widths and letters are of each device: `baton-type` in `localStorage`, `data-type-…` on `<html>` (`base.html` before the first
+  paint, `theme.js` to change it, `style.css` for what each does). In the chat use the `--fs-…` steps and `--chat-w`, never a size of its own.
+- `baton/diagnostics.py`: the log (hidden keys, and the search looks only into what is shown), the programs Huo opened and whose they are,
+  the disk by parts, `VACUUM`, what the last updates brought, the licences and the charts.
+
+## HX-81 | Change the shortcuts; F6 between areas; the missing keys
+
+- `baton/keys.py` is the one list of shortcuts and `ctx.shortcuts` what the owner changed. **A script never compares `event.key` for a shortcut:
+  it asks `HuoKey.is(event, "name")`** (`static/keys.js`, on every page). `docs/shortcuts.md` says how to add one.
+- `static/chat-keys.js` has the actions of the chat by name; `keys.js` the ones of every page (F6, settings, usage, Paper or Night).
+- `window.HuoRow` has the actions of the open conversation (pin, archive, rename, link), set when the list draws it.
+- `data-key-title="terminal"` on a button writes its shortcut in its title; `data-key-text` writes only the keys.
+- The setting `chat_enter`: with "line", Enter starts a line and Ctrl+Enter sends.
+
+## HX-77 | Phones: pair with a QR, list and close sessions, how to reach this computer
+
+- A session cookie is `v4.<gen>.<first>.<exp>.<device>.<nonce>.<sig>`. **Ask `ctx.read_session(request)`, never `read_session_token` alone**: it also
+  refuses the devices that were signed out (`baton/devices.py`) and notes their last use.
+- To sign a browser in use `routes/auth.sign_in`, which puts it on the list too.
+- `/pair` is public like `/login`, with the same limit; its page needs `Referrer-Policy: same-origin`, because with `no-referrer` a browser
+  sends `Origin: null` in the form and `check_origin` refuses it.
+- `baton/reach.py` asks the `tailscale` program at most once a minute; tests replace `reach.program`.
+- `baton/qr.py` draws any short text (`qr.svg(text, label)`), up to 213 bytes.
+
 ## HX-63 | Visuals an agent draws, in a closed frame; formulas
 
 Read [visuals.md](visuals.md): the mark, the wall around a page, what is a formula and what was left out.

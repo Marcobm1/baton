@@ -160,7 +160,7 @@ def test_agent_env_strips_notification_secrets_and_test_route_enforces_csrf_and_
     app.state.ctx.notifier._client_factory = _mock_client(calls)
 
     with TestClient(app) as client:
-        page = client.get("/machines").text
+        page = client.get("/settings").text
         assert "Telegram" in page
         assert "Enviar aviso de prueba" in page
         csrf = app.state.ctx.csrf_token

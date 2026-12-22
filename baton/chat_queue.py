@@ -118,13 +118,8 @@ class PromptQueue:
                 raise QueueError("ag_err_queue_gone")
             if not self.alive:
                 raise QueueError("ag_err_closed")
-            running = self.busy
-            if not running:
-                # A held queue and no turn running: start one with this item.
-                self.queue.remove(item)
-                self.queue_held = False
-                self.busy = True
-        if not running:
+            started = self._start_with(item)
+        if started:
             self._queue_changed()
             self._deliver(item)
             return "started"
@@ -136,9 +131,27 @@ class PromptQueue:
             self._queue_changed()
             return "steered"
         with self.cond:
-            self._send_next = item_id
+            if item not in self.queue:
+                raise QueueError("ag_err_queue_gone")
+            # The turn may have ended since (he pressed Stop and then this): nobody would read `_send_next`.
+            started = self._start_with(item)
+            if not started:
+                self._send_next = item_id
+        if started:
+            self._queue_changed()
+            self._deliver(item)
+            return "started"
         self._interrupt()
         return "interrupting"
+
+    def _start_with(self, item: dict) -> bool:
+        """With no turn running, take this one out for a new turn (call with `cond` held)."""
+        if self.busy:
+            return False
+        self.queue.remove(item)
+        self.queue_held = False
+        self.busy = True
+        return True
 
     def queue_steer(self, item_id: str) -> bool:
         """HX-60: give a waiting message to the running turn, if its agent takes one without being

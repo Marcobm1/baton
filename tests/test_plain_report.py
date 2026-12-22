@@ -250,7 +250,7 @@ def test_machines_page_saves_the_switch_and_the_queue(tmp_path):
     app = web.create_app(Settings(data_dir=tmp_path, lang="en", self_update=False,
                                   telegram_bot_token="tok", telegram_chat_id="1"))
     with TestClient(app) as client:
-        page = client.get("/machines").text
+        page = client.get("/settings").text
         assert "Plain reports" in page and "claude-code claude-sonnet-5-5" in page
         assert 'name="enabled" value="on" checked' in page
         csrf = app.state.ctx.csrf_token

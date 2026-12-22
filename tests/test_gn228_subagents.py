@@ -436,7 +436,7 @@ def test_threshold_is_set_in_notification_settings(tmp_path, monkeypatch):
     notifier = app.state.ctx.notifier
     assert notifier.preferences.subagent_threshold == 5
     assert app.state.ctx.runner.subagent_threshold() == 5
-    assert 'name="subagent_threshold"' in client.get("/machines").text
+    assert 'name="subagent_threshold"' in client.get("/settings").text
     bad = client.post("/machines/notify/preferences", data=form | {"subagent_threshold": "cero"})
     assert bad.status_code == 400 and "entre 1 y 50" in bad.text
     assert notifier.preferences.subagent_threshold == 5

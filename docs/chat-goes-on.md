@@ -28,7 +28,7 @@ they are held until he sends one.
 
 It waits for him instead, with the reason, a **Go on** button and a notice, when:
 
-- the switch of interrupted tasks and chats on `/machines` is off;
+- the switch of interrupted tasks and chats on `/settings` is off;
 - it was already taken up twice in half an hour (a turn that brings Huo down must not do it forever);
 - its agent keeps no session (OpenCode, Gemini), or the session or the folder is gone.
 

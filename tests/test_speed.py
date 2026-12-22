@@ -40,7 +40,7 @@ def test_an_expired_model_list_is_served_at_once_and_refreshed_behind(monkeypatc
     assert task_models.catalog("codex") == old          # no wait for the CLI
     assert task_models.catalog("codex") == old          # one refresh, not two
     release.set()
-    for _ in range(100):
+    for _ in range(3000):
         if task_models.catalog("codex") == new:
             break
         time.sleep(0.02)

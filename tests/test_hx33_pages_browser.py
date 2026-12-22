@@ -7,7 +7,7 @@ import pytest
 from test_chat_browser import chromium  # noqa: F401  (module-scoped Chromium, skipped when missing)
 from test_hx10_pin_archive import server  # noqa: F401
 
-PAGES = ("/", "/tasks", "/tasks/new", "/townhall", "/quotas", "/machines")
+PAGES = ("/", "/tasks", "/tasks/new", "/townhall", "/quotas", "/machines", "/settings")
 SMALL = """() => [...document.querySelectorAll('main :is(.btn, button), .tab-bar :is(a, summary)')]
   .filter(e => e.getClientRects().length && !e.closest('[hidden]') && getComputedStyle(e).visibility === 'visible')
   .map(e => [e.textContent.trim().slice(0, 30), Math.round(e.getBoundingClientRect().height)]).filter(([, h]) => h && h < 24)"""

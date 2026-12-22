@@ -2,15 +2,24 @@
 
 from __future__ import annotations
 
+import asyncio
 import secrets
 
 from fastapi import APIRouter, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
-from ..auth import COOKIE_NAME, check_access_key, safe_next_path, verify_session_token
+from ..auth import COOKIE_NAME, check_access_key, safe_next_path
+from ..devices import new_id
 from .deps import CTX, AppContext
 
 router = APIRouter()
+
+
+def sign_in(ctx: AppContext, request: Request, response: Response) -> None:
+    """A new device: in the list of them (HX-77), and with its cookie."""
+    ident = new_id()
+    ctx.devices.allows(ident, request.headers.get("user-agent", ""))
+    ctx.set_session_cookie(request, response, device=ident)
 
 
 @router.get("/login", response_class=HTMLResponse)
@@ -18,8 +27,7 @@ async def login_page(request: Request, next: str = "/", ctx: AppContext = CTX):
     if not ctx.auth_enabled:
         return RedirectResponse("/", status_code=303)
     dest = safe_next_path(next)
-    if verify_session_token(request.cookies.get(COOKIE_NAME), ctx.access_key,
-                            generation=ctx.session_generation):
+    if ctx.read_session(request) is not None:
         return RedirectResponse(dest, status_code=303)
     return ctx.templates.TemplateResponse(
         request, "login.html",
@@ -53,13 +61,15 @@ async def login_submit(request: Request, key: str = Form(""), csrf: str = Form("
         )
     ctx.login_limiter.reset(client)
     response = RedirectResponse(dest, status_code=303)
-    ctx.set_session_cookie(request, response)
+    await asyncio.to_thread(sign_in, ctx, request, response)
     return response
 
 
 @router.post("/logout")
 async def logout_submit(request: Request, csrf: str = Form(""), ctx: AppContext = CTX):
     ctx.check_post(request, csrf)
+    if ctx.auth_enabled and (session := ctx.read_session(request)) is not None:
+        await asyncio.to_thread(ctx.devices.end, session.device)
     response = RedirectResponse("/login" if ctx.auth_enabled else "/", status_code=303)
     response.delete_cookie(COOKIE_NAME, path="/")
     return response

@@ -27,7 +27,7 @@ def test_notification_preferences_without_scripts(chromium, tmp_path, monkeypatc
                                   is_mobile=mobile, has_touch=mobile, java_script_enabled=False)
     try:
         page = context.new_page()
-        page.goto(f"http://127.0.0.1:{sock.getsockname()[1]}/machines")
+        page.goto(f"http://127.0.0.1:{sock.getsockname()[1]}/settings#notify")
         card = page.locator("#notify")
         card.locator("summary").click()
         form = card.locator("form.ntf-preferences:not(.ntf-mute)")

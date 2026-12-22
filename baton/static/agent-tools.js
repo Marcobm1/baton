@@ -1,4 +1,4 @@
-// HX-74: the version of each agent, its update and its models, in /machines#agents and in the
+// HX-74: the version of each agent, its update and its models, in /settings#agents and in the
 // list of models of the chat. The server writes the lines; this draws them and presses for him.
 (() => {
   const strings = document.getElementById("agent-strings");
@@ -145,7 +145,7 @@
           slot.append(mine);
           if (one.update && ["failed", "same", "stopped"].includes(one.update.state)) {
             const more = make("a", "", T.agv_see);
-            more.href = "/machines#agent-" + agent;
+            more.href = "/settings#agent-" + agent;
             mine.append(more);
           }
         } else if (one.notice) {
@@ -173,7 +173,7 @@
   const mark = (agent, model, what, on) => api("/api/agent-models", {agent, model, what, on});
   window.HuoAgents = {notice, listOf, mark, words: T};
 
-  // ---------------------------------------------------------------- /machines
+  // ---------------------------------------------------------------- /settings
   const board = document.querySelector("[data-agents-board]");
   if (!board) return;
   const rows = [...board.querySelectorAll("[data-agent-row]")];

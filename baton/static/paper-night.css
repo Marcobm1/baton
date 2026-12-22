@@ -253,3 +253,6 @@
 .vw-dot.is-accent { color: #2F6FD9; }
 .vw-dot.is-ok { color: #1F9D55; }
 .vw-dot.is-ink { color: #161616; }
+
+/* A QR code (HX-77): dark on light by day and by night, or a phone's camera does not read it. */
+:root.paper-night { --qr-ink: #000000; --qr-ground: #FFFFFF; }

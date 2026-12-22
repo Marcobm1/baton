@@ -109,7 +109,7 @@
 /* --- conversation --------------------------------------------------------------------
    The measures of the reading column: 46rem of 14 px text, blocks .65rem apart, headings of
    18, 16 and 14, and code in its own colours. */
-.paper-night .chat-column { max-width: calc(46rem + 2.5rem); padding: 1rem 1.25rem 1.5rem; }
+.paper-night .chat-column { max-width: calc(var(--chat-w) + 2.5rem); padding: 1rem 1.25rem 1.5rem; }
 .paper-night .chat .chat-log { gap: 1rem; }
 .paper-night .msg-user { max-width: 80%; padding: .5rem .75rem; border: 0; border-radius: var(--radius); background: var(--bubble); font-size: var(--fs-base); line-height: 1.625; box-shadow: none; }
 
@@ -144,7 +144,7 @@
 
 /* --- composer ------------------------------------------------------------------------ */
 .paper-night .chat-dock { padding: .25rem 1.25rem .6rem; background: transparent; }
-.paper-night .chat-dock-inner { max-width: 46rem; }
+.paper-night .chat-dock-inner { max-width: var(--chat-w); }
 .paper-night .chat .chat-input.composer { padding: 1rem .5rem .5rem 1rem; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--raised); box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 4%, transparent); }
 .paper-night .chat .chat-input.composer:focus-within { border-color: color-mix(in srgb, var(--text) 26%, var(--line)); box-shadow: none; outline: 0; }
 .paper-night .chat .chat-input.composer textarea { font: 400 var(--fs-base)/1.6 var(--sans); }
@@ -273,7 +273,7 @@
 .keys-dialog { width: min(44rem, calc(100vw - 2rem)); max-height: min(40rem, 86dvh); padding: 0; border: 1px solid var(--line-strong); border-radius: var(--radius-lg); background: var(--raised); color: var(--ink); box-shadow: var(--shadow); }
 .keys-dialog::backdrop { background: var(--scrim); }
 .keys-head { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; padding: .8rem .8rem .5rem 1.2rem; background: inherit; }
-.keys-head h2 { margin: 0; font: 600 var(--fs-lg)/1.4 var(--sans); }
+.keys-head h2 { flex: 1; margin: 0; font: 600 var(--fs-lg)/1.4 var(--sans); }
 .keys-head button { display: grid; place-items: center; width: 32px; min-height: 32px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); } .keys-head button:hover { background: var(--row-hover); color: var(--ink); } .keys-head .icon { width: 16px; height: 16px; }
 .keys-groups { display: grid; grid-template-columns: 1fr 1fr; gap: 0 2.2rem; padding: 0 1.2rem .6rem; } .keys-groups section { margin-bottom: .9rem; }
 .keys-groups h3 { margin: .3rem 0; font: 500 var(--fs-sm)/1.4 var(--sans); color: var(--faint); } .keys-groups dl { margin: 0; }

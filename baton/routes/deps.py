@@ -24,15 +24,18 @@ from ..auth import (COOKIE_NAME, SESSION_MAX_AGE, LoginRateLimiter, Session, mak
                     read_session_token)
 from ..background import Steps
 from ..checkpoints import Checkpoints
+from ..devices import Devices
 from ..git_lines import GitLines
 from ..chat_compare import Compares
 from ..chat_history import ChatHistory
 from ..chat_titles import Namer
 from ..chat_reviewed import Once
 from ..config import Settings, work_folder_slug
+from ..keys import Keys
 from ..live_changes import LiveChanges
 from ..local_harness import LocalHarnessManager
 from ..chat_notes import Notes
+from ..reach import Reach
 from ..shift_left import ShiftLeftLog
 from ..user_tools import UserTools
 from ..machines import MachineStore
@@ -89,6 +92,10 @@ class AppContext:
     update_requested: asyncio.Event
     templates: Jinja2Templates
     t: dict[str, str]
+    devices: Devices                      # signed in, and one more with a QR (HX-77)
+    reach: Reach                          # the address the others use
+    speak: Callable[[str], None]          # change the language of all of it (HX-75)
+    shortcuts: Keys                       # which press is for what (HX-81)
     csrf_token: str
     login_csrf: str
     access_key: str
@@ -191,11 +198,14 @@ class AppContext:
         return self.sessions.value if self.sessions is not None else 0
 
     def read_session(self, request: Request) -> Session | None:
-        """The valid session in this request's cookie, or None."""
-        return read_session_token(request.cookies.get(COOKIE_NAME), self.access_key,
-                                  generation=self.session_generation)
+        """The valid session in this request's cookie, or None. One he signed out is not (HX-77)."""
+        session = read_session_token(request.cookies.get(COOKIE_NAME), self.access_key,
+                                     generation=self.session_generation)
+        if session is None or not self.devices.allows(session.device, request.headers.get("user-agent", ""), issued=session.issued):
+            return None
+        return session
 
-    def set_session_cookie(self, request: Request, response, *, issued: int | None = None,
+    def set_session_cookie(self, request: Request, response, *, issued: int | None = None, device: str = "",
                            token: str | None = None, max_age: int = SESSION_MAX_AGE) -> None:
         """Sign this browser in under the current generation.
 
@@ -203,7 +213,7 @@ class AppContext:
         keeps an earlier first sign-in, and `token` sets a token made elsewhere
         (TL-06 renewal) with its own `max_age`."""
         if token is None:
-            token = make_session_token(self.access_key, generation=self.session_generation, issued=issued)
+            token = make_session_token(self.access_key, generation=self.session_generation, issued=issued, device=device)
             max_age = max(1, int(token.split(".")[3]) - int(time.time()))
         response.set_cookie(
             COOKIE_NAME,

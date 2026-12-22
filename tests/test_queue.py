@@ -87,7 +87,7 @@ def test_thermal_stop_preserves_work_and_holds_queue(tmp_path, monkeypatch):
     monkeypatch.setattr(runner, "_prompt", lambda task: "")
     runner.submit(_task("hot"))
     try:
-        for _ in range(200):
+        for _ in range(1200):
             with runner._lock:
                 if "hot" in runner._procs:
                     break

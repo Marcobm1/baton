@@ -223,7 +223,7 @@ def test_the_routes(huo):  # noqa: F811
     assert client.post("/api/push/nope/test", headers=headers).status_code == 502
     assert "endpoint" not in json.dumps(client.get("/api/push").json()) and client.delete(f"/api/push/{device['id']}").status_code == 403
     assert client.delete(f"/api/push/{device['id']}", headers=headers).json() == {"ok": True}
-    page = client.get("/machines").text
+    page = client.get("/settings").text
     assert "data-own-notices" in page and "notices.js" in client.get("/tasks").text
     worker = client.get("/sw.js").text
     assert 'addEventListener("push"' in worker and "APP_NAME" not in worker and "caches.open" not in worker
@@ -244,7 +244,7 @@ def test_the_card_the_worker_and_the_sound(chromium, huo):  # noqa: F811
             const key = Uint8Array.from(atob('%s'), c => c.charCodeAt(0));
             return { options: {}, toJSON: () => ({ endpoint: '%s', keys: { p256dh: '%s', auth: '%s' } }), unsubscribe: async () => true };
         };""" % (base64.b64encode(b"x").decode(), Browser().endpoint, b64(Browser().public), b64(b"0123456789abcdef")))
-        page.goto(base + "/machines#own-notices")
+        page.goto(base + "/settings#own-notices")
         on = page.get_by_role("switch", name="Notices on this device")
         expect(on).to_be_enabled()
         on.click()
@@ -260,7 +260,7 @@ def test_the_card_the_worker_and_the_sound(chromium, huo):  # noqa: F811
         expect(page.locator(".notify-info")).to_contain_text("Arreglar · Codex · Hecho")
         page.locator(".notify-info button", has_text="Open").click()
         page.wait_for_url("**/quotas")
-        page.goto(base + "/machines")
+        page.goto(base + "/settings#s-notices")
         page.locator("[data-notice-devices] button").click()
         expect(page.locator("[data-notice-devices]")).to_be_hidden()
         expect(on).not_to_be_checked()

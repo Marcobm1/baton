@@ -108,4 +108,4 @@ async def update_now(request: Request, csrf: str = Form(""), ctx: AppContext = C
     if ctx.updater.enabled:
         ctx.updater.request_manual()
         ctx.update_requested.set()
-    return RedirectResponse("/machines#self-update", status_code=303)
+    return RedirectResponse("/settings#self-update", status_code=303)

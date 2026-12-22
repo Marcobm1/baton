@@ -21,17 +21,22 @@
   {# Runs before the first paint, so saved theme and sidebar rail never flash. #}
   <script>
     (function () {
-      var d = document.documentElement, theme = "auto", look = "", side = "", size = "", focus = "";
+      var d = document.documentElement, theme = "auto", look = "", side = "", size = "", focus = "", type = {};
       d.classList.add("js");
       try {
         theme = localStorage.getItem("baton-theme") || "auto";
         look = localStorage.getItem("baton-look") || "";
         side = localStorage.getItem("baton-sidebar") || "";
+        type = JSON.parse(localStorage.getItem("baton-type") || "{}") || {};
         {% if nav == 'learn' %}size = localStorage.getItem("baton-learn-size") || "";
         focus = sessionStorage.getItem("baton-learn-focus") || "";{% endif %}
       } catch (e) {}
       if (theme === "light" || theme === "dark") d.dataset.theme = theme;
       if (look === "mono") d.dataset.look = look;
+      {# HX-75: sizes, widths and letters chosen on /settings for this device (theme.js). #}
+      ["ui", "chat", "code", "wide", "lines", "font", "mono", "still"].forEach(function (key) {
+        if (/^[a-z]{1,8}$/.test(type[key] || "")) d.setAttribute("data-type-" + key, type[key]);
+      });
       {# LE-14: Learn's reading size ("Aa") and focus mode, for the reading screen. #}
       if (size === "s" || size === "l") d.dataset.readingSize = size;
       if (focus === "1") d.classList.add("learn-focus");
@@ -58,6 +63,9 @@
   <script src="/static/icons.js?v={{ css_v }}" defer></script>
   {# HX-63: formulas, on any page. The library itself comes only when there is one. #}
   <script src="/static/maths.js?v={{ css_v }}" defer></script>
+  {# HX-81: which press is for what (baton/keys.py), for every script that listens to one. #}
+  <script id="huo-keys" type="application/json" data-left="{{ t.keys_key_left }}">{{ keys_now()|tojson }}</script>
+  <script src="/static/keys.js?v={{ css_v }}" defer></script>
   {# GN-146: the one toast and the one copy helper (BatonNotify). #}
   <script src="/static/notify.js?v={{ css_v }}" data-copied="{{ t.notify_copied }}" data-copy-failed="{{ t.notify_copy_failed }}" data-dismiss="{{ t.notify_dismiss }}" data-undo="{{ t.chat_undo }}" defer></script>
   <script src="/static/ago.js?v={{ css_v }}" data-now="{{ t.time_now }}" data-ago="{{ t.time_ago }}" defer></script>
@@ -198,6 +206,10 @@
 {%- elif name == 'circle-slash' %}<circle cx="12" cy="12" r="10"/><line x1="9" x2="15" y1="15" y2="9"/>
 {%- elif name == 'circle-x' %}<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>
 {%- elif name == 'circle-dashed' %}<path d="M10.1 2.182a10 10 0 0 1 3.8 0"/><path d="M13.9 21.818a10 10 0 0 1-3.8 0"/><path d="M17.609 3.721a10 10 0 0 1 2.69 2.7"/><path d="M2.182 13.9a10 10 0 0 1 0-3.8"/><path d="M20.279 17.609a10 10 0 0 1-2.7 2.69"/><path d="M21.818 10.1a10 10 0 0 1 0 3.8"/><path d="M3.721 6.391a10 10 0 0 1 2.7-2.69"/><path d="M6.391 20.279a10 10 0 0 1-2.69-2.7"/>
+{%- elif name == 'bell' %}<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>
+{%- elif name == 'disk' %}<path d="M10 16h.01"/><path d="M2.212 11.577a2 2 0 0 0-.212.896V18a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5.527a2 2 0 0 0-.212-.896L18.55 5.11A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><path d="M21.946 12.013H2.054"/><path d="M6 16h.01"/>
+{%- elif name == 'activity' %}<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>
+{%- elif name == 'settings' %}<path d="M14 17H5"/><path d="M19 7h-9"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>
 {%- elif name == 'send' %}<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>
 {%- elif name == 'stop' %}<rect x="6.5" y="6.5" width="11" height="11" rx="1.5" fill="currentColor" stroke="none"/>
 {%- endif %}</svg>
@@ -241,7 +253,7 @@
 {% if learn_in_nav is defined and learn_in_nav() %}{% set nav_places = nav_places + [('learn', '/learn', t.learn_nav)] %}{% endif %}
 {% set system_pages = [('quotas', '/quotas', t.quotas), ('models', '/models', t.models_nav),
                        ('machines', '/machines', t.machines_nav), ('ranking', '/ranking', t.ranking),
-                       ('recurring', '/tasks/recurring', t.rt_nav)] %}
+                       ('recurring', '/tasks/recurring', t.rt_nav), ('settings', '/settings', t.st_title)] %}
 {% set sections = nav_places + workspace + system_pages %}
 {% set system_label = 'Sistema' if lang == 'es' else 'System' %}
 {% set spaces_label = 'Espacios' if lang == 'es' else 'Spaces' %}
@@ -295,7 +307,7 @@
         {{ icon('sidebar') }}
       </button>
     </div>
-    <button class="jump-trigger" type="button" data-jump hidden aria-haspopup="dialog" aria-label="{{ t.jump }}" title="{{ t.jump }} (Ctrl+K)">{{ icon('search') }}<span class="side-text">{{ t.jump }}</span><kbd class="side-text">Ctrl K</kbd></button>
+    <button class="jump-trigger" type="button" data-jump hidden aria-haspopup="dialog" aria-label="{{ t.jump }}" title="{{ t.jump }}" data-key-title="jump">{{ icon('search') }}<span class="side-text">{{ t.jump }}</span><kbd class="side-text" data-key-text="jump">Ctrl K</kbd></button>
     <nav id="side-nav" class="side-nav" aria-label="{{ t.nav_panel }}">
       {{ spaces() }}
     </nav>
@@ -335,7 +347,7 @@
   {% endif %}
 {% endif %}
 
-  {% if code_stale() %}<a class="stale-code" href="/machines#self-update" title="{{ t.code_stale_title }}">{{ t.code_stale }}</a>{% endif %}
+  {% if code_stale() %}<a class="stale-code" href="/settings#self-update" title="{{ t.code_stale_title }}">{{ t.code_stale }}</a>{% endif %}
   <main>{% if request is defined and request.query_params.get('already') == '1' %}<div class="notice small" role="status"><div class="notice-body"><p class="notice-text">{{ t.once_already }}</p></div></div>{% endif %}{% endif %}{% block main %}{% endblock %}{% if not live_only %}</main>
 
   {% if standalone_chat or nav == 'learn' %}
@@ -415,7 +427,7 @@
         data-star="{{ t.jump_star }}" data-starred="{{ t.jump_starred }}" data-recent="{{ t.jump_recent }}"
         data-chat="{{ t.jump_chat }}" data-verb="{{ t.jump_action }}" data-here="{{ t.jump_here }}"
         data-no-actions="{{ t.jump_no_actions }}" data-paper="{{ t.jump_paper }}" data-night="{{ t.jump_night }}" data-look-mono="{{ t.jump_look_mono }}" data-look-huo="{{ t.jump_look_huo }}"
-        data-mark-all="{{ t.needs_mark_all }}" data-inside="{{ t.wb_find }}">
+        data-mark-all="{{ t.needs_mark_all }}" data-inside="{{ t.wb_find }}" data-settings="{{ t.st_title }}">
   <div class="jump-head">{{ icon('search') }}
     <input type="search" maxlength="100" autocomplete="off" placeholder="{{ t.jump_hint }}"
            aria-label="{{ t.jump_hint }}" role="combobox" aria-controls="jump-list" aria-expanded="true" aria-autocomplete="list">

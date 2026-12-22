@@ -302,7 +302,8 @@
           title:x.title || x.agent, detail:labels.chat + " · " + (x.found ? x.found.text : x.agent),
           href:"/chat?" + new URLSearchParams({agent:x.agent,thread:x.id}) + (x.found ? "#find=" + encodeURIComponent(x.found.text.slice(x.found.at, x.found.at + x.found.len)) : "")
         }));
-        show(unique([...local, ...projects, ...tasks, ...threads, ...inside, history]), "", q);
+        const options = (data.settings || []).map(x => ({title: x.title, detail: labels.settings + " · " + x.section, href: x.href}));      // HX-75
+        show(unique([...local, ...projects, ...tasks, ...threads, ...options, ...inside, history]), "", q);
       } catch {
         if (mine === revision) show([...local, ...inside, history], labels.error, q);
       } finally {
@@ -327,8 +328,7 @@
     button.addEventListener("click", () => open());
   });
   document.addEventListener("keydown", event => {
-    if (!learn && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey &&
-        event.key.toLowerCase() === "k" && !event.isComposing) {
+    if (!learn && window.HuoKey.is(event, "jump")) {
       event.preventDefault();
       open();
     }

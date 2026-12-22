@@ -521,3 +521,6 @@ to these IDs; agents do not need to read it.
 - [x] [HX-65] 2026-12-22 Branches, commits, any earlier turn and another base
 - [x] [HX-76] 2026-12-22 A chat goes on after a restart, after a usage limit, and compacts by itself
 - [x] [HX-63] 2026-12-22 Visuals an agent draws, in a closed frame; formulas
+- [x] [HX-75] 2026-12-22 One settings page with search: language, type and widths, logs, processes, charts, storage
+- [x] [HX-81] 2026-12-22 Change the shortcuts; F6 between areas; the missing keys
+- [x] [HX-77] 2026-12-22 Phones: pair with a QR, list and close sessions, how to reach this computer

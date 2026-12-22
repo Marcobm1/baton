@@ -30,7 +30,7 @@ Main model: **Claude Sonnet 5.5** through the Claude Code CLI Huo already uses
 
 If the main model is not available (CLI missing, not signed in, quota below the
 floor, timeout or error), Huo tries the next one in an ordered **fallback
-queue**, set on `/machines` and stored in Baton's settings. Proposed order:
+queue**, set on `/settings` and stored in Baton's settings. Proposed order:
 
 1. Claude Sonnet 5.5 (Claude Code)
 2. Claude Haiku 5.5 (Claude Code): cheaper still, same provider
@@ -47,7 +47,7 @@ report is never lost. Each message says in small print which model rewrote it.
 - Only the report's own text goes to the model: never `.env`, tokens, logs or files.
 - The same masking as today (`notify._mask`) runs before and after the rewrite.
 - A rewrite that takes longer than ~60 s is dropped and the next model is tried.
-- The setting "Plain reports: on/off" sits next to Short / Detailed on `/machines`.
+- The setting "Plain reports: on/off" sits next to Short / Detailed on `/settings`.
 
 ## How it is built (2026-12-02)
 
@@ -64,10 +64,10 @@ report is never lost. Each message says in small print which model rewrote it.
   the rewrite runs on the delivery thread (`send_async(telegram_html_fn=...)`),
   so a slow model never delays a task. Any failure sends today's report.
 - Only **Detailed** Telegram reports are rewritten. Short reports and the
-  webhook stay as they were. The test message on `/machines` is rewritten too,
+  webhook stay as they were. The test message on `/settings` is rewritten too,
   so it shows what a real report looks like.
 
-Default queue (`agent model`, one per line on `/machines`):
+Default queue (`agent model`, one per line on `/settings`):
 
 ```
 claude-code claude-sonnet-5-5
@@ -93,7 +93,7 @@ secrets):
 A model is skipped when its CLI is missing, when its provider's quota is known
 and under 10 % (`QUOTA_FLOOR`, read like chat goals do; a local model has no
 quota), when it fails, when it answers nothing or more than 4000 characters,
-or after 60 s. `/machines` shows which model wrote the last report and why the
+or after 60 s. `/settings` shows which model wrote the last report and why the
 others were skipped. A task's rewrite is kept in memory (last 64), so a second
 notice of the same task does not call a model again.
 

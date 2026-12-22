@@ -75,7 +75,7 @@ waiting on me".
 
 ## How it is stored
 
-- The raw token (`baton_ro_` + 32 random bytes) is shown **once** on /machines.
+- The raw token (`baton_ro_` + 32 random bytes) is shown **once** on `/settings`.
   Huo stores only its SHA-256 hash in `baton.sqlite3` (table `api_tokens`), like
   machine tokens. It is never `BATON_ACCESS_KEY` and never a session cookie.
 - The `baton_ro_` prefix makes a leaked token easy to recognise.

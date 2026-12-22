@@ -155,10 +155,11 @@ def _user_turns(chat: Any) -> int:
 
 def schedule(chat: Any, at: float, fire: Callable[[str, str], Any], *, now: float | None = None,
              timer: Callable[..., Any] = threading.Timer,
-             done: Callable[[], Any] | None = None, on: bool = False) -> dict:
+             keep: Callable[[], Any] | None = None, done: Callable[[], Any] | None = None, on: bool = False) -> dict:
     """Send the owner's last message again once `at` (a unix time) has passed.
 
     `fire(text, note)` does the sending (and saving); it runs on the timer's thread.
+    `keep()` runs once it is set up and before it can go off or be cancelled: the copy in SQLite.
     `done()` runs when this send ends in any way (sent, skipped, cancelled, replaced):
     the route uses it to forget the copy kept in SQLite (GN-140).
     `on` (HX-76) goes on from where the turn was, if it had got anywhere: `note` is then "".
@@ -179,6 +180,8 @@ def schedule(chat: Any, at: float, fire: Callable[[str, str], Any], *, now: floa
         chat._resend = {"at": at, "text": last[0], "note": last[1], "users": _user_turns(chat),
                         "token": token, "timer": wake, "done": done}
         chat.resend_at = at           # the idle reaper leaves a conversation that is waiting
+    if keep is not None:
+        keep()
     wake.start()
     chat.emit("resend", state="scheduled", at=at)
     return {"at": at, "note": last[1]}

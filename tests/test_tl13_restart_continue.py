@@ -166,7 +166,7 @@ def test_start_up_queues_it_and_the_machines_switch(tmp_path, monkeypatch):
     def section(page: str) -> str:
         return page.split('id="restart-continue"', 1)[1].split("</section>", 1)[0]
 
-    assert 'value="true" checked' in section(client.get("/machines").text)
+    assert 'value="true" checked' in section(client.get("/settings").text)
     assert client.post("/machines/restart-continue", data={}).status_code == 403
     response = client.post("/machines/restart-continue", data={"csrf": ctx.csrf_token})
     assert T["rc_saved"] in response.text and not rc.enabled(ctx.store.dir)

@@ -49,14 +49,15 @@
     if (link) link.click(); else location.href = href(t);
   }
   document.addEventListener("keydown", function (ev) {
-    if (ev.code === "Backquote" && ev.altKey && !ev.ctrlKey && !ev.metaKey) {
+    // Shift goes the other way, so it is left out when the press is compared.
+    if (window.HuoKey.is(ev, "recent") || ev.shiftKey && window.HuoKey.is({ code: ev.code, key: ev.key, altKey: ev.altKey, ctrlKey: ev.ctrlKey, metaKey: ev.metaKey }, "recent")) {
       ev.preventDefault();
       if (!box && !start()) return;
       at = (at + (ev.shiftKey ? list.length - 1 : 1)) % list.length;
       draw();
     } else if (box && ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); end(false); }
   }, true);
-  document.addEventListener("keyup", function (ev) { if (ev.key === "Alt" && box) { ev.preventDefault(); end(true); } });
+  document.addEventListener("keyup", function (ev) { if (/^(Alt|Control|Meta)$/.test(ev.key) && box) { ev.preventDefault(); end(true); } });
   window.addEventListener("blur", function () { end(false); });
 
   // The width of the list, dragged or with the arrows. It holds on this device.

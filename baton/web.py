@@ -21,6 +21,7 @@ import logging
 import mimetypes
 import re
 import secrets
+import threading
 import time
 from pathlib import Path
 from urllib.parse import quote
@@ -34,11 +35,12 @@ from jinja2 import BytecodeCache
 from markdown_it import MarkdownIt
 from townhall.workflow import ResourceKind
 
-from . import (__version__, agent_guard, agent_prefs, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_kept, chat_quota, chat_resend, chat_visuals, chat_workers, error_pages, maths, next_step, own_settings, pwa, quotas,
+from . import (__version__, agent_guard, agent_prefs, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_kept, chat_quota, chat_resend, chat_visuals, chat_workers, error_pages, keys, maths, next_step, own_settings, pwa, quotas,
                restart_continue, stored_text, task_card, task_plan, task_questions, usage, worker_requests)
 from .agent_chat import AgentChats
 from .agent_updates import AgentUpdates
 from .alerts import AlertEngine, local_gpu_busy
+from .devices import Devices
 from .docker_watch import DockerWatch
 from .git_lines import GitLines
 from .guard_watch import GuardWatch, default_roots
@@ -50,7 +52,6 @@ from .auth import (
     LoginRateLimiter,
     SessionGeneration,
     push_seal,
-    read_session_token,
     renew_session_token,
     safe_next_path,
     stable_token,
@@ -71,6 +72,7 @@ from .notify import LOCAL_URL, Notifier
 from .plain_report import PlainReports
 from .pulls import Pulls
 from .ping import Scheduler, find_agy, find_claude, find_codex, refresh as refresh_quota_reading
+from .reach import Reach
 from .routes import AppContext, register_routes
 from .routes import pull_watch as pull_watch_routes
 from .routes import agent_tools as agent_tools_routes
@@ -195,6 +197,7 @@ def next_in_chain(store: TaskStore, task):
 
 def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     settings = settings or Settings.from_env()
+    settings.lang = own_settings.get(settings.data_dir, "language") or settings.lang      # HX-75: chosen on /settings
     hub = Hub(settings)
     scheduler = Scheduler(
         settings.data_dir, settings.ping_claude_minutes,
@@ -497,6 +500,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     # GN-205: Bearer tokens that may only GET the four status endpoints.
     read_tokens = api_tokens.ApiTokenStore(settings.data_dir)
     t = strings(settings.lang, settings.title)
+    devices = Devices(settings.data_dir)
+    devices.on_end = notifier.push.end_session
 
     templates.env.globals.update(
         t=t, title=settings.title, version=__version__, lang=settings.lang, csrf=csrf_token,
@@ -507,6 +512,23 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         # phones, which cache hard) never keep an old copy after an update.
         css_v=_static_version(),
     )
+
+    def agent_words() -> dict[str, str]:
+        return {k: v for k, v in t.items() if k[:4] in ("agv_", "agm_")}
+
+    def speak(lang: str) -> None:
+        """Change the language of everything that is running (HX-75). The words are replaced in the same
+        dictionaries, so whoever holds one speaks the new language from its next sentence."""
+        settings.lang = lang
+        t.update(strings(lang, settings.title))
+        templates.env.globals["lang"] = lang
+        templates.env.globals["agent_strings"].update(agent_words())
+        for part in (notifier, docker_watch, guard_watch, telegram_approvals, task_inbox):
+            if part is not None and hasattr(part, "lang"):
+                part.lang = lang
+            if part is not None and isinstance(getattr(part, "t", None), dict):
+                part.t.update(strings(lang, settings.title))
+
     templates.env.filters["md"] = _render_md
     templates.env.filters["repo_md"] = _render_repo_md
     templates.env.filters["dur"] = _duration
@@ -532,6 +554,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     for name in templates.env.list_templates(extensions=["html"]):
         templates.env.get_template(name)
     templates.env.globals["code_stale"] = updater.stale
+    shortcuts = keys.Keys(settings.data_dir)                               # HX-81
+    templates.env.globals["keys_now"] = shortcuts.page
     templates.env.globals["once"] = lambda: secrets.token_urlsafe(16)      # GN-238: the mark of a page's form
     # TL-03: the build this process serves, <commit7>-<css_v>. Pages carry it in
     # <meta name="huo-build"> and every answer in X-Huo-Build, so a page left open
@@ -552,8 +576,6 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
             state._needs_you_waiting = waiting
         return waiting
 
-    needs_labels = {"approval": t["needs_ask_approval"], "question": t["needs_ask_question"]}
-
     def _requests_for(ctx) -> list:
         """AO-08, HX-12: what waits on him in the chats, read once per request like the tasks."""
         req = ctx.get("request")
@@ -562,7 +584,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         if cached is not None:
             return cached
         # HX-12: a chat's approval or question runs out, so it goes first.
-        items = (chat_approvals.needs_items(agent_chats.open_chats(), chat_history.titles, needs_labels)
+        labels = {"approval": t["needs_ask_approval"], "question": t["needs_ask_question"]}
+        items = (chat_approvals.needs_items(agent_chats.open_chats(), chat_history.titles, labels)
                  + worker_requests.needs_items(settings.data_dir, t["wreq_needs"]))
         if state is not None:
             state._needs_you_requests = items
@@ -598,7 +621,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         return agent_prefs.load(settings.data_dir)
 
     templates.env.globals["agents_off"] = lambda: prefs()["off"]
-    templates.env.globals["agent_strings"] = {k: v for k, v in t.items() if k[:4] in ("agv_", "agm_")}
+    templates.env.globals["agent_strings"] = agent_words()
     finders = {"claude-code": lambda: find_claude(), "codex": lambda: find_codex(),
                "gemini": lambda: find_agy(), "opencode": lambda: find_opencode()}
     agent_versions = AgentUpdates(settings.data_dir, finders, admission=runner.queue_admission)
@@ -646,6 +669,10 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         update_requested=update_requested,
         templates=templates,
         t=t,
+        speak=speak,
+        devices=devices,
+        reach=Reach(settings.public_url, 0),
+        shortcuts=shortcuts,
         csrf_token=csrf_token,
         login_csrf=login_csrf,
         access_key=access_key,
@@ -715,7 +742,13 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
 
     pruned = {"at": -86400.0}
 
+    ticking = threading.Lock()
+
     def _quota_tick():
+        with ticking:       # one at a time: a slow one is over before the next begins
+            _minute()
+
+    def _minute():
         # Once a minute. Each step runs on its own: a failed usage refresh must
         # not skip the scheduler or the Town Hall schedules, and it is logged.
         steps.run("map tasks", _dispatch_map_tasks)
@@ -910,8 +943,9 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
             return await call_next(request)
         if path == "/login" and request.method in ("GET", "HEAD", "POST"):
             return await call_next(request)
-        session = read_session_token(request.cookies.get(COOKIE_NAME), access_key,
-                                     generation=session_generation.value)
+        if path == "/pair" and request.method in ("GET", "HEAD", "POST"):        # HX-77: it asks for a code of its own
+            return await call_next(request)
+        session = ctx.read_session(request)
         if session is not None:
             response = await call_next(request)
             # TL-06: a used cookie with under 15 days left gets a fresh one (same

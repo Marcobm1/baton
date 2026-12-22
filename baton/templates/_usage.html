@@ -106,7 +106,7 @@
     {% endfor %}</tbody>
   </table></div>
 </details>
-<p class="us-foot">{{ u.since }} <a href="/machines#own-usage_keep">{{ t.us_keep_change }}</a>{% if u.read_ago is not none %} · {{ t.us_read_ago.format(time=u.read_ago|short_dur) }}{% endif %}</p>
+<p class="us-foot">{{ u.since }} <a href="/settings#own-usage_keep">{{ t.us_keep_change }}</a>{% if u.read_ago is not none %} · {{ t.us_read_ago.format(time=u.read_ago|short_dur) }}{% endif %}</p>
 <dialog class="us-dialog" id="us-price" aria-labelledby="us-price-title">
   <form method="post" action="/quotas/price" data-us-form>
     <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="about" value="">{{ here() }}

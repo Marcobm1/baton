@@ -1,0 +1,15 @@
+{# HX-75: the last 24 hours of a computer, one line for each thing it measures (diagnostics.day). #}
+{% macro day(rows, small=false) -%}
+{% if rows %}
+{% if small %}<p class="muted small day-title">{{ t.st_day }}</p>{% endif %}
+<div class="day-charts{% if small %} is-small{% endif %}">
+  {% for one in rows %}
+  <figure class="day-chart" data-chart="{{ one.key }}">
+    <figcaption><span>{{ t['st_chart_' ~ one.key] }}</span>{% if not small %}<strong>{{ one.now }}</strong>{% endif %}<span class="muted">{{ t.st_chart_most.format(value=one.most) }}</span></figcaption>
+    <svg viewBox="0 0 240 40" preserveAspectRatio="none" role="img" aria-label="{{ t['st_chart_' ~ one.key] }}: {{ one.now }}, {{ t.st_chart_most.format(value=one.most) }}"><path class="day-ground" d="M0 40H240M0 20H240M0 0H240"/><path class="day-line" d="{{ one.path }}"/></svg>
+  </figure>
+  {% endfor %}
+</div>
+{% if not small %}<p class="day-hours muted small" aria-hidden="true"><span>{{ t.st_chart_from }}</span><span>{{ t.st_chart_now }}</span></p>{% endif %}
+{% elif not small %}<p class="muted small">{{ t.st_chart_none }}</p>{% endif %}
+{%- endmacro %}

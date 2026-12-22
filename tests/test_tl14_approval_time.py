@@ -111,7 +111,7 @@ def test_saving_the_setting_times_the_next_approval(env, monkeypatch):  # noqa: 
     assert app_ctx.notifier.preferences.approval_minutes == 60
     assert env["chats"].permission_timeout == 3600
     assert app_ctx.local_harness.permission_timeout == 3600
-    page = env["client"].get("/machines").text
+    page = env["client"].get("/settings").text
     assert 'name="approval_minutes"' in page and '<option value="60" selected>1 hora</option>' in page
 
     # The timer of a new approval uses the chosen value, and the card gets its end time.

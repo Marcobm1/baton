@@ -129,6 +129,30 @@ def test_a_turn_cut_by_a_restart_goes_on_with_what_waited_behind_it(tmp_path, mo
         assert huo.client.get(f"/api/chat-threads/{tid}").json()["title"] == "hello"
 
 
+def test_what_is_kept_of_a_turn_stands_until_its_answer_is_saved(tmp_path, monkeypatch):
+    with Huo(tmp_path, monkeypatch) as huo:
+        chat, tid = huo.new()
+        huo.say(chat, "hello")
+        _wait(lambda: huo.kept(tid) == {} and len(huo.saved(tid)) == 2)
+        monkeypatch.setattr(huo.keeper, "_stop", threading.Event())
+        save = huo.keeper._save
+
+        def ends_after(chat, partial=False):
+            """The turn ends between the save and the look at what is under way."""
+            save(chat, partial)
+            chat._marks.turn, chat._marks.over = None, True
+
+        with huo.keeper._lock:
+            chat._marks.turn, chat._marks.over = {"text": "x", "note": "x", "did": True}, True
+            huo.keeper._put(tid, {"turn": chat._marks.turn})
+            monkeypatch.setattr(huo.keeper, "_save", ends_after)
+            huo.keeper._one(chat, False)
+            assert huo.kept(tid)["turn"]["note"] == "x"
+            monkeypatch.setattr(huo.keeper, "_save", save)
+            huo.keeper._one(chat, False)
+            assert huo.kept(tid) == {}
+
+
 def test_a_first_message_cut_before_its_agent_answered_goes_again(tmp_path, monkeypatch):
     with Huo(tmp_path, monkeypatch) as huo:
         chat, tid = huo.new()
@@ -291,10 +315,17 @@ def test_one_stopped_by_a_limit_goes_on_when_it_resets_if_he_asked_for_it(tmp_pa
         if not did:                             # the limit stopped it before it said a word
             chat.emit("user", text="<notes>\n\nfix it", note="fix it")
             huo.ctx.chat_history.append_message(tid, "user", "fix it")
-        chat.emit("error", text=f"Claude AI usage limit reached|{int(time.time()) + 3}", limit=True)
-        _wait(lambda: any(e["type"] == "resend" and e["state"] == "scheduled" for e in chat.events))
-        assert len(db.list_chat_resends(huo.ctx.settings.data_dir)) == 1
+        kept, emit = [], chat.emit
+
+        def watched(kind, **more):
+            if kind == "resend" and more.get("state") == "scheduled":
+                kept.append(len(db.list_chat_resends(huo.ctx.settings.data_dir)))
+            return emit(kind, **more)
+
+        monkeypatch.setattr(chat, "emit", watched)
+        chat.emit("error", text=f"Claude AI usage limit reached|{int(time.time()) + 5}", limit=True)
         _wait(lambda: any(e["type"] == "resend" and e["state"] == "sent" for e in chat.events))
+        assert kept == [1] and db.list_chat_resends(huo.ctx.settings.data_dir) == []       # kept before it could go off, and forgotten once
         _wait(lambda: not chat.busy and huo.saved(tid)[-1][0] == "assistant")
         last = [e for e in chat.events if e["type"] == "user"][-1]
         if did:

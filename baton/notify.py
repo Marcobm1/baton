@@ -1063,9 +1063,9 @@ class Notifier:
         shown = ", ".join(names[:3]) + (f" (+{len(names) - 3})" if len(names) > 3 else "")
         title = (f"🔁 {self.app_name} · Prueba inestable" if es
                  else f"🔁 {self.app_name} · Flaky test")
-        line = (f"{repo}: {shown} falló en GitHub y pasó al repetirla; se ha anotado en /machines para arreglarla."
+        line = (f"{repo}: {shown} falló en GitHub y pasó al repetirla; se ha anotado en /settings para arreglarla."
                 if es else
-                f"{repo}: {shown} failed on GitHub and passed on the re-run; recorded on /machines to fix.")
+                f"{repo}: {shown} failed on GitHub and passed on the re-run; recorded on /settings to fix.")
         url = str(entry.get("pr_url") or "")
         return title, f"{line}\n{url}" if url else line
 
@@ -1425,14 +1425,14 @@ def sample_task(es: bool) -> Any:
             "Resumen: los avisos de Telegram llevan ahora el informe entero, con <, > y & escapados.\n"
             "Cambios:\n- Mensaje construido con las secciones del informe\n- Opción Corto / Detallado\n"
             "- Map: GN-00 marcada\nComprobaciones:\n- pytest -q: 120 passed, 0 failed\n"
-            "- Mensaje real: llega ✅\nSiguiente:\n- Elige Corto o Detallado en /machines"
+            "- Mensaje real: llega ✅\nSiguiente:\n- Elige Corto o Detallado en /settings"
         )
     else:
         report = (
             "Summary: Telegram notices now carry the whole report, with <, > and & escaped.\n"
             "Changes:\n- Built the message from the report sections\n- Added Short / Detailed\n"
             "- Map: ticked GN-00\nChecks:\n- pytest -q: 120 passed, 0 failed\n- Real message: arrives ✅\n"
-            "Next:\n- Pick Short or Detailed on /machines"
+            "Next:\n- Pick Short or Detailed on /settings"
         )
     return SimpleNamespace(
         id="", repo="owner/repo", status="done", merged=True,

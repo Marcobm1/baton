@@ -60,14 +60,14 @@ def test_link_stays_within_the_form_limits():
 def test_machines_page_shows_the_link_only_after_a_caught_error(tmp_path, monkeypatch):
     app = create_app(Settings(data_dir=tmp_path / "data", repos=["owner/baton"], self_update=False))
     client = TestClient(app)
-    assert "bg-errors-investigate" not in client.get("/machines").text
+    assert "bg-errors-investigate" not in client.get("/settings").text
 
     def broken_usage(*_args, **_kwargs):
         raise RuntimeError("usage read failed")
 
     monkeypatch.setattr("baton.routes.deps.usage.collect", broken_usage)
     app.state.quota_tick()
-    page = client.get("/machines").text
+    page = client.get("/settings").text
     match = re.search(r'id="bg-errors-investigate">\s*<a class="btn ghost small" href="([^"]+)"', page)
     assert match
     q = _query(html.unescape(match.group(1)))

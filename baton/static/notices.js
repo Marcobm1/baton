@@ -117,7 +117,7 @@
     },
   };
 
-  // ------------------------------------------------------------------ its card on /machines
+  // ------------------------------------------------------------------ its card on /settings
   if (!box) return;
   const say = box.dataset, card = box.closest(".set-card"), main = box.querySelector("[data-notice-on]"), every = card.querySelector("[data-notice-every]"),
     sound = card.querySelector("[data-notice-sound]"), test = box.querySelector("[data-notice-test]"), state = box.querySelector("[data-notice-state]"),

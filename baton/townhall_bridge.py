@@ -113,6 +113,11 @@ class ActiveTownHall:
     finish_seq: int = 0
     cond: threading.Condition = field(default_factory=threading.Condition)
 
+    def begin(self, debate: float, turn: float) -> None:
+        """TC-14: from now, the engine's clock is running."""
+        self.closes_at = time.time() + debate
+        self.ends_by = self.closes_at + turn
+
     def push(self, ev: SessionEvent) -> None:
         with self.cond:
             self.events.append(ev.to_dict())
@@ -448,8 +453,8 @@ class TownHallService:
                 schedule_id: str, prior: SessionRecord | None = None) -> str:
         sid = prior.id if prior else uuid.uuid4().hex[:12]
         active = ActiveTownHall(session_id=sid, topic=config.topic.strip(), mode=config.mode,
-                                schedule_id=schedule_id, closes_at=time.time() + config.max_duration_seconds,
-                                ends_by=time.time() + total_seconds(config.max_duration_seconds, config.turn_timeout_seconds))
+                                schedule_id=schedule_id)
+        active.begin(config.max_duration_seconds, config.turn_timeout_seconds)
         stub = SessionRecord(
             id=sid,
             topic=config.topic.strip(),
@@ -493,6 +498,8 @@ class TownHallService:
 
             def forward(event: SessionEvent) -> None:
                 nonlocal terminal
+                if event.type == "session_started":         # its copy of the folder was made before
+                    active.begin(config.max_duration_seconds, config.turn_timeout_seconds)
                 if event.type in ("session_completed", "session_cancelled", "session_failed"):
                     terminal = event
                 else:

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import math
 from contextlib import closing, suppress
 import time
 from collections.abc import Iterable
@@ -108,7 +109,8 @@ def _ends(ctx: AppContext, sid: str) -> str:
     active = ctx.townhall.get_active(sid)
     if active is None or active.done or not active.closes_at:
         return ""
-    at, by = (time.strftime("%H:%M", time.localtime(moment)) for moment in (active.closes_at, active.ends_by))
+    # Up to the whole minute: "14:05" is said of what can last until 14:05:00, not until 14:05:50.
+    at, by = (time.strftime("%H:%M", time.localtime(math.ceil(moment / 60) * 60)) for moment in (active.closes_at, active.ends_by))
     return ctx.t["th_limits_live"].format(at=at, by=by)
 
 

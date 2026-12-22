@@ -105,3 +105,24 @@ when ready to design and build it.
 - One message a day, after the quiet hours, when `/learn/review` has cards due ("5 to review today",
   a link): `learn_review.ReviewStore.queue` already gives the count in his time zone; it would need a
   daily job in the scheduler and an on/off switch with the other notification settings.
+
+## 9. Learn: what other places to learn do well (from a review of about 50 sites, 2026-12-22)
+
+Built or planned from it: today's session (LE-20), reading by sections (LE-21), code with hidden tests (LE-22), longer
+boxes (LE-23). Not planned yet, in the order that seems to pay most:
+
+1. **Sure or not sure** with each answer: a sure miss is the one worth reading about, and over time it shows how well he
+   knows what he knows. One tap; it must stay optional.
+2. **A related question after a miss**, instead of the same one tomorrow (the content would name siblings).
+3. **Corrector with small yes or no criteria**, each with the words of his answer that support it; the program checks that
+   the quote is really there and works out the mark.
+4. **A five-minute oral exam** at the end of a topic: an agent asks why, he explains, no answers given.
+5. **External labs as cards** (what it is, minutes, level, what he hands in), with "done" written by him. Links rot: a
+   check of the addresses in `baton learn check --links`.
+6. **Three things a week**, to read, watch or apply for, chosen from a list of sources in the content; what he does not
+   open goes away by itself.
+7. **Dates that matter** (a course closes, an event) next to what he needs to have learned by then.
+
+Seen and left out: streaks, points and leagues; asking for a study plan (no more people finish: 269,169 students in 247 courses,
+[Kizilcec et al. 2020](https://pmc.ncbi.nlm.nih.gov/articles/PMC7334459)); an open chat that solves the exercise (17 % worse without it
+afterwards, [Bastani et al. 2025](https://doi.org/10.1073/pnas.2422633122)).

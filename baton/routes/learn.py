@@ -55,6 +55,9 @@ one way back: it checks those places (``parse_choice``) and maps them to YAML in
 which is what is graded and stored. Every renderer that draws a question gets the same
 order (``_renderer``).
 
+LE-20: today's session has its own routes in ``learn_session.py``, registered before
+these; the card that offers it on ``/learn`` is built here (``_session_card``).
+
 LE-15: ``GET /learn/search.json`` is the quick search's index (``learn_search``): topics,
 parts, both names of each glossary term and the papers, from the loaded course only.
 """
@@ -89,6 +92,7 @@ from ..learn_review import INTERVALS, Card, Found, ReviewStore
 from ..learn_run import Refused, Status, block_ref, state_key
 from ..learn_review import questions as all_questions
 from ..learn_search import SearchIndex
+from ..learn_session import SessionStore, pick
 from ..learn_time import StudyTime, minutes
 from ..learn_widgets import WIDGET_HEADERS, widget_stat
 from ..learning import Course, Entry, Exercise, Part, Question, Reference, Subject, Term, Topic
@@ -173,6 +177,10 @@ def _study_time(ctx: AppContext) -> StudyTime:
     return StudyTime(ctx.settings.data_dir, clock=ctx.learn_clock, zone=_zone(ctx))
 
 
+def _sessions(ctx: AppContext) -> SessionStore:
+    return SessionStore(ctx.settings.data_dir, clock=ctx.learn_clock, zone=_zone(ctx))
+
+
 def _reading(ctx: AppContext) -> ReadingStore:
     return ReadingStore(ctx.settings.data_dir, clock=ctx.learn_clock)
 
@@ -254,6 +262,32 @@ def _week_view(t: dict[str, str], week) -> dict:
     return {"total": text, "days": days}
 
 
+def session_week(ctx: AppContext) -> dict:
+    """LE-20: the days of this week with a session, Monday first. Days, never a streak."""
+    days = _sessions(ctx).week()
+    total = sum(1 for _, done in days if done)
+    text = ctx.t["learn_session_day"] if total == 1 else ctx.t["learn_session_days"] % total
+    return {"text": text, "days": [done for _, done in days]}
+
+
+def _session_card(ctx: AppContext, course: Course, snap: Snapshot, queue, start: Topic | None) -> dict | None:
+    """LE-20: the home's first card: start today's session, go on with it, or how it went."""
+    session = _sessions(ctx).current(course)
+    items = pick(course, snap, queue, start)
+    if session is not None:
+        shown = [item for _, item in session.shown(course)]
+        answered = sum(1 for item in shown if item.answered)
+        if session.pending(course):
+            return {"mode": "resume", "number": answered + 1, "total": len(shown)}
+        return {"mode": "done", "right": sum(1 for item in shown if item.correct), "total": len(shown),
+                "more": bool(items), "week": session_week(ctx)}
+    if not items:
+        return None
+    fresh = [item for item in items if item.why == "new"]
+    topic = course.subject(fresh[0].subject).topic(fresh[0].topic).title if fresh else ""
+    return {"mode": "start", "count": len(items), "review": len(items) - len(fresh), "new": len(fresh), "topic": topic}
+
+
 @router.get("/learn", response_class=HTMLResponse)
 async def learn_home(request: Request, ctx: AppContext = CTX):
     course = await _course(ctx)
@@ -273,8 +307,9 @@ async def learn_home(request: Request, ctx: AppContext = CTX):
         card = continue_card(_subject(course, topic.subject), topic, unit, progress[(topic.subject, topic.id)],
                              titles, section)
     scores = course_scores(course_evidence(course, snap, corrected))
+    session = await asyncio.to_thread(_session_card, ctx, course, snap, queue, found[0] if found else None)
     return ctx.page(
-        request, "learn.html", "learn", course=course, usable=usable(course), queue=queue,
+        request, "learn.html", "learn", course=course, usable=usable(course), queue=queue, session=session,
         problems=course.problems[:FIRST_PROBLEMS], more=max(0, len(course.problems) - FIRST_PROBLEMS),
         card=card, week=_week_view(ctx.t, week),
         rings={subject.id: subject_ring(subject, scores) for subject in course.subjects})
@@ -303,17 +338,19 @@ async def learn_study_time(request: Request, ctx: AppContext = CTX):
 async def learn_progress_export(ctx: AppContext = CTX):
     """His progress as JSON, to keep or move (it is his data). Before the subject routes."""
     _require_learn(ctx)
-    data, subs, reviews, study, reading = await asyncio.gather(
+    data, subs, reviews, study, reading, sessions = await asyncio.gather(
         asyncio.to_thread(_store(ctx).export),
         asyncio.to_thread(_submissions(ctx).all),
         asyncio.to_thread(_reviews(ctx).export),
         asyncio.to_thread(_study_time(ctx).export),
         asyncio.to_thread(_reading(ctx).export),
+        asyncio.to_thread(_sessions(ctx).export),
     )
     data["submissions"] = [sub.export() for sub in subs]
     data.update(reviews)
     data.update(study)
     data.update(reading)
+    data.update(sessions)
     name = f"learn-progress-{time.strftime('%Y-%m-%d')}.json"
     return JSONResponse(data, headers={"Content-Disposition": f'attachment; filename="{name}"',
                                        "Cache-Control": "no-store"})
@@ -343,14 +380,16 @@ def _review_title(t: dict[str, str], found: Found) -> str:
     return f"{found.topic.title} · {where}"
 
 
+def review_when(t: dict[str, str], card: Card) -> str:
+    """When a card just reviewed comes back."""
+    if card.learned:
+        return t["learn_review_learned"]
+    return t["learn_review_tomorrow"] if card.box == 0 else t["learn_review_in_days"] % INTERVALS[card.box]
+
+
 def _review_after(t: dict[str, str], found: Found, card: Card) -> str:
     """Under a graded review: the part to read again, when it comes back, and the next card."""
-    if card.learned:
-        when = t["learn_review_learned"]
-    elif card.box == 0:
-        when = t["learn_review_tomorrow"]
-    else:
-        when = t["learn_review_in_days"] % INTERVALS[card.box]
+    when = review_when(t, card)
     part = found.part
     back = (f'<p class="learn-miss-links"><a href="/learn/{found.topic.subject}/{found.topic.id}/{part.id}">'
             f'{escape(t["learn_quiz_review_part"] % part.title)}</a></p>\n') if part else ""

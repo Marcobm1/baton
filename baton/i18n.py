@@ -2492,6 +2492,17 @@ STRINGS = {
         "learn_corrected_n": "%s of %s corrected", "learn_quiz_not_taken": "Not taken yet",
         "learn_quiz_counts": "counts from 80%", "learn_due_one": "1 question to review today",
         "learn_due_n": "%s questions to review today",
+        # LE-20: today's session, a few questions with an end (docs/learning.md).
+        "learn_session": "Today's session", "learn_session_size": "%s questions · about %s min",
+        "learn_session_size_one": "1 question · about 1 min", "learn_session_due": "To review: %s",
+        "learn_session_new": "New: %s, from “%s”", "learn_session_at": "You are on question %s of %s",
+        "learn_session_before": "Before reading", "learn_session_unknown": "I don't know",
+        "learn_session_answer": "This is the answer.", "learn_session_read": "Read: %s",
+        "learn_session_read_min": "Read: %s · about %s min", "learn_session_see": "See how it went",
+        "learn_session_done": "Session done", "learn_session_score": "%s of %s right",
+        "learn_session_back": "Comes back tomorrow", "learn_session_day": "1 day this week",
+        "learn_session_days": "%s days this week", "learn_session_finish": "Finish",
+        "learn_session_more": "Another session", "learn_session_none": "Nothing to ask today.",
     },
     "es": {
         "create_next": "Crear siguiente tarea",
@@ -4993,6 +5004,17 @@ STRINGS = {
         "learn_corrected_n": "%s de %s corregidos", "learn_quiz_not_taken": "Sin hacer",
         "learn_quiz_counts": "cuenta desde el 80 %", "learn_due_one": "1 pregunta para repasar hoy",
         "learn_due_n": "%s preguntas para repasar hoy",
+        # LE-20: la sesión de hoy, unas pocas preguntas con final (docs/learning.md).
+        "learn_session": "Sesión de hoy", "learn_session_size": "%s preguntas · unos %s min",
+        "learn_session_size_one": "1 pregunta · 1 min", "learn_session_due": "De repaso: %s",
+        "learn_session_new": "Nuevas: %s, de «%s»", "learn_session_at": "Vas por la pregunta %s de %s",
+        "learn_session_before": "Antes de leer", "learn_session_unknown": "No lo sé",
+        "learn_session_answer": "Esta es la respuesta.", "learn_session_read": "Leer: %s",
+        "learn_session_read_min": "Leer: %s · unos %s min", "learn_session_see": "Ver cómo fue",
+        "learn_session_done": "Sesión hecha", "learn_session_score": "%s de %s bien",
+        "learn_session_back": "Vuelve mañana", "learn_session_day": "1 día esta semana",
+        "learn_session_days": "%s días esta semana", "learn_session_finish": "Terminar",
+        "learn_session_more": "Otra sesión", "learn_session_none": "Hoy no hay nada que preguntar.",
     },
 }
 

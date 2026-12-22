@@ -170,9 +170,9 @@ def test_a_clone_runs_nothing_and_goes_on_the_list_when_it_is_whole(place, tmp_p
     ran = tmp_path / "ran"
     template = tmp_path / "template/hooks"
     template.mkdir(parents=True)
-    (template / "post-checkout").write_text(f"#!/bin/sh\ntouch {ran}\n", encoding="utf-8")
+    (template / "post-checkout").write_text(f"#!/bin/sh\ntouch {ran.as_posix()}\n", encoding="utf-8")
     (template / "post-checkout").chmod(0o755)
-    his.write_text(his.read_text(encoding="utf-8") + f"[init]\n\ttemplateDir = {template.parent}\n[core]\n\thooksPath = {template}\n", encoding="utf-8")
+    his.write_text(his.read_text(encoding="utf-8") + f"[init]\n\ttemplateDir = {template.parent.as_posix()}\n[core]\n\thooksPath = {template.as_posix()}\n", encoding="utf-8")
     clone = lambda repo, **more: client.post(NEW + "/clone", headers=headers, json={"repo": repo, "root": "root", "path": "", **more})  # noqa: E731
     assert client.post(NEW + "/clone", json={"repo": "ana/web", "root": "root"}).status_code == 403 and clone("ext::sh/x").status_code == 400
     assert clone("ana/web", name="../x").status_code == 400 and clone("ana/web", path="../..").status_code == 403

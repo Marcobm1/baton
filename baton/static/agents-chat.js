@@ -1202,11 +1202,17 @@
     return d.toDateString() === now.toDateString() ? time
       : d.toLocaleDateString(lang, { weekday: "short" }) + " " + time;
   }
+  // HX-73: what is left or what is used, as he chose on Quotas for this device.
+  function limitText(q) {
+    var used = false;
+    try { used = localStorage.getItem("huo-limits-as") === "used"; } catch (e) { /* silent: what is left, as always */ }
+    return used ? T.qchip_used.replace("{pct}", q.used) : T.qchip_left.replace("{pct}", q.left);
+  }
   function renderQuota(q) {
     if (!quotaChip) return;
     quotaChip.hidden = !q;
     if (!q) return;
-    var parts = [q.exhausted ? T.quota_exhausted : T.qchip_left.replace("{pct}", q.left)];
+    var parts = [q.exhausted ? T.quota_exhausted : limitText(q)];
     if (q.resets_at) parts.push(T.qchip_resets.replace("{time}", resetClock(q.resets_at)));
     if (q.age) parts.push(T.qchip_read.replace("{age}", q.age));
     quotaChip.textContent = parts.join(" · ");

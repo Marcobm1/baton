@@ -854,6 +854,18 @@ answer, so what a card or a notice reads as "the last answer" is the conversatio
 **Also.** On a phone the buttons of a short message are in one row, the model's name is read before its effort, and the
 working line leaves out the keys.
 
+## HX-73 | Usage by period, with its own history and what it would cost by API
+
+Read [usage.md](usage.md). The logs are read behind, only what is new, into `usage_hours`; the page and `baton usage` read from there, never from the logs.
+
+- **Nothing twice:** each answer has a key and the last 40 days are kept one by one. A reader for another agent gives `Answer`s with a key that is the same in every copy of the log.
+- **Prices:** only in `usage_prices.py`, each with its maker's page and the day it was read; a model that could not be confirmed there has none. His own (`usage_prices` table) wins. A price that changes goes in with `since`, beside the old one.
+- **The page:** all it shows is in the address (`period`, `by`, `agent`, `model`); `usage.js` asks for the new address and changes `#usage`. Each press replaces the entry of the browser's history, so Back and Escape leave the page.
+- **His choices:** how long it is kept is `usage_keep` (Computers); models left out and prices are for every device; "left" or "used" is per device (`huo-limits-as`) and the chip of a chat follows it.
+- **Fixed on the way:** a Codex session taken up again with lower totals counted all of them a second time, and so did a fork; archived Codex sessions were not read. What a fork, a rewound session and `token_usage_record` look like comes from T3 Code's reader, not from a real log of his: compare the first totals on his PC.
+- **Left out:** mapping one model to another (his own price does it), the premium for fast modes (Huo has none), several computers, asking leave to read each agent's logs, and the dialog of one model (its name filters the page by it).
+- Tests: `tests/test_hx73_usage.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

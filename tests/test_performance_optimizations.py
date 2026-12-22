@@ -12,7 +12,7 @@ from pathlib import Path
 import httpx
 from fastapi.testclient import TestClient
 
-from baton import learning, quotas, usage
+from baton import learning, quotas, usage, usage_history
 from baton.config import Settings
 from baton.github import Hub
 from baton.i18n import strings
@@ -192,8 +192,8 @@ def test_usage_collect_per_file_cache_invalidates_on_append(tmp_path):
 
     first = usage.collect(claude_home, codex_home, tmp_path / "missing.db", data_dir=tmp_path)
     second = usage.collect(claude_home, codex_home, tmp_path / "missing.db", data_dir=tmp_path)
-    assert first == second
-    assert first["apps"][0]["week"].total == 150
+    assert (first["new"], second["new"]) == (1, 0)
+    assert usage_history.view(tmp_path)["total"].total == 150
 
     line2 = json.dumps({
         "timestamp": now_iso,
@@ -202,8 +202,8 @@ def test_usage_collect_per_file_cache_invalidates_on_append(tmp_path):
     }) + "\n"
     with log.open("a", encoding="utf-8") as fh:
         fh.write(line2)
-    third = usage.collect(claude_home, codex_home, tmp_path / "missing.db", data_dir=tmp_path)
-    assert third["apps"][0]["week"].total == 375
+    assert usage.collect(claude_home, codex_home, tmp_path / "missing.db", data_dir=tmp_path)["new"] == 1
+    assert usage_history.view(tmp_path)["total"].total == 375
 
 
 def test_task_store_log_tail_matches_full_read(tmp_path):

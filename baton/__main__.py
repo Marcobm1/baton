@@ -298,6 +298,27 @@ def cmd_quotas(args) -> int:
     return 0
 
 
+def cmd_usage(args) -> int:
+    """HX-73: what was spent, from Huo's own history, after reading what the agents' logs have new."""
+    from . import own_settings, usage, usage_history
+    from .usage_page import money
+
+    s = _settings()
+    keep = own_settings.get(s.data_dir, "usage_keep")
+    usage.collect(s.claude_home, s.codex_home, s.opencode_db, data_dir=s.data_dir, keep_days=None if keep == "always" else int(keep))
+    data = usage_history.view(s.data_dir, args.days)
+    if args.json:
+        print(json.dumps(usage_history.as_json(data), indent=2))
+        return 0
+    rows = [(model, agent, one) for (agent, model), one in data["models"]]
+    width = max((len(model) for model, *_ in rows), default=5)
+    for model, agent, one in (*rows, ("total", "", data["total"])):
+        cost = "no price" if one.total and one.unpriced == one.total else money(one.cost, "en")
+        print(f"{model:<{width}}  {agent:<11}  {usage.human(one.total):>8}  {cost:>10}".rstrip())
+    print("The cost is an estimate of what the API would charge; a subscription is paid instead.")
+    return 0
+
+
 def cmd_ping(args) -> int:
     from .ping import refresh
 
@@ -616,6 +637,12 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("quotas", help="print the current quota windows as JSON")
     p.set_defaults(fn=cmd_quotas)
+
+    p = sub.add_parser("usage", help="tokens per model and what they would cost by API, from every agent's logs")
+    p.add_argument("--days", type=int, default=7, choices=range(0, 3661), metavar="N",
+                   help="the last N days, today included; 1 is the last 24 hours, 0 everything kept (default 7)")
+    p.add_argument("--json", action="store_true", help="also each day or hour, for another program")
+    p.set_defaults(fn=cmd_usage)
 
     p = sub.add_parser("ping", help="refresh quota readings now by asking the CLIs (spends a little quota)")
     p.add_argument("what", nargs="?", default="claude", choices=["claude", "codex", "all"])

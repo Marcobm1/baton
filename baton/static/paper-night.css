@@ -82,6 +82,9 @@
   --openai: #2B65A0;
   --gemini: #3B6FD1;
   --opencode: #9A7410;
+  /* Who spent what in the chart of Usage (HX-73): Claude, Codex, OpenCode, Gemini, this PC. Marks, never text.
+     Apart for every kind of colour blindness side by side in this order, and 3:1 on the page, in both looks. */
+  --chart-claude: #B4532E; --chart-codex: #2B6CB0; --chart-opencode: #B08512; --chart-gemini: #7B5BB5; --chart-local: #2F8F6B;
   --lift: 0 8px 22px #1C1B1929;   /* a row picked up to drag: the one shadow left */
   --logo-filter: none;
 }
@@ -156,6 +159,7 @@
     --openai: #74A9DF;
     --gemini: #7AA7F5;
     --opencode: #E8C04F;
+    --chart-claude: #D9764F; --chart-codex: #4E8FD0; --chart-opencode: #B88C22; --chart-gemini: #9A7BD6; --chart-local: #3FA27C;
     --lift: 0 8px 22px #000000A6;
     --logo-filter: invert(1);
   }
@@ -196,6 +200,7 @@
   --openai: #74A9DF;
   --gemini: #7AA7F5;
   --opencode: #E8C04F;
+  --chart-claude: #D9764F; --chart-codex: #4E8FD0; --chart-opencode: #B88C22; --chart-gemini: #9A7BD6; --chart-local: #3FA27C;
   --lift: 0 8px 22px #000000A6;
   --logo-filter: invert(1);
 }

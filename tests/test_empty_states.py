@@ -31,7 +31,7 @@ def _empty_app(tmp_path: Path, monkeypatch, *, lang: str = "en", chat_scratch: s
     monkeypatch.setattr(web, "find_codex", lambda: None)
     app = create_app(Settings(data_dir=tmp_path, lang=lang, self_update=False, chat_scratch=chat_scratch))
     # Prevent reading host token logs so tests never depend on this computer.
-    monkeypatch.setattr(app.state.ctx, "token_usage", lambda: {"days": 7, "apps": []})
+    app.state.ctx.refresh_usage()      # the first reading has its own words (HX-73); here it found nothing
     monkeypatch.setattr(app.state.ctx, "refresh_go", lambda: "")
     monkeypatch.setattr(app.state.ctx, "gemini_error", lambda: "")
     return app

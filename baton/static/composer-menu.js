@@ -35,7 +35,9 @@
     ["keep", "guardar luego stash later", "bookmark", () => window.HuoMore && {click: () => window.HuoMore.keep()}],
     ["kept", "guardados luego stash later", "bookmark", () => window.HuoMore && {click: () => window.HuoMore.kept()}],
     ["terminal", "consola shell", "terminal", press("[data-terminal-toggle]")],
-  ].map(([name, words, icon, find]) => ({name, words, icon, find, about: t("cmd_" + name), sign: "/"}));
+    ["usage", "uso tokens coste cost gasto", "ranking", () => ({click: () => location.assign("/quotas#usage")})],         // HX-73: what he wrote waits as a draft
+    ["usage-limits", "límites limites cuotas quotas", "quotas", () => ({click: () => location.assign("/quotas#limits")})],
+  ].map(([name, words, icon, find]) => ({name, words, icon, find, about: t("cmd_" + name.replace("-", "_")), sign: "/"}));
 
   const list = document.createElement("div");
   list.id = "composer-menu";

@@ -486,3 +486,4 @@ to these IDs; agents do not need to read it.
 - [x] [HX-43] 2026-12-22 The queue on a phone takes half the room
 - [x] [HX-44] 2026-12-22 A project command that prepares each new copy
 - [x] [HX-45] 2026-12-22 Selecting, typing anywhere, earlier messages and reading aloud in the chat
+- [x] [HX-46] 2026-12-22 A mark for each of his messages at the edge of a long conversation

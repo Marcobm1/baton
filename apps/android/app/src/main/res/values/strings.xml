@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Huo</string>
+
+    <string name="address">Address</string>
+    <string name="address_title">Where is your Huo?</string>
+    <string name="address_about">The address you open it with in the browser of this phone.</string>
+    <string name="address_hint" translatable="false">https://my-pc.example.ts.net</string>
+    <string name="address_go">Connect</string>
+    <string name="address_qr">The QR code in Huo\'s Settings, under Access and security, opens this app too, already signed in.</string>
+    <string name="address_asking">Asking…</string>
+    <string name="address_not_one">That is not an address.</string>
+    <string name="address_not_safe">Only an address that begins with https.</string>
+    <string name="address_change">Change</string>
+    <string name="address_none">None yet</string>
+
+    <string name="away_title">Huo does not answer</string>
+    <string name="away_auto">It tries again by itself.</string>
+    <string name="try_again">Try again</string>
+    <string name="why_no_name">This phone does not know that name. Is Tailscale on here?</string>
+    <string name="why_silent">The PC may be asleep or off, or Tailscale may be off on one of the two.</string>
+    <string name="why_not_safe">Its certificate is not valid, so the app does not go on.</string>
+    <string name="why_not_running">The PC answers, but Huo is not running there.</string>
+    <string name="why_not_huo">Something answers there, but it is not Huo.</string>
+    <string name="why_died">The page closed twice in a row on this phone.</string>
+
+    <string name="other_title">Open this Huo?</string>
+    <string name="other_first">A link asks this app to open:\n\n%1$s\n\nSay yes only if it is your own computer.</string>
+    <string name="other_instead">A link asks this app to open:\n\n%1$s\n\ninstead of %2$s. Say yes only if it is your own computer.</string>
+    <string name="other_yes">Open it</string>
+    <string name="other_no">No</string>
+    <string name="link_not_huo">That link is not one of Huo\'s.</string>
+    <string name="nothing_opens">No app on this phone opens that.</string>
+    <string name="share_nothing">Nothing came with it.</string>
+    <string name="saving">Saving %1$s in Downloads</string>
+    <string name="saved">In Downloads: %1$s</string>
+    <string name="not_saved">The file could not be saved.</string>
+
+    <string name="options">Options of the app</string>
+    <string name="back">Back to Huo</string>
+    <string name="app">The app</string>
+
+    <string name="notices">Notices</string>
+    <string name="notices_title">Notices from Huo</string>
+    <string name="notices_why">When an agent asks you something or finishes, with Huo closed too. Android asks you next whether the app may show them.</string>
+    <string name="notices_quarter">Every 15 minutes or so</string>
+    <string name="notices_now">At once. Uses more battery, and leaves a small notice of its own</string>
+    <string name="notices_off">None</string>
+    <string name="notices_do">Done</string>
+    <string name="notices_every">Every ordinary answer too</string>
+    <string name="notices_blocked">Android does not let it show them</string>
+    <string name="notices_awake">Do not let Android put it to sleep</string>
+    <string name="heard_last">Huo last answered %1$s.</string>
+    <string name="heard_never">Huo has not been asked yet.</string>
+    <string name="heard_out">Nobody is signed in: no notices until you sign in on the page.</string>
+    <string name="heard_looks">This phone only looks at Huo, and those get no notices.</string>
+    <string name="signed_out">Huo signed this phone out</string>
+    <string name="signed_out_about">There are no notices until you sign in again.</string>
+
+    <string name="channel_asks">It asks you something</string>
+    <string name="channel_asks_about">An agent waits for a permission or an answer of yours.</string>
+    <string name="channel_answers">Answers and tasks</string>
+    <string name="channel_answers_about">What agents and tasks finished, or could not.</string>
+    <string name="channel_updates">Updates</string>
+    <string name="channel_updates_about">New versions of Huo and of this app.</string>
+    <string name="channel_connection">Connection</string>
+    <string name="channel_connection_about">What Android asks for while notices come at once. You can turn it off here.</string>
+    <string name="connection_title">Huo is listening</string>
+    <string name="connection_text">Notices come at once.</string>
+
+    <string name="version">Version %1$s</string>
+    <string name="update_title">Huo for Android %1$s</string>
+    <string name="update_text">There is a new version of the app.</string>
+    <string name="update_current">It is the newest one.</string>
+    <string name="update_checking">Looking…</string>
+    <string name="update_available">There is a new one: %1$s.</string>
+    <string name="update_downloading">Downloading %1$s: %2$d%%</string>
+    <string name="update_ready">%1$s is ready to install.</string>
+    <string name="update_installing">Installing: Android asks you.</string>
+    <string name="update_off">This copy was built by hand and does not update.</string>
+    <string name="update_look">Look for a new version</string>
+    <string name="update_get">Download</string>
+    <string name="update_put">Install</string>
+    <string name="update_no_answer">GitHub did not answer.</string>
+    <string name="update_not_whole">The file did not arrive whole. Download it again.</string>
+    <string name="update_other_app">The file is of another app.</string>
+    <string name="update_older">The file is not newer than what you have.</string>
+    <string name="update_other_key">It is signed with another key, so Android does not put it over this one. Remove the app and install the new one by hand.</string>
+    <string name="update_no_room">There is no room on the phone for it.</string>
+    <string name="update_blocked">The phone does not let this app install anything.</string>
+    <string name="update_refused">Android did not install it.</string>
+
+    <string name="shortcut_chat">New conversation</string>
+    <string name="shortcut_tasks">Tasks</string>
+    <string name="shortcut_quotas">Quotas</string>
+</resources>

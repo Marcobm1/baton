@@ -1,0 +1,401 @@
+package io.github.marcobm1.huo
+
+import android.Manifest
+import android.app.AlertDialog
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.Uri
+import android.os.Bundle
+import android.os.SystemClock
+import android.util.Log
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.CookieManager
+import android.webkit.PermissionRequest
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebStorage
+import android.widget.FrameLayout
+import android.widget.RadioGroup
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.net.toUri
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import io.github.marcobm1.huo.core.DeepLink
+import io.github.marcobm1.huo.core.Links
+import io.github.marcobm1.huo.core.Said
+
+/**
+ * Huo's window. Other apps only get here through its three doors in the manifest (the icon, "share" and `huo://`);
+ * a link in the extra [LINK] is believed only when the app itself sends it.
+ */
+class MainActivity : ComponentActivity(), Screen {
+    private lateinit var store: Store
+    private lateinit var root: FrameLayout
+    private lateinit var picker: Picker
+    var page: Page? = null
+        private set
+    private var away: View? = null                  // "Huo does not answer"
+    private var viewing = ""
+    private var front = false
+    private var wanted: String? = null              // the page to open when there is somewhere to open it
+    private var shared: Shared? = null
+    private var asked = false                       // about the notices, once in each start
+    private var asking = false                      // about another address
+    private var died = 0L
+    private var sound: PermissionRequest? = null
+    private val told = { page?.tell(); Unit }
+    private val back = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() { page?.view?.goBack() }
+    }
+
+    private val setup = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (store.address == null) finish() else begin()
+    }
+    private val microphone = registerForActivityResult(ActivityResultContracts.RequestPermission()) { given ->
+        sound?.let { if (given) it.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) else it.deny() }
+        sound = null
+    }
+    private val mayTell = registerForActivityResult(ActivityResultContracts.RequestPermission()) { Notices.apply(this) }
+
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        enableEdgeToEdge()
+        window.isNavigationBarContrastEnforced = false
+        store = Store(this)
+        picker = Picker(this)
+        root = FrameLayout(this)
+        root.id = R.id.screen
+        setContentView(root)
+        paint()
+        // The page never goes under the bars, the camera's hole or the keyboard: the message box stays above it.
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val taken = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
+            view.setPadding(taken.left, taken.top, taken.right, taken.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+        onBackPressedDispatcher.addCallback(this, back)
+        Updater.listen(told)
+        wanted = Links.own(state?.getString(LINK))
+        if (state == null) take(intent)
+        if (page == null && (store.address != null || !asking)) begin()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        take(intent)
+    }
+
+    override fun onSaveInstanceState(out: Bundle) {
+        super.onSaveInstanceState(out)
+        page?.link?.takeIf { it.isNotEmpty() }?.let { out.putString(LINK, it) }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        front = true
+        look()
+        if (page != null && page?.address != store.address) begin()            // changed in the options
+        if (away != null) tryAgain.run()
+    }
+
+    override fun onPause() {
+        front = false
+        Notices.viewing = ""
+        Work.drop(tryAgain)
+        CookieManager.getInstance().flush()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        Updater.unlisten(told)
+        page?.close()
+        page = null
+        super.onDestroy()
+    }
+
+    override fun onConfigurationChanged(new: Configuration) {
+        super.onConfigurationChanged(new)
+        page?.zoom()
+        if (away != null) silent(null)
+        paint()
+    }
+
+    // ------------------------------------------------------------------ what opens the app
+
+    private fun take(intent: Intent) {
+        when (intent.component?.shortClassName?.substringAfterLast('.')) {
+            "DeepDoor" -> intent.dataString?.let(::deep)
+            "ShareDoor" -> Shared.from(this, intent)?.let { shared = it; share() } ?: say(R.string.share_nothing)
+            "MainActivity" -> Links.own(intent.getStringExtra(LINK))?.let(::go)
+        }
+    }
+
+    /** The first page, or the question for an address. */
+    private fun begin(load: Boolean = true) {
+        val address = store.address ?: return setup.launch(Intent(this, SetupActivity::class.java))
+        page?.let { root.removeView(it.view); it.close() }
+        back.isEnabled = false
+        viewing = ""
+        val new = Page(this, address, this)
+        page = new
+        new.shared = shared
+        root.addView(new.view, 0, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        shortcuts(this)
+        if (!load) return
+        new.open(wanted ?: "/")
+        wanted = null
+    }
+
+    private fun go(link: String) {
+        val here = page
+        when {
+            here == null -> wanted = link
+            away != null -> { wanted = link; tryAgain.run() }
+            !Links.same(here.link, link) -> here.open(link)
+        }
+    }
+
+    override fun deep(url: String) {
+        val asks = DeepLink.read(url, BuildConfig.DEBUG) ?: return say(R.string.link_not_huo)
+        if (asks.address == store.address) return go(asks.link)
+        asking = true
+        AlertDialog.Builder(this).setTitle(R.string.other_title)
+            .setMessage(getString(if (store.address == null) R.string.other_first else R.string.other_instead, asks.address.origin, store.address?.origin.orEmpty()))
+            .setPositiveButton(R.string.other_yes) { _, _ -> move(asks) }
+            .setNegativeButton(R.string.other_no) { _, _ -> stay() }
+            .setOnCancelListener { stay() }
+            .show()
+    }
+
+    private fun stay() {
+        asking = false
+        if (page == null) begin()
+    }
+
+    /** He said yes to another address: it is kept only when Huo answers there. */
+    private fun move(asks: DeepLink) = Work.aside("asking the new address") {
+        val how = Health.check(asks.address)
+        Work.screen {
+            if (isDestroyed) return@screen
+            if (how != Health.GOOD) {
+                AlertDialog.Builder(this).setTitle(R.string.away_title).setMessage(how.words)
+                    .setPositiveButton(R.string.try_again) { _, _ -> move(asks) }
+                    .setNegativeButton(R.string.other_no) { _, _ -> stay() }.setOnCancelListener { stay() }.show()
+                return@screen
+            }
+            asking = false
+            change(this, asks.address)
+            wanted = asks.link
+            begin()
+        }
+    }
+
+    // ------------------------------------------------------------------ the page
+
+    override fun said(message: Said) {
+        when (message) {
+            is Said.Look -> { store.bar = message.bar; store.dark = message.dark; paint() }
+            is Said.Badge -> store.waiting = message.n          // Android counts the notices on the icon by itself
+            is Said.Viewing -> { viewing = message.link; look() }
+            Said.Check -> Updater.check(this)
+            Said.Download -> Updater.download(this)
+            Said.Install -> Updater.install(this)
+            Said.Options -> startActivity(Intent(this, OptionsActivity::class.java))
+            Said.Hello -> Unit
+        }
+    }
+
+    /** What he has in front: its notices go, and new ones of it are not shown. */
+    private fun look() {
+        Notices.viewing = if (front) viewing else ""
+        if (front && viewing.isNotEmpty()) Notices.seen(this, viewing)
+    }
+
+    override fun loaded(link: String) {
+        away?.let(root::removeView)
+        away = null
+        moved()
+        val path = link.substringBefore('?').substringBefore('#')
+        if (path == "/chat") page?.shared = null                // it has what another app gave
+        share()
+        if (path == "/login" || path == "/pair") return         // nobody is signed in yet
+        Notices.signedIn(this)
+        if (!store.picked && !asked) { asked = true; notices() }
+    }
+
+    override fun moved() {
+        back.isEnabled = page?.view?.canGoBack() == true
+    }
+
+    private fun share() {
+        val given = shared ?: return
+        val here = page ?: return
+        if (here.link.isEmpty() || here.view.progress < 100 || away != null) return         // the page that loads next takes it
+        shared = null
+        here.shared = given
+        here.view.evaluateJavascript(given.script(), null)
+    }
+
+    /** The bars have the colour of the page's own; before it says one, the paper of the theme. */
+    private fun paint() {
+        val night = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        val page = store.bar != 0 && away == null
+        root.setBackgroundColor(if (page) store.bar else getColor(R.color.ground))
+        WindowCompat.getInsetsController(window, root).apply {
+            isAppearanceLightStatusBars = if (page) !store.dark else !night
+            isAppearanceLightNavigationBars = isAppearanceLightStatusBars
+        }
+    }
+
+    override fun outside(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (error: ActivityNotFoundException) {
+            Log.w(TAG, "nothing opens it: ${error.javaClass.simpleName}")
+            say(R.string.nothing_opens)
+        }
+    }
+
+    override fun choose(wants: WebChromeClient.FileChooserParams, give: ValueCallback<Array<Uri>>) = picker.ask(wants, give)
+
+    override fun microphone(request: PermissionRequest) {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+        } else {
+            sound?.deny()
+            sound = request
+            microphone.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
+
+    /** Its process ended: a WebView in that state cannot be used again. Twice in a row, it is the page itself: he is told. */
+    override fun died() {
+        val old = page ?: return
+        val now = SystemClock.elapsedRealtime()
+        val twice = died != 0L && now - died < 30_000
+        died = now
+        wanted = if (twice) "/" else old.link.ifEmpty { "/" }
+        begin(load = !twice)
+        if (twice) silent(Health.DIED)
+    }
+
+    // ------------------------------------------------------------------ when Huo does not answer
+
+    private val tryAgain = object : Runnable {
+        override fun run() {
+            Work.drop(this)
+            val address = store.address ?: return
+            Work.aside("asking Huo whether it is there") {
+                val how = Health.check(address)
+                Work.screen {
+                    if (away == null || isDestroyed) return@screen
+                    if (how == Health.GOOD) {
+                        val link = wanted ?: page?.link?.ifEmpty { null } ?: "/"
+                        wanted = null
+                        page?.open(link)                // the notice stays until the page has loaded
+                    } else {
+                        silent(how)
+                    }
+                }
+            }
+        }
+    }
+
+    private val network = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) = Work.screen { if (away != null && front) tryAgain.run() }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        page?.view?.onResume()
+        getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(network)
+    }
+
+    override fun onStop() {
+        page?.view?.onPause()
+        getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(network)
+        super.onStop()
+    }
+
+    private var why = Health.SILENT
+
+    override fun silent(why: Health?) {
+        if (isDestroyed) return
+        if (why != null) this.why = why
+        away?.let(root::removeView)
+        val shown = LayoutInflater.from(this).inflate(R.layout.away, root, false)
+        shown.findViewById<TextView>(R.id.why).setText(this.why.words)
+        shown.findViewById<TextView>(R.id.where).text = store.address?.origin
+        shown.findViewById<View>(R.id.again).setOnClickListener { tryAgain.run() }
+        shown.findViewById<View>(R.id.options).setOnClickListener { startActivity(Intent(this, OptionsActivity::class.java)) }
+        root.addView(shown)
+        away = shown
+        paint()
+        Work.drop(tryAgain)
+        if (front) Work.later(5000, tryAgain)
+    }
+
+    // ------------------------------------------------------------------ the notices, once
+
+    private fun notices() {
+        val view = layoutInflater.inflate(R.layout.notices, root, false)
+        val choice = view.findViewById<RadioGroup>(R.id.notices)
+        choice.check(choice(store.notices))
+        AlertDialog.Builder(this).setTitle(R.string.notices_title).setView(view)
+            .setPositiveButton(R.string.notices_do) { _, _ ->
+                store.notices = choice(choice.checkedRadioButtonId)
+                askToTell(this, store.notices, mayTell::launch)
+            }.show()
+    }
+
+    private fun say(words: Int) = Toast.makeText(this, words, Toast.LENGTH_LONG).show()
+
+    companion object {
+        const val LINK = "link"
+
+        /** Another Huo: nothing of the one before stays, neither its session nor its notices. */
+        fun change(activity: ComponentActivity, address: io.github.marcobm1.huo.core.Address) {
+            val store = Store(activity)
+            if (store.address == address) return
+            val first = store.address == null
+            FeedService.stop(activity)
+            store.address = address
+            if (first) return
+            Notices.forget(activity)
+            CookieManager.getInstance().removeAllCookies(null)
+            WebStorage.getInstance().deleteAllData()
+        }
+
+        fun choice(notices: Store.Notices) = when (notices) {
+            Store.Notices.NOW -> R.id.notices_now
+            Store.Notices.QUARTER -> R.id.notices_quarter
+            Store.Notices.OFF -> R.id.notices_off
+        }
+
+        fun choice(id: Int) = when (id) {
+            R.id.notices_now -> Store.Notices.NOW
+            R.id.notices_off -> Store.Notices.OFF
+            else -> Store.Notices.QUARTER
+        }
+
+        /** Android asks him by itself after this; the reason is in what he has just read. */
+        fun askToTell(activity: ComponentActivity, chosen: Store.Notices, ask: (String) -> Unit) {
+            val missing = android.os.Build.VERSION.SDK_INT >= 33 &&
+                activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            if (chosen != Store.Notices.OFF && missing) ask(Manifest.permission.POST_NOTIFICATIONS) else Notices.apply(activity)
+        }
+    }
+}

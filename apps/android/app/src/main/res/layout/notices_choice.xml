@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RadioGroup xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/notices" android:layout_width="match_parent" android:layout_height="wrap_content">
+    <RadioButton android:id="@+id/notices_quarter" style="@style/Words" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="@string/notices_quarter" />
+    <RadioButton android:id="@+id/notices_now" style="@style/Words" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="@string/notices_now" />
+    <RadioButton android:id="@+id/notices_off" style="@style/Words" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="@string/notices_off" />
+</RadioGroup>

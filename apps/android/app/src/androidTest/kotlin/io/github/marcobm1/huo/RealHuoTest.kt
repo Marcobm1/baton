@@ -1,0 +1,106 @@
+package io.github.marcobm1.huo
+
+import android.content.ClipData
+import android.content.ContentValues
+import android.content.Intent
+import android.provider.MediaStore
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.uiautomator.By
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** The app against the Huo of this checkout (tests/real_huo.py): signing in, sharing, and the photos, by day and by night. */
+@RunWith(AndroidJUnit4::class)
+class RealHuoTest {
+    private val phone = Phone
+    private val app get() = phone.app
+    private val huo = "http://localhost:8787"
+
+    @Before fun begin() {
+        phone.shell("pm grant ${app.packageName} android.permission.POST_NOTIFICATIONS")
+        phone.shell("settings put secure show_ime_with_hard_keyboard 1")
+    }
+
+    @After fun end() { phone.shell("cmd uimode night no") }
+
+    private fun signIn(): Page {
+        phone.fresh(address = huo)
+        phone.start()
+        val page = phone.page()
+        if (phone.js(page, "location.pathname") == "/login") {
+            phone.js(page, "document.querySelector('#access-key').value = 'a key of the emulator'; document.querySelector('#access-key').form.submit()")
+            phone.until("the session") { phone.js(page, "location.pathname") != "/login" }
+        }
+        return page
+    }
+
+    private fun photos(mode: String) {
+        phone.shell("cmd uimode night " + if (mode == "dark") "yes" else "no")
+        phone.fresh(address = null)
+        phone.start()
+        phone.find(By.res(app.packageName, "address"))
+        phone.photo("$mode-first-start")
+
+        val page = signIn()
+        phone.until("the page follows the phone") { phone.js(page, "matchMedia('(prefers-color-scheme: dark)').matches") == (mode == "dark").toString() }
+        phone.screen { page.open("/chat") }
+        phone.page("/chat")
+        phone.photo("$mode-new-conversation")
+        phone.js(page, "[...document.querySelectorAll('[data-sidebar-toggle]')].find((b) => b.offsetParent)?.click()")
+        Thread.sleep(1200)
+        phone.photo("$mode-list")
+        val thread = phone.js(page, "document.querySelector('[data-thread-list] .thread-link').getAttribute('href')")!!
+        phone.screen { page.open(thread) }
+        phone.until("the conversation") { phone.js(page, "document.querySelectorAll('.msg-assistant').length") != "0" }
+        Thread.sleep(1500)
+        phone.photo("$mode-conversation")
+        phone.js(page, "document.querySelector('[data-text]').focus()")
+        phone.find(By.clazz("android.widget.EditText")).click()
+        Thread.sleep(2500)
+        phone.photo("$mode-keyboard")
+        assertEquals("the message box is above the keyboard", "true", phone.js(page, "document.querySelector('[data-text]').getBoundingClientRect().bottom <= innerHeight"))
+        phone.device.pressBack()
+
+        phone.start(Intent(app, OptionsActivity::class.java))
+        phone.find(By.res(app.packageName, "change"))
+        phone.photo("$mode-options")
+        phone.screen { Notices.show(app, listOf(io.github.marcobm1.huo.core.Notice(9, System.currentTimeMillis() / 1000.0, "The login fails with a long password",
+            "Claude Code · Asks for approval\npytest tests/test_auth.py", "/chat", "chat-photo", asks = true, short = false, silent = false, again = false)), 1) }
+        phone.device.openNotification()
+        phone.find(By.textContains("long password"))
+        phone.photo("$mode-notification")
+        phone.device.pressBack()
+    }
+
+    @Test fun photos_by_day() = photos("light")
+
+    @Test fun photos_by_night() = photos("dark")
+
+    @Test fun the_session_is_kept_when_the_app_closes() {
+        signIn()
+        phone.screen { phone.front<MainActivity>()!!.finishAndRemoveTask() }
+        phone.until("it is closed") { phone.resumed() == null }
+        phone.start()
+        val page = phone.page()
+        assertTrue(phone.js(page, "location.pathname") != "/login")
+    }
+
+    @Test fun what_another_app_shares_is_in_a_new_message() {
+        val page = signIn()
+        val file = app.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, "notes.md"); put(MediaStore.Downloads.MIME_TYPE, "text/markdown") })!!
+        app.contentResolver.openOutputStream(file)!!.use { it.write("# Notes".toByteArray()) }
+        phone.start(Intent(Intent.ACTION_SEND).setClassName(app, "io.github.marcobm1.huo.ShareDoor").setType("text/markdown")
+            .putExtra(Intent.EXTRA_SUBJECT, "A page").putExtra(Intent.EXTRA_TEXT, "https://example.com/a\nand a line").putExtra(Intent.EXTRA_STREAM, file)
+            .apply { clipData = ClipData.newRawUri(null, file) }.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        phone.until("the words are in the box") { phone.js(page, "document.querySelector('[data-text]')?.value").orEmpty().contains("and a line") }
+        assertTrue(phone.js(page, "document.querySelector('[data-text]').value")!!.startsWith("A page"))
+        phone.until("and the file beside them") { phone.js(page, "document.body.innerText").orEmpty().contains("notes.md") }
+        phone.photo("light-shared")
+        app.contentResolver.delete(file, null, null)
+    }
+}

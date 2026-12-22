@@ -1,0 +1,147 @@
+package io.github.marcobm1.huo
+
+import android.app.Activity
+import android.app.NotificationManager
+import android.content.Context
+import android.content.Intent
+import android.webkit.CookieManager
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.Until
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+
+/** What the tests do with the phone. Everything waits for what it needs, and says what it was if it does not come. */
+object Phone {
+    const val HUO = "http://localhost:8790"
+    const val OUTSIDE = "http://localhost:8791"
+    const val PATIENCE = 30_000L
+
+    val run get() = InstrumentationRegistry.getInstrumentation()
+    val app: Context get() = run.targetContext
+    val device: UiDevice by lazy { UiDevice.getInstance(run) }
+
+    fun shell(command: String): String = device.executeShellCommand(command)
+
+    fun until(what: String, patience: Long = PATIENCE, yes: () -> Boolean) {
+        val end = System.currentTimeMillis() + patience
+        while (System.currentTimeMillis() < end) {
+            if (yes()) return
+            Thread.sleep(150)
+        }
+        photo("failed-" + what.replace(Regex("[^a-z0-9]+"), "-").take(40))
+        fail("it did not happen: $what")
+    }
+
+    fun find(by: BySelector, what: String = by.toString()): UiObject2 {
+        val found = device.wait(Until.findObject(by), PATIENCE)
+        if (found == null) photo("failed-find")
+        assertTrue("not on the screen: $what", found != null)
+        return found!!
+    }
+
+    fun press(text: String) = find(By.text(text)).click()
+
+    /** Saved where `adb pull` gets it (tests/emulator.sh). */
+    fun photo(name: String) {
+        device.waitForIdle(2000)
+        shell("mkdir -p /data/local/tmp/shots")
+        shell("screencap -p /data/local/tmp/shots/$name.png")
+    }
+
+    // ------------------------------------------------------------------ the app
+
+    /** As if it had just been installed, but for what Android was told. */
+    fun fresh(address: String? = HUO, notices: Store.Notices? = Store.Notices.OFF) {
+        run.runOnMainSync { all().forEach { it.finishAndRemoveTask() } }
+        until("the app is closed") { all().isEmpty() }
+        FeedService.stop(app)
+        app.getSystemService(NotificationManager::class.java).cancelAll()
+        val clean = CountDownLatch(1)
+        run.runOnMainSync { CookieManager.getInstance().removeAllCookies { clean.countDown() } }
+        clean.await(10, TimeUnit.SECONDS)
+        Store(app).forget()
+        if (address != null) {
+            Store(app).address = io.github.marcobm1.huo.core.Address.of(address)
+            run.runOnMainSync { CookieManager.getInstance().setCookie(address, "baton_session=fake; Path=/; HttpOnly") }
+        }
+        if (notices != null) Store(app).notices = notices
+        device.pressHome()
+    }
+
+    private fun all(): List<Activity> {
+        val found = AtomicReference<List<Activity>>()
+        val stages = listOf(Stage.CREATED, Stage.STARTED, Stage.RESUMED, Stage.PAUSED, Stage.STOPPED, Stage.RESTARTED)
+        val look = { found.set(stages.flatMap { ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(it) }) }
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) look() else run.runOnMainSync(look)
+        return found.get()
+    }
+
+    inline fun <reified T : Activity> front(): T? = resumed() as? T
+
+    fun resumed(): Activity? {
+        val found = AtomicReference<Activity?>()
+        run.runOnMainSync { found.set(ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).firstOrNull()) }
+        return found.get()
+    }
+
+    fun start(intent: Intent = app.packageManager.getLaunchIntentForPackage(app.packageName)!!) {
+        app.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    /** The page in front, once it has loaded; [link] is its address after the origin. */
+    fun page(link: String? = null): Page {
+        var page: Page? = null
+        until("the page ${link.orEmpty()}") {
+            page = front<MainActivity>()?.page
+            val at = page?.let { js(it, "document.readyState + ' ' + location.pathname + location.search") }
+            at != null && at.startsWith("complete ") && (link == null || at == "complete $link")
+        }
+        return page!!
+    }
+
+    /** What [script] gives, as text. */
+    fun js(page: Page, script: String): String? {
+        val answer = AtomicReference<String?>()
+        val done = CountDownLatch(1)
+        run.runOnMainSync { page.view.evaluateJavascript(script) { answer.set(it); done.countDown() } }
+        done.await(10, TimeUnit.SECONDS)
+        val said = answer.get() ?: return null
+        return JSONArray("[$said]").opt(0)?.toString()
+    }
+
+    fun screen(run: () -> Unit) = this.run.runOnMainSync(run)
+
+    // ------------------------------------------------------------------ the fake Huo
+
+    fun world(): JSONObject = JSONObject(http("$HUO/_test/world", null))
+
+    fun tell(what: String, vararg said: Pair<String, Any>): JSONObject = JSONObject(http("$HUO/_test/$what", JSONObject(said.toMap()).toString()))
+
+    private fun http(url: String, body: String?): String {
+        val connection = URL(url).openConnection() as HttpURLConnection
+        connection.connectTimeout = 5000
+        if (body != null) {
+            connection.doOutput = true
+            connection.outputStream.use { it.write(body.toByteArray()) }
+        }
+        return connection.inputStream.bufferedReader().use { it.readText() }
+    }
+
+    // ------------------------------------------------------------------ the notices
+
+    fun notices(): Map<String, android.service.notification.StatusBarNotification> =
+        app.getSystemService(NotificationManager::class.java).activeNotifications.filter { it.tag != null }.associateBy { it.tag }
+}

@@ -1,0 +1,7 @@
+# The wrapper and the scripts run on Linux; make-key.ps1 is for Windows.
+gradlew      text eol=lf
+*.sh         text eol=lf
+*.py         text eol=lf
+*.bat        text eol=crlf
+*.jar        binary
+*.png        binary

@@ -942,6 +942,25 @@ Not seen on Windows yet: npm by `npm-cli.js`, `held_open` on real processes, `ag
 
 Tests: `tests/test_hx74_agents.py`.
 
+## HX-76 | A chat goes on after a restart, after a usage limit, and compacts by itself
+
+**Before.** An update did not wait for chats: it cut the turn, lost what the agent had said in it, the messages
+waiting and a goal. An answer that ended with no page open was saved only when a page asked for it. An agent
+closes after half an hour of silence, and the next message failed the first time.
+
+**Now.** `chat_kept.Keeper` saves each answer when its turn ends and keeps one row per chat at work
+(`chat_midway`). An update waits for chats. After any stop, the chat opens again with its session, folder,
+permissions, queue and goal, and an open page follows it. When it cannot, it says why, with "Go on".
+`/restart` ends an agent by hand. Off at first, in Machines: go on after a limit, compact from a share of
+the context, compact before the cache goes cold.
+
+**Decided alone.** It uses the switch the interrupted tasks already had (on). Twice in half an hour at most.
+The agent is told in English to check whether its last step already happened.
+
+**Not tried.** A real Claude Code or Codex across a restart of the real Huo, nor Windows.
+
+Details: [chat-goes-on.md](chat-goes-on.md).
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

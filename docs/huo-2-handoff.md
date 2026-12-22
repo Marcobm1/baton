@@ -200,6 +200,25 @@ slowed down four times: the page was blocked for 2.2 s while opening on a phone,
 The first, third and fourth are ideas of Codex's #346, written again on the current code.
 Tests: `tests/test_hx16_long_chats.py`. "Newest messages first" was not needed after this.
 
+## HX-31 | Claude Code's answers while they are written
+
+Codex, Gemini and OpenCode already sent their answers in pieces; Claude Code's came one whole
+block at a time, so a long answer was a wait and then a wall of text. Huo now starts it with
+`--include-partial-messages` (in the help of 2.1.331 and 2.1.354) and shows its stream.
+
+- **The finished message decides** (`baton/claude_live.py`). What was shown before it is only
+  completed. If the request failed half way and Claude Code sends it again, the first try is
+  taken back: a `text` event may carry `undo`, the number of characters to remove. The page,
+  the saved history, the notices and the cards read it the same way (`grown`).
+- **At most twenty events a second**, because every event is kept for the pages that join
+  later. Past half of a chat's event limit, answers come whole again.
+- **A subagent's stream is left out**: it is not the conversation.
+- A stopped answer now keeps what was already written.
+- Also fixed: the notice of a finished turn had only the last piece of the answer, so with
+  Codex it was a word or two. It is now everything since the last step.
+
+Not tried with the real Claude Code yet. Tests: `tests/test_hx31_live_claude.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

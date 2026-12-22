@@ -1033,3 +1033,11 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-20 (claude): AO-14, AO-13 enter the map.
 - 2026-12-20 (claude-code): AO-11: `ClaudeChat.steer` (`priority: "next"`, `background_tasks` probe and move, `_steering` keeps the turn open until the echo), `--replay-user-messages`, Stop withdraws with `cancel_async_message`; fake Claude as 2.1.330; `tests/test_ao11_send_now_claude.py`.
 - 2026-12-20 (claude-code): AO-08: `baton/worker_requests.py`, `worker_requests` table, `routes/workers.py` (`decide`, `answered`, `hand_back`, `cancel_workers`), Telegram `w:` buttons, Needs you items, chat card; `tests/test_ao08_worker_requests*.py`.
+
+## Archived from STATUS.md on 2026-12-22 (baton status compact)
+
+### Done recently
+- 2026-12-21: HX-23: terminals of the PC in the chat, also from the phone; they need the access key ([docs](docs/workbench.md#the-terminal-hx-23)).
+
+### Log
+- 2026-12-21 (claude-code): HX-20: `workbench.py`, its routes and page. Closed #343, #345 and #346 with Marco's OK; he wants the chat as close to T3 Code as it can be.

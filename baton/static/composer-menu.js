@@ -33,7 +33,9 @@
     ["files", "archivos", "file", () => window.HuoPanel && {click: () => window.HuoPanel.open("files")}],
     ["web", "localhost navegador browser preview", "globe", () => window.HuoPanel && {click: () => window.HuoPanel.open("web")}],
     ["terminal", "consola shell", "terminal", press("[data-terminal-toggle]")],
-  ].map(([name, words, icon, find]) => ({name, words, icon, find, about: t("cmd_" + name), sign: "/"}));
+    ["usage", "uso tokens coste cost gasto", "ranking", () => ({click: () => location.assign("/quotas#usage")})],         // HX-73: what he wrote waits as a draft
+    ["usage-limits", "límites limites cuotas quotas", "quotas", () => ({click: () => location.assign("/quotas#limits")})],
+  ].map(([name, words, icon, find]) => ({name, words, icon, find, about: t("cmd_" + name.replace("-", "_")), sign: "/"}));
 
   const list = document.createElement("div");
   list.id = "composer-menu";

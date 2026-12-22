@@ -508,3 +508,4 @@ to these IDs; agents do not need to read it.
 - [x] [HX-57] 2026-12-22 A model names each conversation
 - [x] [HX-58] 2026-12-22 The list of conversations does what T3 Code's does
 - [x] [HX-59] 2026-12-22 Huo's own notices, on each device
+- [x] [HX-73] 2026-12-22 Usage by period, with its own history and what it would cost by API

@@ -540,7 +540,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
             # TL-20: the cold-cache chip and the quota chip.
             **{key: t[key] for key in (
                 "cold_text", "cold_compact", "cold_keep", "cold_help", "cold_ttl_long", "cold_ttl_short",
-                "qchip_left", "qchip_resets", "qchip_read", "qchip_title", "quota_exhausted")},
+                "qchip_left", "qchip_used", "qchip_resets", "qchip_read", "qchip_title", "quota_exhausted")},
             "qchip_kinds": {kind: t["short_" + kind] for kind in ("5h", "week", "month")},
             "cold_from": chat_context.COLD_FROM,
             # GN-116: the usage-limit card.

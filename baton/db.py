@@ -255,6 +255,52 @@ _SCHEMA_SQL = (
         notified_at REAL
     )""",
     "CREATE INDEX IF NOT EXISTS idx_alerts_active ON alerts(resolved_at, opened_at DESC)",
+    # HX-73: Huo's own history of tokens, per hour, agent, model and size of the prompt (`usage_history.py`).
+    # The CLIs delete their logs after some weeks; this stays as long as he chooses.
+    """CREATE TABLE IF NOT EXISTS usage_hours (
+        hour INTEGER NOT NULL,
+        agent TEXT NOT NULL,
+        model TEXT NOT NULL,
+        prompt INTEGER NOT NULL DEFAULT 0,
+        fresh INTEGER NOT NULL DEFAULT 0,
+        read INTEGER NOT NULL DEFAULT 0,
+        written INTEGER NOT NULL DEFAULT 0,
+        written_long INTEGER NOT NULL DEFAULT 0,
+        output INTEGER NOT NULL DEFAULT 0,
+        answers INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (hour, agent, model, prompt)
+    ) WITHOUT ROWID""",
+    # The answers of the last weeks one by one, so that one read again is known, and grows if it was half written.
+    """CREATE TABLE IF NOT EXISTS usage_answers (
+        key INTEGER PRIMARY KEY,
+        hour INTEGER NOT NULL,
+        agent TEXT NOT NULL,
+        model TEXT NOT NULL,
+        prompt INTEGER NOT NULL,
+        fresh INTEGER NOT NULL,
+        read INTEGER NOT NULL,
+        written INTEGER NOT NULL,
+        written_long INTEGER NOT NULL,
+        output INTEGER NOT NULL
+    )""",
+    # How far each log was read, and in what state its reader was.
+    """CREATE TABLE IF NOT EXISTS usage_files (
+        path TEXT PRIMARY KEY,
+        size INTEGER NOT NULL,
+        mtime_ns INTEGER NOT NULL,
+        offset INTEGER NOT NULL,
+        mark TEXT NOT NULL,
+        state TEXT NOT NULL
+    )""",
+    # What a million tokens of a model cost, where he says it himself (USD; NULL = as new input).
+    """CREATE TABLE IF NOT EXISTS usage_prices (
+        model TEXT PRIMARY KEY,
+        input REAL NOT NULL,
+        read REAL,
+        written REAL,
+        output REAL NOT NULL,
+        changed_at REAL NOT NULL
+    )""",
     # GN-189: one alert kind of one machine kept off Telegram and the webhook until `until`.
     """CREATE TABLE IF NOT EXISTS alert_snoozes (
         machine_id TEXT NOT NULL,

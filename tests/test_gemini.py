@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from baton import agent_chat, github, ping, quotas, runner as runner_mod, usage, web
+from baton import agent_chat, github, ping, quotas, runner as runner_mod, usage, usage_history, web
 from baton.config import Settings
 from baton.project_detail import recommendation
 from baton.runner import LocalRepos, Runner, Task, TaskStore
@@ -129,12 +129,12 @@ def test_gemini_task_report_and_tokens_come_from_the_result_event(tmp_path, monk
     assert "**Gemini**" in opened[0][4]
 
     # The Quotas page counts them per day, week and model (output includes thinking).
-    data = usage.collect(tmp_path / "no-claude", tmp_path / "no-codex", tmp_path / "no.db",
-                         data_dir=tmp_path / "data")
-    app, = data["apps"]
-    assert app["app"] == "gemini" and app["today"].total == 4250
-    assert (app["week"].fresh, app["week"].cache, app["week"].output) == (1000, 3000, 250)
-    assert app["models"][0][0] == "gemini-4-neon"
+    usage.collect(tmp_path / "no-claude", tmp_path / "no-codex", tmp_path / "no.db", data_dir=tmp_path / "data")
+    data = usage_history.view(tmp_path / "data")
+    (agent, app), = data["agents"]
+    assert agent == "gemini" and app.total == 4250 and data["bars"][-1][1]["gemini"].total == 4250
+    assert (app.fresh, app.read, app.output) == (1000, 3000, 250)
+    assert data["models"][0][0] == ("gemini", "gemini-4-neon")
 
 
 def test_agy_usage_becomes_quota_windows(tmp_path):

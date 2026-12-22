@@ -181,23 +181,15 @@ def test_quotas_does_not_block_on_slow_usage_collect(tmp_path, monkeypatch):
     release = threading.Event()
     calls = 0
 
-    def slow_collect(*args, **kwargs):
+    def slow_collect(*args, data_dir, **kwargs):
         nonlocal calls
         calls += 1
         started.set()
         release.wait(5.0)
-        return {
-            "days": 7,
-            "apps": [{
-                "app": "gemini",
-                "today": usage.Tokens(fresh=100, cache=0, output=50),
-                "week": usage.Tokens(fresh=100, cache=0, output=50),
-                "bars": [],
-                "models": [("gemini-4-neon", {"today": usage.Tokens(fresh=100, output=50),
-                                             "week": usage.Tokens(fresh=100, output=50)})],
-            }],
-        }
+        usage.record_gemini(data_dir, "gemini-4-neon", {"input_tokens": 100, "output_tokens": 50})
+        return real_collect(*args, data_dir=data_dir, **kwargs)
 
+    real_collect = usage.collect
     monkeypatch.setattr(usage, "collect", slow_collect)
     app = web.create_app(Settings(data_dir=tmp_path, lang="en"))
     app.state.ctx.find_agy_fn = lambda: None
@@ -211,14 +203,14 @@ def test_quotas_does_not_block_on_slow_usage_collect(tmp_path, monkeypatch):
     assert elapsed < 1.0
     assert started.wait(2.0)
 
-    # Release the background scan and wait for cache population.
+    # Release the background scan and wait until it is in the history.
     release.set()
     deadline = time.time() + 5.0
-    while time.time() < deadline and not app.state.ctx.usage_cache:
+    while time.time() < deadline and not app.state.ctx.usage_at:
         time.sleep(0.02)
-    assert app.state.ctx.usage_cache
+    assert app.state.ctx.usage_at
 
-    # Subsequent /quotas uses the cached snapshot without calling usage.collect() again.
+    # Subsequent /quotas reads the history without calling usage.collect() again.
     r2 = client.get("/quotas")
     assert r2.status_code == 200
     assert "gemini-4-neon" in r2.text
@@ -237,7 +229,7 @@ def test_quotas_does_not_block_on_slow_gemini_refresh(tmp_path, monkeypatch):
         return True, "ok"
 
     monkeypatch.setattr(deps_mod, "fetch_gemini_quota", slow_gemini)
-    monkeypatch.setattr(usage, "collect", lambda *a, **kw: {"days": 7, "apps": []})
+    monkeypatch.setattr(usage, "collect", lambda *a, **kw: {"new": 0, "failed": 0})
     app = web.create_app(Settings(data_dir=tmp_path, lang="en"))
     app.state.ctx.find_agy_fn = lambda: "agy"
     client = TestClient(app)

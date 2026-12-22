@@ -221,8 +221,9 @@ class Row:
     status: str
     who: str = ""
     year: str = ""
-    summary: str = ""
+    summary: str = ""         # of one noted for later without a summary, why it was noted
     paper: str = ""           # id in papers.yml
+    read_on: str = ""
     reading: Reading | None = None
 
     @property
@@ -257,8 +258,9 @@ def log_of(course: Course, readings: Iterable[Reading]) -> list[Row]:
             reading.url_page if reading else f"/learn/library/papers/{paper.id}", web,
             reading.status if reading else fields.get("status") if fields.get("status") in STATUSES else "pending",
             ", ".join(map(str, authors)) if isinstance(authors, list) else _text(authors), _text(fields.get("year")),
-            reading.summary if reading and reading.summary else _text(fields.get("summary")), paper.id, reading))
-    rows += [Row(r.n, r.title or r.url, r.url_page, r.url, r.status, summary=r.summary, reading=r)
+            reading.summary if reading and reading.summary else _text(fields.get("summary")) or _text(fields.get("why")), paper.id,
+            reading.read_on if reading and reading.read_on else str(fields.get("read_on") or ""), reading))
+    rows += [Row(r.n, r.title or r.url, r.url_page, r.url, r.status, summary=r.summary, read_on=r.read_on or "", reading=r)
              for r in readings if r.id not in known]
     return sorted(rows, key=lambda row: (row.n is None, -(row.n or 0)))
 

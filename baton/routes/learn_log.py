@@ -109,8 +109,8 @@ def _line(ctx: AppContext, row: Row) -> dict:
     details = [x for x in (row.who if len(row.who) <= 80 else row.who.split(",")[0] + " et al.", row.year) if x]
     if reading and not row.who and reading.url:
         details.append(urlsplit(reading.url).netloc.removeprefix("www."))
-    if reading and reading.read_on:
-        details.append(ctx.t["learn_log_read_on"] % reading.read_on)
+    if row.read_on and row.status == "read":
+        details.append(ctx.t["learn_log_read_on"] % row.read_on)
     return {"row": row, "state": state, "details": " · ".join(details), "search": _search(row), "id": reading.id if reading else 0}
 
 

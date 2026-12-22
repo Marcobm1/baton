@@ -238,6 +238,16 @@ def test_the_log_joins_the_library_and_the_table_and_the_numbers_go_on(tmp_path,
     assert [(r.n, r.paper) for r in rows] == [(9, "traps"), (1, "numpy-array-programming")] and rows[0].reading.id == 1
 
 
+def test_the_list_says_when_he_read_one_and_why_he_noted_another(tmp_path, course_copy):  # noqa: F811
+    with (course_copy / "library" / "papers.yml").open("a", encoding="utf-8") as file:
+        file.write("- {id: done, n: 7, title: Done, authors: Doe, year: 2026, status: read, read_on: '2026-11-06'}\n"
+                   "- {id: half, n: 8, title: Half, authors: Doe, year: 2026, status: reading, read_on: '2026-11-07'}\n"
+                   "- {id: later, title: Later, authors: Roe, year: 2026, status: pending, why: It repeats the first one}\n")
+    page = main_of(make_client(tmp_path, course_copy).get(HOME).text)
+    assert EN["learn_log_read_on"] % "2026-11-06" in page and "2026-11-07" not in page      # not finished yet
+    assert '<p class="learn-lib-blurb">It repeats the first one</p>' in page
+
+
 def test_a_paper_of_the_library_keeps_its_number_and_its_page_offers_the_explanation(tmp_path):
     client = make_client(tmp_path)
     entry = "/learn/library/papers/numpy-array-programming"

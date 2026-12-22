@@ -151,9 +151,12 @@ AT_REST = """async () => { for (let i = 0; i < 2; i++) await new Promise(request
 
 
 def contrast_failures(page, state):
-    page.evaluate(AT_REST)
-    buttons = page.locator(BUTTONS).evaluate_all(BUTTON_CONTRAST)
-    assert buttons, f"No visible buttons in the {state} view"
+    for _ in range(2):      # one that began to fade while it was measured is measured again, at rest
+        page.evaluate(AT_REST)
+        buttons = page.locator(BUTTONS).evaluate_all(BUTTON_CONTRAST)
+        assert buttons, f"No visible buttons in the {state} view"
+        if all(b["ratio"] >= 3 for b in buttons):
+            break
     return [f"{state}: {b['label']!r} ({b['selector']}): {b['ratio']:.2f}:1"
             for b in buttons if b["ratio"] < 3]
 

@@ -239,6 +239,8 @@
   // chat, for a quick question while a turn runs. "Add to chat" quotes its last answer
   // in the composer (never sent by itself); "Close" ends it, and nothing is kept.
   var aside = null;
+  // HX-31: an answer in pieces. `undo` takes back what a failed request had already shown.
+  function grown(text, ev) { return (ev.undo ? text.slice(0, -ev.undo) : text) + (ev.text || ""); }
   function quoted(textValue) {
     return String(textValue || "").replace(/\r/g, "").trim().split("\n")
       .map(function (line) { return line ? "> " + line : ">"; }).join("\n");
@@ -309,7 +311,7 @@
         state.answer = null;
       } else if (ev.type === "text") {
         if (!state.answer) state.answer = { el: line("aside-answer msg-body", ""), text: "" };
-        state.answer.text += ev.text || "";
+        state.answer.text = grown(state.answer.text, ev);
         var answer = state.answer;
         if (!answer.frame) answer.frame = requestAnimationFrame(function () {
           answer.frame = null;
@@ -1683,9 +1685,9 @@
     } else if (ev.type === "queue") {
       renderQueue(ev); return;
     } else if (ev.type === "text") {
-      var m = assistant(); m.thinkTimer.stop(); m.text += ev.text; paint(m); return;
+      var m = assistant(); m.thinkTimer.stop(); m.text = grown(m.text, ev); paint(m); return;
     } else if (ev.type === "thought") {
-      var t = assistant(); t.thinkTimer.start(); t.thought += ev.text; setStatus(T.thinking); paint(t); return;
+      var t = assistant(); t.thinkTimer.start(); t.thought = grown(t.thought, ev); setStatus(T.thinking); paint(t); return;
     } else if (ev.type === "tool") {
       stopCurrentThink();
       toolsView.onTool(ev);

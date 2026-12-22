@@ -53,6 +53,7 @@ from typing import Any, Callable
 
 from . import chat_steps, db
 from .agents import FOLDER_PREFIX, REVIEWED_AGENTS
+from .claude_live import grown
 
 log = logging.getLogger(__name__)
 
@@ -387,7 +388,10 @@ def attach(chat: Any, on_answer: Callable[[Any, str], None], marker: str = FENCE
     def emit(event_type: str, /, **data: Any) -> None:
         orig(event_type, **data)
         if event_type == "text":
-            state["text"].append(str(data.get("text") or ""))
+            if data.get("undo"):        # HX-31: taken back by a request that started again
+                state["text"] = [grown("".join(state["text"]), data)]
+            else:
+                state["text"].append(str(data.get("text") or ""))
         elif event_type in ("done", "error", "closed"):
             text, state["text"] = "".join(state["text"]), []
             if event_type != "done" or data.get("reason") == "cancelled" or marker not in text.lower():

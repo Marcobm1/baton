@@ -37,6 +37,7 @@ from ..chat_queue import QueueError
 from ..local_harness import ToolError, run_harness_stream
 from ..models import CHAT_MAX_IMAGES, ModelError, chat_payload, validate_image_data_url
 from ..chat_settings import SettingsError
+from ..claude_live import grown
 from ..workbench import WorkbenchError
 from ..sandbox import is_local_opencode_model, setup_text
 from ..task_models import opencode_groups, readable_model_name
@@ -153,10 +154,12 @@ def _sync_agent_thread(ctx: AppContext, chat, *, force_partial: bool = False) ->
                         tid, "user", str(ev.get("note") or ev.get("text") or ""), meta=meta)
                 # Other user turns are already saved on POST /prompt; advance marker.
                 last_persisted = idx + 1
-            elif kind == "text":
-                buf_text.append(str(ev.get("text") or ""))
-            elif kind == "thought":
-                buf_thought.append(str(ev.get("text") or ""))
+            elif kind in ("text", "thought"):
+                buf = buf_text if kind == "text" else buf_thought
+                if ev.get("undo"):      # HX-31: that much of what was shown is taken back
+                    buf[:] = [grown("".join(buf), ev)]
+                else:
+                    buf.append(str(ev.get("text") or ""))
             elif kind == "tool" and ev.get("id"):
                 buf_tools[str(ev["id"])] = {**buf_tools.get(str(ev["id"]), {}), **ev}
             elif kind == "plan":

@@ -1,17 +1,20 @@
-"""HX-06: the same question to two agents, read without names; one of the answers carries on.
+"""HX-06: the same question to two or three agents, read without names; one of the answers carries on.
 
 He asks from a conversation (its last answer, or before one of his messages) or from a new
 one. Huo then:
 
-1. starts two throwaway, read-only sessions, one per side, as "Ask aside" does (GN-164): the
+1. starts throwaway, read-only sessions, one per side, as "Ask aside" does (GN-164): the
    CLI saves nothing, and Huo declines whatever needs permission. Each has its own session;
-2. sends both the same text (`prompt`): the conversation up to that point with neutral names
-   ("Owner", "Agent"), his question, and nothing else. Not his notes, and not the other answer;
-3. shows them as A and B, in an order drawn at random. `Compare.view()` has no agent, model,
+2. sends all of them the same text (`prompt`): the conversation up to that point with neutral names
+   ("Owner", "Agent"), his question, and nothing else. Not his notes, and not the other answers;
+3. shows them as A, B and C, in an order drawn at random. `Compare.view()` has no agent, model,
    time or error text until he has chosen: the page cannot show what it was not told;
 4. when he chooses, makes a new chat for that agent with the conversation, the question and the
-   chosen answer. The chat it came from is left as it was, with a link. Both answers are kept
+   chosen answer. The chat it came from is left as it was, with a link. All the answers are kept
    (`chat_compares`), with whose they were and which one he chose.
+
+Three at most (HX-92): Huo opens four agents at once, and the fourth is the one of the
+conversation he asks from.
 
 Only Claude Code and Codex: they are the ones that can be started read-only with nothing saved.
 """
@@ -31,7 +34,8 @@ from typing import Any
 from . import chat_fork, chat_handover, db
 from .claude_live import grown
 
-LETTERS = ("A", "B")
+LETTERS = ("A", "B", "C")
+LEAST = 2
 AGENTS = chat_fork.ASIDE_AGENTS
 META = chat_fork.COMPARED_META      # the line of a chat that an answer started: the comparison's id
 MAX_QUESTION = 8000
@@ -44,9 +48,9 @@ def prompt(question: str, messages: list[dict[str, Any]], folder: str) -> str:
     """What each side gets, word for word the same."""
     before = chat_handover.evidence(messages, folder)
     rules = (
-        "The owner is putting one question to two agents, separately. They will read both answers "
+        "The owner is putting one question to several agents, separately. They will read every answer "
         "without knowing whose each one is, and carry on with one of them. You cannot see the other "
-        "one. You may read the files of this folder, but nothing can be changed or run here: answer "
+        "ones. You may read the files of this folder, but nothing can be changed or run here: answer "
         "in text, and say what you would do instead of doing it. Do not say which model, product or "
         "company you are."
     )
@@ -97,7 +101,7 @@ class Compare:
     messages: list[dict[str, Any]] = field(default_factory=list)    # what both sides were given
     title: str = ""
     at: float = field(default_factory=time.time)
-    chosen: str | None = None   # None while he reads; then a letter, or "" for neither
+    chosen: str | None = None   # None while he reads; then a letter, or "" for none
     new_thread: str = ""
     lock: threading.Lock = field(default_factory=threading.Lock)
 
@@ -122,7 +126,7 @@ class Compare:
         """What the page is told. Whose each answer is, only after he has chosen."""
         told = self.chosen is not None
         sides = []
-        for letter, side in zip(LETTERS, self.sides, strict=True):
+        for letter, side in zip(LETTERS, self.sides, strict=False):
             one = {"letter": letter, "state": side.state, "text": side.text or side.read()}
             if told:
                 one |= {"agent": side.agent, "label": side.label, "seconds": round(side.seconds), "error": side.error}
@@ -159,8 +163,9 @@ class Compares:
 def new(question: str, sides: list[Side], **known: Any) -> Compare:
     """A comparison with its sides in a random order, so the letter says nothing."""
     mixed = list(sides)
-    if secrets.randbelow(2):
-        mixed.reverse()
+    for last in range(len(mixed) - 1, 0, -1):
+        other = last - secrets.randbelow(last + 1)
+        mixed[last], mixed[other] = mixed[other], mixed[last]
     return Compare(id=secrets.token_urlsafe(12), question=question, sides=mixed, **known)
 
 
@@ -169,7 +174,7 @@ def new(question: str, sides: list[Side], **known: Any) -> Compare:
 def save(data_dir: Path, one: Compare) -> None:
     sides = [{"letter": letter, "agent": s.agent, "model": s.model, "effort": s.effort, "label": s.label,
               "text": s.text, "error": s.error, "seconds": round(s.seconds)}
-             for letter, s in zip(LETTERS, one.sides, strict=True)]
+             for letter, s in zip(LETTERS, one.sides, strict=False)]
     with db.connect(data_dir) as conn:
         conn.execute(
             "INSERT OR REPLACE INTO chat_compares (id, thread_id, at, question, sides, chosen) VALUES (?, ?, ?, ?, ?, ?)",

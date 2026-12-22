@@ -251,7 +251,7 @@ def forked(messages: list[dict[str, Any]], folder: str, room: int = 0, whole: Wh
 
 
 def evidence(messages: list[dict[str, Any]], folder: str) -> str:
-    """HX-06: the conversation as two compared agents get it, with nobody's name in it."""
+    """HX-06: the conversation as the compared agents get it, with nobody's name in it."""
     body = _body(messages, {"user": "Owner", "assistant": "Agent"}, work=False)
     if not body.text:
         return ""
@@ -262,13 +262,13 @@ def evidence(messages: list[dict[str, Any]], folder: str) -> str:
 
 
 def compared(messages: list[dict[str, Any]], folder: str, room: int = 0, whole: Whole | None = None) -> str:
-    """HX-06: the first message of a chat that goes on from the answer he chose between two."""
+    """HX-06: the first message of a chat that goes on from the answer he chose."""
     body = _body(messages, {"user": "Owner", "assistant": "Agent"}, room)
     if not body.text:
         return ""
     where = " ".join(str(folder or "").split())[:200]
     head = (
-        "The owner put the last question below to two agents and chose the last answer below, which is yours"
+        "The owner put the last question below to several agents and chose the last answer below, which is yours"
         f"{f', to carry on with it in this folder ({where})' if where else ', to carry on with it'}. The answers "
         "before it may be another agent's. When you wrote it you could only read; now you work as usual. "
         "Files may have changed since; check them before you rely on what was said."

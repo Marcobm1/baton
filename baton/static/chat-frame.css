@@ -310,3 +310,13 @@
 .pick-bar { position: fixed; z-index: 40; display: flex; gap: 2px; padding: 3px; border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--raised); box-shadow: var(--shadow); } .pick-bar[hidden], .pick-bar button[hidden] { display: none; }
 .pick-bar button { display: flex; align-items: center; gap: .4rem; min-height: 28px; padding: 0 .6rem; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink); font: 450 var(--fs-sm)/1.4 var(--sans); } .pick-bar button:hover { background: var(--row-hover); filter: none; } .pick-bar .icon { width: 14px; height: 14px; color: var(--muted); }
 .msg-act.is-on { color: var(--accent); }
+
+/* HX-46: a mark for each of his messages at the edge of a long conversation. */
+.paper-night .chat { position: relative; }
+.chat-marks { position: absolute; z-index: 6; left: .55rem; top: 50%; display: flex; flex-direction: column; transform: translateY(-50%); } .chat-marks[hidden], .mark-card[hidden] { display: none; }
+.chat .chat-marks button { display: flex; align-items: center; width: 30px; height: var(--step, 12px); min-height: 0; padding: 0 0 0 4px; border: 0; border-radius: 0; background: none; cursor: pointer; } .chat .chat-marks button:hover { background: none; filter: none; }
+.chat-marks button::before { content: ""; width: 12px; height: 2px; border-radius: 1px; background: var(--outline); transition: width .12s ease; } .chat-marks button:is(:hover, :focus-visible)::before { width: 20px; background: var(--ink); } .chat-marks [aria-current]::before { width: 20px; background: var(--muted); }
+.chat .chat-marks button:focus-visible { outline: none; } .chat-marks button:focus-visible::before { outline: 2px solid var(--focus); outline-offset: 2px; }
+.mark-card { position: absolute; z-index: 30; width: 20rem; padding: .7rem .85rem; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--raised); box-shadow: var(--shadow); pointer-events: none; font: 400 var(--fs-sm)/1.45 var(--sans); }
+.mark-card strong { display: block; overflow: hidden; font-weight: 500; font-size: var(--fs-base); text-overflow: ellipsis; white-space: nowrap; } .mark-card p { display: -webkit-box; overflow: hidden; margin: .3rem 0 0; color: var(--muted); -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+@media (prefers-reduced-motion: reduce) { .chat-marks button::before { transition: none; } }

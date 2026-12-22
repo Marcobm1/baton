@@ -300,14 +300,15 @@ def _live_state(ctx: AppContext, thread_id: str) -> str:
 
 
 def _list_threads(ctx: AppContext, *, limit: int = 60, query: str = "", archived: bool = False,
-                  snoozed: bool | None = False) -> list[dict]:
+                  snoozed: bool | None = False, done: bool | None = False, folders: tuple[str, ...] = ()) -> list[dict]:
     """The saved conversations, each with what it is doing now (GN-114).
 
     `state` is "approval" (a live agent waits for the owner), "running" (a live agent is
     in a turn), "failed" (its last turn ended in an error and nobody wrote since) or "".
     Only agent threads can be live on the server; a local model's turn lives in the page.
     """
-    threads = ctx.chat_history.list_threads(limit=limit, query=query, archived=archived, snoozed=None if archived else snoozed)
+    threads = ctx.chat_history.list_threads(limit=limit, query=query, archived=archived, snoozed=None if archived or done else snoozed,
+                                            done=None if archived or snoozed else done, folders=folders)
     starters = outside.starters(ctx.settings.data_dir)
     for thread in threads:
         if thread["id"] in starters:
@@ -704,20 +705,29 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
 # ------------------------------------------------------- Persistent threads API
 
 @router.get("/api/chat-threads")
-async def chat_threads_list(q: str = "", limit: int = Query(60, ge=1, le=MAX_LISTED), archived: bool = False,
-                            ctx: AppContext = CTX):
+async def chat_threads_list(q: str = "", limit: int = Query(60, ge=1, le=MAX_LISTED), archived: bool = False, done: int = Query(0, ge=0, le=MAX_LISTED),
+                            within: list[str] = Query([], alias="in", max_length=60), ctx: AppContext = CTX):
     """The saved conversations. `total` counts all of this view, `archived` the put-away ones,
-    so the page can say how many it is not showing (HX-10, HX-11)."""
-    threads = await asyncio.to_thread(_list_threads, ctx, limit=limit, query=q, archived=archived)
-    away = [] if q.strip() or archived else await asyncio.to_thread(lambda: _list_threads(ctx, limit=MAX_LISTED, snoozed=True))
-    # One that works or asks is not away, whatever he said before.
-    called = [t for t in away if t["state"] in ("approval", "question", "running")]
-    away = [t for t in away if t not in called]
-    counts = await asyncio.to_thread(ctx.chat_history.count_threads)
-    return JSONResponse({"threads": [*called, *threads], "snoozed": away, "archived": counts["archived"],
-                         "pinned_projects": await asyncio.to_thread(projects.pinned, ctx.settings.data_dir),
-                         "projects": projects.dressed(await asyncio.to_thread(projects.rows, ctx.settings.data_dir)),      # HX-68
-                         "total": counts["archived"] if archived else counts["kept"] - len(away)})
+    so the page can say how many it is not showing (HX-10, HX-11). `done` is how many of those that are done it wants,
+    and `in` the projects it shows, all of them without it (HX-91)."""
+    return JSONResponse(await asyncio.to_thread(_whole_list, ctx, q, limit, archived, done, tuple(within)))
+
+
+def _whole_list(ctx: AppContext, q: str, limit: int, archived: bool, done: int, folders: tuple[str, ...]) -> dict:
+    data, plain = ctx.settings.data_dir, not q.strip() and not archived
+    threads = _list_threads(ctx, limit=limit, query=q, archived=archived, folders=folders)
+    away = _list_threads(ctx, limit=MAX_LISTED, snoozed=True, folders=folders) if plain else []
+    counts = ctx.chat_history.count_threads(folders)
+    over = _list_threads(ctx, limit=max(done, chat_list.LIVE), done=True, folders=folders) if plain and counts["done"] else []
+    # One that works or asks is not away, nor done, whatever he said before.
+    at_work = [t for t in (*away, *over) if t["state"] in ("approval", "question", "running")]
+    away = [t for t in away if t not in at_work]
+    over = [t for t in over if t not in at_work]
+    return {"threads": [*at_work, *threads], "snoozed": away, "archived": counts["archived"],
+            "done": over[:done], "done_n": max(0, counts["done"] - sum(t["done"] for t in at_work)), "groups": chat_list.groups(data),
+            "pinned_projects": projects.pinned(data), "project_order": chat_list.projects(data),
+            "projects": projects.dressed(projects.rows(data)),      # HX-68
+            "total": counts["archived"] if archived else counts["kept"] - len(away)}
 
 
 @router.get("/api/chat-threads/{thread_id}/card")
@@ -866,6 +876,7 @@ async def chat_threads_continue(request: Request, thread_id: str, ctx: AppContex
                                    meta=chat_reviewed.NOTE_META)
         history.append_message(source["id"], "system", chat_continue.link_text(target, created["id"], title),
                                meta=chat_continue.TO_META)
+        chat_list.along(ctx.settings.data_dir, created["id"], source["id"])
         with_model = f"&model={quote(model, safe='')}" if model else ""
         return {"thread": created["id"], "agent": target, "href": f"/chat?agent={target}&thread={created['id']}{with_model}"}
 
@@ -990,6 +1001,7 @@ async def chat_threads_fork(request: Request, thread_id: str, ctx: AppContext = 
     await asyncio.to_thread(
         ctx.chat_history.append_message, source["id"], "system",
         chat_continue.link_text(source["agent"], new_id, title), meta=chat_fork.TO_META)
+    await asyncio.to_thread(chat_list.along, ctx.settings.data_dir, new_id, source["id"])
     href = f"/chat?agent={source['agent']}&thread={new_id}"
     return JSONResponse({"thread": new_id, "agent": source["agent"], "href": href, "native": bool(session)},
                         status_code=201)
@@ -1054,6 +1066,7 @@ async def chat_threads_rewind(request: Request, thread_id: str, ctx: AppContext 
     live = ctx.agent_chats.for_thread(source["id"])
     if live:
         await asyncio.to_thread(ctx.agent_chats.close, live.id)
+    await asyncio.to_thread(chat_list.along, ctx.settings.data_dir, created["id"], source["id"])
     await asyncio.to_thread(ctx.chat_history.set_place, source["id"], archived=True)
     return JSONResponse({"thread": created["id"], "text": said["content"], "undo": done["undo"],
                          "files": len(done["back"]) + len(done["removed"]),
@@ -1086,18 +1099,18 @@ async def chat_threads_rename(request: Request, thread_id: str, ctx: AppContext 
     if "snoozed_until" in body:
         # HX-58: put off until then, or back now with 0.
         until = body["snoozed_until"]
-        if isinstance(until, bool) or not isinstance(until, (int, float)) or not (until == 0 or time.time() < until < time.time() + 366 * 86400):
+        if isinstance(until, bool) or not isinstance(until, (int, float)) or not (until in (0, snooze.FOREVER) or time.time() < until < time.time() + 366 * 86400):
             raise HTTPException(400, ctx.t["chat_snooze_bad"])
         if not await asyncio.to_thread(lambda: ctx.chat_history.set_place(thread_id, snoozed_until=float(until))):
             raise HTTPException(404, "Unknown thread")
         return JSONResponse({"ok": True, "snoozed_until": until})
-    place = {k: body[k] for k in ("pinned", "archived") if k in body}
+    place = {k: body[k] for k in ("pinned", "archived", "done", "stays") if k in body}
     if place:
-        # HX-10: pin or archive, or undo it.
+        # HX-10: pin or archive, or undo it. HX-91: done, and never put away by itself.
         if not all(isinstance(v, bool) for v in place.values()):
-            raise HTTPException(400, "pinned and archived are true or false.")
-        if place.get("archived") and _live_state(ctx, thread_id):
-            raise HTTPException(409, ctx.t["chat_archive_busy"])
+            raise HTTPException(400, "These are true or false.")
+        if (place.get("archived") or place.get("done")) and _live_state(ctx, thread_id):
+            raise HTTPException(409, ctx.t["chat_archive_busy" if place.get("archived") else "ls_err_busy"])
         if not await asyncio.to_thread(lambda: ctx.chat_history.set_place(thread_id, **place)):
             raise HTTPException(404, "Unknown thread")
         return JSONResponse({"ok": True, **place})
@@ -1396,7 +1409,8 @@ async def open_chat(ctx: AppContext, body: dict, *, title: str = "") -> Any:
         said = chat_handover.left_copy(existing.get("messages") or [], folder["label"]) if moved else ""
         if not before and not forking and not said and existing["agent"] == agent:
             # HX-83: Gemini and OpenCode keep no session to open again, and one of the others can be gone.
-            said = chat_handover.reopened(existing.get("messages") or [], folder["label"])
+            messages, before_it = existing.get("messages") or [], chat_handover.moved_from(existing.get("messages") or [])
+            said = chat_handover.other_folder(messages, before_it, folder["label"]) if before_it else chat_handover.reopened(messages, folder["label"])
             began = await _before(ctx, existing, folder, as_text=False, again=True) if said else None
             said = f"{began[0]}\n\n{said}" if began and began[0] else said
         if said:

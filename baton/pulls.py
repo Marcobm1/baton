@@ -142,6 +142,11 @@ query($after: String) {
 }
 """
 
+# HX-90, HX-91: the ones made from a branch, for what depends on how the pull request of a copy or of a conversation ended.
+_FROM = """
+query($owner: String!, $name: String!, $head: String!) { repository(owner: $owner, name: $name) {
+  pullRequests(headRefName: $head, first: 30, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { number state isCrossRepository mergedAt closedAt } } } }"""
+
 _READY = "mutation($id: ID!) { markPullRequestReadyForReview(input: {pullRequestId: $id}) { pullRequest { id } } }"
 _DRAFT = "mutation($id: ID!) { convertPullRequestToDraft(input: {pullRequestId: $id}) { pullRequest { id } } }"
 _REPLY = ("mutation($id: ID!, $body: String!) { addPullRequestReviewThreadReply(input: {pullRequestReviewThreadId: $id, body: $body})"
@@ -694,6 +699,15 @@ class Pulls:
         one = shape(found, (data.get("viewer") or {}).get("login") or "")
         self._keep(self._ones, key, (self._clock(), one))
         return one
+
+    async def of_branch(self, repo: str, branch: str) -> list[dict[str, Any]]:
+        """[{number, state, ended}] of the pull requests that came from a branch of this repository, not of a fork's."""
+        owner, name = repo.split("/")
+        found = (await self.ask(_FROM, owner=owner, name=name, head=branch)).get("repository")
+        if not isinstance(found, dict):
+            raise PullError("gone", 404)
+        return [{"number": n["number"], "state": str(n["state"]).lower(), "ended": str(n.get("mergedAt") or n.get("closedAt") or "")}
+                for n in _nodes(found.get("pullRequests")) if not n.get("isCrossRepository")]
 
     def forget(self, repo: str, number: int = 0) -> None:
         self._lists.clear()

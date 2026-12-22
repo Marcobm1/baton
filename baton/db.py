@@ -508,7 +508,17 @@ _SCHEMA_SQL = (
         archived_at REAL NOT NULL DEFAULT 0,
         title_by TEXT NOT NULL DEFAULT '',
         snoozed_until REAL NOT NULL DEFAULT 0,
-        stopped_at REAL NOT NULL DEFAULT 0
+        stopped_at REAL NOT NULL DEFAULT 0,
+        done_at REAL NOT NULL DEFAULT 0,
+        rank REAL NOT NULL DEFAULT 0
+    )""",
+    # HX-91: groups he makes in the list of conversations (`chat_list.py`).
+    """CREATE TABLE IF NOT EXISTS chat_groups (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        icon TEXT NOT NULL DEFAULT '',
+        rank REAL NOT NULL DEFAULT 0,
+        created_at REAL NOT NULL
     )""",
     "CREATE INDEX IF NOT EXISTS idx_chat_threads_updated ON chat_threads(updated_at DESC)",
     """CREATE TABLE IF NOT EXISTS chat_messages (
@@ -532,7 +542,8 @@ _SCHEMA_SQL = (
         branch TEXT NOT NULL DEFAULT '',
         before TEXT NOT NULL DEFAULT '',
         after TEXT NOT NULL DEFAULT '',
-        why TEXT NOT NULL DEFAULT ''
+        why TEXT NOT NULL DEFAULT '',
+        made TEXT NOT NULL DEFAULT ''
     )""",
     "CREATE INDEX IF NOT EXISTS idx_chat_turns_thread ON chat_turns(thread_id, id)",
     # HX-04: the conversation a Town Hall debate or objective came from (tasks carry it themselves).
@@ -1069,6 +1080,10 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     if msg_cols and "files" not in msg_cols:
         # HX-54: the pictures and files that went with one of his messages (JSON list).
         conn.execute("ALTER TABLE chat_messages ADD COLUMN files TEXT NOT NULL DEFAULT ''")
+    turn_cols = {row[1] for row in conn.execute("PRAGMA table_info(chat_turns)")}
+    if turn_cols and "made" not in turn_cols:
+        # HX-91: the branch a turn that changed something left its work in.
+        conn.execute("ALTER TABLE chat_turns ADD COLUMN made TEXT NOT NULL DEFAULT ''")
     thread_cols = {row[1] for row in conn.execute("PRAGMA table_info(chat_threads)")}
     if thread_cols and "plan" not in thread_cols:
         # The agent's latest plan (JSON list), so a reopened chat shows its panel again (CH-03).
@@ -1090,7 +1105,15 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     if project_cols and "texts" not in project_cols:
         # HX-89: his own rules for the commits and pull requests of a project (JSON).
         conn.execute("ALTER TABLE own_projects ADD COLUMN texts TEXT NOT NULL DEFAULT ''")
-    for column in ("pinned_at", "archived_at", "snoozed_until", "stopped_at"):      # HX-58: until when he put it off; HX-78: when he pressed Stop
+    for column in ("group_id", "done_by", "pull_ended"):
+        if thread_cols and column not in thread_cols:
+            # HX-91: its group; who said it is done ("" he, "pull"); the last pull request of it that ended.
+            conn.execute(f"ALTER TABLE chat_threads ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
+    if thread_cols and "stays" not in thread_cols:
+        # HX-91: this one is never put away by itself.
+        conn.execute("ALTER TABLE chat_threads ADD COLUMN stays INTEGER NOT NULL DEFAULT 0")
+    # HX-58: until when he put it off; HX-78: when he pressed Stop; HX-91: when it was done, and its place among the pinned ones.
+    for column in ("pinned_at", "archived_at", "snoozed_until", "stopped_at", "done_at", "rank"):
         if thread_cols and column not in thread_cols:
             # HX-10: when he pinned or archived the conversation (0 = not).
             conn.execute(f"ALTER TABLE chat_threads ADD COLUMN {column} REAL NOT NULL DEFAULT 0")

@@ -170,6 +170,12 @@ def around(text: str, start: int, end: int, *, before: int = 40, after: int = 90
     return {"text": left + hit + right, "at": len(left.encode("utf-16-le")) // 2, "len": len(hit.encode("utf-16-le")) // 2}
 
 
+def _in_folders(folders: tuple[str, ...]) -> tuple[str, list[str]]:
+    """HX-91: the conversations of these projects; those in a copy of one (`owner/repo@id`) are its own too."""
+    return ("(" + " OR ".join(["t.folder_key = ? OR substr(t.folder_key, 1, ?) = ?"] * len(folders)) + ")",
+            [value for key in folders for value in (key, len(key) + 1, key + "@")])
+
+
 class ChatHistory:
     """Thread-safe CRUD for persistent chat threads and messages in baton.sqlite3."""
 
@@ -177,12 +183,13 @@ class ChatHistory:
         self.data_dir = Path(data_dir)
 
     def list_threads(self, *, limit: int = 60, query: str = "", archived: bool | None = False,
-                     snoozed: bool | None = None) -> list[dict[str, Any]]:
+                     snoozed: bool | None = None, done: bool | None = None, folders: tuple[str, ...] = ()) -> list[dict[str, Any]]:
         """The conversations, pinned ones first and then the latest (HX-10).
 
         `archived` False leaves the archived ones out, True gives only those, None gives both.
         A search looks in both whatever it says: he archived it, he did not lose it.
-        `snoozed` True gives only the ones he put off and are still away, False leaves them out (HX-58)."""
+        `snoozed` True gives only the ones he put off and are still away, False leaves them out (HX-58).
+        `done` does the same with the ones that are done (HX-91), and `folders` leaves only those of some projects."""
         now = time.time()
         limit = max(1, min(int(limit), MAX_LISTED))
         q = (query or "").strip().lower()
@@ -196,9 +203,15 @@ class ChatHistory:
         if snoozed is not None and not q:
             where.append("t.snoozed_until > ?" if snoozed else "t.snoozed_until <= ?")
             args.append(now)
-        # One that is back counts from when it came back.
-        order = ("t.archived_at DESC" if archived and not q else "t.snoozed_until" if snoozed
-                 else f"t.pinned_at > 0 DESC, MAX(t.updated_at, CASE WHEN t.snoozed_until <= {now:.3f} THEN t.snoozed_until ELSE 0 END) DESC")
+        if done is not None and not q:
+            where.append("t.done_at > 0" if done else "t.done_at = 0")
+        if folders:
+            text, more = _in_folders(folders)
+            where.append(text)
+            args += more
+        # One that is back counts from when it came back. The pinned ones are where he put them; a new one goes first.
+        order = ("t.archived_at DESC" if archived and not q else "t.snoozed_until" if snoozed else "t.done_at DESC" if done and not q
+                 else f"t.pinned_at > 0 DESC, CASE WHEN t.pinned_at > 0 THEN t.rank ELSE 0 END, MAX(t.updated_at, CASE WHEN t.snoozed_until <= {now:.3f} THEN t.snoozed_until ELSE 0 END) DESC")
         with db.connect(self.data_dir) as conn:
             rows = conn.execute(
                 f"""SELECT t.*,
@@ -212,7 +225,7 @@ class ChatHistory:
                     LIMIT ?""",
                 (*args, limit),
             ).fetchall()
-            found = self._said(conn, q, {r["id"] for r in rows}, limit - len(rows)) if MIN_TEXT_QUERY <= len(q) <= MAX_TEXT_QUERY else {}
+            found = self._said(conn, q, {r["id"] for r in rows}, limit - len(rows), folders) if MIN_TEXT_QUERY <= len(q) <= MAX_TEXT_QUERY else {}
             if found:
                 marks = ",".join("?" * len(found))
                 more = {r["id"]: r for r in conn.execute(
@@ -225,10 +238,11 @@ class ChatHistory:
         out = []
         for r in rows:
             item = {k: (bool(v) if k == "failed" else v) for k, v in dict(r).items()
-                    if k not in ("plan", "cache", "pinned_at", "archived_at", "stopped_at")}
+                    if k not in ("plan", "cache", "pinned_at", "archived_at", "stopped_at", "rank", "pull_ended")}
             item["pinned"], item["archived"] = r["pinned_at"] > 0, r["archived_at"] > 0
             item["limited"] = bool(r["failed"]) and dict(r).get("last_meta") == "usage-limit"
             item["back"] = 0 < r["snoozed_until"] <= now
+            item["done"], item["stays"] = r["done_at"] > 0, bool(r["stays"])
             item.pop("last_meta", None)
             if r["id"] in found:
                 item["found"] = found[r["id"]]
@@ -236,7 +250,7 @@ class ChatHistory:
         return out
 
     @staticmethod
-    def _said(conn, query: str, skip: set[str], room: int) -> dict[str, dict[str, Any]]:
+    def _said(conn, query: str, skip: set[str], room: int, folders: tuple[str, ...] = ()) -> dict[str, dict[str, Any]]:
         """HX-36: the conversations where he or the agent wrote `query`, the latest first, each with
         the words around it. One message each; those in `skip` were found by their title."""
         out: dict[str, dict[str, Any]] = {}
@@ -244,8 +258,10 @@ class ChatHistory:
             return out
         pattern = text_pattern(query)
         conn.create_function("huo_said", 1, lambda text: pattern.search(text or "") is not None, deterministic=True)
+        where, args = _in_folders(folders) if folders else ("1", [])
         for row in conn.execute("SELECT thread_id, content FROM chat_messages WHERE role IN ('user', 'assistant')"
-                                " AND huo_said(content) ORDER BY id DESC"):
+                                f" AND thread_id IN (SELECT t.id FROM chat_threads t WHERE {where})"
+                                " AND huo_said(content) ORDER BY id DESC", args):
             if row["thread_id"] in skip or row["thread_id"] in out:
                 continue
             hit = pattern.search(row["content"])
@@ -254,19 +270,20 @@ class ChatHistory:
                 break
         return out
 
-    def count_threads(self) -> dict[str, int]:
-        """How many conversations are kept: {"kept": not archived, "archived": archived}."""
+    def count_threads(self, folders: tuple[str, ...] = ()) -> dict[str, int]:
+        """How many conversations there are: {"kept": neither archived nor done, "archived", "done"}."""
+        where, args = _in_folders(folders) if folders else ("1", [])
         with db.connect(self.data_dir) as conn:
-            row = conn.execute("SELECT COALESCE(SUM(archived_at = 0), 0), COALESCE(SUM(archived_at > 0), 0)"
-                               " FROM chat_threads").fetchone()
-        return {"kept": int(row[0]), "archived": int(row[1])}
+            row = conn.execute("SELECT COALESCE(SUM(archived_at = 0 AND done_at = 0), 0), COALESCE(SUM(archived_at > 0), 0),"
+                               f" COALESCE(SUM(archived_at = 0 AND done_at > 0), 0) FROM chat_threads t WHERE {where}", args).fetchone()
+        return {"kept": int(row[0]), "archived": int(row[1]), "done": int(row[2])}
 
     def tidy(self, days: int, busy: set[str] = frozenset()) -> int:  # type: ignore[assignment]
-        """HX-58: archive the ones nobody has touched in `days`. Not a pinned one, nor one he put off."""
+        """HX-58: archive the ones nobody has touched in `days`. Not a pinned one, nor one he put off or that stays (HX-91)."""
         now = time.time()
         with db.connect(self.data_dir) as conn:
             ids = [r["id"] for r in conn.execute(
-                "SELECT id FROM chat_threads WHERE archived_at = 0 AND pinned_at = 0 AND snoozed_until = 0 AND updated_at < ?",
+                "SELECT id FROM chat_threads WHERE archived_at = 0 AND pinned_at = 0 AND snoozed_until = 0 AND stays = 0 AND updated_at < ?",
                 (now - days * 86400,)) if r["id"] not in busy]
             conn.executemany("UPDATE chat_threads SET archived_at = ? WHERE id = ?", [(now, i) for i in ids])
         return len(ids)
@@ -282,18 +299,29 @@ class ChatHistory:
         return {"role": row["role"], "text": text[:length] + ("…" if len(text) > length else "")}
 
     def set_place(self, thread_id: str, *, pinned: bool | None = None, archived: bool | None = None,
-                  snoozed_until: float | None = None) -> bool:
+                  snoozed_until: float | None = None, done: bool | None = None, by: str = "", stays: bool | None = None) -> bool:
         """Pin or archive a conversation, or undo it (HX-10). Neither is activity: the time
-        and the order of the others stay. Archiving takes the pin off."""
+        and the order of the others stay. It is in one place of the list: archiving it, or saying that it is
+        done (HX-91), takes the pin off, and pinning or putting it off brings it back."""
         now = time.time()
         sets, args = [], []
+        if done is None and (archived is not None or pinned or snoozed_until):
+            done = False
+        if done is not None:
+            sets += ["done_at = ?", "done_by = ?"]
+            args += [now if done else 0, by if done else ""]
+            if done:
+                pinned, snoozed_until = False, 0
+        if stays is not None:
+            sets.append("stays = ?")
+            args.append(int(stays))
         if archived is not None:
             sets.append("archived_at = ?")
             args.append(now if archived else 0)
             if archived:
                 pinned = False
         if pinned is not None:
-            sets.append("pinned_at = ?")
+            sets += ["pinned_at = ?", "rank = 0"]
             args.append(now if pinned else 0)
             if pinned and snoozed_until is None:
                 snoozed_until = 0
@@ -466,14 +494,15 @@ class ChatHistory:
             if not new_title and role == "user" and clean_content.strip():
                 new_title = _clip_title(clean_content.splitlines()[0])
             # Writing again ends an earlier failure: the thread is no longer "failed" (GN-114).
-            # It also brings an archived one back to the list (HX-10). The name is only set when it has
+            # It also brings an archived one, or one that was done, back to the list (HX-10, HX-91). The name is only set when it has
             # none: he or a model may have changed it since it was read above (HX-57).
             conn.execute(
                 "UPDATE chat_threads SET title = CASE WHEN title = '' THEN ? ELSE title END, updated_at = ?,"
                 " failed = CASE WHEN ? = 'user' THEN 0 ELSE failed END,"
                 " archived_at = CASE WHEN ? = 'user' THEN 0 ELSE archived_at END,"
+                " done_at = CASE WHEN ? = 'user' THEN 0 ELSE done_at END,"
                 " snoozed_until = CASE WHEN ? = 'user' THEN 0 ELSE snoozed_until END WHERE id = ?",
-                (new_title, now, role, role, role, thread_id),
+                (new_title, now, role, role, role, role, thread_id),
             )
             msg_id = cur.lastrowid
         return {

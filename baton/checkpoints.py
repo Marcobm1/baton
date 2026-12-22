@@ -181,14 +181,17 @@ class Checkpoints:
         try:
             with db.connect(self.data_dir) as conn:
                 found = conn.execute("SELECT thread_id, before FROM chat_turns WHERE id = ?", (row,)).fetchone()
-            commit = ""
+            commit = made = ""
             if found and found["before"]:
                 try:
                     commit = capture(folder, f"{_home(found['thread_id'])}/{row}-after")
+                    # HX-91: where this turn left what it did. An agent can make its branch in the middle of one.
+                    two = git(folder, ["log", "--no-walk=unsorted", "--format=%T %P", found["before"], commit]).splitlines()
+                    made = workbench.branch(folder) if len(set(two)) > 1 else ""
                 except WorkbenchError as exc:
                     log.info("No picture after a chat turn (%s)", exc.key)
             with db.connect(self.data_dir) as conn:
-                conn.execute("UPDATE chat_turns SET after = ?, ended_at = ? WHERE id = ?", (commit, time.time(), row))
+                conn.execute("UPDATE chat_turns SET after = ?, made = ?, ended_at = ? WHERE id = ?", (commit, made, time.time(), row))
         except Exception as exc:
             log.warning("Could not take a chat checkpoint (%s)", type(exc).__name__)
 

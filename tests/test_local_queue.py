@@ -8,6 +8,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from baton.agent_chat import MAX_PROMPT_CHARS
 from baton import github, models, web
 from baton.config import Settings
 from baton.local_harness import MAX_INBOX, HarnessRun
@@ -122,7 +123,7 @@ def test_steering_has_limits(tmp_path, monkeypatch):
             assert client.post(url, json={"id": "q1", "text": "hi"}).status_code == 403
             assert client.post(url, json={"id": "bad id!", "text": "hi"}, headers=headers).status_code == 400
             assert client.post(url, json={"id": "q1", "text": "  "}, headers=headers).status_code == 400
-            assert client.post(url, json={"id": "q1", "text": "x" * 20001}, headers=headers).status_code == 400
+            assert client.post(url, json={"id": "q1", "text": "x" * (MAX_PROMPT_CHARS + 1)}, headers=headers).status_code == 400
             assert client.post(url, json={"id": "q1", "text": "hi"}, headers=headers).status_code == 409
     finally:
         server.shutdown()

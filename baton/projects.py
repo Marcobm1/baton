@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any
 
 from . import agent_prefs, chat_copies, db, own_settings, workbench
+from .agents import repo_key
 from .chat_rules import LEVELS
 from .config import Settings, work_folder_slug
 from .folder_changes import SKIP_DIRS
@@ -34,7 +35,7 @@ from .worktree import _origin_url_from_git_config, _remote_repo
 
 LOCAL = "_local/"
 PINNED = "pinned_projects"           # HX-58: the ones that go first, in the `meta` table
-MAX_ADDED, MAX_NAME, MAX_PINNED = 200, 60, 50
+MAX_ADDED, MAX_NAME, MAX_PINNED, MAX_WORDS = 200, 60, 50, 400
 MAX_SHOWN = 500                      # folders of one directory
 MODES = ("confirm", "host", "full")
 PLACES = ("folder", "copy")
@@ -77,7 +78,7 @@ def rows(data_dir: Path) -> dict[str, dict[str, Any]]:
     """What he decided about each project, by its key."""
     with db.connect(data_dir) as conn:
         return {r["key"]: {"key": r["key"], "path": r["path"], "name": r["name"], "icon": _read(r["icon"]), "start": _read(r["start"]), "texts": _read(r["texts"]),
-                           "prefix": r["prefix"], "hidden": bool(r["hidden"]), "follow": bool(r["follow"])}
+                           "prefix": r["prefix"], "sparse": r["sparse"], "hidden": bool(r["hidden"]), "follow": bool(r["follow"]), "words": r["words"]}
                 for r in conn.execute("SELECT * FROM own_projects ORDER BY added_at, key")}
 
 
@@ -319,6 +320,25 @@ def prefix(raw: Any) -> str:
     if text and (len(text) > 40 or not _PREFIX.match(text) or ".." in text or ".lock" in text or text.endswith(".")):
         raise ProjectError("prefix", 400)
     return "" if text == chat_copies.PREFIX else text
+
+
+def sparse(raw: Any) -> str:
+    """HX-90: the patterns of the files a new copy has, one a line, as git's sparse checkout reads them; "" for all of them."""
+    lines = [line.strip() for line in str(raw or "").splitlines()]
+    lines = list(dict.fromkeys(line for line in lines if line and not line.startswith("#")))
+    if len(lines) > 60 or any(len(line) > 200 or not line.isprintable() for line in lines) or lines and all(line.startswith("!") for line in lines):
+        raise ProjectError("sparse", 400)
+    return "\n".join(lines)
+
+
+def words(raw: Any) -> str:
+    """The names dictation spells as he does in it, in one line. They are a hint of spelling for the model that listens."""
+    return " ".join("".join(c if c.isprintable() else " " for c in str(raw or "")).split())[:MAX_WORDS]
+
+
+def said(data_dir: Path, folder_key: str) -> str:
+    """Those words, for a conversation in the project or in a copy of it."""
+    return rows(data_dir).get(repo_key(folder_key), {}).get("words", "") if folder_key else ""
 
 
 def start(raw: Any) -> dict[str, str]:

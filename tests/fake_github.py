@@ -118,6 +118,10 @@ class FakeGitHub:
         if "repositories(" in query:
             self.asked.append("repos")
             return {"data": {"viewer": {"login": ME, "repositories": {"nodes": [{"nameWithOwner": r, "hasIssuesEnabled": True} for r in dict.fromkeys(repo for repo, _ in self.items)]}}}}
+        if "headRefName: $head" in query:
+            self.asked.append("branch")
+            found = [i for (repo, _), i in self.items.items() if repo == f"{v['owner']}/{v['name']}" and i["__typename"] == "PullRequest" and i["headRefName"] == v["head"]]
+            return {"data": {"repository": {"pullRequests": {"nodes": [{"number": i["number"], "state": i["state"], "isCrossRepository": bool(i.get("isCrossRepository"))} for i in found]}}}}
         if "viewerMergeBodyText" in query:
             self.asked.append("message")
             return {"data": {"repository": {"pullRequest": {"viewerMergeBodyText": self.says}}}}

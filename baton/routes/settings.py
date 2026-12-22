@@ -46,11 +46,12 @@ _ROWS = (
     ("sessions", "access", "so_title", "dv_hint"), ("reach", "access", "dv_reach", ""), ("api-tokens", "access", "apitok_title", "apitok_hint"),
     ("outside-connect", "access", "out_connect", "out_connect_hint"), ("agent-guard", "access", "guard_title", "guard_hint"),
     ("disk", "storage", "st_disk", ""), ("worktrees", "storage", "wt_title", "wt_hint"), ("compact", "storage", "st_compact", "st_compact_hint"),
+    ("copies-place", "storage", "cl_place", "cl_place_hint"), ("copies-clean", "storage", "cl_run", "cl_run_hint"), ("old-files", "storage", "cl_old", "cl_old_hint"),
     ("self-update", "updates", "update_title", ""), ("brought", "updates", "st_brought", ""), ("licences", "updates", "st_licences", ""),
     ("day", "diagnostics", "st_day", ""), ("programs", "diagnostics", "st_programs", "st_programs_top"), ("log", "diagnostics", "st_log", "st_log_find"),
     ("background-errors", "diagnostics", "bg_errors_title", ""), ("flaky-tests", "diagnostics", "flaky_title", ""),
 )
-_OWN = {"voice": "voice", "git": "git", "chats": "chats", "computer": "storage", "keys": "keys", "outside": "access"}
+_OWN = {"voice": "voice", "git": "git", "chats": "chats", "computer": "storage", "keys": "keys", "outside": "access", "clean": "storage", "awake": "general"}
 _TAGS = re.compile(r"<[^>]+>")
 
 
@@ -126,7 +127,7 @@ async def render(request: Request, ctx: AppContext, *, section: str = "", status
         outside=outside_view(ctx, tokens, api_token_created, ask.get("token") == "gone"),
         api_token_revoked=ask.get("token") == "revoked",
         shortcuts=ctx.shortcuts.page(), shortcut_groups=[(group, t[f"keys_group_{group}"]) for group in keys.GROUPS],
-        words={key: t[key] for key in t if key.startswith(("stj_", "dvj_"))},
+        words={key: t[key] for key in t if key.startswith(("stj_", "dvj_", "clj_"))},
     )
 
 

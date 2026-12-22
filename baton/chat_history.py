@@ -8,10 +8,12 @@ survive reloads or restarts.
 from __future__ import annotations
 
 import json
+import logging
 import re
 import secrets
 import time
 import unicodedata
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -33,6 +35,7 @@ MAX_TOOLS_PER_MESSAGE = 80
 MAX_TOOL_FIELD_CHARS = 4_000
 MAX_TOOL_DIFF_CHARS = 20_000
 MAX_TOOLS_JSON_CHARS = 250_000
+_log = logging.getLogger(__name__)
 _TOOL_TEXT_FIELDS = ("id", "kind", "name", "title", "status")
 # Never keep what a tool printed after touching an env file: it may hold keys.
 _SECRET_HINT = re.compile(r"\.env\b", re.IGNORECASE)
@@ -181,6 +184,7 @@ class ChatHistory:
 
     def __init__(self, data_dir: Path):
         self.data_dir = Path(data_dir)
+        self.on_away: Callable[[str], None] = lambda folder: None          # HX-90: set by the app
 
     def list_threads(self, *, limit: int = 60, query: str = "", archived: bool | None = False,
                      snoozed: bool | None = None, done: bool | None = None, folders: tuple[str, ...] = ()) -> list[dict[str, Any]]:
@@ -283,11 +287,26 @@ class ChatHistory:
         """HX-58: archive the ones nobody has touched in `days`. Not a pinned one, nor one he put off or that stays (HX-91)."""
         now = time.time()
         with db.connect(self.data_dir) as conn:
-            ids = [r["id"] for r in conn.execute(
-                "SELECT id FROM chat_threads WHERE archived_at = 0 AND pinned_at = 0 AND snoozed_until = 0 AND stays = 0 AND updated_at < ?",
+            rows = [r for r in conn.execute(
+                "SELECT id, folder_key FROM chat_threads WHERE archived_at = 0 AND pinned_at = 0 AND snoozed_until = 0 AND stays = 0 AND updated_at < ?",
                 (now - days * 86400,)) if r["id"] not in busy]
-            conn.executemany("UPDATE chat_threads SET archived_at = ? WHERE id = ?", [(now, i) for i in ids])
-        return len(ids)
+            conn.executemany("UPDATE chat_threads SET archived_at = ? WHERE id = ?", [(now, r["id"]) for r in rows])
+        self.away({r["folder_key"] for r in rows})
+        return len(rows)
+
+    def away(self, folders: set[str]) -> None:
+        """HX-90: conversations of these folders were archived, done or deleted."""
+        for folder in folders:
+            try:
+                self.on_away(folder)
+            except Exception as exc:
+                _log.warning("What a conversation leaves for its end did not run (%s)", type(exc).__name__)
+
+    def ended(self, thread_id: str) -> None:
+        """The same for one that is done because its pull request ended, which `chat_list.ended` wrote down."""
+        with db.connect(self.data_dir) as conn:
+            row = conn.execute("SELECT folder_key FROM chat_threads WHERE id = ?", (thread_id,)).fetchone()
+        self.away({row["folder_key"]} if row else set())
 
     def last_words(self, thread_id: str, length: int = 280) -> dict[str, Any] | None:
         """HX-58: what a glance at a conversation says: who spoke last and how it ends."""
@@ -332,8 +351,11 @@ class ChatHistory:
         if not sets:
             return False
         with db.connect(self.data_dir) as conn:
-            cur = conn.execute(f"UPDATE chat_threads SET {', '.join(sets)} WHERE id = ?", (*args, thread_id))
-            return cur.rowcount > 0
+            row = conn.execute("SELECT folder_key, archived_at OR done_at AS away FROM chat_threads WHERE id = ?", (thread_id,)).fetchone()
+            conn.execute(f"UPDATE chat_threads SET {', '.join(sets)} WHERE id = ?", (*args, thread_id))
+        if row and (archived or done) and not row["away"]:
+            self.away({row["folder_key"]})
+        return row is not None
 
     def get_thread(self, thread_id: str) -> dict[str, Any] | None:
         tid = (thread_id or "").strip()
@@ -354,6 +376,7 @@ class ChatHistory:
         out["messages"] = [{**dict(m), "tools": _tools_from_db(m["tools"]), "files": chat_files.from_db(m["files"])} for m in msgs]
         out["plan"] = _plan_from_db(out.get("plan") or "")
         out["cache"] = _cache_from_db(out.get("cache") or "")
+        out["goal_kept"] = json.loads(out["goal_kept"]) if out.get("goal_kept") else None      # HX-92
         return out
 
     def set_cache(self, thread_id: str, used: Any, ttl: Any, at: Any) -> bool:
@@ -372,6 +395,11 @@ class ChatHistory:
             cur = conn.execute("UPDATE chat_threads SET plan = ? WHERE id = ?",
                                (json.dumps(plan, ensure_ascii=False) if plan else "", thread_id))
             return cur.rowcount > 0
+
+    def set_goal(self, thread_id: str, goal: str) -> None:
+        """HX-92: the goal he can go on with (`chat_goal.keep`), or none."""
+        with db.connect(self.data_dir) as conn:
+            conn.execute("UPDATE chat_threads SET goal_kept = ? WHERE id = ?", (goal, thread_id))
 
     def set_asks(self, thread_id: str, asks: str) -> None:
         """HX-62: what this conversation no longer asks him (`chat_rules.keep`)."""
@@ -662,8 +690,11 @@ class ChatHistory:
             conn.execute("DELETE FROM chat_messages WHERE thread_id = ?", (thread_id,))
             conn.execute("DELETE FROM worker_requests WHERE thread_id = ?", (thread_id,))   # AO-08
             conn.execute("DELETE FROM chat_helpers WHERE thread_id = ?", (thread_id,))      # HX-61
-            cur =conn.execute("DELETE FROM chat_threads WHERE id = ?", (thread_id,))
-            return cur.rowcount > 0
+            row = conn.execute("SELECT folder_key FROM chat_threads WHERE id = ?", (thread_id,)).fetchone()
+            conn.execute("DELETE FROM chat_threads WHERE id = ?", (thread_id,))
+        if row:
+            self.away({row["folder_key"]})
+        return row is not None
 
 
 def thread_task_draft(thread: dict[str, Any], *, lang: str = "en") -> dict[str, str]:

@@ -35,13 +35,14 @@ from jinja2 import BytecodeCache
 from markdown_it import MarkdownIt
 from townhall.workflow import ResourceKind
 
-from . import (__version__, agent_guard, agent_prefs, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_kept, chat_quota, chat_resend, chat_visuals, chat_workers, error_pages, hooks, keys, maths, next_step, outside, own_settings, project_sources, projects, pwa, quotas,
+from . import (__version__, agent_guard, agent_prefs, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_kept, chat_quota, chat_resend, chat_visuals, chat_workers, error_pages, hooks, keys, maths, next_step, old_files, outside, own_settings, project_commands, project_sources, projects, pull_watch, pwa, quotas,
                restart_continue, stored_text, task_card, task_plan, task_questions, usage, worker_requests)
 from .agent_chat import AgentChats
 from .agent_updates import AgentUpdates
 from .alerts import AlertEngine, local_gpu_busy
 from .devices import Devices
 from .docker_watch import DockerWatch
+from .elsewhere import Elsewhere
 from .flow_runs import Flows, needs_items
 from .git_lines import GitLines
 from .guard_watch import GuardWatch, default_roots
@@ -82,9 +83,12 @@ from .routes import chat_list as chat_list_routes
 from .routes import pull_watch as pull_watch_routes
 from .routes import recurring_chat as recurring_chat_routes
 from .routes import agent_tools as agent_tools_routes
+from .routes import cleaning as cleaning_routes
+from .routes import copies as copies_routes
 from .routes import learn_session as learn_session_routes, chat_projects as chat_projects_routes
 from .routes import race as race_routes
 from .routes import shift_left as shift_left_routes
+from .routes import terminals as terminals_routes
 from .routes import workers as workers_routes
 from .runner import (
     AGENTS as AGENTS,
@@ -485,7 +489,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     notifier.notify_interrupted(interrupted, continued)
     # GN-153: the /machines switch that keeps the PC awake while tasks run.
     # HX-59: and while an agent works in a chat, or on its goal between two turns.
-    keep_awake = KeepAwake(settings.data_dir, lambda: runner.running_count() > 0 or agent_chats.working())
+    keep_awake = KeepAwake(settings.data_dir, lambda: runner.running_count() > 0 or agent_chats.working()
+                           or own_settings.get(settings.data_dir, "awake_pulls") and pull_watch.watching(settings.data_dir))
     # Town Hall sessions cut the same way say so instead of "running" forever (GN-91),
     # and from now on updates and restarts wait for running ones.
     townhall_svc.recover_interrupted()
@@ -677,6 +682,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         namer=Namer(chat_history, settings.data_dir, lambda: notifier.plain.queue, notifier.plain.skip_reason),
         checkpoints=checkpoints,
         git_lines=lines,
+        elsewhere=Elsewhere(settings.data_dir),
         terminals=terminals,
         web_views=web_views,
         townhall=townhall_svc,
@@ -729,6 +735,11 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     recurring.chats = recurring_chat_routes.Chats(ctx)       # HX-79: the messages it sends to conversations
     flows.doer, flows.on_waits = flow_steps_routes.Doer(ctx), notifier.notify_flow
     recurring.on_paused = notifier.notify_paused
+    ctx.setups = copies_routes.setups(ctx)                   # HX-90
+    chat_history.on_away = lambda folder: terminals_routes.put_away(ctx, folder)
+    runner.worktree_commands = lambda repo: [c for c in project_commands.of(settings.data_dir, repo) if c["on_copy"] and c.get("on_task")] if ctx.terminal_ready else []
+    runner.add_update_guard(ctx.setups.making)
+    ctx.cleaner = cleaning_routes.cleaner(ctx)
     # HX-68: clones from the page, and the projects that keep up with GitHub by themselves.
     ctx.clones = project_sources.Clones(lambda clone: chat_projects_routes.cloned(ctx, clone))
     ctx.following = project_sources.Following(lambda folder: chat_projects_routes.brought(ctx, folder))
@@ -806,6 +817,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         steps.run("Docker engine", docker_watch.tick)
         steps.run("agent-guard", guard_watch.tick)
         steps.run("worktree cleanup", worktree_cleanup.tick)
+        steps.run("copies cleanup", lambda: ctx.cleaner.tick(apart=True))
+        steps.run("old logs", lambda: old_files.tick(settings.data_dir, cleaning_routes.unfinished(ctx)))
         steps.run("old chats", _tidy_chats)
         steps.run("Learn reminder", ctx.learn_reminder.tick)
         if time.monotonic() - pruned["at"] > 86400:

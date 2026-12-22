@@ -29,6 +29,7 @@ from ..chat_notify import viewing
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent, seen_path
 from ..learn_pages import part_for_chat
 from .. import agent_prefs, next_step, prompt_links, chat_approvals, chat_rules, chat_compare, chat_context, chat_continue, chat_files, chat_fork, chat_fresh, chat_given, chat_handover, chat_helpers, chat_limit, chat_list, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_stash, chat_steps, chat_workers, db, goal_check, outside, own_settings, projects, pull_watch, quotas, snooze, strain, worker_requests
+from .. import chat_goal
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..agents import AGENTS, repo_key
 from ..chat_history import BY, HOOK, MAX_LISTED, TIMER, VALID_AGENTS, sent_meta
@@ -83,6 +84,7 @@ def _attach_thread(chat, thread_id: str) -> None:
 def _set_asks(ctx: AppContext, chat, thread: dict | None, level: str) -> None:
     """HX-62: what a conversation asks him when its agent starts: what he had allowed in it, in this
     same place, or what he chose for new ones. An agent without that level asks everything."""
+    chat.restore_goal((thread or {}).get("goal_kept"))             # HX-92
     saved = chat_rules.kept(str((thread or {}).get("asks") or ""), chat.mode)
     if saved:
         chat.restore_asks(saved)
@@ -194,7 +196,10 @@ def _sync_agent_thread(ctx: AppContext, chat, *, force_partial: bool = False) ->
                 ctx.chat_history.append_message(
                     tid, "system", f"{int(ev.get('before') or 0)} {int(ev.get('after') or 0)}", meta="compacted")
                 last_persisted = idx + 1
-            elif kind == "goal" and ev.get("state") == "ended":
+            elif kind == "goal" and (ev.get("state") != "ended" or ev.get("quiet")):
+                ctx.chat_history.set_goal(tid, chat_goal.keep(ev))      # HX-92: what he can go on with
+            elif kind == "goal":
+                ctx.chat_history.set_goal(tid, chat_goal.keep(ev))
                 # Why a goal ended, as "<reason> <detail>". It can end in the middle of a
                 # turn (the owner wrote): what the agent had said so far is saved first.
                 flush()
@@ -485,10 +490,10 @@ async def chat_page(
                 if start else None),
         selected_folder=folder, dressed=projects.dressed(kept), pinned_projects=await asyncio.to_thread(projects.pinned, ctx.settings.data_dir),
         chosen_here=bool(start) and not request.query_params.get("agent") and not active_thread, linked_prompt=linked_prompt, linked_hidden=linked_hidden, linked_model=model[:200] if is_agent else "", linked_docs=linked_docs, local_folders=local_folders, alt_agents=alt_agents, chat_js=chat_js, find_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("find_")},
-        voice=await asyncio.to_thread(voice_button, ctx), own_enter=own["chat_enter"], own_changes=own["chat_changes"], more_strings=more, shared_strings={k[4:]: v for k, v in ctx.t.items() if k.startswith("shr_")}, keys_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("keys_")},
+        voice=await asyncio.to_thread(voice_button, ctx), own_enter=own["chat_enter"], own_compact=own["chat_compact"], own_changes=own["chat_changes"], more_strings=more, shared_strings={k[4:]: v for k, v in ctx.t.items() if k.startswith("shr_")}, keys_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("keys_")},
         wb_strings={k: v for k, v in ctx.t.items() if k.startswith("wb_")}, pull_strings={k[3:]: v for k, v in ctx.t.items() if k.startswith("pw_")},
         approval=approval, container_confirm=container_confirm, goal_checks=goal_checks,
-        terminal_ready=ctx.terminal_ready, editor_ready=is_agent and await asyncio.to_thread(here, request),
+        disk=os.name, terminal_ready=ctx.terminal_ready, editor_ready=is_agent and await asyncio.to_thread(here, request),
         card_strings={key: ctx.t[key] for key in ctx.t if key.startswith("cw_") and not key.startswith("cw_scope")},
     )
 
@@ -515,7 +520,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         "stop": t["chat_stop"], "send": t["chat_send"], "reasoning": t["chat_reasoning"],
         "thinking": t["chat_thinking"], "writing": t["chat_writing"], "stopped": t["chat_stopped"],
         "error": t["chat_error"], "copy": t["chat_copy"], "copied": t["chat_copied"],
-        "code_run": t["chat_code_run"], "code_run_all": t["chat_code_run_all"], "table_copy": t["chat_table_copy"],
+        "said_outside": t["chat_said_outside"], "code_run": t["chat_code_run"], "code_run_all": t["chat_code_run_all"], "table_copy": t["chat_table_copy"],
         "table_as_table": t["chat_table_as_table"], "table_as_csv": t["chat_table_as_csv"], "table_name": t["chat_table_name"],  # HX-55
         "table_as_picture": t["chat_table_as_picture"], "table_as_chat": t["chat_table_as_chat"],
         "code_wrap": t["chat_code_wrap"], "code_show_all": t["chat_code_show_all"],  # TL-02
@@ -541,7 +546,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
             "group_needs", "group_pinned", "pin", "unpin", "archive", "unarchive", "archived_done", "place_failed",
             "older", "archived_empty", "archived_tag", "row_menu", "time_now", "time_min", "time_hour", "time_day")},
         "perm_title": t["ag_perm_title"], "deny_note": t["ag_deny_note"], "deny_send": t["ag_deny_send"],
-        "img_refused": t["img_refused"], "img_max": t["img_max"], "img_open": t["img_open"], "file_max": t["file_max"], "img_too_big": t["img_too_big"], "img_broken": t["img_broken"], "allow": t["ag_allow"], "deny": t["ag_deny"],
+        "img_refused": t["img_refused"], "img_max": t["img_max"], "img_open": t["img_open"], "file_max": t["file_max"], "file_cut": t["file_cut"], "retry": t["file_again"], "img_too_big": t["img_too_big"], "img_broken": t["img_broken"], "allow": t["ag_allow"], "deny": t["ag_deny"],
         # Step for you (CH-06), on both chats.
         **{key: t[key] for key in (
             "step_title", "step_where", "step_copy", "step_copied", "step_copy_failed", "step_done", "step_skip",
@@ -554,7 +559,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         **{"q_" + key: t["ag_q_" + key] for key in (
             "title", "of", "multi", "other", "other_label", "next", "back", "send", "send_one", "skip",
             "expires", "replied", "skipped", "timeout", "attach")},
-        "input": t["ag_input"], "output": t["ag_output"], "command": t["ag_command"],
+        "input": t["ag_input"], "output": t["ag_output"], "tall": t["ag_tall"], "command": t["ag_command"],
         "st_pending": t["ag_st_pending"], "st_in_progress": t["ag_st_in_progress"],
         "st_completed": t["ag_st_completed"], "st_failed": t["ag_st_failed"],
         "grp_read": t["ag_grp_read"], "grp_search": t["ag_grp_search"], "grp_steps": t["ag_grp_steps"],
@@ -619,7 +624,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
             "mode_changed_full": t["ag_mode_changed_full"], "mode_changed_confirm": t["ag_mode_changed_confirm"],
             "mode_switch_help": t["ag_mode_switch_help"],
             "ctx_label": t["chat_ctx_label"], "ctx_compact": t["ctx_compact"], "ctx_compact_go": t["ctx_compact_go"],
-            "ctx_compact_help": t["ctx_compact_help"], "ctx_offer": t["ctx_offer"],
+            "ctx_compact_help": t["ctx_compact_help"], "ctx_offer": t["ctx_offer"], "ctx_card": {k: t["ctx_" + k] for k in ("window", "cached", "fresh", "answer", "free", "used", "own_at")},
             "ctx_compacting": t["ctx_compacting"], "ctx_compacted": t["ctx_compacted"],
             "ctx_compacted_to": t["ctx_compacted_to"], "ctx_compact_failed": t["ctx_compact_failed"],
             # TL-20: the cold-cache chip and the quota chip.
@@ -656,7 +661,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
                 "goal_help", "goal_count", "goal_end_btn", "goal_continue", "goal_err_busy",
                 "goal_end_done", "goal_end_blocked", "goal_end_cap", "goal_end_message", "goal_end_stopped",
                 "goal_end_ended", "goal_end_approval", "goal_end_quota", "goal_end_error", "goal_end_closed",
-                "goal_end_step",
+                "goal_end_step", "goal_paused", "goal_stopped", "goal_pause", "goal_go_on", "goal_whole",      # HX-92
                 # AO-13: a goal that ends on a named check.
                 "goal_check_title", "goal_check_none", "goal_check_help", "goal_chip_check", "goal_check_running",
                 "goal_check_waiting", "goal_check_pass", "goal_check_fail", "goal_check_error",
@@ -1428,12 +1433,14 @@ async def open_chat(ctx: AppContext, body: dict, *, title: str = "") -> Any:
         tid = created["id"]
     _attach_thread(chat, tid)
     if existing and not resume and not over:
-        before = await _before(ctx, existing, folder, as_text=bool(forking and not fork_from))
-        said = chat_handover.left_copy(existing.get("messages") or [], folder["label"]) if moved else ""
+        size, whole = await asyncio.to_thread(_handover_room, ctx), _whole_for(chat)
+        before = await _before(ctx, existing, folder, as_text=bool(forking and not fork_from), whole=whole)
+        said = chat_handover.left_copy(existing.get("messages") or [], folder["label"], size, whole) if moved else ""
         if not before and not forking and not said and existing["agent"] == agent:
             # HX-83: Gemini and OpenCode keep no session to open again, and one of the others can be gone.
             messages = existing.get("messages") or []
-            said = chat_handover.other_folder(messages, came_from, folder["label"]) if came_from else chat_handover.reopened(messages, folder["label"])
+            said = (chat_handover.other_folder(messages, came_from, folder["label"], size, whole) if came_from
+                    else chat_handover.reopened(messages, folder["label"], size, whole))
             began = await _before(ctx, existing, folder, as_text=False, again=True) if said else None
             said = f"{began[0]}\n\n{said}" if began and began[0] else said
         if said:
@@ -1460,8 +1467,43 @@ async def open_chat(ctx: AppContext, body: dict, *, title: str = "") -> Any:
     return chat
 
 
-async def _before(ctx: AppContext, existing: dict, folder: dict, *, as_text: bool, again: bool = False) -> tuple[str, str, str] | None:
+def _handover_room(ctx: AppContext) -> int:
+    """HX-92: the characters of what was said that go to an agent that was not there."""
+    return int(own_settings.get(ctx.settings.data_dir, "chat_handover")) * chat_handover.CHARS_PER_TOKEN
+
+
+def _whole_for(chat: Any) -> chat_handover.Whole | None:
+    """HX-92: what does not fit in a handover waits in `chat` for its first message, which leaves it where its agent
+    finds what he attaches: it may read that folder and nothing else of Huo's, on this computer and in its container."""
+    folder = getattr(chat, "upload_dir", None)
+    if folder is None:
+        return None
+
+    def keep(text: str) -> str:
+        chat._carry_whole = text
+        return seen_path(chat, folder / chat_handover.WHOLE_NAME)
+    return keep
+
+
+def _leave_whole(chat: Any) -> list[dict[str, Any]]:
+    """Write that file, and say it is one of the message's: he can open it, and it goes with the conversation."""
+    text = getattr(chat, "_carry_whole", "")
+    if not text:
+        return []
+    target = chat.upload_dir / chat_handover.WHOLE_NAME
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8")
+        return [chat_files.entry(target)]
+    except OSError as exc:
+        _log.warning("Could not leave an earlier conversation for its agent to read (%s)", type(exc).__name__)
+        return []
+
+
+async def _before(ctx: AppContext, existing: dict, folder: dict, *, as_text: bool, again: bool = False,
+                  whole: chat_handover.Whole | None = None) -> tuple[str, str, str] | None:
     """(text, kind, where from) of what a chat brings from another one with its first message."""
+    size = await asyncio.to_thread(_handover_room, ctx)
     # GN-166: a thread made by "Continue in…" takes the other agent's conversation
     # with its first message, read now so it holds everything said up to here.
     link = (chat_continue.origin if again else chat_continue.source_link)(existing)
@@ -1475,12 +1517,12 @@ async def _before(ctx: AppContext, existing: dict, folder: dict, *, as_text: boo
             now = await asyncio.to_thread(chat_reviewed.facts, folder["path"])
             found = (chat_reviewed.block(reviewed["note"], name, folder["label"], reviewed["facts"], now), "handoff", title)
         else:
-            found = (chat_handover.handoff(source.get("messages") or [], name, folder["label"]), "conversation", title)
+            found = (chat_handover.handoff(source.get("messages") or [], name, folder["label"], size, whole), "conversation", title)
     if as_text:
         # GN-164: the fork's copied messages, up to the answer it was made from. HX-06: up to the
         # answer he chose between two.
         text = chat_handover.compared if chat_compare.mark(existing) else chat_handover.forked
-        found = (text(chat_fork.before_link(existing), folder["label"]), "fork", str(existing.get("title") or ""))
+        found = (text(chat_fork.before_link(existing), folder["label"], size, whole), "fork", str(existing.get("title") or ""))
     return found
 
 
@@ -1506,7 +1548,7 @@ async def chat_context_view(agent: Literal["claude-code", "codex", "gemini", "op
     pieces = await asyncio.to_thread(chat_given.notes_pieces, ctx.notes, place["key"], place["label"], chosen)
     said = await asyncio.to_thread(chat_given.folder_piece, Path(place["path"]), agent)
     pieces += [said] if said else []
-    before = await _before(ctx, existing, place, as_text=bool(waiting)) if existing and not chat_fresh.waiting(existing) else None
+    before = await _before(ctx, existing, place, as_text=bool(waiting), whole=lambda text: chat_handover.WHOLE_NAME) if existing and not chat_fresh.waiting(existing) else None
     if before and before[0]:
         pieces.append(chat_given.Piece(chat_given.BEFORE, before[0], True, "", before[2], before[1]))
     pieces.append(chat_given.Piece(chat_given.RULES, chat_given.rules(agent, hint=ctx.agent_chats.chat_hint()), True))
@@ -1660,6 +1702,45 @@ async def _prompt(ctx: AppContext, chat: Any, body: dict) -> JSONResponse:
     return JSONResponse({**_chat_payload(chat), "queued": outcome in ("queued", "steered"), "steered": outcome == "steered"}, status_code=202)
 
 
+async def _with_start(ctx: AppContext, chat: Any, text: str, choice: chat_given.Choice) -> tuple[str, list[chat_given.Piece], list[dict[str, Any]]]:
+    """`text` with what its agent does not know yet: his notes and the folder's, with the first message of a session, and
+    what was said before it, with the file that has all of that."""
+    first, pieces = not getattr(chat, "_notes_sent", True), []
+    if first:
+        # Only what the owner saved himself is in the block; the page shows his message without it.
+        key, label = getattr(chat, "_notes_folder", ("", ""))
+        block = await asyncio.to_thread(ctx.notes.block, key, label, skip=choice.skip, profile=choice.profile) if choice.notes else ""
+        text = f"{block}\n\n{text}" if block else text
+        pieces = await asyncio.to_thread(chat_given.notes_pieces, ctx.notes, key, label, choice)
+        said = await asyncio.to_thread(chat_given.folder_piece, Path(chat.folder), chat.agent)
+        if said:
+            pieces.append(said)
+            text = f"{said.text}\n\n{text}"
+    carry, files = getattr(chat, "_carry", ""), []
+    if carry:
+        files = await asyncio.to_thread(_leave_whole, chat)
+    if first and carry:
+        pieces.append(chat_given.Piece(chat_given.BEFORE, carry, True, "", getattr(chat, "_carry_from", ""),
+                                       getattr(chat, "_carry_kind", "conversation")))
+    if carry:
+        # A new session after a change of mode (GN-46): what was said before, once.
+        text = f"{carry}\n\n{text}"
+    if first and getattr(chat, "steps_in_prompt", False):
+        # An ACP agent has no system prompt: how to hand the owner a step goes here (CH-06).
+        text = f"{text}\n\n{getattr(chat, 'hint', worker_requests.CHAT_HINT)}"
+    return text, pieces, files
+
+
+async def _start_went(ctx: AppContext, chat: Any, first: bool, pieces: list[chat_given.Piece]) -> None:
+    """Its agent has it: with the notes or, if the owner turned them off, without, never later."""
+    chat._notes_sent, chat._carry, chat._carry_whole = True, "", ""
+    tid = getattr(chat, "_thread_id", "")
+    if tid and first:
+        # HX-06: what went with it, as it was; his notes may change tomorrow.
+        pieces.append(chat_given.Piece(chat_given.RULES, chat_given.rules(chat.agent, getattr(chat, "isolated", False), getattr(chat, "hint", worker_requests.CHAT_HINT)), True))
+        await asyncio.to_thread(chat_given.record, ctx.store.dir, tid, pieces)
+
+
 async def say(ctx: AppContext, chat: Any, body: dict, *, by: str = "", sched: dict | None = None, given: str = "") -> str:
     """Send a message and save it: "started", "queued" or "steered". `by`: another agent's name (HX-78). Its agent
     is told so, and it is no command of its own, even if it looks like one. `sched` (HX-79): the recurring template
@@ -1695,29 +1776,13 @@ async def say(ctx: AppContext, chat: Any, body: dict, *, by: str = "", sched: di
     # HX-25: an agent's own command works only at the very start of the message, so what goes
     # before his first one (notes, an earlier conversation) waits for the next.
     command = not cap and not by and not given and chat.is_command(clean) if hasattr(chat, "is_command") else False
+    if told := "" if by or given or command else worker_requests.told(clean):       # HX-92: "@model" in his own words
+        prompt_text = f"{prompt_text}\n\n{told}"
     first = not getattr(chat, "_notes_sent", True) and not command
-    choice = chat_given.choice(body.get("notes"))
     pieces: list[chat_given.Piece] = []
-    if first:
-        # Only what the owner saved himself is in the block; the page shows his message without it.
-        key, label = getattr(chat, "_notes_folder", ("", ""))
-        block = await asyncio.to_thread(ctx.notes.block, key, label, skip=choice.skip, profile=choice.profile) if choice.notes else ""
-        prompt_text = f"{block}\n\n{prompt_text}" if block else prompt_text
-        pieces = await asyncio.to_thread(chat_given.notes_pieces, ctx.notes, key, label, choice)
-        said = await asyncio.to_thread(chat_given.folder_piece, Path(chat.folder), chat.agent)
-        if said:
-            pieces.append(said)
-            prompt_text = f"{said.text}\n\n{prompt_text}"
-    carry = "" if command else getattr(chat, "_carry", "")
-    if first and carry:
-        pieces.append(chat_given.Piece(chat_given.BEFORE, carry, True, "", getattr(chat, "_carry_from", ""),
-                                       getattr(chat, "_carry_kind", "conversation")))
-    if carry:
-        # A new session after a change of mode (GN-46): what was said before, once.
-        prompt_text = f"{carry}\n\n{prompt_text}"
-    if first and getattr(chat, "steps_in_prompt", False):
-        # An ACP agent has no system prompt: how to hand the owner a step goes here (CH-06).
-        prompt_text = f"{prompt_text}\n\n{getattr(chat, 'hint', worker_requests.CHAT_HINT)}"
+    if not command:
+        prompt_text, pieces, carried = await _with_start(ctx, chat, prompt_text, chat_given.choice(body.get("notes")))
+        files += carried
     saved_note = clean or (f"[{len(attached_paths)} image(s)]" if attached_paths else "")
     if documents or file_paths:
         named = [d.name for d in documents] + [chat_files.shown_name(p.name) for p in file_paths]
@@ -1742,13 +1807,8 @@ async def say(ctx: AppContext, chat: Any, body: dict, *, by: str = "", sched: di
         except (ChatError, QueueError, GoalError) as exc:
             raise _agent_error(ctx, exc) from exc
         if not command:
-            chat._notes_sent = True   # with the notes or, if the owner turned them off, without: never later
-            chat._carry = ""
+            await _start_went(ctx, chat, first, pieces)
         tid = getattr(chat, "_thread_id", "")
-        if tid and first:
-            # HX-06: what went with it, as it was; his notes may change tomorrow.
-            pieces.append(chat_given.Piece(chat_given.RULES, chat_given.rules(chat.agent, getattr(chat, "isolated", False), getattr(chat, "hint", worker_requests.CHAT_HINT)), True))
-            await asyncio.to_thread(chat_given.record, ctx.store.dir, tid, pieces)
         if tid and outcome == "started":
             await asyncio.to_thread(_sync_agent_thread, ctx, chat)         # what came before it, first
             await asyncio.to_thread(
@@ -2161,9 +2221,14 @@ async def agents_mode(request: Request, chat_id: str, ctx: AppContext = CTX):
     new._notes_sent = False
     # Before his first message there is nothing said yet: what that message was going to
     # carry (another agent's chat, a reviewed handoff) still goes with it.
-    new._carry = chat_handover.transcript(
-        (thread or {}).get("messages") or [], chat_handover.place(chat.mode, was_open),
-        chat_handover.place(mode, open_web)) or getattr(chat, "_carry", "")
+    whole = _whole_for(new)
+    new._carry = await asyncio.to_thread(
+        chat_handover.transcript, (thread or {}).get("messages") or [], chat_handover.place(chat.mode, was_open),
+        chat_handover.place(mode, open_web), _handover_room(ctx), whole)
+    if not new._carry:
+        new._carry = getattr(chat, "_carry", "")
+        if whole is not None and getattr(chat, "_carry_whole", ""):
+            new._carry = new._carry.replace(seen_path(chat, chat.upload_dir / chat_handover.WHOLE_NAME), whole(chat._carry_whole))
     if mode != chat.mode:
         new.emit("mode", before=chat.mode, mode=mode)
     if bool(getattr(new, "open_web", False)) != was_open:
@@ -2225,7 +2290,42 @@ async def agents_goal_stop(request: Request, chat_id: str, ctx: AppContext = CTX
     """End the goal: nothing automatic is sent any more. The turn that is running goes on."""
     ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
     chat = _get_chat(ctx, chat_id)
-    await asyncio.to_thread(chat.stop_goal, "ended")
+    await asyncio.to_thread(chat.clear_goal)
+    await asyncio.to_thread(_sync_agent_thread, ctx, chat)
+    return JSONResponse(_chat_payload(chat))
+
+
+@router.post("/api/agents/threads/{thread_id}/goal/stop")
+async def thread_goal_stop(request: Request, thread_id: str, ctx: AppContext = CTX):
+    """HX-92: he wants no more of a goal whose agent is closed."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    chat = ctx.agent_chats.for_thread(thread_id)
+    if chat is not None:                                  # he opened it again somewhere else
+        return await agents_goal_stop(request, chat.id, ctx)
+    await asyncio.to_thread(ctx.chat_history.set_goal, thread_id, "")
+    return JSONResponse({"goal": None})
+
+
+@router.post("/api/agents/{chat_id}/goal/{action}")
+async def agents_goal_pause(request: Request, chat_id: str, action: Literal["pause", "resume"], ctx: AppContext = CTX):
+    """HX-92: leave the goal for later, or go on with it."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    chat = _get_chat(ctx, chat_id)
+    if action == "resume" and (chat.goal or {}).get("check") and chat.goal_check is None:      # its agent started again since
+        chat.goal_check = goal_check.runner(ctx.task_checks, ctx.settings.data_dir, chat._notes_folder[0], chat.folder)
+        chat.goal_files = lambda folder=chat.folder: goal_check.fingerprint(folder)
+    try:
+        if action == "pause":
+            await asyncio.to_thread(chat.pause_goal)
+        else:
+            # Its agent may have started again since, and know nothing: the message takes what his would.
+            first, mark = not getattr(chat, "_notes_sent", True), "\0"
+            around, pieces, carried = await _with_start(ctx, chat, mark, chat_given.Choice())
+            if await asyncio.to_thread(chat.resume_goal, lambda text: around.replace(mark, text), carried):
+                await _start_went(ctx, chat, first, pieces)
+    except (GoalError, ChatError) as exc:
+        raise _agent_error(ctx, exc) from exc
+    await asyncio.to_thread(_sync_agent_thread, ctx, chat)
     return JSONResponse(_chat_payload(chat))
 
 

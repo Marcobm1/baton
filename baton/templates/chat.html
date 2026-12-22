@@ -97,6 +97,7 @@
         <div class="chat-topbar-actions">
           {% if is_agent and can_chat %}<button type="button" class="btn ghost small wb-toggle lk-card-toggle" data-card-toggle aria-expanded="false" aria-controls="thread-card" aria-label="{{ 'Detalles' if lang == 'es' else 'Details' }}" title="{{ 'Detalles' if lang == 'es' else 'Details' }}">{{ icon('card') }}</button>{% endif %}
           {% if is_agent and can_chat %}<button type="button" class="btn ghost small wb-toggle" data-panel-toggle{% if own_changes %} data-opens{% endif %} aria-expanded="false" aria-controls="workbench" aria-label="{{ t.wb_panel }}" title="{{ t.wb_panel }}" data-key-title="side"><span class="wb-stats" data-panel-count hidden></span>{{ icon('rightpanel') }}</button>{% if terminal_ready %}
+          <button type="button" class="btn ghost small wb-toggle wb-run-toggle wb-run-main" data-run-main hidden></button>
           <button type="button" class="btn ghost small wb-toggle wb-run-toggle" data-run-toggle data-palette="{{ t.wb_run }}" aria-haspopup="dialog" aria-expanded="false" aria-controls="run-menu" aria-label="{{ t.wb_run }}" title="{{ t.wb_run }}">{{ icon('play') }}</button>
           <button type="button" class="btn ghost small wb-toggle wb-terminal-toggle" data-terminal-toggle aria-expanded="false" aria-label="{{ t.wb_terminal }}" title="{{ t.wb_terminal }}" data-key-title="terminal">{{ icon('drawer') }}</button>{% endif %}{% endif %}
           {% if can_chat %}<button type="button" class="btn ghost small chat-new-icon" data-new aria-label="{{ t.chat_new }}" title="{{ t.chat_new }}">{{ icon('plus') }}</button>{% endif %}
@@ -357,8 +358,9 @@
           <div class="cc-queue" data-queue hidden aria-live="polite"></div>
           <form class="chat-input composer" data-form>
             <input type="file" data-attach-input multiple hidden accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,text/*,.md,.py,.js,.ts,.tsx,.jsx,.json,.yml,.yaml,.toml,.csv,.log,.html,.css,.sql,.sh,.ps1,.c,.h,.cpp,.cs,.java,.go,.rs,.rb,.php,.xml,.ini,.cfg,.tex">
+            <input type="file" data-photo-input hidden accept="image/*" capture="environment">
             <div class="attach-bar" data-attach-bar hidden></div>
-            <textarea data-text rows="1" placeholder="{{ t.wb_placeholder if is_agent else t.chat_placeholder }}" aria-label="{{ t.chat_placeholder }}"></textarea>
+            <textarea data-text dir="auto" rows="1" placeholder="{{ t.wb_placeholder if is_agent else t.chat_placeholder }}" aria-label="{{ t.chat_placeholder }}"></textarea>
             <div class="composer-bar" data-composer-bar>
               <div class="composer-chips" data-composer-chips>
                 <button type="button" class="cc-chip cc-icon-chip" data-attach-btn title="{{ t.chat_attach }}" aria-label="{{ t.chat_attach }}">{{ icon('clip') }}</button>
@@ -391,6 +393,7 @@
               </div>
             </div>
             <div id="chat-options" class="chat-options">
+                <button type="button" class="cc-chip cc-photo" data-photo title="{{ t.chat_photo }}">{{ icon('camera') }}<span class="cc-chip-label">{{ t.chat_photo }}</span></button>
                 <button type="button" class="cc-chip" data-more-ways aria-haspopup="menu" aria-expanded="false" title="{{ t.more_ways }}">{{ icon('send') }}<span class="cc-chip-label">{{ t.more_ways }}</span></button>
                 {% if is_agent %}
                 <button type="button" class="cc-chip cc-branch" data-branch-chip data-branches aria-haspopup="dialog" aria-expanded="false" title="{{ t.wb_cmd_branch }}" hidden></button>
@@ -408,12 +411,13 @@
             </div>
             <div id="cc-popover" class="cc-popover" data-cc-popover hidden role="dialog"></div>
           </form>
+          {% if is_agent %}<div id="ctx-card" class="ctx-card" popover role="dialog" aria-label="{{ t.ctx_window }}" data-own="{{ own_compact }}"></div>{% endif %}
           <div class="composer-status composer-kbd small muted" data-composer-status>
             <span class="status-left is-hint" data-status-text>{{ chat_js.kbd_hint }}</span>
             {% if is_agent %}
             <span class="status-right" data-status-meta></span>
             <span class="ctx-meter" data-ctx-meter hidden>
-              <span data-ctx-text></span>
+              <button type="button" class="ctx-read" data-ctx-text popovertarget="ctx-card" aria-haspopup="dialog"></button>
               <span class="ctx-bar" data-ctx-bar><span class="ctx-fill" data-ctx-fill></span></span>
               <button type="button" class="ctx-compact" data-ctx-compact hidden>{{ t.ctx_compact }}</button>
             </span>
@@ -459,6 +463,7 @@
     {% if is_agent and can_chat %}<script id="wb-strings" type="application/json">{{ wb_strings|tojson }}</script>
     <script src="/static/workbench-loader.js?v={{ css_v }}" defer></script>
     {% if terminal_ready %}<script src="/static/chat-run.js?v={{ css_v }}" defer></script>{% endif %}
+    <script src="/static/chat-setup.js?v={{ css_v }}" defer></script>
     <script src="/static/chat-copy.js?v={{ css_v }}" defer></script>
     <script src="/static/chat-git-lines.js?v={{ css_v }}" defer></script>
     {% if editor_ready %}<script src="/static/chat-editor.js?v={{ css_v }}" defer></script>{% endif %}
@@ -483,7 +488,7 @@
   {% if is_agent and can_chat %}
   {# HX-20: the side panel. Empty until it is opened (static/workbench.js). #}
   <div class="wb-backdrop" data-panel-backdrop></div>
-  <aside id="workbench" class="workbench" data-workbench aria-label="{{ t.wb_panel }}" hidden></aside>
+  <aside id="workbench" class="workbench" data-workbench data-disk="{{ disk }}" aria-label="{{ t.wb_panel }}" hidden></aside>
   {% endif %}
 </div>
 {% endblock %}

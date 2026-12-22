@@ -58,7 +58,7 @@ from . import chat_fork, chat_questions, claude_own, worker_requests
 from .chat_commands import OfferedCommands
 from .chat_goal import GoalState
 from .chat_helpers import Helpers
-from .chat_context import COMPACT_COMMAND, ContextState, claude_request_tokens, claude_window
+from .chat_context import COMPACT_COMMAND, ContextState, claude_parts, claude_request_tokens, claude_window
 from .chat_plan import CLAUDE_PLAN_TOOLS, PlanState
 from .chat_queue import PromptQueue
 from .chat_rules import ASK, Ask, Asks, site
@@ -848,7 +848,7 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
                 # context): what it read and wrote is what the context holds now.
                 used = claude_request_tokens(message.get("usage"))
                 if used:
-                    self.set_context(used)
+                    self.set_context(used, parts=claude_parts(message.get("usage")))
                     self.note_cache(message.get("usage"))      # TL-20: how long its cache lives
                 say = self._live.finish
             else:
@@ -1180,7 +1180,7 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
             self.last_active = time.time()
             # Record before answering Claude (GN-77): otherwise its `result` can
             # reach `_finish_turn()` before `permission_done` is in `events`.
-            self.emit("permission_done", id=permission_id, outcome=why)
+            self.emit("permission_done", id=permission_id, outcome=why, **({"note": note} if note and why == "denied" else {}))
             self.helpers_answered()
         if perm.timer:
             perm.timer.cancel()

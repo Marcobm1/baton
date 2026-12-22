@@ -45,13 +45,16 @@ def test_the_copy_is_prepared_where_he_can_see_it(tmp_path, monkeypatch, repo): 
         terminal, = app.state.ctx.terminals.of(made["key"])
         assert made["preparing"] == [{"id": terminal.id, "name": "Install"}] and terminal.to_dict()["name"] == "Install"
         _until(lambda: (place / "ready.txt").exists() and (place / "ready.txt").read_text(encoding="utf-8").strip() == "42")
+        _until(lambda: terminal.ended and terminal.code == 0)               # HX-90: it ends with the command, so how it went is known
+        post("/api/terminals", folder=made["key"])
+        terminal, his_own = app.state.ctx.terminals.of(made["key"])
         assert not (place / "no.txt").exists() and not (repo / "ready.txt").exists()
         # What it would lose is said at once, terminal and files, and then it goes with both.
         asked = post("/api/workbench/copies/delete", folder=made["key"]).json()["detail"]
         assert asked["ask"] and "terminal is open" in asked["text"] and "Files not committed: 1" in asked["text"]
-        assert place.exists() and app.state.ctx.terminals.of(made["key"]) == [terminal]
+        assert place.exists() and app.state.ctx.terminals.of(made["key"]) == [terminal, his_own]
         assert post("/api/workbench/copies/delete", folder=made["key"], sure=True).status_code == 200
-        assert not place.exists() and app.state.ctx.terminals.of(made["key"]) == [] and terminal.ended
+        assert not place.exists() and app.state.ctx.terminals.of(made["key"]) == [] and his_own.ended
 
 
 def test_without_terminals_nothing_runs(tmp_path, monkeypatch, repo):  # noqa: F811
@@ -89,7 +92,8 @@ def test_he_marks_it_and_sees_it_run(chromium, tmp_path, monkeypatch, repo, widt
             page.evaluate(choose, "scratch")
             menu()
             page.locator(".run-add").click()
-            expect(page.locator(".run-each")).to_be_hidden()                 # scratch has no copies
+            for name in ("Run it when a copy is made", "The agent waits until it ends"):                # scratch has no copies
+                expect(page.locator(".run-each", has_text=name)).to_be_hidden()
             page.keyboard.press("Escape")
             page.evaluate(choose, NAME)
             menu()
@@ -100,10 +104,12 @@ def test_he_marks_it_and_sees_it_run(chromium, tmp_path, monkeypatch, repo, widt
             page.locator(".run-form [type=submit]").click()
             expect(page.locator(".run-mark")).to_have_attribute("aria-label", "Runs when a copy is made")
             page.keyboard.press("Escape")
-            page.evaluate("() => { document.querySelector('[data-copy-choice] input[value=copy]').checked = true; return HuoCopy.ready('hello', () => {}, () => true); }")
-            notice = page.locator(".notify")
-            expect(notice).to_contain_text("Preparing the copy: Install")
-            notice.get_by_role("button", name="See").click()
+            page.evaluate("() => { document.querySelector('[data-copy-choice] input[value=copy]').checked = true; return HuoCopy.ready('hello', 'opencode', card => document.querySelector('[data-log]').append(card), () => true); }")
+            card = page.locator(".setup-card")                                  # HX-90
+            expect(card).to_contain_text("Install")
+            if "is-folded" in card.get_attribute("class"):                      # nobody waits for it
+                card.locator(".setup-head").click()
+            card.get_by_role("button", name="See its terminal: Install").click()
             expect(page.locator(".wb-term-bar .wb-tab-name")).to_have_text("Install")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth") and faults == []
         finally:

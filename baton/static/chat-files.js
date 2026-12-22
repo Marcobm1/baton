@@ -10,6 +10,14 @@
   // Like a path: a folder in it, or a name with an extension; its line may follow.
   var LIKE = /^(?=.{3,300}$)(?!https?:)(?:[\w@.~+()\[\]{}$ -]*[\/\\])*[\w@.~+()\[\]{}$-]+(?:\.[A-Za-z][\w]{0,9}|\/)?(?::\d+(?:[:-]\d+)?|#L\d+(?:-L?\d+)?|\(\d+(?:,\d+)?\))?$/;
   var NAMED = /[\/\\]|\.[A-Za-z][\w]{0,9}(?:$|[:#(])/;
+  // HX-92: a file named from the root of the disk. Out of the folder, it asks before it opens.
+  var DISK = (document.querySelector("[data-workbench]") || { dataset: {} }).dataset.disk, DRIVE = /^[A-Za-z]:(?=[\\/])/;
+  var ROOTED = DISK === "nt" ? /^(?:[A-Za-z]:[\\/]|~[\\/])/ : /^(?:\/(?:home|Users|root|etc|opt|usr|var|srv|mnt|media|tmp)\/|~\/)/, EXT = /\.[A-Za-z]\w{0,9}(?:$|[:#(])/;
+  function outsider(name) {
+    if (!window.HuoEditor || !ROOTED.test(name) || !EXT.test(name)) return null;
+    var line = /(?::(\d+)(?:[:-]\d+)?|#L(\d+)(?:-L?\d+)?|\((\d+)(?:,\d+)?\))$/.exec(name);
+    return { outside: line ? name.slice(0, line.index) : name, line: line ? Number(line[1] || line[2] || line[3]) : 0 };
+  }
   var known = new Map(), asked = new Map(), queue = [], timer = 0;
   function place() { return folder ? folder.value : ""; }
   function key(name) { return place() + "\n" + name; }
@@ -55,13 +63,13 @@
     node.classList.add("is-said-file");
     node.setAttribute("role", "link");
     node.tabIndex = 0;
-    node.title = found.path + (found.line ? ":" + found.line : "");
+    node.title = found.outside ? (T.said_outside || "{path}").replace("{path}", found.outside) : found.path + (found.line ? ":" + found.line : "");
     node._said = found;
   }
   function nameOf(node) {
     if (node.dataset.said !== undefined) return node.dataset.said;
     var text = node.textContent.trim();
-    return LIKE.test(text) && NAMED.test(text) ? text : "";
+    return LIKE.test(text.replace(DRIVE, "")) && NAMED.test(text) ? text : "";
   }
   function scan(root) {
     if (!place() || !window.HuoPanel) return;
@@ -71,16 +79,17 @@
     var rest = nodes.filter(function (n) {
       var k = key(nameOf(n));
       if (!known.has(k)) return true;
-      if (known.get(k)) dress(n, known.get(k));
+      if (known.get(k) || outsider(nameOf(n))) dress(n, known.get(k) || outsider(nameOf(n)));
       return false;
     });
     if (!rest.length) return;
     ask(Array.from(new Set(rest.map(nameOf)))).then(function (found) {
-      rest.forEach(function (n) { var hit = n.isConnected && found[nameOf(n)]; if (hit) dress(n, hit); });
+      rest.forEach(function (n) { var hit = n.isConnected && (found[nameOf(n)] || outsider(nameOf(n))); if (hit) dress(n, hit); });
     });
   }
   function open(found) {
-    if (found.folder) window.HuoPanel.open("files", { folder: found.path });
+    if (found.outside) window.HuoPanel.outside(found.outside, found.line);
+    else if (found.folder) window.HuoPanel.open("files", { folder: found.path });
     else window.HuoPanel.open("file:" + found.path, { line: found.line });
   }
   // The names in a line of the terminal, with where each one starts.
@@ -97,7 +106,7 @@
     var node = ev.target.closest && ev.target.closest(".is-said-file");
     if (!node || !node._said || String(window.getSelection())) return;
     ev.preventDefault();
-    if ((ev.ctrlKey || ev.metaKey) && window.HuoEditor && !node._said.folder) window.HuoEditor.open(node._said.path, node._said.line);
+    if ((ev.ctrlKey || ev.metaKey) && window.HuoEditor && !node._said.folder && !node._said.outside) window.HuoEditor.open(node._said.path, node._said.line);
     else open(node._said);
   });
   document.addEventListener("keydown", function (ev) {

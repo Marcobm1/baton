@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from .. import own_settings
+from .. import own_settings, projects
 from ..voice import MAX_SECONDS, MAX_WAV, MODELS, VoiceError
 from .deps import CTX, AppContext
 
@@ -54,14 +54,16 @@ async def voice_warm(request: Request, ctx: AppContext = CTX):
 
 
 @router.post(VOICE + "/words")
-async def voice_words(request: Request, ctx: AppContext = CTX):
-    """A recording (WAV, as `static/voice.js` makes it) into words. It is not kept."""
+async def voice_words(request: Request, project: str = "", ctx: AppContext = CTX):
+    """A recording (WAV, as `static/voice.js` makes it) into words. It is not kept. `project`: the one he speaks of,
+    for the names it has of its own (HX-92); one Huo does not know has none."""
     ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
     try:
         said = request.headers.get("content-length", "")
         if not said.isdecimal() or int(said) > MAX_WAV:
             raise VoiceError("long", 413, n=MAX_SECONDS // 60)
-        text = await asyncio.to_thread(ctx.voice.write, await request.body())
+        sound = await request.body()
+        text = await asyncio.to_thread(lambda: ctx.voice.write(sound, projects.said(ctx.settings.data_dir, project[:300])))
     except VoiceError as exc:
         raise _no(ctx, exc) from exc
     return JSONResponse({"text": text}, headers={"Cache-Control": "no-store"})

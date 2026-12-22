@@ -165,6 +165,11 @@ def every(data_dir: Path) -> list[dict[str, Any]]:
         return [_row(r) for r in conn.execute("SELECT * FROM pull_watches ORDER BY created_at")]
 
 
+def watching(data_dir: Path) -> bool:
+    """HX-90: some pull request that is still open is being followed."""
+    return any(one["seen"].get("state") not in ("merged", "closed") for one in every(data_dir))
+
+
 def of(data_dir: Path, thread_id: str) -> dict[str, Any] | None:
     with db.connect(data_dir) as conn:
         found = conn.execute("SELECT * FROM pull_watches WHERE thread_id = ?", (thread_id,)).fetchone()

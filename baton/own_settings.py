@@ -49,6 +49,7 @@ class Setting:
 
 SETTINGS: dict[str, Setting] = {
     "chat_names": Setting(True),          # a model names each new conversation
+    "copy_names": Setting(True),          # and the branch of its copy (HX-90)
     "chat_asks": Setting("each", ("each", "edits", "auto")),       # HX-62: what a new conversation asks him
     "chat_enter": Setting("send", ("send", "line"), group="keys"),       # HX-81: Enter sends, or starts a line
     "chat_busy": Setting("queue", ("queue", "steer")),       # what he writes while the agent works
@@ -57,11 +58,19 @@ SETTINGS: dict[str, Setting] = {
     "chat_limit": Setting(False),         # HX-76: one stopped by a usage limit goes on when it resets
     "chat_compact": Setting("never", ("never", "70", "80", "90")),       # compact by itself from this % of its context
     "chat_compact_idle": Setting(False),  # and a long one before its cache goes cold
+    "chat_handover": Setting("10000", ("5000", "10000", "20000", "40000")),       # HX-92: tokens of what was said that go to another agent
     "chat_tidy": Setting("never", ("never", "7", "14", "30", "90")),     # archive what nobody touched in days
     "chat_done_pull": Setting(True),      # HX-91: a conversation is done when its pull request is merged or closed
     "chat_strain": Setting(True),         # and a warning over the list while this computer has too much on it (`strain.py`)
     "chat_snooze": Setting("", long=400, lines=8, group="snooze"),        # when to put one off until, a line each (`snooze.py`)
     "usage_keep": Setting("365", ("90", "180", "365", "730", "always"), group="computer"),    # HX-73: days of the history of tokens
+    # HX-90: the copies of the conversations that go by themselves (`copy_rules.py`). Each apart, and none until he says so.
+    "clean_merged": Setting(False, group="clean"),          # its pull request was merged or closed
+    "clean_closed": Setting(False, group="clean"),          # its conversations were put away or deleted
+    "clean_own": Setting(False, group="clean"),             # no commit was made in it
+    "clean_quiet": Setting("never", ("never", "7", "14", "30", "90"), group="clean"),       # nobody used it in days
+    "logs_keep": Setting("always", ("always", "30", "90", "180", "365"), group="clean"),    # days of logs (`old_files.py`)
+    "awake_pulls": Setting(False, group="awake"),            # the PC stays awake also while a pull request is followed
     "language": Setting("", ("en", "es"), group="page"),     # HX-75: "" is the one of .env (BATON_LANG)
     # HX-78: other agents and scripts of this computer use the conversations; how free the ones they start are, and how many an hour.
     "outside": Setting(False, group="outside"),

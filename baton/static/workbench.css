@@ -114,7 +114,13 @@
 .wb-path { flex: 1; min-width: 0; display: flex; font: 500 var(--fs-sm)/1.3 var(--mono); }
 .wb-dir { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .wb-base { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wb-path .wb-base { flex-shrink: .2; }
+.wb-path .wb-base { flex: none; max-width: calc(100% - 1.4rem); }          /* the folder gives way before the name */
+/* HX-92: not of the folder: attached to a message, or outside and only read. */
+.wb-path + .wb-gap { display: none; }          /* the path takes that room */
+.wb-loose { flex: none; margin-right: .4rem; color: var(--muted); } .wb-loose .icon { width: .9rem; height: .9rem; }
+.wb-outside-sure { display: grid; gap: .5rem; } .wb-outside-sure[hidden], .save-dialog label[hidden] { display: none; }
+.wb-outside-sure code { padding: .6rem .7rem; border-radius: var(--radius-sm); background: var(--panel-2); font: 400 var(--fs-md)/1.5 var(--mono); overflow-wrap: anywhere; user-select: text; }
+.wb-entry[draggable=true] { -webkit-user-drag: element; }
 .wb-kind { flex: none; font-size: var(--fs-xs); color: var(--muted); }
 
 .wb-code { font: 400 var(--fs-sm)/1.55 var(--mono); padding-block: .3rem; width: 100%; }
@@ -374,14 +380,16 @@ details.wb-git-more > summary::before, details.wb-git-more > summary::after { co
 .cmp-note { flex: 1; margin: 0; color: var(--muted); font-size: var(--fs-sm); line-height: 1.5; } .cmp-form .cmp-note { flex: none; }
 .cmp-foot > .btn:first-child { margin-left: auto; }
 .cmp-form { display: grid; gap: .9rem; padding: 1rem 1.1rem; }
-.cmp-field { display: grid; gap: .35rem; } .cmp-field > span, .cmp-who legend { padding: 0; margin-bottom: .35rem; color: var(--muted); font: 400 var(--fs-sm)/1.4 var(--sans); } .cmp-field > span { margin: 0; }
+.cmp-field { display: grid; gap: .35rem; } .cmp-field > span, .cmp-who header { color: var(--muted); font: 400 var(--fs-sm)/1.4 var(--sans); } .cmp-who header { display: flex; align-items: center; justify-content: space-between; min-height: 28px; }
 .cmp :is(textarea, select) { width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel); color: var(--ink); font: 400 var(--fs-base)/1.5 var(--sans); }
 .cmp textarea { min-height: 6rem; padding: .55rem .7rem; resize: vertical; } .cmp select { min-height: 36px; padding: 0 .6rem; }
-.cmp-pair { display: grid; grid-template-columns: 1fr 1fr; gap: .9rem; } .cmp-who { display: grid; gap: .45rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.cmp-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .9rem; } .cmp-who { display: grid; align-content: start; gap: .45rem; min-width: 0; }
 .cmp-question { flex: none; padding: .55rem 1.1rem; border-bottom: 1px solid var(--line); font-size: var(--fs-base); }
 .cmp-question summary { overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; cursor: pointer; } .cmp-asked { max-height: 30vh; margin-top: .5rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .cmp-tabs { display: none; }
-.cmp-columns { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; }
+.cmp-off { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); } .cmp-off:hover { background: var(--row-hover); color: var(--ink); filter: none; }
+.cmp-add { justify-self: start; }
+.cmp-columns { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; } .cmp-columns[data-many="3"] { grid-template-columns: 1fr 1fr 1fr; }
 .cmp-column { display: flex; flex-direction: column; min-width: 0; min-height: 0; } .cmp-column + .cmp-column { border-left: 1px solid var(--line); }
 .cmp-column header { display: flex; align-items: center; justify-content: space-between; gap: .6rem; min-height: 44px; padding: 0 1.1rem; }
 .cmp-column h3 { display: flex; align-items: center; gap: .5rem; min-width: 0; margin: 0; font: 600 var(--fs-base)/1.4 var(--sans); } .cmp-state { flex: none; color: var(--muted); font-size: var(--fs-sm); }
@@ -393,7 +401,7 @@ details.wb-git-more > summary::before, details.wb-git-more > summary::after { co
   .cmp-tabs { flex: none; display: flex; gap: .4rem; padding: .6rem 1.1rem 0; }
   .cmp-tabs button { flex: 1; justify-content: center; text-align: center; min-height: 44px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: none; color: var(--muted); font: 500 var(--fs-base)/1 var(--sans); }
   .cmp-tabs button[aria-pressed="true"] { border-color: var(--ink); color: var(--ink); }
-  .cmp-columns { grid-template-columns: 1fr; } .cmp-column:not(.is-shown) { display: none; } .cmp-column + .cmp-column { border-left: 0; }
+  .cmp-columns, .cmp-columns[data-many="3"] { grid-template-columns: 1fr; } .cmp-off { width: 44px; height: 44px; margin: -.5rem 0; } .cmp-column:not(.is-shown) { display: none; } .cmp-column + .cmp-column { border-left: 0; }
   .cmp :is(textarea, select) { font-size: var(--fs-field); } .cmp select, .cmp .btn { min-height: 44px; } .cmp-shut { width: 44px; height: 44px; } .cmp-see { min-height: 44px; }
   .cmp-foot { flex-wrap: wrap; } .cmp-foot .cmp-note { flex: 1 1 100%; }
 }
@@ -415,6 +423,15 @@ details.wb-git-more > summary::before, details.wb-git-more > summary::after { co
 /* HX-44: a command that also prepares each new copy. */
 .run-each { display: flex; align-items: center; gap: .5rem; min-height: 32px; color: var(--muted); font: 400 var(--fs-sm)/1.4 var(--sans); cursor: pointer; } .run-each[hidden] { display: none; } .run-form .run-each input { width: 16px; min-height: 0; height: 16px; margin: 0; }
 .run-mark { flex: none; display: grid; place-items: center; width: 24px; color: var(--faint); } .run-mark .icon { width: 14px; height: 14px; } @media (max-width: 899px) { .run-each { min-height: 44px; } }
+/* HX-90: what else he says of a command, and the one with its own button. */
+.run-each.is-inner { padding-left: 1.5rem; } .run-more > summary { min-height: 32px; color: var(--muted); font: 450 var(--fs-sm)/32px var(--sans); cursor: pointer; } .run-more[open] { display: grid; gap: .5rem; }
+.run-icons { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; } .run-icons label { position: relative; display: grid; place-items: center; height: 34px; margin: 0; border-radius: var(--radius-sm); color: var(--muted); cursor: pointer; } .run-icons label:hover { background: var(--row-hover); } .run-icons label:has(:checked) { background: var(--row-on); color: var(--ink); } .run-icons label:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.run-form .run-icons input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; } .run-icons .icon { width: 16px; height: 16px; }
+.run-field { display: grid; gap: .2rem; margin: 0; color: var(--muted); font: 400 var(--fs-sm)/1.5 var(--sans); } .run-field[hidden] { display: none; } .run-field select, .run-menu .run-key { width: 100%; min-height: 34px; padding: .3rem .55rem; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--panel-2); color: var(--ink); font: 400 var(--fs-base)/1.4 var(--sans); text-align: left; } .run-menu .run-key.is-asking { border-color: var(--accent); color: var(--muted); }
+.run-form .run-foot { position: sticky; bottom: -.35rem; padding: .4rem 0; background: var(--raised); }
+.run-press { flex: none; padding: .05rem .35rem; border: 1px solid var(--line); border-radius: var(--radius-xs); background: none; color: var(--muted); font: 400 var(--fs-xs)/1.5 var(--sans); }
+.wb-run-main[hidden] { display: none; } .paper-night .chat-topbar-actions .wb-run-main { max-width: 11rem; } .wb-run-main span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 450 var(--fs-sm)/1.4 var(--sans); } .wb-run-main.is-open .icon { color: var(--ok); }
+@media (max-width: 899px) { .run-more > summary { min-height: 44px; line-height: 44px; } .run-icons label { height: 44px; } .run-field select, .run-menu .run-key { min-height: 44px; font-size: 16px; } .run-press { display: none; } }
 .wb-row.is-said { background: var(--accent-soft, var(--row-on)); }
 
 /* HX-56: what a file looks like, a comment over several lines, and writing in a file. */

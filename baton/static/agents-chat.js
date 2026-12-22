@@ -861,7 +861,7 @@
     context = info ? info.context || null : null;
     renderContext();
     if (!info) setCache(null); else setCache(info.cache);
-    renderGoal(info ? info.goal : null);
+    renderGoal(info ? info.goal : threadId ? goalSeen : null);      // HX-92: its agent closed; the goal waits all the same
   }
   // A new model or effort for a running conversation (GN-46). It is asked between
   // turns; the agent switches and says what is now in force, and the line it adds
@@ -994,29 +994,64 @@
     return T[key].replace("{name}", name).replace("{turn}", r.turn)
       .replace("{code}", r.exit_code === null || r.exit_code === undefined ? "-" : r.exit_code);
   }
+  var goalSeen = null, goalOpen = false;
   function renderGoal(goal) {
     var box = $("[data-goal]");
     if (!box) return;
-    var active = !!(chat && goal && goal.state === "active");
-    box.hidden = !active;
+    if (!goal || !goalSeen || goal.objective !== goalSeen.objective) goalOpen = false;
+    goalSeen = goal || null;
+    // HX-92: one he paused, or that stopped before it was met, stays here to go on with it.
+    var active = !!(chat && goal && goal.state === "active"), waits = !!goal && !active && !goal.quiet
+      && (goal.state === "paused" || goal.state === "ended" && ["done", "met", "ended"].indexOf(goal.reason) < 0);
+    box.hidden = !active && !waits;
+    box.classList.toggle("is-waiting", waits);
     box.replaceChildren();
-    if (!active) return;
-    box.appendChild(el("span", "cc-goal-label", T.goal));
+    if (box.hidden) return;
+    box.appendChild(el("span", "cc-goal-label", active ? T.goal : goal.state === "paused" ? T.goal_paused : T.goal_stopped));
     box.appendChild(el("span", "cc-goal-count", T.goal_count.replace("{n}", goal.used).replace("{max}", goal.max)));
-    box.appendChild(el("span", "cc-goal-text", goal.objective));
+    // A long one is cut: a press shows it whole.
+    var words = el("button", "cc-goal-text");
+    words.appendChild(el("span", "", goal.objective));
+    words.type = "button";
+    words.title = T.goal_whole;
+    words.setAttribute("aria-expanded", String(goalOpen));
+    words.addEventListener("click", function () { goalOpen = !goalOpen; words.setAttribute("aria-expanded", String(goalOpen)); });
+    box.appendChild(words);
     if (goal.check) {
       var r = goal.result, tone = goal.checking || !r ? "" : r.outcome === "pass" ? " is-good" : " is-bad";
       box.appendChild(el("span", "cc-goal-check" + tone, goalResultText(goal)));
     }
-    var end = el("button", "cc-goal-end", T.goal_end_btn);
-    end.type = "button";
-    end.addEventListener("click", function () {
-      end.disabled = true;
-      api("/api/agents/" + encodeURIComponent(chat.id) + "/goal/stop")
-        .then(function (info) { renderGoal(info.goal); })
-        .catch(function (e) { note("warn", T.error + " " + e.message); end.disabled = false; });
+    function button(words, press) {
+      var b = el("button", "cc-goal-end", words);
+      b.type = "button";
+      b.addEventListener("click", function () {
+        b.disabled = true;
+        press().catch(function (e) { if (e.left) return; note("warn", T.error + " " + e.message); b.disabled = false; });
+      });
+      box.appendChild(b);
+    }
+    function tell(what) {
+      return api(chat ? "/api/agents/" + encodeURIComponent(chat.id) + "/goal/" + what
+        : "/api/agents/threads/" + encodeURIComponent(threadId) + "/goal/stop").then(function (info) { renderGoal(info.goal); })
+        .catch(function (e) {
+          // It closed after half an hour of silence, and nothing here said so.
+          if (e.status !== 404 || !chat || !threadId || what === "pause") throw e;
+          forget();
+          return what === "stop" ? tell(what) : ensureChat().then(function () { return tell(what); });
+        });
+    }
+    if (active) button(T.goal_pause, function () { return tell("pause"); });
+    else button(T.goal_go_on, async function () {
+      var idle = !busy;
+      if (idle) setBusy(true);
+      try { await ensureChat(); await tell("resume"); } catch (e) {
+        var s = log.querySelector(".ag-starting"); if (s) s.remove();
+        if (idle && !e.left) setBusy(false);
+        throw e;
+      }
+      if (idle) listen();
     });
-    box.appendChild(end);
+    button(T.goal_end_btn, function () { return tell("stop"); });
   }
   function goalEndText(reason, detail) {
     return (T["goal_end_" + reason] || T.goal_end_ended).replace("{detail}", detail || "").trim();
@@ -1222,6 +1257,33 @@
     button.classList.toggle("is-offer", offer);
     button.textContent = offer ? T.ctx_compact_go : T.ctx_compact;
     button.title = (offer ? T.ctx_offer.replace("{pct}", pct) + " " : "") + T.ctx_compact_help;
+    drawCard();
+  }
+  // HX-92: pressed, it says what those tokens are: read from the cache, new, its answer, and what is left.
+  var card = $("#ctx-card"), count = function (n) { return n.toLocaleString(document.documentElement.lang || undefined); };
+  function drawCard() {
+    if (!card || !card.matches(":popover-open")) return;
+    var used = context ? context.used : 0, limit = context && context.limit || 0, parts = context && context.parts, words = T.ctx_card;
+    if (!chat || !used) { card.hidePopover(); return; }
+    var rows = parts ? [["cached", parts.cached], ["fresh", parts.fresh], ["answer", parts.answer]] : [["used", used]];
+    var bar = el("span", "ctx-parts"), list = el("dl", "ctx-rows");
+    rows.concat(limit > used ? [["free", limit - used]] : []).forEach(function (row) {
+      var name = el("dt", "is-" + row[0], words[row[0]]);
+      if (row[0] !== "free" && limit) { var part = el("i", "is-" + row[0]); part.style.width = Math.min(100, row[1] / limit * 100) + "%"; bar.appendChild(part); }
+      list.append(name, el("dd", "", count(row[1])));
+    });
+    bar.hidden = !limit;
+    card.replaceChildren(el("h3", "", words.window), bar, list);
+    if (limit && context.can_compact && Number(card.dataset.own)) card.appendChild(el("p", "small muted", words.own_at.replace("{pct}", card.dataset.own)));
+    var at = $("[data-ctx-text]").getBoundingClientRect();
+    card.style.left = Math.max(8, Math.min(at.right - card.offsetWidth, innerWidth - card.offsetWidth - 8)) + "px";
+    card.style.top = Math.max(8, at.top - card.offsetHeight - 6) + "px";
+    card.style.visibility = "";
+  }
+  if (card) {
+    card.addEventListener("beforetoggle", function () { card.style.visibility = "hidden"; });      // until it has its place
+    card.addEventListener("toggle", drawCard);
+    window.addEventListener("resize", drawCard);
   }
   function compactedText(before, after) {
     return before && after
@@ -1510,6 +1572,7 @@
     });
   }
   function stopTurn() {
+    if (busy && !chat && window.HuoSetup && window.HuoSetup.stop()) return;      // HX-90: its copy is still being made
     if (!(busy && chat)) return;
     var target = chat;
     // AO-08: with unfinished workers, Stop offers "Also cancel N workers" first.
@@ -1928,6 +1991,7 @@
     if (cameFrom && !wroteHere) note("muted small cont-first", (hasNote ? T.rev_first : T.cont_first).replace("{agent}", cameFrom));
     if (backHere) note("muted small cont-first", T.rw_first);
     if (copyGone) note("muted small cont-first", window.HuoCopy.gone());
+    if (th.copy && window.HuoSetup) window.HuoSetup.look(th.folder_key, add, function () { return threadId === th.id; });
     if (forkWaits) note("muted small cont-first", T.fork_first + (forkNative ? " " + T.fork_native : ""));
     workers.setThread(threadId);
     history.replaceState(null, "", "/chat?agent=" + encodeURIComponent(agent) + "&thread=" + encodeURIComponent(threadId));
@@ -1937,6 +2001,7 @@
     setCache(th.cache || null);
     // The plan saved with the thread; a running agent's own copy is newer.
     planView.set(th.live && th.live.alive && (th.live.plan || []).length ? th.live.plan : th.plan);
+    renderGoal(th.live && th.live.alive ? th.live.goal : th.goal_kept);
     // Its agent is still running (a reload, or the same thread on another
     // device): join it. Events before `after` are the saved messages above.
     if (th.live && th.live.alive) {
@@ -2102,6 +2167,12 @@
   }
   // His message is in the conversation at once, before its agent has started. The real one takes its place.
   var sendingBox = null, sendingFrom = null;
+  // HX-90: the card of the copy goes under the message that asked for it.
+  function setupUnder(message) {
+    var card = log.querySelector(".setup-card.is-first");
+    if (card) message.after(card);
+    return card;
+  }
   function sending(words) {
     clearTimeout(sendingFrom);
     if (sendingBox) { sendingBox.remove(); sendingBox = null; }
@@ -2113,6 +2184,7 @@
       sendingBox = el("article", "msg msg-user is-sending");
       sendingBox.append(el("div", "msg-body", words), el("span", "msg-state", T.ans.sending));
       add(sendingBox);
+      setupUnder(sendingBox);
       scroller.sent(sendingBox);
     }, 250);
   }
@@ -2138,6 +2210,7 @@
       // A queued message shows what was typed (`note`); `text` may add attachment paths.
       if (ev.step) BC.settleStep(log, ev.step_id, ev.step, T);   // answered, here or on another device
       var sentBox = userMessage(ev.note || ev.text, ev.goal, ev.n, ev.max, ev.step, ev.files, ev.by, ev.sched);
+      var setup = setupUnder(sentBox); if (setup) setup.classList.remove("is-first");
       if (ev.unread) sentBox.insertBefore(el("span", "msg-state msg-unread", T.ans.unread), sentBox.querySelector(".msg-meta"));
       // TL-11: his message at the top, the answer read from its first line.
       if (busy) showNow(true, Date.now());
@@ -2163,7 +2236,7 @@
         if (always) body.always = always;
         if (note) body.note = note;
         return api("/api/agents/" + encodeURIComponent(chat.id) + "/permission", body);
-      }, { canNote: agent === "claude-code" });   // only Claude takes a reason with a denial (GN-167)
+      }, { canNote: agent === "claude-code" || agent === "codex" });   // the others take no reason with a denial (GN-167, HX-92)
       setStatus(T.perm_title + (matchMedia("(pointer: coarse)").matches ? "" : " · " + (T.perm_keys || "1 / 2")));
       if (window.HuoNotices) window.HuoNotices.away("asks");
     } else if (ev.type === "question") {
@@ -2175,15 +2248,15 @@
       });
       setStatus(T.q_title || T.perm_title);
     } else if (ev.type === "permission_done") {
-      toolsView.settlePerm(ev.id, ev.outcome, "", ev.answers);
+      toolsView.settlePerm(ev.id, ev.outcome, ev.note || "", ev.answers);
       refused = refused || (ev.outcome !== "allowed" && ev.outcome !== "replied");
     } else if (ev.type === "plan") {
       planView.set(ev.entries); return;
     } else if (ev.type === "goal") {
       renderGoal(ev);
-      if (ev.state === "ended") note("muted small", goalEndText(ev.reason, ev.detail));
+      if (ev.state === "ended" && !ev.quiet) note("muted small", goalEndText(ev.reason, ev.detail));
     } else if (ev.type === "context") {
-      context = { used: ev.used, limit: ev.limit, can_compact: ev.can_compact };
+      context = { used: ev.used, limit: ev.limit, can_compact: ev.can_compact, parts: ev.parts };
       renderContext(); return;
     } else if (ev.type === "compact") {
       stopCurrentThink(); current = null; toolsView.resetGroup(); refused = false;
@@ -2341,9 +2414,11 @@
     note("muted small ag-starting", T.starting);
     if (!threadId && window.HuoCopy) {         // HX-39: in a copy of its own, made now
       var starting = log.querySelector(".ag-starting");
-      await window.HuoCopy.ready(text.value, function (words) { starting.textContent = words; }, function () { return mine === view; });
+      starting.hidden = true;
+      var ready = await window.HuoCopy.ready(text.value, agent, function (card) { card.classList.add("is-first"); add(card); }, function () { return mine === view; });
       if (mine !== view) throw left();
-      starting.textContent = T.starting;
+      if (!ready) throw Object.assign(new Error("cancelled"), { cancelled: true });
+      starting.hidden = false;
     }
     var made = await api("/api/agents", {
       agent: agent, model: modelSel.value, effort: effortSel.value,
@@ -2447,6 +2522,12 @@
       sending();
       if (e.left) return;                      // he is in another conversation: the message waits as a draft in this one
       var s2 = log.querySelector(".ag-starting"); if (s2) s2.remove();
+      if (e.cancelled) {                       // HX-90: he does not want the copy; his message is still in the box
+        empty.hidden = !!log.querySelector(":scope > *:not([data-empty])");
+        setBusy(false);
+        text.focus();
+        return;
+      }
       if (waits(e, how)) { setBusy(false); return; }
       note("warn", T.error + " " + e.message);
       if (e.status === 404) { forget(); lock(null); }

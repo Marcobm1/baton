@@ -94,7 +94,7 @@ CONTAINER_CONFIRM_AGENTS = ("claude-code", "codex", "gemini", "opencode")
 EFFORTS = ("default", "none", "low", "medium", "high", "xhigh", "max")
 PERMISSION_TIMEOUT = 600          # seconds without an answer -> Deny
 UNSEEN_AFTER = 2.0                # HX-59: an unseen approval reaches his own devices after this
-MAX_PROMPT_CHARS = 20000
+MAX_PROMPT_CHARS = 120_000        # HX-92: every agent reads a message from its stdin; none gets it in its command line
 MAX_CHATS = 4                     # agent processes open at once
 IDLE_SECONDS = 1800               # an idle conversation's process is closed after this
 TURN_TIMEOUT = 1800               # maximum seconds for a single session/prompt turn
@@ -364,6 +364,7 @@ class Permission:
     created: float = field(default_factory=time.time)   # when it was asked (GN-83: waiting time)
     ask: Ask = ASK                                      # HX-62: what it is, for what he allowed in this conversation
     offers: list[dict] = field(default_factory=list)    # and what its card offers to stop asking
+    child: str = ""                                     # HX-92: the subagent of Codex that asked
 
 
 @dataclass

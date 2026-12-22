@@ -135,7 +135,10 @@ class AppContext:
     provider_status: ProviderStatus = field(default_factory=ProviderStatus)     # HX-08
     observers: dict = field(default_factory=dict)     # HX-07: task id -> the observer reading its record now
     compares: Compares = field(default_factory=Compares)     # HX-06: two answers, before he chooses
+    elsewhere: Any = None       # elsewhere.Elsewhere (HX-92): the files outside the folder he opened to read
     pulls: Any = None           # pulls.Pulls (HX-66): pull requests and issues of every repository
+    setups: Any = None          # copy_setup.Setups (HX-90): the copies being prepared
+    cleaner: Any = None         # copy_rules.Cleaner (HX-90): the copies that go by themselves
     clones: Any = None          # project_sources.Clones (HX-68)
     voice: Any = None           # voice.Voice (HX-64)
     mcp: Any = None             # mcp_servers.McpServers (HX-69): his MCP servers, for the agents of the chats and tasks

@@ -14,7 +14,6 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import re
 import time
 from datetime import UTC, datetime
 from pathlib import Path
@@ -29,7 +28,7 @@ from ..flow_runs import MAX_RESULT, Line, Message
 from ..pulls import PullError
 from ..recurring import FAILED, LIMIT, OPENED, QUEUED, STOPPED, NotYet, Refused, Run, Said, Template
 from ..secret_scrub import scrub
-from ..terminals import TerminalError, ending
+from ..terminals import TerminalError, ending, printed
 from . import chat as chats
 from .deps import AppContext
 from .hooks import _take
@@ -39,22 +38,12 @@ from .workers import _loop_call
 _log = logging.getLogger(__name__)
 SINCE = 6 * 86400               # how old something opened while Huo was off may be: less than a delivery is known (`hooks.KEPT_DAYS`)
 PRINTED = 6000                  # characters of what a command printed that are kept: the end
-# What a terminal draws with: colours, moves, titles.
-_DRAWN = re.compile(r"\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-?]*[ -/]*[@-~]|\x1b[()][0-9A-B]|\x1b[@-Z\\^_=>78]|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 
 
 def _short(text: str) -> str:
     """A long answer keeps how it begins and how it ends."""
     text, half = scrub(text.strip()), MAX_RESULT // 2 - 60
     return text if len(text) <= MAX_RESULT else f"{text[:half]}\n[… {len(text) - 2 * half} characters are not here …]\n{text[-half:]}"
-
-
-def printed(text: str, typed: str) -> str:
-    """What a command printed, without the line that ran it and what only draws."""
-    text = _DRAWN.sub("", text.replace("\r\n", "\n"))
-    text = "\n".join(line.rsplit("\r", 1)[-1] for line in text.split("\n"))           # a line that was written over
-    text = text.rpartition(typed)[2] if typed in text else text
-    return scrub(re.sub(r"\n(?:exit|logout)\s*\Z", "", text).strip())[-PRINTED:]
 
 
 class Doer:
@@ -161,7 +150,7 @@ class Doer:
         code = terminal.code if terminal.code is not None else terminal.pty.exit_code() if terminal.ended else None
         if not terminal.ended or code is None:
             return None
-        return code, printed(terminal.since(0, 0)[1], ending(terminal.shell, "").strip())
+        return code, printed(terminal.since(0, 0)[1], ending(terminal.shell, "").strip())[-PRINTED:]
 
     # ------------------------------------------------------------------ he stopped the run
     def halt(self, m: Message | None, thread_id: str, terminal: str) -> None:

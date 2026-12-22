@@ -52,10 +52,11 @@ def test_the_handoff_names_the_other_agent_and_keeps_only_what_was_said():
     assert "[You]\nIt is the cookie." in same and "earlier session of the same chat" in same
 
 
-def test_a_long_conversation_loses_its_oldest_messages_first():
+def test_a_long_conversation_loses_its_oldest_messages_but_the_first():
     messages = [{"role": "user", "content": f"message {i} " + "x" * 3000} for i in range(20)]
     text = chat_handover.handoff(messages, "Codex", "repo")
-    assert "message 19" in text and "message 0 " not in text and "were left out" in text
+    assert "message 19" in text and "message 1 " not in text and "were left out" in text
+    assert "message 0 " in text              # what he asked for first always goes (HX-92)
     assert len(text) < chat_handover.MAX_TOTAL_CHARS + 2000
 
 

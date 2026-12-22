@@ -17,7 +17,7 @@
       if (!panel) ({panel} = await import(url));
       panel.asked = what || null;
       panel.build(where);
-      panel.show(tab);
+      if (typeof tab === "function") { panel.show(panel.active); tab(panel); } else panel.show(tab);
     } catch (error) {
       console.warn("Side panel failed to load:", error?.name);
       window.BatonNotify?.toast(JSON.parse(document.getElementById("wb-strings").textContent).wb_failed, {kind: "bad"});
@@ -85,7 +85,7 @@
   changed(300);
   try { if (wide() && localStorage.getItem(key) === "1") open(); } catch { /* Closed. */ }
   // HX-81: the tab in front, from the keyboard: close it, bring the last one back, the whole width.
-  window.HuoPanel = {open, can: what => isOpen() && !!panel && (what === "tab_back" ? panel.closed.length > 0 : what === "tab_close" ? !!panel.active : true),
+  window.HuoPanel = {open, attached: file => open(p => p.attached(file)), outside: (path, line) => open(p => p.outside(path, line)), can: what => isOpen() && !!panel && (what === "tab_back" ? panel.closed.length > 0 : what === "tab_close" ? !!panel.active : true),
     act: what => { if (what === "tab_close") panel.drop(panel.active); else if (what === "tab_back") panel.pick(panel.closed.pop()); else panel.maximize(); }};
 
   // HX-89: the pull request in sight: the one open in the panel, the one the conversation follows, or its branch's.

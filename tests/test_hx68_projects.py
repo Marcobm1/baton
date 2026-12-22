@@ -13,6 +13,7 @@ import httpx
 import pytest
 
 from baton import agent_prefs, chat_copies, git_actions, own_settings, project_sources, projects
+from baton.worktree import LocalRepos
 from fake_github import ME, FakeGitHub
 from test_agents_phase2 import _wait
 from test_chat_layout_browser import chat_site
@@ -154,6 +155,22 @@ def cloned(client, id_):
     one = lambda: next(c for c in client.get(NEW + "/clones").json()["clones"] if c["id"] == id_)  # noqa: E731
     _wait(lambda: one()["state"] != "running")
     return one()
+
+
+def test_a_look_that_began_before_a_clone_came_is_not_kept(tmp_path):
+    repos = LocalRepos(str(tmp_path), "")
+    look = repos._scan
+
+    def slow():
+        found = look()
+        repos._scan = look
+        (tmp_path / "web/.git").mkdir(parents=True)                    # it comes while another thread was looking
+        (tmp_path / "web/.git/config").write_text('[remote "origin"]\n\turl = https://github.com/ana/web.git\n', encoding="utf-8")
+        repos.forget()
+        return found
+    repos._scan = slow
+    assert repos.all() == {} and repos.all() == {"ana/web": tmp_path / "web"}
+    assert repos._cache is not None
 
 
 def test_only_an_address_of_github_is_an_address():

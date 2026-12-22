@@ -287,14 +287,14 @@ class Voice:
                     raise
                 self._start(key, False)
 
-    def write(self, sound: bytes) -> str:
-        """What is said in the recording."""
+    def write(self, sound: bytes, more: str = "") -> str:
+        """What is said in the recording. `more`: names to spell as he does, besides his own (HX-92: the project's)."""
         seconds = check_wav(sound)
         if seconds < .3:
             return ""
         with self._lock:
             self.warm()
-            words, language = self._own("words"), LANGUAGES.get(self._own("language"), "")
+            words, language = ", ".join(filter(None, (more, self._own("words")))), LANGUAGES.get(self._own("language"), "")
             fields = {"response_format": "json", "temperature": "0", "max_tokens": str(200 + int(seconds * 12)),
                       **({"language": language} if language else {}), **({"prompt": words} if words else {})}
             try:

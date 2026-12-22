@@ -216,7 +216,7 @@ SOFTWARE.
       if (!top) {
         var start = m[3] ? parseInt(m[3], 10) : 1;
         lists.push({ tag: tag, indent: indent });
-        put("<" + tag + (tag === "ol" && start !== 1 ? ' start="' + start + '"' : "") + ">");
+        put("<" + tag + ' dir="auto"' + (tag === "ol" && start !== 1 ? ' start="' + start + '"' : "") + ">");
       }
       var item = m[4];
       var chk = tag === "ul" && item.match(/^\[([ xX])\]\s+(.*)$/);
@@ -1535,6 +1535,11 @@ SOFTWARE.
         more.setAttribute("aria-haspopup", "menu");
         more.setAttribute("aria-expanded", "false");
         more.appendChild(icon("more"));
+        function popout() { window.open(link.href, "_blank", "popup,width=780,height=900"); }
+        function copyPath() {
+          fetch("/api/workbench/path?" + new URLSearchParams({ folder: th.folder_key }), { cache: "no-store" }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.detail || ""); return j.path; }); })
+            .then(function (path) { window.BatonNotify.copyAndTell(path); }, function (e) { window.BatonNotify.toast(e.message || T.error, { kind: "bad" }); });
+        }
         function openMenu() {
           var option = folderOption(th.folder_key), branch = option && option.dataset.branch;
           var say = function (text) { return function () { window.BatonNotify.copyAndTell(text); }; };
@@ -1554,14 +1559,11 @@ SOFTWARE.
             th.folder_key ? { text: T.new_here || "New conversation here", icon: "compose", run: function () { location.href = newIn(th.folder_key); } } : null,
             th.agent !== "local" && th.msg_count ? { text: T.repeat_menu || "Repeat a message…", icon: "recurring", run: function () { location.href = repeatOf(th.id); } } : null,        // HX-79
             window.HuoProjects.is(th.folder_key) ? { text: T.project_settings || "Settings of the project", icon: "sliders", run: function () { window.HuoProjects.open("settings", { key: projectKey(th), from: more }); } } : null,
-            { text: T.new_window || "Open in its own window", icon: "window", run: function () { window.open(link.href, "_blank", "popup,width=780,height=900"); } },
+            { text: T.new_window || "Open in its own window", icon: "window", run: popout },
             { text: T.copy_menu || "Copy", icon: "copy", items: [
               { text: T.copy_link || "Its link", icon: "link", run: say(new URL(link.getAttribute("href"), location.href).href) },
               branch ? { text: (T.copy_branch || "Its branch") + ": " + branch, icon: "branch", run: say(branch) } : null,
-              th.folder_key ? { text: T.ans.copy_path, icon: "folder", run: function () {           // HX-88
-                fetch("/api/workbench/path?" + new URLSearchParams({ folder: th.folder_key }), { cache: "no-store" }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.detail || ""); return j.path; }); })
-                  .then(function (path) { window.BatonNotify.copyAndTell(path); }, function (e) { window.BatonNotify.toast(e.message || T.error, { kind: "bad" }); });
-              } } : null,
+              th.folder_key ? { text: T.ans.copy_path, icon: "folder", run: copyPath } : null,           // HX-88
               { text: T.copy_all || "What was said, in Markdown", icon: "file", run: function () {
                 fetch("/api/chat-threads/" + encodeURIComponent(th.id) + "/document", { cache: "no-store" }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.detail || ""); return j.text; }); })
                   .then(function (text) { window.BatonNotify.copyAndTell(text); }, function (e) { window.BatonNotify.toast(e.message || T.error, { kind: "bad" }); });
@@ -1581,7 +1583,9 @@ SOFTWARE.
         if (th.id === activeId) window.HuoRow = {
           done: th.archived ? null : function () { if (th.done) place(th, { done: false }); else L.finish([th]); },
           pin: th.archived ? null : function () { place(th, { pinned: !th.pinned }); }, archive: th.archived ? null : function () { archive(th); }, rename: rename,
-          link: function () { window.BatonNotify.copyAndTell(new URL(link.getAttribute("href"), location.href).href); }
+          link: function () { window.BatonNotify.copyAndTell(new URL(link.getAttribute("href"), location.href).href); },
+          popout: popout, path: th.folder_key ? copyPath : null, folder: th.folder_key || "",                                              // HX-90
+          retitle: th.msg_count || th.title ? function () { var button = document.querySelector("[data-thread-name]"); if (button) button.click(); else nameAgain(th.id, link); } : null
         };
         item.addEventListener("contextmenu", function (ev) {
           hideGlance();
@@ -2145,6 +2149,12 @@ SOFTWARE.
         back.addEventListener("click", function () { insertPasted(doc); });
         chip.appendChild(back);
       }
+      if (onRemove && doc.error && doc.again) {            // HX-92
+        var retry = el("button", "attach-doc-insert", T.retry || "Try again");
+        retry.type = "button";
+        retry.addEventListener("click", function () { again(doc); textarea.focus(); });
+        chip.appendChild(retry);
+      }
       if (onRemove) {
         var rm = el("button", "attach-rm");
         rm.type = "button";
@@ -2298,6 +2308,15 @@ SOFTWARE.
         });
       });
     }
+    // HX-92: what failed because of the connection, or of Huo, can go again: a press, or when the connection is back.
+    function passing(status) { return !status || status >= 500 || status === 408 || status === 429; }
+    function again(doc) {
+      var go = doc.again;
+      delete doc.error; delete doc.again;
+      doc.pending = true;
+      go();
+    }
+    window.addEventListener("online", function () { docs.filter(function (d) { return d.error && d.again; }).forEach(again); });
     function roomForDoc() { return docs.filter(function (d) { return !d.error && !d.token && !d.raw; }).length < MAX_DOCS; }
     // HX-54: a file that is not text (or is too long to be read here) goes as it is, with its progress.
     var AS_IT_IS = ["not_text", "too_large", "text_too_large", "pdf_no_text", "pdf_password", "pdf_unreadable"];
@@ -2320,7 +2339,11 @@ SOFTWARE.
         var got = {};
         try { got = JSON.parse(up.responseText || "{}"); } catch (_e) { got = {}; }     // silent: said below
         delete entry.pending; delete entry.sentPart;
-        if (up.status === 200) Object.assign(entry, got); else entry.error = got.detail || T.doc_err_broken || "The file could not be sent.";
+        if (up.status === 200) Object.assign(entry, got);
+        else {
+          entry.error = got.detail || (up.status ? T.doc_err_broken : T.file_cut) || "The file could not be sent.";
+          if (passing(up.status)) entry.again = function () { addRaw(file, entry); };
+        }
         renderBar();
         changed();
       });
@@ -2333,6 +2356,10 @@ SOFTWARE.
       var entry = { name: file.name, pending: true };
       if (typeof pasted === "string") entry.pasted = pasted;
       docs.push(entry);
+      readDocument(file, entry);
+      return true;
+    }
+    function readDocument(file, entry) {
       renderBar();
       changed();
       function fail(message) { delete entry.pending; entry.error = message; renderBar(); changed(); }
@@ -2346,7 +2373,7 @@ SOFTWARE.
         }).then(function (r) {
           return r.json().catch(function () { return {}; }).then(function (j) {
             if (!r.ok && opts.anyFile && AS_IT_IS.indexOf(j.why) >= 0) { if (docs.indexOf(entry) >= 0) addRaw(file, entry); return null; }
-            if (!r.ok) throw new Error(j.detail || "HTTP " + r.status);
+            if (!r.ok) throw Object.assign(new Error(j.detail || "HTTP " + r.status), { status: r.status });
             return j;
           });
         }).then(function (info) {
@@ -2355,10 +2382,12 @@ SOFTWARE.
           Object.assign(entry, info);
           renderBar();
           changed();
-        }).catch(function (e) { fail(e.message); });
+        }).catch(function (e) {
+          if (passing(e.status)) entry.again = function () { readDocument(file, entry); };
+          fail(e.status ? e.message : T.file_cut || e.message);
+        });
       };
       if (opts.anyFile && file.size > 8 * 1024 * 1024) addRaw(file, entry); else reader.readAsDataURL(file);
-      return true;
     }
     // TL-11: text over PASTE_DOC_CHARS becomes "pasted-1.txt", read by the server like a
     // chosen file (chat_documents.py), so a long log or file costs one chip, not the message.
@@ -2388,12 +2417,24 @@ SOFTWARE.
     }
     btn.addEventListener("click", function () { if (!textarea.disabled) input.click(); });
     input.addEventListener("change", function () { addFiles(input.files); input.value = ""; });
+    // HX-92: on a phone or a tablet, straight to its camera.
+    var photo = root.querySelector("[data-photo]"), lens = root.querySelector("[data-photo-input]");
+    if (photo && lens) {
+      photo.addEventListener("click", function () { if (!textarea.disabled) lens.click(); });
+      lens.addEventListener("change", function () { addFiles(lens.files); lens.value = ""; textarea.focus(); });
+    }
+    // HX-92: with Ctrl+Shift+V a long text goes into the box as text. The paste follows its press.
+    var plainAt = 0;
+    document.addEventListener("keydown", function (ev) {
+      if (ev.key !== "Shift" && ev.key !== "Control" && ev.key !== "Meta") plainAt = window.HuoKey && window.HuoKey.is(ev, "paste_text") ? Date.now() : 0;
+    }, true);
     textarea.addEventListener("paste", function (ev) {
       var clip = ev.clipboardData && ev.clipboardData.files;
       if (clip && clip.length) { ev.preventDefault(); addFiles(clip); return; }
       var pasted = ev.clipboardData ? ev.clipboardData.getData("text/plain") : "";
       // A link to another of his conversations brings what was said in it.
       if (chatOf(pasted) && !textarea.value && addChat(chatOf(pasted), "")) { ev.preventDefault(); return; }
+      if (Date.now() - plainAt < 1000) return;
       // With five documents already, the paste stays text rather than being lost.
       if (pasted.length > PASTE_DOC_CHARS && roomForDoc()) { ev.preventDefault(); addText(pasted); }
     });
@@ -2423,9 +2464,16 @@ SOFTWARE.
     var over = 0;
     function wanted(ev) {
       var types = ev.dataTransfer ? Array.from(ev.dataTransfer.types || []) : [];
-      return !textarea.disabled && (types.indexOf("Files") >= 0 || types.indexOf("text/uri-list") >= 0);
+      return !textarea.disabled && ["Files", "text/uri-list", "text/x-huo-path"].some(function (one) { return types.indexOf(one) >= 0; });
     }
     function lit(on) { root.classList.toggle("is-dropping", on); }
+    // HX-92: a file or folder of the side panel, written as "@" writes it, where he was writing.
+    function mention(path) {
+      var said = (/\s/.test(path) ? '@"' + path + '"' : "@" + path) + " ", before = textarea.value.slice(0, textarea.selectionStart);
+      textarea.focus();
+      textarea.setRangeText((before && !/\s$/.test(before) ? " " : "") + said, textarea.selectionStart, textarea.selectionEnd, "end");
+      textarea.dispatchEvent(new Event("input", { bubbles: true }));
+    }
     root.addEventListener("dragenter", function (ev) { if (wanted(ev)) { ev.preventDefault(); over += 1; lit(true); } });
     root.addEventListener("dragleave", function () { over = Math.max(0, over - 1); if (!over) lit(false); });
     root.addEventListener("dragover", function (ev) { if (wanted(ev)) { ev.preventDefault(); ev.dataTransfer.dropEffect = "copy"; } });
@@ -2434,6 +2482,8 @@ SOFTWARE.
       lit(false);
       if (!wanted(ev)) return;
       if (ev.dataTransfer.files.length) { ev.preventDefault(); addFiles(ev.dataTransfer.files); textarea.focus(); return; }
+      var path = ev.dataTransfer.getData("text/x-huo-path");
+      if (path) { ev.preventDefault(); mention(path); return; }
       var id = chatOf(ev.dataTransfer.getData("text/uri-list"));
       if (!id) return;
       ev.preventDefault();
@@ -2519,7 +2569,7 @@ SOFTWARE.
         var urls = [], rest = [];
         (files || []).forEach(function (f) {
           var url = "/api/chat-files/" + f.at.split("/").map(encodeURIComponent).join("/");
-          if (f.kind === "image") urls.push(url); else rest.push({ name: f.name, size: f.size, sent: url });
+          if (f.kind === "image") urls.push(url); else rest.push({ name: f.name, size: f.size, sent: url, at: f.at });
         });
         shots(container, urls);
         if (!rest.length) return;
@@ -2530,6 +2580,12 @@ SOFTWARE.
           link.target = "_blank";
           link.rel = "noopener";
           link.appendChild(docChip(d, null));
+          // HX-92: seen beside the conversation; with Ctrl or the middle button, on its own as before.
+          link.addEventListener("click", function (ev) {
+            if (!window.HuoPanel || ev.button || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return;
+            ev.preventDefault();
+            window.HuoPanel.attached(d);
+          });
           row.appendChild(link);
         });
         container.appendChild(row);
@@ -2843,6 +2899,7 @@ SOFTWARE.
       }
 
       var allOpts = Array.from(selectEl.options);
+      var favourites = Array.from(selectEl.querySelectorAll('optgroup[data-catalog-key="fav"] option')).filter(function (one) { return !one.hidden; });
       var listWrap = mk("div", "cc-pop-list");
       var searchInput = null;
       if (allOpts.length > 8) {
@@ -2880,6 +2937,12 @@ SOFTWARE.
             right.appendChild(tag);
           }
           if (active) right.appendChild(mk("span", "cc-pop-check")).appendChild(icon("check"));
+          var number = favourites.indexOf(opt) + 1;          // HX-92: its key, while the list is open
+          if (number && number < 10) {
+            row.dataset.fav = number;
+            row.setAttribute("aria-keyshortcuts", "Alt+" + number);
+            right.appendChild(mk("kbd", "cc-pop-nth", String(number))).title = "Alt+" + number;
+          }
           row.appendChild(right);
           row.addEventListener("click", function () {
             selectEl.value = opt.value;
@@ -3076,6 +3139,15 @@ SOFTWARE.
           ev.preventDefault();
           ev.stopPropagation();
           close(true);
+          return;
+        }
+        // HX-92: a favourite by its number. Where he writes to search it takes Alt: "5" may be a version.
+        var nth = !ev.ctrlKey && !ev.metaKey && !ev.shiftKey && (ev.altKey || !ev.target.closest("input, select, textarea")) && /^(?:Digit|Numpad)([1-9])$/.exec(ev.code || "");
+        var fav = nth && popover.querySelector('[data-fav="' + nth[1] + '"]:not(:disabled)');
+        if (nth && (fav || ev.altKey)) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          if (fav) fav.click();
           return;
         }
         var optsList = Array.from(popover.querySelectorAll(".cc-pop-opt:not(:disabled), .cc-pop-mode:not(:disabled)"));
@@ -3359,10 +3431,55 @@ SOFTWARE.
     };
   }
 
-  function toolBlock(label, body, cls) {
-    var d = el("div", "ag-block");
+  // HX-90: a long text is made taller or shorter by its lower edge: with the mouse, a finger or the arrows. A double
+  // click leaves it as it comes. `kept(height)` hears each change: what is drawn again gets it back in `height`.
+  var GRIP_LEAST = 48;
+  function grip(pre, label, height, kept) {
+    var bar = el("div", "grip"), from = null;
+    function most() { return Math.max(GRIP_LEAST, Math.min(pre.scrollHeight + pre.offsetHeight - pre.clientHeight, Math.round(innerHeight * .8))); }
+    function say() {
+      if (!pre.offsetHeight) return;                            // folded: there is nothing to measure
+      bar.setAttribute("aria-valuemax", String(Math.max(most(), pre.offsetHeight)));
+      bar.setAttribute("aria-valuenow", String(pre.offsetHeight));
+    }
+    function put(px) {
+      pre.style.height = px ? Math.max(GRIP_LEAST, Math.min(Math.round(px), most())) + "px" : "";
+      pre.style.maxHeight = px ? "none" : "";
+      say();
+      if (kept) kept(pre.style.height);
+    }
+    if (height) { pre.style.height = height; pre.style.maxHeight = "none"; }
+    bar.tabIndex = 0;
+    bar.title = label;
+    [["role", "separator"], ["aria-orientation", "horizontal"], ["aria-label", label], ["aria-valuemin", String(GRIP_LEAST)], ["aria-valuemax", "320"], ["aria-valuenow", "320"]]
+      .forEach(function (one) { bar.setAttribute(one[0], one[1]); });
+    bar.addEventListener("focus", say);
+    bar.addEventListener("pointerdown", function (ev) {
+      if (ev.button || from !== null) return;
+      bar.setPointerCapture(ev.pointerId);
+      from = ev.clientY - pre.offsetHeight;
+      bar.classList.add("is-held");
+    });
+    bar.addEventListener("pointermove", function (ev) { if (from !== null) put(ev.clientY - from); });
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach(function (name) { bar.addEventListener(name, function () { from = null; bar.classList.remove("is-held"); }); });
+    bar.addEventListener("dblclick", function () { put(0); });
+    bar.addEventListener("keydown", function (ev) {
+      if (ev.ctrlKey || ev.altKey || ev.metaKey) return;
+      var now = pre.offsetHeight, to = { ArrowUp: now - 32, ArrowDown: now + 32, PageUp: now - 160, PageDown: now + 160, Home: GRIP_LEAST, End: most() }[ev.key];
+      if (to === undefined) return;
+      ev.preventDefault();
+      put(Math.max(GRIP_LEAST, to));
+    });
+    return bar;
+  }
+  window.HuoGrip = grip;
+
+  // `tall`: the heights he gave to the texts of this step, for when it is drawn again.
+  function toolBlock(label, body, cls, T, tall) {
+    var d = el("div", "ag-block"), pre = el("pre", cls || "", body), text = String(body);
     d.appendChild(el("span", "label", label));
-    d.appendChild(el("pre", cls || "", body));
+    d.appendChild(pre);
+    if (tall && (text.length > 400 || text.split("\n").length > 4)) d.appendChild(grip(pre, (T && T.tall) || "Taller or shorter", tall[label], function (height) { tall[label] = height; }));
     return d;
   }
 
@@ -3608,12 +3725,12 @@ SOFTWARE.
       sum.addEventListener("click", function () { if (card._fill) card._fill(); });
     }
     function fillToolCard(card, ev) {
-      var body = el("div", "ag-tool-body");
+      var body = el("div", "ag-tool-body"), tall = card._tall = card._tall || {};
       if (showToolName && ev.name && ev.name !== ev.title) body.appendChild(toolBlock("tool", ev.name));
       var shown = String(ev.title || "").trim();
-      if (ev.input && String(ev.input).trim() !== shown) body.appendChild(toolBlock(T.input || "Arguments", ev.input));
+      if (ev.input && String(ev.input).trim() !== shown) body.appendChild(toolBlock(T.input || "Arguments", ev.input, "", T, tall));
       (ev.diffs || []).forEach(function (d) { body.appendChild(diffBlock(d, T.diff_unchanged)); });
-      if (ev.output) body.appendChild(toolBlock(T.output || "Result", ev.output));
+      if (ev.output) body.appendChild(toolBlock(T.output || "Result", ev.output, "", T, tall));
       if (body.childNodes.length) card.appendChild(body);
       // Like Claude Code: an edit shows its diff straight away; reads and commands stay folded.
       // Only once, so a later status update never reopens a diff the user folded.
@@ -3722,11 +3839,13 @@ SOFTWARE.
       var row = box.querySelector(".ag-perm-actions");
       if (row) row.remove();
       if (box._always) box._always.remove();
+      if (box._note) box._note.remove();
       box.classList.add("ag-perm-" + outcome);
       var label = {
         allowed: T.allowed, denied: T.denied, timeout: T.timeout,
         cancelled: T.cancelled, expired: T.expired, answered: T.answered
       }[outcome] || ((T.error || "Error:") + " " + (detail || ""));
+      if (outcome === "denied" && detail) label += ": " + detail;            // HX-92: what he said with it
       if (!box.querySelector(".ag-outcome")) box.appendChild(el("p", "ag-outcome", label));
     }
 
@@ -3740,9 +3859,9 @@ SOFTWARE.
         who.prepend(icon("bot"));
         box.appendChild(who);
       }
-      if (ev.command) box.appendChild(toolBlock(T.command || "Command", ev.command, "ag-cmd"));
+      if (ev.command) box.appendChild(toolBlock(T.command || "Command", ev.command, "ag-cmd", T, {}));
       (ev.diffs || []).forEach(function (d) { box.appendChild(diffBlock(d, T.diff_unchanged)); });
-      if (!ev.command && !(ev.diffs || []).length && ev.input) box.appendChild(toolBlock(T.input || "Arguments", ev.input));
+      if (!ev.command && !(ev.diffs || []).length && ev.input) box.appendChild(toolBlock(T.input || "Arguments", ev.input, "", T, {}));
       if ((ev.locations || []).length) box.appendChild(el("p", "muted small", ev.locations.join("\n")));
       var row = el("div", "ag-perm-actions");
       var yes = el("button", "btn small");
@@ -3801,7 +3920,7 @@ SOFTWARE.
       }
       if (metaParts.length) row.appendChild(el("span", "muted small", metaParts.join(" · ")));
       box.appendChild(row);
-      if (noteBox) box.appendChild(noteBox);
+      if (noteBox) box.appendChild(box._note = noteBox);
       if (always.length) {
         var again = el("div", "ag-perm-always");
         again.setAttribute("role", "group");

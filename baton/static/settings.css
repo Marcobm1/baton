@@ -102,7 +102,16 @@
 [data-voice-models] ul { margin: 0; padding: 0; list-style: none; } .voice-model { display: flex; align-items: center; justify-content: space-between; gap: .6rem 1.2rem; padding: .7rem 1.1rem; border-top: 1px solid var(--line); }
 .voice-model > div:first-child { display: grid; gap: .15rem; flex: 1; min-width: 0; } .voice-model b { font-size: var(--fs-md); font-weight: 500; } .voice-model small { color: var(--muted); font-size: var(--fs-sm); line-height: 1.5; } .voice-model progress { width: 100%; max-width: 22rem; }
 .voice-acts { display: flex; flex-wrap: wrap; gap: .4rem; } .voice-why:empty { display: none; } .voice-why { margin: 0; padding: .6rem 1.1rem; border-top: 1px solid var(--line); color: var(--bad); }
+.set-row[data-voice-mic] .set-control { flex: 0 1 20rem; } [data-voice-mic] select { flex: 1; width: 0; min-width: 0; text-overflow: ellipsis; } .voice-mic-now { display: flex; align-items: center; gap: .6rem; min-width: 0; } .voice-mic-now[hidden] { display: none; } .voice-mic-now .voice-bars { flex: none; }
+@media (max-width: 899px) { .set-row[data-voice-mic] { flex-wrap: wrap; } .set-row[data-voice-mic] .set-control { flex: 1 1 100%; } }
 @media (max-width: 600px) { .voice-model { flex-wrap: wrap; } .voice-acts { flex: 1 1 100%; } .voice-acts .btn { flex: 1; justify-content: center; min-height: 44px; } }
+/* HX-90: the copies that go by themselves: what would go, what went and what stayed. */
+.cl-report { margin-top: .8rem; } .set-row .cl-title { color: var(--ink); font-weight: 500; }
+.cl-list { margin-top: .5rem; } .cl-list h5 { margin: 0; color: var(--muted); font: 500 var(--fs-xs)/1.5 var(--sans); }
+.cl-list ul { list-style: none; margin: .2rem 0 0; padding: 0; max-height: 18rem; overflow-y: auto; } .cl-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1.2rem; padding: .35rem 0; border-top: 1px solid var(--line); font-size: var(--fs-sm); }
+.cl-list li > * { min-width: 0; overflow-wrap: anywhere; } .cl-list code { color: var(--muted); font-size: var(--fs-xs); } .cl-list small { color: var(--muted); font-size: var(--fs-sm); }
+.cl-report > .btn { margin-top: .8rem; } .cl-place { display: flex; flex-wrap: wrap; gap: .5rem; } .cl-place input { flex: 1 1 18rem; min-width: 0; font-family: var(--mono); font-size: var(--fs-sm); }
+.set-row .cl-place + p { margin-top: .5rem; }
 /* HX-91: the moments of "Put off until", one in each row. */
 #own-chat_snooze .set-control { display: block; } .st-moments { display: grid; gap: .5rem; margin-top: .6rem; }
 .st-moment { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; } .st-moment :is(select, input) { width: auto; min-width: 0; } .st-moment input[type="number"] { width: 5.5rem; }

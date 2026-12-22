@@ -1,10 +1,10 @@
-// HX-06: one question to two agents, read side by side without names. The page is told only
-// "A" and "B" (chat_compare.py); whose each one is arrives with his choice.
+// HX-06: one question to two or three agents, read side by side without names. The page is told only
+// "A", "B" and "C" (chat_compare.py); whose each one is arrives with his choice.
 const strings = JSON.parse(document.getElementById("wb-strings").textContent);
 const t = (key, values) => Object.entries(values || {}).reduce(
   (text, [name, value]) => text.replace("{" + name + "}", value), strings["wb_cmp_" + key] || key);
 const csrf = () => document.querySelector("[data-chat-root]").dataset.csrf;
-const LETTERS = ["A", "B"], POLL_MS = 700;
+const POLL_MS = 700;
 
 function make(tag, cls, text) {
   const node = document.createElement(tag);
@@ -91,11 +91,30 @@ export function open(asked) {
     if (gone) return;
     text.maxLength = offer.max;
     if (!offer.choices.length) { wrong(new Error(t("need"))); return; }
-    const pair = make("div", "cmp-pair"), sides = ["one", "two"].map((name, at) => {
-      const set = make("fieldset", "cmp-who"), who = make("select"), model = make("select");
-      set.append(make("legend", "", t(name)));
-      who.setAttribute("aria-label", t(name));
-      model.setAttribute("aria-label", t(name) + ": " + t("model"));
+    const pair = make("div", "cmp-pair");
+    let sides = [];
+    const taken = () => sides.map(s => s.who.value + " " + s.model.value);
+    function number() {
+      sides.forEach((s, at) => {
+        const name = t("who", {n: at + 1});
+        s.name.textContent = name;
+        s.set.setAttribute("aria-label", name);
+        s.who.setAttribute("aria-label", name);
+        s.model.setAttribute("aria-label", name + ": " + t("model"));
+        s.off.setAttribute("aria-label", t("remove", {n: at + 1}));
+        s.off.hidden = sides.length <= 2;
+      });
+      pair.dataset.many = sides.length;
+      add.hidden = sides.length >= offer.most;
+    }
+    function side() {
+      const at = sides.length, set = make("div", "cmp-who"), top = make("header"), name = make("span"), who = make("select"), model = make("select"), off = make("button", "cmp-off");
+      off.type = "button";
+      off.append(window.HuoIcon.el("x"));
+      off.addEventListener("click", () => { sides = sides.filter(s => s.set !== set); set.remove(); number(); sides.at(-1).who.focus(); });
+      set.setAttribute("role", "group");
+      top.append(name, off);
+      set.append(top);
       offer.choices.forEach(c => who.add(new Option(c.label, c.agent)));
       const fill = () => model.replaceChildren(...offer.choices.find(c => c.agent === who.value).models.map(m => new Option(m.label, m.id)));
       // The first side is this chat's own agent and model; the other, the other agent.
@@ -104,13 +123,23 @@ export function open(asked) {
       if (who.selectedIndex < 0) who.selectedIndex = 0;
       fill();
       if (!at && [...model.options].some(o => o.value === asked.model)) model.value = asked.model;
-      if (at && offer.choices.length < 2 && model.options.length > 1) model.selectedIndex = model.options[0].value === asked.model ? 1 : 0;
+      // From the third on, or with one agent only: a model that is not there yet, of any of them.
+      if (at && taken().includes(who.value + " " + model.value)) {
+        const free = offer.choices.flatMap(c => c.models.map(m => [c.agent, m.id])).find(([a, m]) => !taken().includes(a + " " + m));
+        if (free) { who.value = free[0]; fill(); model.value = free[1]; }
+      }
       who.addEventListener("change", fill);
       set.append(who, model);
       pair.append(set);
-      return () => ({agent: who.value, model: model.value});
-    });
-    box.append(pair, make("p", "cmp-note", t(asked.conversation ? "given" : "given_none") + " " + t("rules")));
+      sides.push({set, name, who, model, off});
+    }
+    const add = button(t("add"), "ghost small cmp-add", () => { side(); number(); sides.at(-1).who.focus(); });
+    add.prepend(window.HuoIcon.el("plus"));
+    add.dataset.compareAdd = "";
+    side();
+    side();
+    number();
+    box.append(pair, add, make("p", "cmp-note", t(asked.conversation ? "given" : "given_none") + " " + t("rules")));
     const send = button(t("start"), "btn-primary", () => box.requestSubmit());
     send.dataset.compareStart = "";
     foot.replaceChildren(button(t("cancel"), "ghost", () => dialog.close()), send);
@@ -120,7 +149,7 @@ export function open(asked) {
       send.disabled = true;
       send.textContent = t("starting");
       try {
-        const got = await call("", {question: text.value.trim(), sides: sides.map(read => read()), thread: asked.thread || "",
+        const got = await call("", {question: text.value.trim(), sides: sides.map(s => ({agent: s.who.value, model: s.model.value})), thread: asked.thread || "",
           folder: asked.folder || "", mode: asked.mode || "", before: asked.before || "", message: asked.message || ""});
         // He closed the sheet while they started: nobody will read them.
         if (gone) { call("/" + encodeURIComponent(got.id) + "/close", {}).catch(() => {}); return; }
@@ -141,7 +170,8 @@ export function open(asked) {
     tabs = make("div", "cmp-tabs");
     tabs.setAttribute("role", "group");
     const place = make("div", "cmp-columns");
-    columns = LETTERS.map((letter, at) => {
+    place.dataset.many = data.sides.length;
+    columns = data.sides.map(({letter}, at) => {
       const column = make("section", "cmp-column"), top = make("header"), name = make("h3", "", t("side", {x: letter})), state = make("span", "cmp-state");
       state.setAttribute("role", "status");
       top.append(name, state);

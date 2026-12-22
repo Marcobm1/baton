@@ -137,7 +137,7 @@ export function render(got, path, tools) {
   const {make, t, folder} = tools, raw = "/api/workbench/raw?" + new URLSearchParams({folder: folder(), path, v: got.size});
   switch (got.as || got.kind) {
     case "markdown": return markdown(got.text, path, tools);
-    case "page": return window.HuoFrame.make(window.HuoFrame.carry(got.text, to => beside(path, to)), path);
+    case "page": return window.HuoFrame.make(tools.loose ? got.text : window.HuoFrame.carry(got.text, to => beside(path, to)), path);
     case "table": return table(readCsv(got.text), tools);
     case "notebook": return notebook(got.text, tools);
     case "drawing": { const img = make("img", "wb-image is-drawing"); img.alt = path; img.src = raw; return img; }

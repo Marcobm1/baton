@@ -73,6 +73,22 @@ def claude_request_tokens(usage: Any) -> int:
         "input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "output_tokens"))
 
 
+def claude_parts(usage: Any) -> dict[str, int]:
+    """HX-92: that request, split: what came from its cache, what was new, and its answer."""
+    if not isinstance(usage, dict):
+        return {}
+    return {"cached": tokens(usage.get("cache_read_input_tokens")), "answer": tokens(usage.get("output_tokens")),
+            "fresh": tokens(usage.get("input_tokens")) + tokens(usage.get("cache_creation_input_tokens"))}
+
+
+def codex_parts(last: Any) -> dict[str, int]:
+    """The same from Codex, whose input counts what came from the cache too."""
+    if not isinstance(last, dict) or not tokens(last.get("inputTokens")):
+        return {}
+    cached = min(tokens(last.get("cachedInputTokens")), tokens(last.get("inputTokens")))
+    return {"cached": cached, "answer": tokens(last.get("outputTokens")), "fresh": tokens(last.get("inputTokens")) - cached}
+
+
 def claude_window(model_usage: Any) -> int:
     """The context window from a `result`'s `modelUsage` (the largest, if a helper model ran too).
 
@@ -120,6 +136,7 @@ class ContextState:
 
     def _context_init(self) -> None:
         self.context = {"used": 0, "limit": 0}
+        self.context_parts: dict[str, int] = {}             # HX-92: of the last request; {} when the agent does not say
         self.compacting = False
         self._compact_before = 0
         self._compact_done = False
@@ -128,16 +145,23 @@ class ContextState:
         self._compact_useless = False                       # one that freed nothing: not again by itself
         self.answered_at = 0.0
 
-    def set_context(self, used: Any, limit: Any = 0) -> None:
-        """Remember the latest figures and tell the page when they change."""
+    def set_context(self, used: Any, limit: Any = 0, parts: dict[str, int] | None = None) -> None:
+        """Remember the latest figures and tell the page when they change. `parts` are those of the
+        request that gave `used`, kept only when they add up to it; a new figure without them (after
+        compacting) forgets the old ones."""
         new = {"used": tokens(used), "limit": tokens(limit) or self.context["limit"]}
         if new != self.context:
+            if parts is not None or new["used"] != self.context["used"]:
+                self.context_parts = parts if parts and sum(parts.values()) == new["used"] else {}
             self.context = new
             # With whether it can compact: an ACP agent lists its commands after it starts.
-            self.emit("context", **new, can_compact=self.can_compact())   # type: ignore[attr-defined]
+            self.emit("context", **new, **self._parts(), can_compact=self.can_compact())   # type: ignore[attr-defined]
+
+    def _parts(self) -> dict:
+        return {"parts": self.context_parts} if self.context_parts else {}
 
     def context_state(self) -> dict:
-        return {**self.context, "can_compact": self.can_compact(), "compacting": self.compacting}
+        return {**self.context, **self._parts(), "can_compact": self.can_compact(), "compacting": self.compacting}
 
     # ------------------------------------------------------------ cache (TL-20)
     def note_cache(self, usage: Any) -> None:

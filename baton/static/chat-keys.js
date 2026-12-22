@@ -40,6 +40,13 @@
   function mine(what) {
     return { can: function () { return Boolean(window.HuoRow && window.HuoRow[what]); }, run: function () { window.HuoRow[what](); } };
   }
+  // The number of the pull request of the branch he is on, as the Git button finds it.
+  function pullNumber() {
+    fetch("/api/workbench/git?" + new URLSearchParams({ folder: window.HuoRow.folder }), { cache: "no-store" })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : ""); return j.pull; }); })
+      .then(function (pull) { if (pull) window.BatonNotify.copyAndTell("#" + pull.number); else window.BatonNotify.toast(T.no_pull || ""); })
+      .catch(function (e) { window.BatonNotify.toast(e.message || T.no_pull || "", { kind: "bad" }); });
+  }
   function effort(by) {
     function pick() { return root.querySelector("[data-oc-effort], [data-effort]"); }
     function next() {
@@ -69,6 +76,7 @@
     find: there(function () { return Boolean(window.HuoFind); }, function () { window.HuoFind.open(); }),
     list: press("[data-sidebar-toggle]"),
     pin: mine("pin"), done: mine("done"), archive: mine("archive"), rename: mine("rename"), link: mine("link"),
+    popout: mine("popout"), retitle: mine("retitle"), path: mine("path"), pull_number: { can: function () { return Boolean(window.HuoRow && window.HuoRow.folder); }, run: pullNumber },        // HX-90
     undo: there(function () { return Boolean(undoable()); }, function () { undoable().click(); }),       // chat-common.js
     keep: there(function () { return Boolean(window.HuoMore); }, function () { window.HuoMore.keep(); }),
     model: press('[data-cc-chip="model"]'), more: effort(1), less: effort(-1),
@@ -94,7 +102,7 @@
     if (c.group === "term") return Boolean(document.querySelector("[data-terminal-toggle]"));
     if (PARTS[c.name]) return Boolean(shown(PARTS[c.name]));
     if (/^(tab_|full$)/.test(c.name)) return Boolean(window.HuoPanel);
-    if (/^(up|down|pin|archive|rename|link|undo|more|less)$/.test(c.name)) return true;       // they are there, though maybe not now
+    if (/^(up|down|pin|archive|rename|link|undo|more|less|popout|retitle|path|pull_number)$/.test(c.name)) return true;       // they are there, though maybe not now
     return !ACTIONS[c.name] || ACTIONS[c.name].can();
   }
 

@@ -135,13 +135,20 @@ async def move(request: Request, thread_id: str, ctx: AppContext = CTX):
 
 # ------------------------------------------------------------------ done, because its pull request ended
 
+def _end(ctx: AppContext, thread_id: str, repo: str, pull: dict[str, Any], said: float) -> bool:
+    done = chat_list.ended(ctx.settings.data_dir, thread_id, repo, pull, said)
+    if done:
+        ctx.chat_history.ended(thread_id)           # HX-90: what its copy leaves for the end
+    return done
+
+
 async def close_of(ctx: AppContext, thread_id: str, repo: str, pull: dict[str, Any]) -> bool:
     """Its pull request ended: it is done, unless it works, waits for him or he said to leave it alone."""
     if not own_settings.get(ctx.settings.data_dir, "chat_done_pull") or _live_state(ctx, thread_id):
         return False
     data = ctx.settings.data_dir
     said = await asyncio.to_thread(chat_list.last_said, data, thread_id)
-    return await asyncio.to_thread(chat_list.ended, data, thread_id, repo, pull, said)
+    return await asyncio.to_thread(_end, ctx, thread_id, repo, pull, said)
 
 
 class Ended:
@@ -176,7 +183,7 @@ class Ended:
                 continue
             for row in rows if pull else ():
                 if not _live_state(ctx, row["id"]):
-                    await asyncio.to_thread(chat_list.ended, ctx.settings.data_dir, row["id"], repo, pull, row["said"])
+                    await asyncio.to_thread(_end, ctx, row["id"], repo, pull, row["said"])
 
     def tick(self) -> None:
         """From the minute's tick, on its thread."""

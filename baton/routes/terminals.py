@@ -5,19 +5,21 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import time
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
-from .. import own_settings, project_commands
+from .. import chat_copies, db, own_settings, project_commands
 from ..auth import COOKIE_NAME, verify_session_token
 from ..sse import PING, PING_SECONDS
-from ..terminals import MAX_TERMINALS, Terminal, TerminalError, shell, shells
+from ..terminals import MAX_TERMINALS, Terminal, TerminalError, ending, shell, shells
 from .deps import CTX, AppContext
 from .workbench import FOLDER, folder_of, private
 
+_log = logging.getLogger(__name__)
 router = APIRouter()
 
 
@@ -203,14 +205,50 @@ async def terminal_close(request: Request, terminal_id: str, ctx: AppContext = C
 # ------------------------------------------------------- HX-38: his commands in a folder
 
 @router.get("/api/project-commands")
-async def commands_of(folder: str = FOLDER, ctx: AppContext = CTX):
+async def commands_of(folder: str = FOLDER, mine_only: bool = False, ctx: AppContext = CTX):
     """His, the terminals open for them, and what the project's own files suggest."""
     _allowed(ctx)
     path = await folder_of(ctx, folder)
     mine = await asyncio.to_thread(project_commands.of, ctx.settings.data_dir, folder)
     alive = {t.command_id: t.id for t in ctx.terminals.of(folder) if t.command_id and not t.ended}
     return private({"commands": [{**c, "terminal": alive.get(c["id"], "")} for c in mine],
-                    "suggested": await asyncio.to_thread(project_commands.suggested, path, mine)})
+                    "suggested": [] if mine_only else await asyncio.to_thread(project_commands.suggested, path, mine)})
+
+
+def put_away(ctx: AppContext, folder: str) -> None:
+    """HX-90: the last conversation of a copy was put away or deleted: his commands marked for it stop, or run. Only in
+    copies: the other folders are his, and what runs there can be for something else."""
+    if "@" not in folder or not ctx.terminal_ready:
+        return
+    data = ctx.settings.data_dir
+    with db.connect(data) as conn:
+        if conn.execute("SELECT 1 FROM chat_threads WHERE folder_key = ? AND archived_at = 0 AND done_at = 0 LIMIT 1", (folder,)).fetchone():
+            return
+    copy = next((c for c in chat_copies.every(data) if c["key"] == folder), None)
+    if copy is None:
+        return
+    for command in project_commands.of(data, folder):
+        open_ = [t for t in ctx.terminals.of(folder) if t.command_id == command["id"] and not t.ended]
+        if command.get("on_away") == "stop":
+            for terminal in open_:
+                ctx.terminals.close(terminal.id)
+        elif command.get("on_away") == "run" and not open_:
+            try:
+                terminal = ctx.terminals.open(folder, copy["path"], name=command["name"], command_id=command["id"])
+                terminal.write(ending(terminal.shell, command["command"]) + "\r")
+            except TerminalError as exc:
+                _log.warning("A command for the end of a copy did not start (%s)", exc.key)
+
+
+@router.get("/api/project-commands/{command_id}/up")
+async def command_up(command_id: str, folder: str = FOLDER, ctx: AppContext = CTX):
+    """Whether the address of a command answers already. Only this computer is asked; any other is said to."""
+    _allowed(ctx)
+    await folder_of(ctx, folder)
+    command = await asyncio.to_thread(project_commands.get, ctx.settings.data_dir, folder, command_id)
+    if command is None or not command.get("url"):
+        raise HTTPException(404, ctx.t["wb_err_cmd_gone"])
+    return private({"up": await asyncio.to_thread(project_commands.answers, command["url"])})
 
 
 @router.post("/api/project-commands")
@@ -220,9 +258,19 @@ async def command_save(request: Request, ctx: AppContext = CTX):
     await folder_of(ctx, key)
     try:
         return private(await asyncio.to_thread(project_commands.save, ctx.settings.data_dir, key, body.get("name"), body.get("command"), str(body.get("id") or ""),
-                                               on_copy=body.get("on_copy") is True))
+                                               on_copy=body.get("on_copy") is True, more=_extras(ctx, body)))
     except project_commands.CommandError as exc:
-        raise HTTPException(404 if exc.key == "cmd_gone" else 400, ctx.t["wb_err_" + exc.key]) from exc
+        raise HTTPException(404 if exc.key == "cmd_gone" else 409 if exc.key.startswith("cmd_key") else 400, ctx.t["wb_err_" + exc.key]) from exc
+
+
+def _extras(ctx: AppContext, body: dict[str, Any]) -> dict[str, Any] | None:
+    """HX-90: what else he says of it. A page that says none of it leaves it as it was."""
+    if not set(body) & set(project_commands.MORE):
+        return None
+    more = project_commands.extras(body)
+    if more.get("key") and ctx.shortcuts.taken(more["key"]):
+        raise project_commands.CommandError("cmd_key_huo")
+    return more
 
 
 @router.post("/api/project-commands/{command_id}/delete")

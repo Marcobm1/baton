@@ -659,6 +659,7 @@ _SCHEMA_SQL = (
         name TEXT NOT NULL,
         command TEXT NOT NULL,
         on_copy INTEGER NOT NULL DEFAULT 0,      -- HX-44
+        more TEXT NOT NULL DEFAULT '',           -- HX-90: JSON, what else he says of it (`project_commands.extras`)
         created_at REAL NOT NULL
     )""",
     "CREATE INDEX IF NOT EXISTS idx_project_commands_folder ON project_commands(folder)",
@@ -691,7 +692,9 @@ _SCHEMA_SQL = (
         start TEXT NOT NULL,
         created_at REAL NOT NULL,
         pull INTEGER NOT NULL DEFAULT 0,
-        fork TEXT NOT NULL DEFAULT ''
+        fork TEXT NOT NULL DEFAULT '',
+        place TEXT NOT NULL DEFAULT '',          -- HX-90: its folder, when it is not the usual one
+        setup TEXT NOT NULL DEFAULT ''           -- and how its preparation is, as JSON (`copy_setup.py`)
     )""",
     # HX-68: what he decided about a project of the chat, and where the ones he added are (`projects.py`).
     """CREATE TABLE IF NOT EXISTS own_projects (
@@ -701,10 +704,12 @@ _SCHEMA_SQL = (
         icon TEXT NOT NULL DEFAULT '',
         start TEXT NOT NULL DEFAULT '',
         prefix TEXT NOT NULL DEFAULT '',
+        sparse TEXT NOT NULL DEFAULT '',         -- HX-90: the files its copies have
         texts TEXT NOT NULL DEFAULT '',
         hidden INTEGER NOT NULL DEFAULT 0,
         follow INTEGER NOT NULL DEFAULT 0,
-        added_at REAL NOT NULL DEFAULT 0
+        added_at REAL NOT NULL DEFAULT 0,
+        words TEXT NOT NULL DEFAULT ''
     )""",
     # HX-05: a team he saved for the mandate form (`teams.py`); it grants nothing.
     """CREATE TABLE IF NOT EXISTS saved_teams (
@@ -1068,6 +1073,11 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     if "on_copy" not in {row[1] for row in conn.execute("PRAGMA table_info(project_commands)")}:
         # HX-44: the command also runs by itself in each new copy of its repository.
         conn.execute("ALTER TABLE project_commands ADD COLUMN on_copy INTEGER NOT NULL DEFAULT 0")
+    if "more" not in {row[1] for row in conn.execute("PRAGMA table_info(project_commands)")}:
+        conn.execute("ALTER TABLE project_commands ADD COLUMN more TEXT NOT NULL DEFAULT ''")      # HX-90
+    if "words" not in {row[1] for row in conn.execute("PRAGMA table_info(own_projects)")}:
+        # HX-92: the names dictation spells as he does in this project (`projects.said`).
+        conn.execute("ALTER TABLE own_projects ADD COLUMN words TEXT NOT NULL DEFAULT ''")
     if "race_id" not in cols:
         # AO-15: the race it runs in (`race.py`); "" for other tasks.
         conn.execute("ALTER TABLE tasks ADD COLUMN race_id TEXT NOT NULL DEFAULT ''")
@@ -1108,6 +1118,12 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
         # HX-67: the pull request a copy was opened for, and the fork its code comes from.
         conn.execute("ALTER TABLE chat_copies ADD COLUMN pull INTEGER NOT NULL DEFAULT 0")
         conn.execute("ALTER TABLE chat_copies ADD COLUMN fork TEXT NOT NULL DEFAULT ''")
+    if "sparse" not in {row[1] for row in conn.execute("PRAGMA table_info(own_projects)")}:
+        conn.execute("ALTER TABLE own_projects ADD COLUMN sparse TEXT NOT NULL DEFAULT ''")          # HX-90
+    if "place" not in copy_cols:
+        # HX-90: the folder a copy lives in when it is not the usual one, and how its preparation is.
+        conn.execute("ALTER TABLE chat_copies ADD COLUMN place TEXT NOT NULL DEFAULT ''")
+        conn.execute("ALTER TABLE chat_copies ADD COLUMN setup TEXT NOT NULL DEFAULT ''")
     attempt_cols = {row[1] for row in conn.execute("PRAGMA table_info(host_attempts)")}
     if "approval_json" not in attempt_cols:
         conn.execute("ALTER TABLE host_attempts ADD COLUMN approval_json TEXT")
@@ -1146,6 +1162,9 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     if thread_cols and "asks" not in thread_cols:
         # HX-62: what it no longer asks him, and the place where he allowed it (JSON).
         conn.execute("ALTER TABLE chat_threads ADD COLUMN asks TEXT NOT NULL DEFAULT ''")
+    if thread_cols and "goal_kept" not in thread_cols:
+        # HX-92: a goal he paused, or that stopped before it was met, to go on with it (`chat_goal.keep`).
+        conn.execute("ALTER TABLE chat_threads ADD COLUMN goal_kept TEXT NOT NULL DEFAULT ''")
     project_cols = {row[1] for row in conn.execute("PRAGMA table_info(own_projects)")}
     if project_cols and "texts" not in project_cols:
         # HX-89: his own rules for the commits and pull requests of a project (JSON).

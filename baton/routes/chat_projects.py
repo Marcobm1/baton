@@ -74,9 +74,9 @@ def _view(ctx: AppContext, folder: dict[str, Any], kept: dict[str, Any], first: 
     github = not projects.is_local(key) and not folder.get("kind")
     linked = projects.repo_at(folder["path"]) if projects.is_local(key) else ""
     return {"key": key, "label": folder["label"].removesuffix(f" ({folder['path']})"), "name": own.get("name") or "", "path": str(folder["path"]), "kind": folder.get("kind", ""), "branch": folder["branch"],
-            "icon": own.get("icon") or {}, "start": own.get("start") or {}, "prefix": own.get("prefix") or "", "texts": own.get("texts") or {}, "hidden": bool(folder.get("hidden")),
+            "icon": own.get("icon") or {}, "start": own.get("start") or {}, "prefix": own.get("prefix") or "", "sparse": own.get("sparse") or "", "texts": own.get("texts") or {}, "hidden": bool(folder.get("hidden")),
             "pinned": key in first, "github": github, "linked": linked, "local": projects.is_local(key), "home": _is_home(ctx, folder["path"]),
-            "follow": bool(own.get("follow")), "last": _last(ctx, key)}
+            "follow": bool(own.get("follow")), "words": own.get("words") or "", "last": _last(ctx, key)}
 
 
 def _last(ctx: AppContext, key: str) -> dict[str, Any] | None:
@@ -107,7 +107,7 @@ async def listed(ctx: AppContext = CTX):
         found = projects.arrange(_mine(ctx), first)
         return {"projects": [_view(ctx, f, kept, first) for f in found], "roots": [{**r, "path": str(r["path"])} for r in projects.roots(ctx.settings)],
                 "clones": [_clone_view(ctx, c) for c in ctx.clones.every()], "agents": [{"agent": a, "name": AGENTS[a]} for a in AGENTS_FIRST if a not in off],
-                "usual": own_settings.get(data, "chat_asks"), "levels": {a: {m: levels_for(a, m) for m in projects.MODES} for a in AGENTS_FIRST}}
+                "usual": own_settings.get(data, "chat_asks"), "voice": ctx.voice.state()["on"], "levels": {a: {m: levels_for(a, m) for m in projects.MODES} for a in AGENTS_FIRST}}
     return private(await asyncio.to_thread(read))
 
 
@@ -141,11 +141,11 @@ async def icon(key: str = Query("", max_length=300), path: str = Query("", max_l
 
 @router.post("")
 async def change(request: Request, ctx: AppContext = CTX):
-    """Any of a project's own things: {key, pinned, name, icon, hidden, start, prefix, texts, follow}. What leaves an agent
-    freer than usual needs `sure`, sent after he has read it (409 with `ask` otherwise)."""
+    """Any of a project's own things: {key, pinned, name, icon, hidden, start, prefix, sparse, words, texts, follow}. What
+    leaves an agent freer than usual needs `sure`, sent after he has read it (409 with `ask` otherwise)."""
     body = await sent(request, ctx)
     key = body.get("key")
-    if not isinstance(key, str) or not 0 < len(key) <= 300 or not set(body) & {"pinned", "name", "icon", "hidden", "start", "prefix", "texts", "follow"} \
+    if not isinstance(key, str) or not 0 < len(key) <= 300 or not set(body) & {"pinned", "name", "icon", "hidden", "start", "prefix", "sparse", "words", "texts", "follow"} \
             or not all(isinstance(body.get(k, False), bool) for k in ("pinned", "hidden", "follow")):
         raise HTTPException(400, ctx.t["cp_err_asked"])
 
@@ -164,6 +164,10 @@ async def change(request: Request, ctx: AppContext = CTX):
             if "prefix" in body:
                 what["prefix"] = projects.prefix(body["prefix"])
                 project_sources.check_prefix(Path(folder["path"]), what["prefix"])
+            if "sparse" in body:
+                what["sparse"] = projects.sparse(body["sparse"])
+            if "words" in body:
+                what["words"] = projects.words(body["words"])
             if "texts" in body:
                 what["texts"] = projects.texts(body["texts"])
             if "follow" in body:

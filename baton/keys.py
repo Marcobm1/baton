@@ -36,11 +36,13 @@ COMMANDS: dict[str, Command] = {
     "nth": Command("chats", ("Alt+1 … 9",), True), "recent": Command("chats", ("Alt+Backquote",)), "find": Command("chats", ("Ctrl+F",)),
     "jump": Command("chats", ("Ctrl+K",)), "list": Command("chats", ("Ctrl+B",)), "pin": Command("chats", ("Ctrl+Shift+P",)),
     "done": Command("chats"), "archive": Command("chats", ("Ctrl+Shift+S",)), "rename": Command("chats", ("F2",)), "link": Command("chats", ("Ctrl+Shift+L",)),
+    "retitle": Command("chats", ("Shift+F2",)), "popout": Command("chats", ("Alt+Shift+O",)), "path": Command("chats", ("Alt+Shift+C",)),
+    "pull_number": Command("chats", ("Alt+Shift+K",)),
     "undo": Command("chats", ("Ctrl+Z",)),
     "send": Command("write", ("Enter",), True), "other": Command("write", ("Ctrl+Enter",), True), "next": Command("write", ("Alt+Enter",), True),
     "line": Command("write", ("Shift+Enter",), True), "keep": Command("write", ("Ctrl+S",)), "before": Command("write", ("ArrowUp",), True),
-    "model": Command("write", ("Ctrl+Shift+M",)), "more": Command("write", ("Ctrl+Shift+.",)), "less": Command("write", ("Ctrl+Shift+,",)),
-    "dictate": Command("write", ("Ctrl+Shift+D",)),
+    "model": Command("write", ("Ctrl+Shift+M",)), "fav": Command("write", ("1 … 9",), True), "more": Command("write", ("Ctrl+Shift+.",)), "less": Command("write", ("Ctrl+Shift+,",)),
+    "dictate": Command("write", ("Ctrl+Shift+D",)), "paste_text": Command("write", ("Ctrl+Shift+V",), True),
     "mode": Command("write", ("Shift+Tab",), True), "stop": Command("write", ("Escape",), True),
     "changes": Command("panel", ("Ctrl+D",)), "branch": Command("panel", ("Ctrl+Shift+G",)), "files": Command("panel", ("Ctrl+P",)),
     "inside": Command("panel", ("Ctrl+Shift+F",)), "side": Command("panel", ("Ctrl+Alt+B",)), "full": Command("panel"),
@@ -92,6 +94,10 @@ class Keys:
             own = self._read()
             return {name: {"i": i, "g": one.group, "k": list(own.get(name, one.keys)), **({"f": 1} if one.fixed else {}), **({"o": 1} if name in own else {})}
                     for i, (name, one) in enumerate(COMMANDS.items())}
+
+    def taken(self, press: str) -> str:
+        """The name of what has this press now, or ""."""
+        return next((name for name in COMMANDS if press in self.of(name) or name == "nth" and re.fullmatch(r"Alt\+[1-9]", press)), "")
 
     def put(self, name: str, keys: list[str]) -> list[str]:
         """These presses for `name`. The names of those that lost one of them. KeyError: there is no such

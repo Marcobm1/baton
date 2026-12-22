@@ -312,7 +312,7 @@ def test_leaving_while_it_is_made_does_not_follow_him(chromium, site, monkeypatc
             page.get_by_role("radio", name="A copy apart").check()
             page.locator("[data-form] textarea").fill("for the copy")
             page.locator("[data-send]").click()
-            expect(page.locator(".ag-starting")).to_contain_text("Making the copy")
+            expect(page.locator(".setup-card")).to_contain_text("Make the copy")
             page.locator(f'.thread-link[href*="{other}"]').click()
             expect(page.locator(".msg-user")).to_have_text(re.compile("hello"))
             hold.set()

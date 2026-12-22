@@ -65,9 +65,23 @@
       var box = shown("#workbench .wb-search");
       if (box) { box.focus(); box.select(); }
     })],
+    ["panel", "inside", ["Ctrl", "Shift", "F"], ctrl("KeyF", true), { can: function () { return Boolean(window.HuoPanel); }, run: function () {
+      var chosen = String(window.getSelection() || "").trim();
+      window.HuoPanel.open("find", { focus: true, q: chosen.length < 80 && chosen.indexOf("\n") < 0 ? chosen : "" });
+    } }],
     ["panel", "side", ["Ctrl", "Alt", "B"], null, press("[data-panel-toggle]")],
     ["panel", "terminal", ["Ctrl", "J"], null, press("[data-terminal-toggle]")],
     ["panel", "editor", ["Ctrl", "O"], ctrl("KeyO"), { can: function () { return Boolean(window.HuoEditor); }, run: function () { window.HuoEditor.open(); } }],
+    // HX-71: inside a terminal, which reads them itself (workbench-screen.js).
+    ["term", "term_find", ["Ctrl", "F"], null, null],
+    ["term", "term_beside", ["Ctrl", "Shift", "D"], null, null],
+    ["term", "term_stack", ["Ctrl", "Shift", "E"], null, null],
+    ["term", "term_move", ["Ctrl", "Shift", "← →"], null, null],
+    ["term", "term_new", ["Ctrl", "Shift", T.key_left || "`"], null, null],
+    ["term", "term_copy", ["Ctrl", "C"], null, null],
+    ["term", "term_all", ["Ctrl", "Shift", "A"], null, null],
+    ["term", "term_ends", ["Ctrl", "Shift", "Home / End"], null, null],
+    ["term", "term_size", ["Ctrl", "+ − 0"], null, null],
     ["all", "keys", ["Ctrl", "/"], function (e) {
       var writing = e.target.closest("input, textarea, select, [contenteditable]");
       return !e.altKey && (e.key === "/" && (e.ctrlKey || e.metaKey) || e.key === "?" && !e.ctrlKey && !e.metaKey && !writing);
@@ -75,6 +89,7 @@
   ];
   function words(keys) { return keys.map(function (k) { return mac && k === "Ctrl" ? "⌘" : mac && k === "Alt" ? "⌥" : k; }); }
   function usable(c) {
+    if (c[0] === "term") return Boolean(document.querySelector("[data-terminal-toggle]"));
     if (c[1] === "terminal" || c[1] === "side") return Boolean(shown(c[1] === "side" ? "[data-panel-toggle]" : "[data-terminal-toggle]"));
     return !c[4] || c[1] === "up" || c[1] === "down" || c[4].can();
   }
@@ -108,8 +123,8 @@
     head.append(title, close);
     var groups = document.createElement("div");
     groups.className = "keys-groups";
-    ["chats", "all", "write", "panel"].forEach(function (name, n) {
-      if (n % 2 === 0) groups.append(document.createElement("div"));       // two columns, two groups each
+    ["chats", "all", "term", "write", "panel"].forEach(function (name) {
+      if (name === "chats" || name === "write") groups.append(document.createElement("div"));       // two columns
       var mine = COMMANDS.filter(function (c) { return c[0] === name && usable(c); });
       if (!mine.length) return;
       var box = document.createElement("section"), rows = document.createElement("dl");

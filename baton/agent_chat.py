@@ -30,6 +30,7 @@ registries only, unless the owner turns on the chat's "Open web" switch.
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import json
 import os
@@ -39,6 +40,7 @@ import subprocess
 import threading
 import time
 from collections import deque
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
@@ -65,12 +67,13 @@ from .sandbox import (
 )
 from .chat_approvals import AGENT_LABELS
 from .egress import EgressError, EgressGateway, EgressRoute, confirm_hosts
-from .chat_documents import is_own_upload
+from .chat_documents import own_upload
 from .chat_goal import GoalState
 from .chat_commands import OfferedCommands
 from .chat_context import COMPACT_COMMAND, ContextState
 from .chat_plan import ACP_PLAN_TOOLS, PlanState
 from .chat_queue import PromptQueue
+from .chat_rules import ASK, Ask, Asks, site
 from .chat_settings import SETTINGS_TIMEOUT, SettingsChange
 from .task_report import is_quota_error
 from .usage import record_gemini
@@ -82,6 +85,7 @@ CHAT_AGENT = "baton-chat"
 # without asking; "host": "On this computer", today's Confirm on the host, the
 # owner's explicit choice (GN-144, docs/confirm-on-host.md).
 MODES = ("confirm", "full", "host")
+MAX_UPLOAD_FOLDERS = 20      # HX-86: of files of earlier messages, inside its container
 # Agents whose Confirm runs in their own container: Claude Code and Codex since
 # GN-178, Gemini and OpenCode since GN-179. That is every chat agent; only the
 # local-model chat (not an ACP agent) has no container Confirm.
@@ -344,10 +348,12 @@ class Permission:
     expires: float
     timer: threading.Timer | None = None
     created: float = field(default_factory=time.time)   # when it was asked (GN-83: waiting time)
+    ask: Ask = ASK                                      # HX-62: what it is, for what he allowed in this conversation
+    offers: list[dict] = field(default_factory=list)    # and what its card offers to stop asking
 
 
 @dataclass
-class AgentChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange, OfferedCommands):
+class AgentChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange, OfferedCommands, Asks):
     # ACP has no system prompt: how to hand the owner a step (CH-06) goes at the end of
     # the first message of a new session instead.
     steps_in_prompt = True
@@ -654,15 +660,23 @@ class AgentChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
         paths = (tool or {}).get("locations") or []
         once = option("allow_once")
         if (once and paths and (tool or {}).get("kind") == "read"
-                and all(is_own_upload(getattr(self, "upload_dir", None), p) for p in paths)):
+                and all(own_upload(self, p) for p in paths)):
             self.client.respond(rid, {"outcome": {"outcome": "selected", "optionId": once}})
             self.emit("tool", **tool)
             return
         raw = call.get("rawInput") if isinstance(call.get("rawInput"), dict) else {}
         _, diffs = _content(call.get("content"))
-        perm = Permission(id=secrets.token_urlsafe(16), rpc_id=rid, allow=option("allow_once"),
+        ask = self._ask_of(str(call.get("kind") or (tool or {}).get("kind") or ""), raw, [*paths, *(str(d.get("path") or "") for d in diffs)]) if once else ASK
+        if self.goes_on(ask):
+            self.client.respond(rid, {"outcome": {"outcome": "selected", "optionId": once}})
+            if tool:
+                with self.cond:
+                    self.tools[tool["id"]]["unasked"] = True
+                self.emit("tool", **tool, unasked=True)
+            return
+        perm = Permission(id=secrets.token_urlsafe(16), rpc_id=rid, allow=once,
                           deny=option("reject_once", "reject_always"),
-                          expires=time.time() + self.permission_timeout)
+                          expires=time.time() + self.permission_timeout, ask=ask, offers=self.offers(ask))
         perm.timer = threading.Timer(self.permission_timeout, self.answer, args=(perm.id, False, "timeout"))
         perm.timer.daemon = True
         with self.cond:
@@ -675,8 +689,18 @@ class AgentChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
                       command=str(raw.get("command") or "") if isinstance(raw.get("command"), str) else "",
                       input=_clip(_as_text(raw), 5000) if raw else "",
                       locations=(tool or {}).get("locations", []), diffs=diffs,
-                      can_allow=perm.allow is not None, expires=perm.expires)
+                      can_allow=perm.allow is not None, always=perm.offers, expires=perm.expires)
             perm.timer.start()
+
+    @staticmethod
+    def _ask_of(kind: str, raw: dict, paths: list[str]) -> Ask:
+        """HX-62: what an ACP agent asks, when it says it in a way that leaves no doubt."""
+        if kind == "edit":
+            # Its list is cut at some length: then it is not known that it is all of them.
+            return Ask("edit", paths=tuple(paths)) if 0 < len(paths) < 20 else ASK
+        if kind == "execute" and isinstance(raw.get("command"), str):
+            return Ask("command", raw["command"], cwd=str(raw.get("workdir") or raw.get("cwd") or ""))
+        return Ask("site", site(raw.get("url"))) if kind == "fetch" else ASK
 
     # ----------------------------------------------------- Baton -> agent
     def answer(self, permission_id: str, allow: bool, why: str = "", note: str = "") -> bool:
@@ -786,11 +810,23 @@ class AgentChats:
         self._stop_reaper = threading.Event()
         self._reaper: threading.Thread | None = None
 
-    def _set_upload_dir(self, chat: Any) -> None:
+    def _set_upload_dir(self, chat: Any, uploads: Sequence[Path] = ()) -> None:
         """Where the routes save what the owner attaches to this conversation, and its subagents' work (HX-61)."""
         if self.data_dir is not None and hasattr(chat, "on_helper_end"):
             chat.on_helper_end = lambda c, ident: chat_helpers.save(self.data_dir, str(getattr(c, "_thread_id", "") or ""), c, ident)
         chat.upload_dir = Path(self.data_dir) / "chat-uploads" / chat.id if self.data_dir else None
+        # HX-86: in its container they are read at another place, if it was started with them.
+        chat.uploads_seen = frozenset(p.name for p in uploads) if getattr(chat, "container_name", "") else frozenset()
+
+    def _uploads(self, chat_id: str, earlier: Iterable[str]) -> list[Path]:
+        """HX-86: the folders with what he attached to this conversation: this agent's own, empty
+        now, and the ones of its agents before (each start of an agent has a folder)."""
+        if not self.data_dir:
+            return []
+        root = Path(self.data_dir) / "chat-uploads"
+        (root / chat_id).mkdir(parents=True, exist_ok=True)
+        before = [root / one for one in dict.fromkeys(earlier) if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", one) and one not in ("held", chat_id)]
+        return [root / chat_id, *[p for p in before if p.is_dir()][-MAX_UPLOAD_FOLDERS:]]
 
     def _attach_goal_quota(self, chat: Any) -> None:
         """A goal stops when the agent's quota window is nearly used up (CH-05)."""
@@ -1105,9 +1141,13 @@ class AgentChats:
         """Close a chat that never made it into the list, and its egress route."""
         chat.close()
         self._close_route(getattr(chat, "egress_route", None))
+        if getattr(chat, "uploads_seen", None):
+            with contextlib.suppress(OSError):       # HX-86: only the empty one goes, when he attached nothing
+                chat.upload_dir.rmdir()
 
     def _wrap_agent_sandbox(
         self, agent: str, folder: Path, chat_id: str, inner_cmd: list[str], *, egress: bool = False,
+        uploads: Sequence[Path] = (),
     ) -> tuple[list[str], str, str, EgressRoute | None]:
         """Build command, container_name, session_cwd and egress route for an isolated CLI sandbox.
 
@@ -1124,7 +1164,7 @@ class AgentChats:
                 return command, "", "", route
             command = sandbox_agent_docker_command(
                 agent, folder, self.agents_sandbox_image, inner_cmd, container_name=cname,
-                network_args=route.docker_args() if route is not None else None,
+                network_args=route.docker_args() if route is not None else None, uploads=uploads,
             )
         except BaseException:
             self._close_route(route)
@@ -1138,7 +1178,8 @@ class AgentChats:
                resume_id: str = "",
                fork: bool = False,
                aside: bool = False,
-               open_web: bool = False) -> Any:
+               open_web: bool = False,
+               earlier: Iterable[str] = ()) -> Any:
         """Start a conversation. With `fork` or `aside` (GN-164, Claude Code and Codex
         only), `resume_id` is forked into a new session; an aside is read-only, saved
         nowhere, and sends no notifications. An aside with no `resume_id` starts empty
@@ -1146,7 +1187,9 @@ class AgentChats:
 
         `open_web` (GN-193, GN-200) gives the container of Confirm or All
         permissions Docker's open network instead of its egress route; it means
-        nothing on this computer ("host")."""
+        nothing on this computer ("host").
+
+        `earlier` (HX-86) are the folders of files this conversation already had."""
         if agent not in CHAT_AGENTS:
             raise ChatError("ag_unavailable")
         if mode == "host" and self.updating(agent):      # HX-74: its program is being replaced
@@ -1154,6 +1197,7 @@ class AgentChats:
         if (fork or aside) and (agent not in ("claude-code", "codex") or (fork and not resume_id)):
             raise ChatError("ag_err_resume")
         chat_id = secrets.token_urlsafe(12)
+        uploads = self._uploads(chat_id, earlier) if mode != "host" else []
 
         open_web = bool(open_web) and mode in WEB_SWITCH_MODES
         # Both container modes leave Docker's open network unless "Open web" is on.
@@ -1199,7 +1243,7 @@ class AgentChats:
                                                 fork=fork, aside=aside)
                     assert inner is not None
                     command, container_name, session_cwd, route = self._wrap_agent_sandbox(
-                        agent, folder, chat_id, inner, egress=egress)
+                        agent, folder, chat_id, inner, egress=egress, uploads=uploads)
                 elif self.claude_command:
                     command = self.claude_command(model, effort, resume_id)
                     if command:
@@ -1221,7 +1265,7 @@ class AgentChats:
                 if isolated:
                     inner = ["codex", "app-server"]
                     command, container_name, session_cwd, route = self._wrap_agent_sandbox(
-                        agent, folder, chat_id, inner, egress=egress)
+                        agent, folder, chat_id, inner, egress=egress, uploads=uploads)
                 else:
                     cmd_fn = self.codex_command or codex_chat_command
                     command = cmd_fn()
@@ -1242,7 +1286,7 @@ class AgentChats:
                 # An aside asks nobody anything and its turns are not the chat's: no Telegram.
                 self._attach_permission_notifier(chat)
                 self._attach_chat_notifier(chat)
-            self._set_upload_dir(chat)
+            self._set_upload_dir(chat, uploads)
             self._attach_goal_quota(chat)
             try:
                 chat.start(command, env)
@@ -1269,7 +1313,7 @@ class AgentChats:
                     raise ChatError("ag_full_hardlink", ", ".join(hardlinks))
                 inner = ["agy", "acp", "--dangerously-skip-permissions"]
                 command, container_name, session_cwd, route = self._wrap_agent_sandbox(
-                    agent, folder, chat_id, inner, egress=egress)
+                    agent, folder, chat_id, inner, egress=egress, uploads=uploads)
                 env = agent_env()
                 isolated = True
             else:
@@ -1293,7 +1337,7 @@ class AgentChats:
                     container_name = safe_container_name(chat_id)
                     command = sandbox_docker_command(
                         folder, self.sandbox_image, config_json, container_name=container_name,
-                        network_args=route.docker_args() if route is not None else None,
+                        network_args=route.docker_args() if route is not None else None, uploads=uploads,
                     )
                     env = agent_env()
                     session_cwd = CONTAINER_WORKSPACE
@@ -1313,7 +1357,7 @@ class AgentChats:
             if agent == "gemini":
                 # No --dangerously-skip-permissions: start() sets agy's asking "default" mode.
                 command, container_name, session_cwd, route = self._wrap_agent_sandbox(
-                    agent, folder, chat_id, ["agy", "acp"], egress=egress)
+                    agent, folder, chat_id, ["agy", "acp"], egress=egress, uploads=uploads)
                 env = agent_env()
             else:
                 # GN-193: behind the egress route a local model is reached through the
@@ -1331,7 +1375,7 @@ class AgentChats:
                     command = sandbox_docker_command(
                         folder, self.sandbox_image, config_json,
                         container_name=container_name, signin_volume=True,
-                        network_args=route.docker_args() if route is not None else None,
+                        network_args=route.docker_args() if route is not None else None, uploads=uploads,
                     )
                     env = agent_env()
                     session_cwd = CONTAINER_WORKSPACE
@@ -1363,7 +1407,7 @@ class AgentChats:
         chat.open_web = open_web and isolated
         self._attach_permission_notifier(chat)
         self._attach_chat_notifier(chat)
-        self._set_upload_dir(chat)
+        self._set_upload_dir(chat, uploads)
         self._attach_goal_quota(chat)
         try:
             chat.start(command, env)

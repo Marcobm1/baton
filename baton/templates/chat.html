@@ -443,6 +443,7 @@
     <script src="/static/composer-more.js?v={{ css_v }}" defer></script>{% endif %}
     {% if is_agent and can_chat %}<script id="agent-strings" type="application/json" data-csrf="{{ csrf }}">{{ agent_strings|tojson }}</script>
     <script src="/static/agent-tools.js?v={{ css_v }}" defer></script>{% endif %}
+    {% if is_agent %}<script src="/static/chat-asks.js?v={{ css_v }}" defer></script>{% endif %}
     <script src="/static/{{ 'agents-chat.js' if is_agent else 'chat.js' }}?v={{ css_v }}" defer></script>
   </div>
   {% if is_agent and can_chat %}

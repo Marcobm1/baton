@@ -175,6 +175,10 @@ the contrast.
   one accent colour. Four provider colours plus amber/red overrides and a
   coloured stripe beside each window were tiring to read. Only the verdict
   text turns amber (burning fast) or red (exhausted), and it says so in words.
+  The chart of Usage (HX-73) is the exception, because it must say who spent what: five
+  `--chart-*` colours, one per agent and always the same, only in marks (the words keep the
+  text's). They pass the checks for colour blindness side by side in the order they are
+  stacked, and 3:1 on the page, in Paper, Night and both black and white modes.
 
 ## Components
 

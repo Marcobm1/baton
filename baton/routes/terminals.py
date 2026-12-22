@@ -5,15 +5,16 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
-from .. import project_commands
+from .. import own_settings, project_commands
 from ..auth import COOKIE_NAME, verify_session_token
 from ..sse import PING, PING_SECONDS
-from ..terminals import TerminalError
+from ..terminals import MAX_TERMINALS, Terminal, TerminalError, shell, shells
 from .deps import CTX, AppContext
 from .workbench import FOLDER, folder_of, private
 
@@ -45,7 +46,21 @@ def _error(ctx: AppContext, exc: TerminalError) -> HTTPException:
 async def terminals_of(folder: str = FOLDER, ctx: AppContext = CTX):
     _allowed(ctx)
     await folder_of(ctx, folder)
-    return private({"terminals": [t.to_dict() for t in ctx.terminals.of(folder)]})
+    found = await asyncio.to_thread(shells)
+    chosen = await asyncio.to_thread(own_settings.get, ctx.settings.data_dir, "terminal_shell")
+    return private({"terminals": [t.to_dict() for t in ctx.terminals.of(folder)], "shells": [{"id": s.id, "name": s.name} for s in found],
+                    "shell": chosen if any(s.id == chosen for s in found) else found[0].id if found else ""})
+
+
+async def _which(ctx: AppContext, body: dict[str, Any]) -> str:
+    """HX-71: the shell for a new terminal, by its id. One he asks for is the one of the next too."""
+    asked = body.get("shell")
+    if asked:
+        kind = (await asyncio.to_thread(shell, str(asked))).id
+        await asyncio.to_thread(own_settings.put, ctx.settings.data_dir, "terminal_shell", kind)
+        return kind
+    kept = await asyncio.to_thread(own_settings.get, ctx.settings.data_dir, "terminal_shell")
+    return kept if any(s.id == kept for s in await asyncio.to_thread(shells)) else ""       # it may be gone
 
 
 @router.post("/api/terminals")
@@ -59,8 +74,10 @@ async def terminal_open(request: Request, ctx: AppContext = CTX):
         if command is None:
             raise HTTPException(404, ctx.t["wb_err_cmd_gone"])
     try:
+        # His commands were written for the usual shell, whatever he likes to type in.
         terminal = await asyncio.to_thread(ctx.terminals.open, key, path, body.get("cols", 100), body.get("rows", 30),
-                                           name=command["name"] if command else "", command_id=command["id"] if command else "")
+                                           name=command["name"] if command else "", command_id=command["id"] if command else "",
+                                           kind="" if command else await _which(ctx, body))
         if command:
             terminal.write(command["command"] + "\r")
     except TerminalError as exc:
@@ -68,40 +85,67 @@ async def terminal_open(request: Request, ctx: AppContext = CTX):
     return JSONResponse(terminal.to_dict(), status_code=201, headers={"Cache-Control": "no-store"})
 
 
-@router.get("/api/terminals/{terminal_id}/events")
-async def terminal_events(request: Request, terminal_id: str, after: int = Query(0, ge=0), ctx: AppContext = CTX):
-    """What it prints from character `after` on, and `end` when its shell ends. `old` marks what
-    was printed before this page came: the page draws it and does not answer its questions."""
+def _places(ctx: AppContext, said: str) -> dict[str, int]:
+    """"id:12,id:0" as where the page is in each terminal."""
+    out = {}
+    for one in said.split(","):
+        id_, _, at = one.partition(":")
+        if not id_ or not (at.isascii() and at.isdigit()) or len(out) >= MAX_TERMINALS:
+            raise HTTPException(400, ctx.t["wb_err_term_input"])
+        out[id_] = int(at)
+    return out
+
+
+@router.get("/api/terminals/events")
+async def terminal_events(request: Request, of: str = Query("", max_length=600), ctx: AppContext = CTX):
+    """What the terminals of a page print, each from the character it has on, and `end` when its shell
+    ends. All in one stream (HX-71): a browser opens six connections to Huo, and a split view would
+    take them. `old` marks what was printed before this page came: it draws it and does not answer its
+    questions."""
     _allowed(ctx)
-    try:
-        terminal = ctx.terminals.get(terminal_id)
-    except TerminalError as exc:
-        raise _error(ctx, exc) from exc
-    last = request.headers.get("last-event-id", "")
-    if last.isdigit():
-        after = int(last)
-    known = terminal.end
+    places = _places(ctx, request.headers.get("last-event-id") or of)
+    terminals: dict[str, Terminal] = {}
+    for id_ in places:
+        try:
+            terminals[id_] = ctx.terminals.get(id_)
+        except TerminalError:
+            continue                             # it was closed: the stream says it ended
+    known = {id_: t.end for id_, t in terminals.items()}
 
     async def stream():
-        position = after
-        with terminal.bell.listen() as ear:
-            while not await request.is_disconnected():
+        for id_ in places:
+            if id_ not in terminals:
+                yield f"event: end\ndata: {json.dumps({'id': id_, 'code': None})}\n\n"
+        said_at = time.monotonic()
+        with ctx.terminals.bell.listen() as ear:
+            while terminals:
                 # Signing the other devices out also ends what they are looking at.
                 if not verify_session_token(request.cookies.get(COOKIE_NAME), ctx.access_key,
                                             generation=ctx.session_generation):
                     return
                 ear.clear()
-                start, text, ended = terminal.since(position, 0)
-                if text or start != position:
-                    data = {"text": text, "old": start < known, "reset": start != position}
-                    position = start + len(text)
-                    yield f"id: {position}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+                said = False
+                for id_, terminal in list(terminals.items()):
+                    start, text, ended = terminal.since(places[id_], 0)
+                    if text or start != places[id_]:
+                        data = {"id": id_, "text": text, "old": start < known[id_], "reset": start != places[id_], "at": start + len(text)}
+                        places[id_] = data["at"]
+                        cursor = ",".join(f"{one}:{places[one]}" for one in terminals)
+                        yield f"id: {cursor}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+                        said = True
+                    elif ended:
+                        yield f"event: end\ndata: {json.dumps({'id': id_, 'code': terminal.code})}\n\n"
+                        del terminals[id_]
+                        said = True
+                quiet = time.monotonic() - said_at
+                if said:
+                    said_at = time.monotonic()
                     await asyncio.sleep(.012)    # a program that prints a lot sends fewer, bigger pieces
-                elif ended:
-                    yield f"event: end\ndata: {json.dumps({'code': terminal.code})}\n\n"
-                    return
-                elif not await ear.wait(PING_SECONDS):
+                elif quiet >= PING_SECONDS:      # also when it is another page's terminal that rings
+                    said_at = time.monotonic()
                     yield PING
+                else:
+                    await ear.wait(PING_SECONDS - quiet)
 
     return StreamingResponse(stream(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
@@ -122,6 +166,28 @@ async def terminal_size(request: Request, terminal_id: str, ctx: AppContext = CT
     body = await _body(request, ctx)
     try:
         await asyncio.to_thread(ctx.terminals.get(terminal_id).resize, body.get("cols"), body.get("rows"))
+    except TerminalError as exc:
+        raise _error(ctx, exc) from exc
+    return JSONResponse({"ok": True})
+
+
+@router.post("/api/terminals/{terminal_id}/name")
+async def terminal_name(request: Request, terminal_id: str, ctx: AppContext = CTX):
+    """HX-71: the name he gives it. Empty, it has its own again."""
+    body = await _body(request, ctx)
+    try:
+        terminal = ctx.terminals.get(terminal_id)
+        terminal.rename(body.get("name"))
+    except TerminalError as exc:
+        raise _error(ctx, exc) from exc
+    return private(terminal.to_dict())
+
+
+@router.post("/api/terminals/{terminal_id}/clear")
+async def terminal_clear(request: Request, terminal_id: str, ctx: AppContext = CTX):
+    await _body(request, ctx)
+    try:
+        await asyncio.to_thread(ctx.terminals.get(terminal_id).clear)
     except TerminalError as exc:
         raise _error(ctx, exc) from exc
     return JSONResponse({"ok": True})

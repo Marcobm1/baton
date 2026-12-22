@@ -1,5 +1,6 @@
 """Coverage for the history snapshot, attention overflow and workspace navigation."""
 import os
+import time
 
 import pytest
 
@@ -76,6 +77,9 @@ def test_refresh_returns_just_the_region_and_revalidates(tmp_path, monkeypatch, 
     headers["If-None-Match"] = partial.headers["etag"]
     unchanged = client.get(path, headers=headers)
     assert unchanged.status_code == 304 and not unchanged.content
+    now = time.time
+    monkeypatch.setattr(time, "time", lambda: now() + 5)          # older by some seconds is not another page
+    assert client.get(path, headers=headers).status_code == 304
     client.app.state.ctx.store.save(Task("changed", "x/change", "Fresh task", "", "codex", "local",
                                          100.0, status="failed"))
     updated = client.get(path, headers=headers)

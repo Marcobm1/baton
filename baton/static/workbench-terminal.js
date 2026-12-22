@@ -1,16 +1,13 @@
 // HX-23: terminals of the PC in the chat's folder, under the conversation or in the panel.
-// The shell lives in Huo: this page only draws it (xterm.js), sends the keys and comes back to
-// where it was. What was printed before is drawn without answering the questions it may hold.
-const FONT = '"IBM Plex Mono", "Cascadia Mono", Consolas, "DejaVu Sans Mono", monospace';
-const COLOURS = {
-  background: "var(--bg)", foreground: "var(--ink)", cursor: "var(--accent)", cursorAccent: "var(--bg)",
-  selectionBackground: "var(--accent-soft)", black: "var(--ink)", red: "var(--bad)", green: "var(--ok)", yellow: "var(--warn)",
-  blue: "var(--info)", magenta: "color-mix(in srgb, var(--bad) 55%, var(--info))", cyan: "color-mix(in srgb, var(--ok) 50%, var(--info))",
-  white: "var(--muted)", brightBlack: "var(--faint)", brightRed: "var(--bad)", brightGreen: "var(--ok)", brightYellow: "var(--warn)",
-  brightBlue: "var(--info)", brightMagenta: "color-mix(in srgb, var(--bad) 55%, var(--info))",
-  overviewRulerBorder: "var(--bg)", brightCyan: "color-mix(in srgb, var(--ok) 50%, var(--info))", brightWhite: "var(--ink)"};
+// The shell lives in Huo: this page only draws it, sends the keys and comes back to where it was.
+// What was printed before is drawn without answering the questions it may hold. One terminal is
+// workbench-screen.js; here are the tabs, those that share the space (HX-71) and the phone's keys.
+// The keys a phone has not. An arrow is written as the program asked for it, and with what is held.
 const KEYS = [["Esc", "\x1b"], ["Tab", "\t"], ["Ctrl", null], ["↑", "\x1b[A"], ["↓", "\x1b[B"], ["←", "\x1b[D"], ["→", "\x1b[C"],
-  ["^C", "\x03"], ["|", "|"], ["/", "/"], ["-", "-"], ["~", "~"]];
+  ["^C", "\x03"], ["paste", null], ["Alt", null], ["|", "|"], ["/", "/"], ["-", "-"], ["~", "~"],
+  ["Home", "\x1b[H"], ["End", "\x1b[F"], ["PgUp", "\x1b[5~"], ["PgDn", "\x1b[6~"]];
+const TOGETHER = 4;                      // terminals side by side, as T3 Code
+const GROUPS = "huo-terminal-groups";
 let loading = null;
 
 export function ready(tools) {
@@ -21,14 +18,15 @@ export function ready(tools) {
     css.href = file("xterm-6.0.0.css");
     const styled = new Promise((resolve, reject) => { css.onload = resolve; css.onerror = reject; });
     document.head.append(css);
-    const [{Terminal}, {FitAddon}, {WebLinksAddon}] = await Promise.all([import(file("xterm-6.0.0.mjs")),
-      import(file("xterm-addon-fit-0.11.0.mjs")), import(file("xterm-addon-web-links-0.12.0.mjs")), styled,
-      document.fonts.load('13px "IBM Plex Mono"')]);
-    return build({...tools, Terminal, FitAddon, WebLinksAddon});
+    const [{Terminal}, {FitAddon}, {WebLinksAddon}, {SearchAddon}, {terminals}] = await Promise.all([import(file("xterm-6.0.0.mjs")),
+      import(file("xterm-addon-fit-0.11.0.mjs")), import(file("xterm-addon-web-links-0.12.0.mjs")), import(file("xterm-addon-search-0.16.0.mjs")),
+      import(file("workbench-screen.js")), styled, document.fonts.load('13px "IBM Plex Mono"')]);
+    return build({...tools, Terminal, FitAddon, WebLinksAddon, SearchAddon}, terminals);
   })().catch(error => { loading = null; throw error; });
 }
 
-function build({make, iconButton, failure, addToMessage, t, Terminal, FitAddon, WebLinksAddon}) {
+function build(tools, terminals) {
+  const {make, iconButton, failure, t} = tools;
   const csrf = document.querySelector("[data-chat-root]").dataset.csrf;
   const touch = matchMedia("(pointer: coarse)").matches;
   async function call(path, body) {
@@ -39,248 +37,347 @@ function build({make, iconButton, failure, addToMessage, t, Terminal, FitAddon, 
     return data;
   }
   const tell = error => window.BatonNotify.toast(error.message, {kind: "bad"});
-
-  // xterm wants plain colours: the page's own, painted on one pixel and read back.
-  function theme() {
-    const probe = document.body.appendChild(make("i")), pixel = document.createElement("canvas").getContext("2d", {willReadFrequently: true});
-    const read = value => {
-      probe.style.color = value;
-      pixel.fillStyle = getComputedStyle(probe).color;
-      pixel.fillRect(0, 0, 1, 1);
-      return "#" + [...pixel.getImageData(0, 0, 1, 1).data].slice(0, 3).map(n => n.toString(16).padStart(2, "0")).join("");
-    };
-    const out = Object.fromEntries(Object.entries(COLOURS).map(([name, value]) => [name, read(value)]));
-    probe.remove();
-    return out;
-  }
+  const {screen, letters} = terminals({...tools, call, tell, touch});
   let typing = null;                     // HX-55: {text, run, done}, for the terminal of the next look
   let wanted = "";                       // HX-38: the terminal asked for by its id, shown at the next look
-  const open = new Set();
-  const repaint = () => setTimeout(() => { const now = theme(); open.forEach(one => { one.term.options.theme = now; }); }, 60);
-  new MutationObserver(repaint).observe(document.documentElement, {attributes: true, attributeFilter: ["class", "data-theme"]});
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", repaint);
-
-  // "localhost" is the PC: from another device it opens in the web view (HX-24).
-  function openLink(link) {
-    if (!/^https?:/i.test(link)) return;
-    const near = host => /^(localhost|.*\.localhost|127\.[\d.]+|0\.0\.0\.0|\[::1?\])$/.test(host);
-    if (near(new URL(link).hostname) && !near(location.hostname)) document.dispatchEvent(new CustomEvent("huo:web", {detail: link}));
-    else window.open(link, "_blank", "noopener,noreferrer");
-  }
-
-  // ------------------------------------------------------------ one terminal
-  function screen(info, mine, {ctrl, selected, ended}) {
-    const host = make("div", "wb-term");
-    const term = new Terminal({fontFamily: FONT, fontSize: touch ? 12 : 13, lineHeight: 1.25, theme: theme(), scrollback: 5000,
-      minimumContrastRatio: 4.5, cursorBlink: true, macOptionIsMeta: true, allowProposedApi: false, overviewRuler: {width: 8}});
-    const fit = new FitAddon();
-    term.loadAddon(fit);
-    term.loadAddon(new WebLinksAddon((event, link) => openLink(link)));
-    // HX-55: a file named in what a command says opens in the panel.
-    term.registerLinkProvider({provideLinks(y, done) {
-      const line = term.buffer.active.getLine(y - 1)?.translateToString(true) || "";
-      const near = window.HuoFiles ? window.HuoFiles.within(line) : [];
-      if (!near.length) { done(undefined); return; }
-      window.HuoFiles.known(near.map(one => one.text)).then(found => done(near.filter(one => found[one.text]).map(one => ({
-        text: one.text, range: {start: {x: one.at + 1, y}, end: {x: one.at + one.text.length, y}},
-        activate: () => window.HuoFiles.open(found[one.text])}))));
-    }});
-    let stream = null, position = 0, replaying = 0, waiting = "", sending = false, drawn = false, size = "", timer = 0, over = false;
-
-    // One request at a time and in order; what he types meanwhile goes in the next one.
-    async function flush() {
-      if (sending || !waiting || over) return;
-      sending = true;
-      const text = waiting.slice(0, 60000);
-      waiting = waiting.slice(text.length);
-      try { await call(`/${info.id}/input`, {text}); }
-      catch (error) { waiting = ""; if (error.status === 404 || error.status === 410) finish(null); else tell(error); }
-      finally { sending = false; }
-      flush();
-    }
-    function send(text) { waiting += text; flush(); }
-    function finish(code) {
-      if (over) return;
-      over = true;
-      stream?.close();
-      stream = null;
-      term.options.cursorBlink = false;
-      ended(info, code);
-    }
-    term.onData(data => {
-      if (replaying) return;
-      send(ctrl() && data.length === 1 ? String.fromCharCode(data.toUpperCase().charCodeAt(0) & 31) : data);
-    });
-    term.onSelectionChange(() => selected(term.getSelection()));
-    term.attachCustomKeyEventHandler(event => {
-      const command = event.ctrlKey || event.metaKey;
-      if (command && !event.shiftKey && (event.code === "KeyJ" || (event.altKey && event.code === "KeyB"))) return false;   // the page's own
-      if (command && event.code === "KeyV") return false;                                     // the browser pastes
-      if (command && event.code === "KeyC" && term.hasSelection() && event.type === "keydown") {
-        window.BatonNotify.copy(term.getSelection());
-        term.clearSelection();
-        event.preventDefault();
-        return false;
-      }
-      return true;
-    });
-
-    function listen() {
-      if (stream || over) return;
-      stream = window.BatonStream(() => `/api/terminals/${info.id}/events?after=${position}`, {events: ["end"],
-        onEvent(event) {
-          const data = JSON.parse(event.data);
-          if (event.type === "end") { finish(data.code); return; }
-          if (data.reset) term.reset();
-          position = Number(event.lastEventId);
-          // A terminal this page has just opened asks its first questions to this page.
-          const old = data.old && !mine;
-          if (old) replaying++;
-          term.write(data.text, () => { if (old) replaying--; });
-        },
-        onError() {                         // refused for good: it was closed on another device, or Huo restarted
-          if (stream?.source?.readyState !== EventSource.CLOSED) return;
-          call(`?folder=${encodeURIComponent(info.folder)}`).then(({terminals}) => {
-            if (!terminals.some(one => one.id === info.id)) finish(null);
-          }).catch(() => { /* silent: no network; the stream keeps trying */ });
-        }});
-    }
-    function resize() {
-      if (!host.offsetParent) return;
-      fit.fit();
-      const now = term.cols + "x" + term.rows;
-      if (now === size || over) return;
-      size = now;
-      clearTimeout(timer);
-      timer = setTimeout(() => call(`/${info.id}/size`, {cols: term.cols, rows: term.rows})
-        .catch(() => { size = ""; /* silent: the next change of size asks again */ }), 150);
-    }
-    const watch = new ResizeObserver(resize);
-
-    // A finger scrolls the history; a tap still opens the keyboard.
-    let at = 0, rest = 0;
-    host.addEventListener("touchstart", event => { at = event.touches[0].clientY; rest = 0; }, {passive: true});
-    host.addEventListener("touchmove", event => {
-      if (event.touches.length !== 1) return;
-      const y = event.touches[0].clientY, row = host.clientHeight / term.rows;
-      rest += at - y;
-      at = y;
-      const lines = Math.trunc(rest / row);
-      if (!lines) return;
-      rest -= lines * row;
-      event.preventDefault();
-      if (term.buffer.active.type === "normal") term.scrollLines(lines);
-      else send((lines > 0 ? "\x1b[B" : "\x1b[A").repeat(Math.abs(lines)));          // less, vim: arrows
-    }, {passive: false});
-
-    const one = {info, host, term, send,
-      show(focus) {
-        host.hidden = false;
-        if (!drawn) { drawn = true; term.open(host); watch.observe(host); open.add(one); }
-        resize();
-        listen();
-        if (focus) term.focus();
-      },
-      hide() { host.hidden = true; stream?.close(); stream = null; },
-      dispose() { watch.disconnect(); stream?.close(); stream = null; over = true; open.delete(one); term.dispose(); host.remove(); }};
-    return one;
-  }
+  // On a phone each one has the whole space; the groups wait for a wider screen.
+  const roomy = matchMedia("(min-width: 600px)");
+  const nameOf = info => info.title || (info.command ? info.name : `${info.name} ${info.number}`);
+  function kept() { try { return JSON.parse(localStorage.getItem(GROUPS)) || {}; } catch { return {}; } }
 
   // ------------------------------------------------ the terminals of one folder
   function mount(body, folder, {hide} = {}) {
-    const bar = make("div", "wb-bar wb-term-bar"), strip = make("div", "wb-tabs"), stage = make("div", "wb-term-stage");
-    const note = make("div", "wb-term-over"), pick = make("button", "btn small wb-term-pick", t("comment_add")), keys = make("div", "wb-keys");
+    const bar = make("div", "wb-bar wb-term-bar"), strip = make("div", "wb-tabs"), stage = make("div", "wb-term-stage"), keys = make("div", "wb-keys");
     strip.setAttribute("role", "tablist");
     strip.setAttribute("aria-label", t("terminal"));
-    note.hidden = pick.hidden = true;
-    pick.type = "button";
-    pick.addEventListener("pointerdown", event => event.preventDefault());           // keep the selection
-    pick.addEventListener("click", () => {
-      const text = now?.term.getSelection();
-      if (!text) return;
-      now.term.clearSelection();
-      addToMessage("```\n" + text.replace(/\s+$/, "") + "\n```");
-    });
-    bar.append(strip, iconButton("plus", t("term_new"), () => create()), make("span", "wb-gap"));
+    const beside = iconButton("split-beside", t("term_beside") + " (Ctrl+Shift+D)", () => split("row"));
+    const stack = iconButton("split-stack", t("term_stack") + " (Ctrl+Shift+E)", () => split("column"));
+    const more = iconButton("more", t("term_more"), () => window.HuoMenu.open(more, t("term_more"), options()));
+    more.setAttribute("aria-haspopup", "menu");
+    bar.append(strip, iconButton("plus", t("term_new"), () => create()), make("span", "wb-gap"), beside, stack, more);
     if (hide) bar.append(iconButton("x", t("term_hide"), hide));
     const screens = new Map();
-    let list = [], now = null, visible = false, key = "", sticky = false, turn = 0;
+    let list = [], groups = [], now = null, visible = false, key = "", turn = 0, shells = [], shell = "", naming = null;
 
-    const ctrlKey = make("button", "wb-key", "Ctrl");
-    const setSticky = on => { sticky = on; ctrlKey.setAttribute("aria-pressed", String(on)); };
+    // ------------------------------------------------ the keys of a phone
+    const held = {ctrl: false, alt: false}, holds = {ctrl: make("button", "wb-key", "Ctrl"), alt: make("button", "wb-key", "Alt")};
+    const hold = (name, on) => { held[name] = on; holds[name].setAttribute("aria-pressed", String(on)); };
+    // What he holds counts for the next key, typed or pressed here.
+    function withHeld(data) {
+      const {ctrl, alt} = held, arrow = data.match(/^\x1b\[([A-DFH])$/);
+      if (arrow && (ctrl || alt)) data = `\x1b[1;${1 + (alt ? 2 : 0) + (ctrl ? 4 : 0)}${arrow[1]}`;
+      else if (arrow && now?.term.modes.applicationCursorKeysMode) data = "\x1bO" + arrow[1];
+      else if (data.length === 1) data = (alt ? "\x1b" : "") + (ctrl ? String.fromCharCode(data.toUpperCase().charCodeAt(0) & 31) : data);
+      else return data;
+      if (ctrl) hold("ctrl", false);
+      if (alt) hold("alt", false);
+      return data;
+    }
     if (touch) {
       keys.setAttribute("role", "toolbar");
       keys.setAttribute("aria-label", t("term_keys"));
       for (const [name, code] of KEYS) {
-        const button = code === null ? ctrlKey : make("button", "wb-key", name);
+        const hand = name.toLowerCase(), button = holds[hand] || make("button", "wb-key", name === "paste" ? t("term_paste") : name);
         button.type = "button";
         button.addEventListener("pointerdown", event => event.preventDefault());     // the keyboard stays up
-        button.addEventListener("click", () => { if (code === null) setSticky(!sticky); else { now?.send(code); now?.term.focus(); } });
+        button.addEventListener("click", () => {
+          if (holds[hand]) hold(hand, !held[hand]);
+          else if (name === "paste") now?.paste();
+          else { now?.send(withHeld(code)); now?.term.focus(); }
+        });
         keys.append(button);
       }
-      setSticky(false);
+      hold("ctrl", false);
+      hold("alt", false);
     }
-    stage.append(note, pick);
     body.append(bar, stage, ...(touch ? [keys] : []));
 
+    // ------------------------------------------------ those that share the space
+    const groupOf = id => groups.find(group => group.ids.includes(id));
+    const together = () => { const group = now && groupOf(now.info.id); return group && roomy.matches ? group.ids : now ? [now.info.id] : []; };
+    function keep() {
+      const all = kept();
+      delete all[key];
+      const shared = groups.filter(group => group.ids.length > 1);
+      try { localStorage.setItem(GROUPS, JSON.stringify(Object.fromEntries([[key, {groups: shared, now: now?.info.id || ""}], ...Object.entries(all)].slice(0, 12)))); } catch { /* This page only. */ }
+    }
+    // Every terminal of the list is in one group, in the order of its first.
+    function settle(from = groups) {
+      const free = new Set(list.map(info => info.id)), next = [];
+      for (const group of from) {
+        const ids = (Array.isArray(group.ids) ? group.ids : []).filter(id => free.delete(id)).slice(0, TOGETHER);
+        if (!ids.length) continue;
+        const sizes = Array.isArray(group.sizes) && group.sizes.length === ids.length && group.sizes.every(n => n > 0) ? group.sizes : ids.map(() => 1);
+        next.push({ids, dir: group.dir === "column" ? "column" : "row", sizes});
+      }
+      const placed = new Set(next.flatMap(group => group.ids)), at = id => list.findIndex(info => info.id === id);
+      list.forEach(info => { if (!placed.has(info.id)) next.push({ids: [info.id], dir: "row", sizes: [1]}); });
+      groups = next.sort((a, b) => Math.min(...a.ids.map(at)) - Math.min(...b.ids.map(at)));
+    }
+    function leave(id) {
+      const group = groupOf(id);
+      if (!group) return;
+      group.ids.splice(group.ids.indexOf(id), 1);
+      group.sizes = group.ids.map(() => 1);
+      groups = groups.filter(one => one.ids.length);
+    }
+    function join(id, beside_, dir) {
+      leave(id);
+      const group = groupOf(beside_);
+      group.ids.splice(group.ids.indexOf(beside_) + 1, 0, id);
+      group.sizes = group.ids.map(() => 1);
+      if (dir) group.dir = dir;
+    }
+    // The panes of the group on the page in their order, with an edge to drag between two.
+    function arrange() {
+      const ids = together(), group = now && groupOf(now.info.id);
+      stage.querySelectorAll(".wb-term-grip").forEach(edge => edge.remove());
+      stage.classList.toggle("is-column", group?.dir === "column");
+      stage.classList.toggle("is-shared", ids.length > 1);
+      for (const [id, one] of screens) if (!ids.includes(id)) one.pane.hidden = true;
+      let at = stage.firstChild;
+      ids.forEach((id, i) => {
+        const {pane} = screens.get(id);
+        pane.style.flexGrow = ids.length > 1 ? group.sizes[i] : 1;
+        pane.classList.toggle("is-now", id === now.info.id);
+        for (const node of i ? [edge(group, i), pane] : [pane]) {
+          if (node === at) at = at.nextSibling; else stage.insertBefore(node, at);
+        }
+      });
+    }
+    function edge(group, i) {
+      const line = make("div", "wb-term-grip"), sides = () => [group.ids[i - 1], group.ids[i]].map(id => screens.get(id).pane);
+      line.tabIndex = 0;
+      line.setAttribute("role", "separator");
+      line.setAttribute("aria-orientation", group.dir === "row" ? "vertical" : "horizontal");
+      line.setAttribute("aria-label", t("term_share"));
+      line.setAttribute("aria-valuemin", 15);
+      line.setAttribute("aria-valuemax", 85);
+      const part = () => group.sizes[i - 1] / (group.sizes[i - 1] + group.sizes[i]);
+      function share(first) {
+        const both = group.sizes[i - 1] + group.sizes[i];
+        first = Math.max(.15, Math.min(.85, first));
+        group.sizes[i - 1] = both * first;
+        group.sizes[i] = both * (1 - first);
+        sides().forEach((pane, n) => { pane.style.flexGrow = group.sizes[i - 1 + n]; });
+        line.setAttribute("aria-valuenow", Math.round(first * 100));
+      }
+      share(part());
+      line.addEventListener("pointerdown", event => {
+        event.preventDefault();
+        line.setPointerCapture(event.pointerId);
+        const row = group.dir === "row", from = row ? event.clientX : event.clientY, was = part();
+        const room = sides().reduce((sum, pane) => sum + (row ? pane.offsetWidth : pane.offsetHeight), 0);
+        const move = next => share(was + ((row ? next.clientX : next.clientY) - from) / room);
+        line.addEventListener("pointermove", move);
+        line.addEventListener("lostpointercapture", () => { line.removeEventListener("pointermove", move); keep(); }, {once: true});
+      });
+      line.addEventListener("keydown", event => {
+        const step = {ArrowLeft: -.05, ArrowUp: -.05, ArrowRight: .05, ArrowDown: .05}[event.key];
+        if (step) { event.preventDefault(); share(part() + step); keep(); }
+      });
+      return line;
+    }
+
+    // ------------------------------------------------ what they print: one stream for all
+    let stream = null, heard = [];
+    function hear() {
+      const on = visible ? together().filter(id => !screens.get(id).over) : [];
+      if (on.length && stream && on.every(id => heard.includes(id))) return;
+      stream?.close();
+      stream = null;
+      heard = on;
+      if (!on.length) return;
+      stream = window.BatonStream(() => "/api/terminals/events?of=" + on.filter(id => screens.has(id)).map(id => id + ":" + screens.get(id).place()).join(), {events: ["end"],
+        onEvent(event) {
+          const data = JSON.parse(event.data);
+          screens.get(data.id)?.take(event.type, data);
+        }});
+    }
+
+    // ------------------------------------------------ the tabs
     const hooks = {
-      ctrl() { const was = sticky; if (was) setSticky(false); return was; },
-      selected(text) { pick.hidden = !text.trim(); },
-      ended(info, code) { info.ended = true; info.code = code; draw(); },
+      held: withHeld,
+      picked(info) { if (now?.info.id !== info.id && screens.has(info.id)) { now = screens.get(info.id); mark(); keep(); } },
+      ended(info, code) { info.ended = true; info.code = code; draw(); hear(); },
+      again(info) { again(info); },
+      split: dir => split(dir), move: by => move(by), create: () => create(),
     };
-    function draw() {
-      strip.replaceChildren(...list.map(info => {
-        const on = info.id === now?.info.id, tab = make("div", "wb-tab" + (on ? " is-active" : "") + (info.ended ? " is-over" : ""));
-        const name = info.command ? info.name : `${info.name} ${info.number}`, choose = make("button", "wb-tab-name");
-        choose.type = "button";
-        choose.setAttribute("role", "tab");
-        choose.setAttribute("aria-selected", String(on));
-        choose.append(make("span", "", name));
-        choose.addEventListener("click", () => use(info, true));
-        tab.append(choose, iconButton("x", t("term_end", {name}), () => end(info)));
-        return tab;
-      }));
-      const over = now?.info.ended;
-      note.hidden = !over;
-      if (over) {
-        const again = make("button", "btn small", t("term_new"));
-        again.type = "button";
-        again.addEventListener("click", () => { const old = now.info; end(old, false); create(); });
-        note.replaceChildren(make("span", "", now.info.code == null ? t("term_gone") : t("term_over", {code: now.info.code})), again);
-      }
-    }
-    function use(info, focus, mine = false) {
-      now?.hide();
-      pick.hidden = true;
-      let one = screens.get(info.id);
-      if (!one) {
-        one = screen(info, mine, hooks);
-        screens.set(info.id, one);
-        stage.prepend(one.host);
-      }
-      now = one;
+    function mark() {
+      for (const [id, one] of screens) one.pane.classList.toggle("is-now", id === now?.info.id);
       draw();
-      if (visible) one.show(focus);
     }
-    async function create(focus = true) {
+    function tab(info) {
+      const on = info.id === now?.info.id, box = make("div", "wb-tab" + (on ? " is-active" : "") + (info.ended ? " is-over" : ""));
+      const name = nameOf(info), choose = make("button", "wb-tab-name");
+      if (naming?.info.id === info.id) { box.append(naming.input); return box; }
+      choose.type = "button";
+      choose.title = name;
+      choose.setAttribute("role", "tab");
+      choose.setAttribute("aria-selected", String(on));
+      choose.tabIndex = on || !now ? 0 : -1;
+      choose.append(make("span", "", name));
+      choose.addEventListener("click", () => use(info, true));
+      choose.addEventListener("dblclick", () => rename(info));
+      choose.addEventListener("keydown", event => {
+        const step = {ArrowRight: 1, ArrowLeft: -1}[event.key];
+        if (event.key === "F2") { event.preventDefault(); rename(info); }
+        if (step) { event.preventDefault(); move(step, false); strip.querySelector("[aria-selected=true]")?.focus(); }
+      });
+      box.addEventListener("contextmenu", event => { event.preventDefault(); window.HuoMenu.open(choose, name, about(info)); });
+      box.append(choose, iconButton("x", t("term_end", {name}), () => end(info)));
+      return box;
+    }
+    const byId = id => list.find(info => info.id === id);
+    function draw() {
+      const writing = naming && document.activeElement === naming.input;
+      strip.replaceChildren(...groups.flatMap(group => {
+        const tabs = group.ids.map(id => tab(byId(id)));
+        if (tabs.length < 2 || !roomy.matches) return tabs;
+        const box = make("div", "wb-tab-group");
+        box.setAttribute("role", "presentation");
+        box.append(...tabs);
+        return [box];
+      }));
+      if (writing) naming.input.focus();
+      screens.forEach(one => one.pane.setAttribute("aria-label", nameOf(one.info)));
+      const full = !now || !roomy.matches || groupOf(now.info.id).ids.length >= TOGETHER;
+      beside.disabled = stack.disabled = full;
+      beside.hidden = stack.hidden = !roomy.matches;
+      more.disabled = !now;
+      strip.querySelector(".is-active")?.scrollIntoView({block: "nearest", inline: "nearest"});
+    }
+    // What can be done with one, from its tab: right-click or a long press.
+    function about(info) {
+      const group = groupOf(info.id), mine = now && groupOf(now.info.id);
+      return [
+        {text: t("term_rename"), icon: "edit", run: () => rename(info)},
+        ...(roomy.matches && mine && mine !== group && mine.ids.length < TOGETHER ? [{text: t("term_join", {name: nameOf(now.info)}), icon: "split-beside", run: () => { join(info.id, now.info.id); use(info, true); }}] : []),
+        ...(roomy.matches && group.ids.length > 1 ? [{text: t("term_apart"), icon: "window", run: () => { leave(info.id); settle(); use(info, true); }}] : []),
+        null, {text: t("term_end", {name: nameOf(info)}), icon: "x", run: () => end(info)}];
+    }
+    function options() {
+      const group = groupOf(now.info.id);
+      const rows = [
+        {text: t("term_find"), icon: "search", hint: "Ctrl+F", run: () => now.find()},
+        {text: t("term_all"), icon: "select", hint: "Ctrl+Shift+A", run: () => { now.term.focus(); now.term.selectAll(); }},
+        {text: t("term_last"), icon: "down", hint: "Ctrl+Shift+End", run: () => { now.term.scrollToBottom(); now.term.focus(); }},
+        ...(window.isSecureContext && navigator.clipboard?.readText ? [{text: t("term_paste"), icon: "paste", hint: "Ctrl+V", run: () => now.paste()}] : []),
+        ...(now.info.ended ? [] : [{text: t("term_clear"), icon: "eraser", run: () => now.clear()}]),
+        {text: t("term_rename"), icon: "edit", run: () => rename(now.info)},
+        null,
+        {text: t("term_bigger"), icon: "a-arrow-up", hint: "Ctrl +", run: () => letters(1)},
+        {text: t("term_smaller"), icon: "a-arrow-down", hint: "Ctrl −", run: () => letters(-1)},
+        ...(together().length > 1 ? [null, {text: t(group.dir === "row" ? "term_turn_stack" : "term_turn_beside"), icon: group.dir === "row" ? "split-stack" : "split-beside",
+          run: () => { group.dir = group.dir === "row" ? "column" : "row"; arrange(); keep(); }}] : []),
+        ...(shells.length > 1 ? [null, {text: t("term_with"), icon: "terminal", items: shells.map(one => ({text: one.name, on: one.id === shell, run: () => create(true, one.id)}))}] : []),
+      ];
+      return touch ? rows.map(row => row && {...row, hint: ""}) : rows;
+    }
+    function rename(info) {
+      const input = make("input", "wb-tab-input");
+      let done = false;
+      input.type = "text";
+      input.maxLength = 60;
+      input.value = nameOf(info);
+      input.setAttribute("aria-label", t("term_name"));
+      async function finish(save, back = true) {
+        if (done) return;
+        done = true;
+        naming = null;
+        if (save && input.value.trim() !== nameOf(info)) {
+          try { info.title = (await call(`/${info.id}/name`, {name: input.value})).title; } catch (error) { tell(error); }
+        }
+        draw();
+        if (back) now?.term.focus();
+      }
+      input.addEventListener("keydown", event => {
+        event.stopPropagation();
+        if (event.key === "Enter" && !event.isComposing) { event.preventDefault(); finish(true); }
+        if (event.key === "Escape") { event.preventDefault(); finish(false); }
+      });
+      // Going elsewhere keeps it, and he stays where he went.
+      input.addEventListener("blur", () => { if (input.isConnected) finish(Boolean(input.value.trim()), false); });
+      naming = {info, input};
+      draw();
+      input.focus();
+      input.select();
+    }
+
+    function use(info, focus, mine = false) {
+      const group = groupOf(info.id);
+      for (const id of roomy.matches ? group.ids : [info.id]) {
+        if (!screens.has(id)) screens.set(id, screen(byId(id), mine && id === info.id, hooks));
+      }
+      now = screens.get(info.id);
+      arrange();
+      draw();
+      keep();
+      if (!visible) return;
+      for (const id of together()) screens.get(id).show(focus && id === info.id);
+      hear();
+    }
+    async function start(kind) {
+      const info = await call("", {folder: key, ...(kind ? {shell: kind} : {})});
+      if (kind) shell = kind;
+      return info.folder === key ? info : null;
+    }
+    async function create(focus = true, kind = "") {
       try {
-        const info = await call("", {folder: key});
-        if (info.folder !== key) return;
+        const info = await start(kind);
+        if (!info) return;
         list.push(info);
+        settle();
         use(info, focus, true);
       } catch (error) { if (list.length) tell(error); else stage.append(failure(error.message, () => { stage.querySelector(".wb-note")?.remove(); create(); })); }
     }
-    function end(info, next = true) {
+    async function split(dir) {
+      const from = now?.info.id;
+      if (!from || !roomy.matches || groupOf(from).ids.length >= TOGETHER) return;
+      try {
+        const info = await start("");
+        if (!info || !groupOf(from)) return;
+        list.push(info);
+        settle();
+        join(info.id, from, dir);
+        use(info, true, true);
+      } catch (error) { tell(error); }
+    }
+    // One that ended gives its place to a new one.
+    async function again(old) {
+      try {
+        const info = await start("");
+        if (!info) return;
+        const group = groupOf(old.id);
+        list.push(info);
+        group.ids[group.ids.indexOf(old.id)] = info.id;
+        drop(old);
+        use(info, true, true);
+      } catch (error) { tell(error); }
+    }
+    function move(by, focus = true) {
+      const ids = groups.flatMap(group => group.ids), at = ids.indexOf(now?.info.id);
+      if (ids.length > 1) use(byId(ids[(at + by + ids.length) % ids.length]), focus);
+    }
+    function drop(info) {
       call(`/${info.id}/close`, {}).catch(tell);
       screens.get(info.id)?.dispose();
       screens.delete(info.id);
-      const at = list.indexOf(info);
-      list.splice(at, 1);
+      list.splice(list.indexOf(info), 1);
       if (now?.info.id === info.id) now = null;
-      if (now) { draw(); return; }
-      const other = list[Math.max(0, at - 1)];
-      if (other) use(other, true);
-      else if (next) { draw(); hide ? hide() : stage.append(empty()); }
+    }
+    function end(info) {
+      const order = groups.flatMap(group => group.ids), mates = groupOf(info.id).ids, near = mates.length > 1 ? mates : order;
+      const at = near.indexOf(info.id), next = near[at - 1] || near[at + 1], was = now?.info.id === info.id;
+      leave(info.id);
+      drop(info);
+      if (!was) { arrange(); draw(); keep(); return; }
+      if (next) { use(byId(next), true); return; }
+      arrange();
+      draw();
+      keep();
+      hear();
+      if (hide) hide(); else stage.append(empty());
     }
     function empty() {
       const box = make("div", "wb-note wb-term-empty"), button = make("button", "btn small", t("term_new"));
@@ -290,32 +387,38 @@ function build({make, iconButton, failure, addToMessage, t, Terminal, FitAddon, 
       return box;
     }
     function clear() {
+      stream?.close();
+      stream = null;
       screens.forEach(one => one.dispose());
       screens.clear();
-      stage.querySelectorAll(".wb-note").forEach(box => box.remove());
+      stage.querySelectorAll(".wb-note, .wb-term-grip").forEach(box => box.remove());
       list = [];
-      now = null;
+      groups = [];
+      now = naming = null;
       draw();
     }
     async function look(focus) {
       const mine = ++turn;
       if (key !== folder()) { clear(); key = folder(); }
       try {
-        const got = (await call("?folder=" + encodeURIComponent(key))).terminals;
+        const got = await call("?folder=" + encodeURIComponent(key));
         if (mine !== turn || !visible) return;
-        const known = new Map(list.map(info => [info.id, info]));
-        for (const [id, one] of screens) if (!got.some(info => info.id === id) && !one.info.ended) { one.dispose(); screens.delete(id); if (now === one) now = null; }
-        list = [...got.map(info => known.get(info.id) || info), ...list.filter(info => info.ended && screens.has(info.id) && !got.some(one => one.id === info.id))];
-        const asked = list.find(info => info.id === wanted);
+        ({shells, shell} = got);
+        const known = new Map(list.map(info => [info.id, info])), saved = kept()[key];
+        for (const [id, one] of screens) if (!got.terminals.some(info => info.id === id) && !one.info.ended) { one.dispose(); screens.delete(id); if (now === one) now = null; }
+        list = [...got.terminals.map(info => known.has(info.id) ? Object.assign(known.get(info.id), {title: info.title}) : info),
+          ...list.filter(info => info.ended && screens.has(info.id) && !got.terminals.some(one => one.id === info.id))];
+        settle(Array.isArray(saved?.groups) ? saved.groups : groups);        // also what he did in the other place, under the chat or in the panel
+        const asked = byId(wanted);
         wanted = "";
         if (typing && (!now || now.info.ended || now.info.command)) {
           const plain = list.filter(info => !info.ended && !info.command).pop();
           if (plain) use(plain, focus); else await create(focus);
         }
-        if (typing) { now?.show(focus); await write(); return; }
+        if (typing) { if (now) use(now.info, focus); await write(); return; }
         if (asked) use(asked, focus, true);
-        else if (now) { draw(); now.show(focus); }
-        else if (list.length) use(list[list.length - 1], focus);
+        else if (now) use(now.info, focus);
+        else if (list.length) use(byId(saved?.now) || list[list.length - 1], focus);
         else if (!stage.querySelector(".wb-note")) await create(focus);
       } catch (error) { if (mine === turn) { clear(); stage.append(failure(error.message, () => { clear(); look(focus); })); } }
     }
@@ -340,9 +443,10 @@ function build({make, iconButton, failure, addToMessage, t, Terminal, FitAddon, 
       if (sheet) sheet.style.bottom = covered > 60 ? covered + "px" : "";
     }
     port?.addEventListener("resize", above);
+    roomy.addEventListener("change", () => { if (visible && now) use(now.info, false); });
     return {
       show(focus = true) { visible = true; look(focus); above(); },
-      hide() { visible = false; turn++; now?.hide(); above(); },
+      hide() { visible = false; turn++; hear(); above(); },
       moved() { if (visible) look(false); },
     };
   }

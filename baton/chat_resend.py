@@ -24,7 +24,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from . import chat_limit, db
+from . import chat_files, chat_limit, db
 
 _log = logging.getLogger(__name__)
 
@@ -89,7 +89,7 @@ def _resume_and_send(ctx: Any, tid: str, row: dict) -> str:
     try:
         chat = ctx.agent_chats.create(
             path, folder["label"], thread["model"], thread["effort"], mode, thread["agent"],
-            folder_key=folder["key"], resume_id=session,
+            folder_key=folder["key"], resume_id=session, earlier=chat_files.folders_of(thread["messages"]),
         )
     except ChatError as exc:
         _log.info("A saved send-at-reset could not resume its chat (%s)", exc.key)

@@ -180,10 +180,10 @@ def _host_usage_logs_hidden(monkeypatch):
     for name in ("read_claude_code", "read_codex", "read_opencode"):
         real = getattr(usage, name)
 
-        def reader(path, since, found, *, _real=real):
+        def reader(path, reading, *, _real=real):
             if Path(path).resolve() in _HOST_USAGE_PATHS:
                 return None
-            return _real(path, since, found)
+            return _real(path, reading)
 
         monkeypatch.setattr(usage, name, reader)
 

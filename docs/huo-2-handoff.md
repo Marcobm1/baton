@@ -832,6 +832,92 @@ Read [own-notices.md](own-notices.md). `Notifier.push` is a third channel; `send
 
 Left out: storing a noticed key to hand it to the agent (a store of secrets is another piece of work and another risk).
 
+## HX-61 | Subagents, each apart
+
+**What he gets.** When Claude or Codex sends subagents, each one is a row in the conversation with its name, what it is
+doing now, its steps and its time. While any works there is a strip above the box ("2 subagents working"); it, or a row,
+opens the panel tab *Subagents*: the list, and inside one what it was asked, everything it says and does, and its answer.
+Stop is on each. An approval says which subagent asks. A subagent in the background goes on after the turn ends, the
+conversation stays "working" in the list and is not closed for being idle, and when it finishes the agent answers by itself.
+
+**How.** `baton/chat_helpers.py` (`Helpers`, a mixin of both live chats) keeps `helpers` with their own log, outside the
+events of the conversation; when one ends it is saved in the table `chat_helpers`, which goes with the conversation.
+Claude: `forwardSubagentText` in `initialize`, messages with `parent_tool_use_id`, `task_started/progress/notification`,
+`stop_task`. Codex: the child threads of `collabAgentToolCall`/`spawn_agent`, `turn/interrupt` to stop. A child's
+`turn/completed` does not end the conversation's turn. The page asks for the progress every 2 s only while one works and
+the tab or the strip shows it: `GET /api/chat-threads/{tid}/helpers`, `/{id}?after=N`, `POST …/stop`.
+
+**Kept on purpose.** Stop (Esc) of the turn stops its subagents too. A subagent's words are no longer mixed into the
+answer, so what a card or a notice reads as "the last answer" is the conversation's own. At most 60 per conversation, and
+400 steps or 200,000 characters of log each; the rest says it was cut.
+
+**Also.** On a phone the buttons of a short message are in one row, the model's name is read before its effort, and the
+working line leaves out the keys.
+
+## HX-73 | Usage by period, with its own history and what it would cost by API
+
+Read [usage.md](usage.md). The logs are read behind, only what is new, into `usage_hours`; the page and `baton usage` read from there, never from the logs.
+
+- **Nothing twice:** each answer has a key and the last 40 days are kept one by one. A reader for another agent gives `Answer`s with a key that is the same in every copy of the log.
+- **Prices:** only in `usage_prices.py`, each with its maker's page and the day it was read; a model that could not be confirmed there has none. His own (`usage_prices` table) wins. A price that changes goes in with `since`, beside the old one.
+- **The page:** all it shows is in the address (`period`, `by`, `agent`, `model`); `usage.js` asks for the new address and changes `#usage`. Each press replaces the entry of the browser's history, so Back and Escape leave the page.
+- **His choices:** how long it is kept is `usage_keep` (Computers); models left out and prices are for every device; "left" or "used" is per device (`huo-limits-as`) and the chip of a chat follows it.
+- **Fixed on the way:** a Codex session taken up again with lower totals counted all of them a second time, and so did a fork; archived Codex sessions were not read. What a fork, a rewound session and `token_usage_record` look like comes from T3 Code's reader, not from a real log of his: compare the first totals on his PC.
+- **Left out:** mapping one model to another (his own price does it), the premium for fast modes (Huo has none), several computers, asking leave to read each agent's logs, and the dialog of one model (its name filters the page by it).
+- Tests: `tests/test_hx73_usage.py`.
+
+## HX-72 | Search inside the files of a project
+
+Read ["Search in files" in workbench.md](workbench.md#search-in-files-hx-72). A tab of the panel (Ctrl+Shift+F, "/search", Files, Ctrl+K with the words) with
+match case, whole word, expression, and where to look; results by file, a press opens the line, @ adds it to the message.
+
+- `text_search.py` asks `git grep` in a repository and `text_grep.py` anywhere else, or where git has no PCRE. Both print the same records, with git's own
+  colour around each match, so the marks are the engine's and an expression of his is never run in Huo's process. 15 s, 500 lines, 100 a file, 2 at once.
+- `request.is_disconnected()` never answers yes behind the app's `@app.middleware("http")`: a route that is not a stream waits for `receive()` (`_left`).
+- A file opened at a line past where it is cut now asks for the whole of it.
+- T3 Code searches in a dialog over the page; here it is a tab, because the panel is where files open and the list is wanted again. It keeps an index of
+  the project in memory (fff) and falls back on git: Huo only asks git. Not brought: `.ignore` files, and an invalid expression searched as plain text.
+- Tests: `tests/test_hx72_search_in_files.py`.
+
+## HX-71 | Terminal: search, split, keys, shell
+
+Read ["The terminal" in workbench.md](workbench.md#the-terminal-hx-23-hx-71). Several together (side by side or stacked, up to four, an edge to drag, kept on the device), find,
+clear, a name, the size of the letters, a question before several lines run, the shell, and Alt, Paste, Home, End and pages in the phone's row.
+
+- `workbench-screen.js` is one terminal and `workbench-terminal.js` the tabs, the groups and the drawer. A group is `{ids, dir, sizes}` in `huo-terminal-groups`,
+  by folder; under 600 px each terminal has the whole space and the groups wait.
+- One stream for all the terminals of a page: `GET /api/terminals/events?of=<id>:<from>,…` replaced `/{id}/events`. The cursor names each one's place.
+- The search is `@xterm/addon-search` 0.16.0, of the same release as xterm.js 6.0.0; its marks need `allowProposedApi`.
+- Shells: `terminals.shells()`; the page sends an id and gets 404 for anything else. Choosing one makes it the one of "+". Saved commands keep the usual one.
+- Not T3 Code's keys: Ctrl+Alt+[ writes "[" on his keyboard and Ctrl+D ends a session. A browser keeps Ctrl+N and Ctrl+W for itself.
+- Left out: what was printed does not outlive a restart of Huo (its shell does not either); links opened by a command going to the web view is Linux only in
+  T3 Code; the family of the letters goes with the settings page (HX-75).
+- Not tried on Windows: Git Bash in ConPTY, and "Clear" in cmd (`cls`, only when nothing runs in it).
+- Tests: `tests/test_hx71_terminal_split.py`.
+
+## HX-86 | What he attaches reaches an agent in its container
+
+Confirm and All permissions run in Docker with only the folder mounted, but a message said "[Attached image: C:\…\chat-uploads\…]", a path that does not exist in there. The agent could not open anything he attached. Nobody had seen it because "On this computer" worked.
+
+- **Mounted:** the folder of this start of the agent (made before the container, empty) and those of the files of its earlier messages, at most 20, each at `/uploads/<chat>`, read-only (`sandbox._uploads_args`). Never the whole `chat-uploads`: other conversations stay out.
+- **Named:** `chat_documents.seen_path(chat, path)` is the only way to write a file's path for an agent. Use it for anything new that hands a file over. `own_upload(chat, path)` is the same the other way: reading it back asks nothing.
+- **An empty folder** goes when the conversation's agent closes.
+- Not tried with a real Docker here: the arguments are tested, and the paths with the fake agent.
+
+## HX-62 | What a conversation asks him
+
+Read [confirm-on-host.md](confirm-on-host.md), its last section, before touching this: it is a safeguard.
+
+- **One place:** `chat_rules.Asks`, a mixin of the three live chats. An agent's request becomes an `Ask` (`_ask_of` in each chat); `goes_on(ask)` says whether it waits for him, `offers(ask)` what its card can offer. A kind of request nobody described is `ASK`, which always asks.
+- **`ordinary_file`** decides what "editing" covers. A new agent must hand over **all** the files of a change, or none.
+- **`PROGRAMS`** is a list on purpose: a program that is not there can only be allowed as that exact command. A compound command never matches.
+- **`auto`:** `set_permission_mode` for Claude (if its answer names another mode, nothing changes and it says so); for Codex it goes in each `turn/start`, and going back is sent too because Codex keeps it. In the container Codex has no sandbox of its own, so there is nothing its reviewer would see: not offered.
+- **Kept** in `chat_threads.asks` with the place it was allowed in; new conversations start with `chat_asks` (Computers).
+- **On the page:** `static/chat-asks.js` (the menu), `ruleText` and the third row of the card in `chat-common.js`; keys 3 to 5; Shift+Tab goes round.
+- **Answers with files:** saved like a message's (`_save_attached`) and named with `seen_path`.
+- Left out: "always allow in this project" (it is per conversation), and showing Codex's reviewer's reasons.
+- Not tried with the real Claude Code and Codex from here; the messages come from the types of its SDK (0.3.355) and T3 Code's schema.
+
 ## HX-74 | Agents: version, update, on or off, models, what is first, speed
 
 The chat did not offer Opus 5.6 because Claude Code had gone a month without an update and nothing said so. Read

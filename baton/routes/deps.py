@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import asyncio
+import re
 import secrets
 import threading
 import time
@@ -16,7 +17,11 @@ from urllib.parse import urlparse
 from fastapi import Depends, HTTPException, Request, Response
 from fastapi.templating import Jinja2Templates
 
+<<<<<<< HEAD
 from .. import agent_prefs, chat_copies, next_step, quotas, usage
+=======
+from .. import chat_copies, next_step, own_settings, quotas, usage
+>>>>>>> claude/hx-62-permissions
 from ..agent_chat import AgentChats
 from ..alerts import AlertEngine
 from ..auth import (COOKIE_NAME, SESSION_MAX_AGE, LoginRateLimiter, Session, make_session_token,
@@ -126,7 +131,7 @@ class AppContext:
     # LE-09: the one clock of the Learn section (answers, marks, the review queue's "today");
     # tests replace it to move time.
     learn_clock: Callable[[], float] = time.time
-    usage_cache: dict = field(default_factory=dict)
+    usage_at: float = 0.0   # when the last reading of the logs into the history ended (HX-73)
     usage_error: str = ""   # type of the last failure reading token usage; empty when it worked
     usage_ttl: float = 300.0
     _usage_lock: threading.Lock = field(default_factory=threading.Lock)
@@ -161,7 +166,8 @@ class AppContext:
         if name in ("tasks.html", "projects.html"):
             response.headers.add_vary_header("X-Huo-Live")
         if partial and status_code == 200:
-            tag = '"' + hashlib.sha256(response.body).hexdigest() + '"'
+            # The age in seconds moves by itself and the page counts on from it (ago.js): not a change.
+            tag = '"' + hashlib.sha256(re.sub(rb' data-ago="\d+"', b"", response.body)).hexdigest() + '"'
             response.headers["ETag"] = tag
             response.headers["Cache-Control"] = "private, no-store"
             if request.headers.get("If-None-Match") == tag:
@@ -221,66 +227,46 @@ class AppContext:
             raise HTTPException(403, "Invalid form token; reload the page.")
         self.check_origin(request)
 
-    def refresh_usage(self, *, force: bool = False) -> dict:
-        """Compute token usage from disk logs and update the in-memory cache."""
+    def refresh_usage(self, *, force: bool = False) -> None:
+        """Bring the history of tokens up to date with the logs, if it was not a moment ago."""
+        if self._start_usage(force):
+            self._read_usage()
+
+    def _start_usage(self, force: bool = False) -> bool:
         with self._usage_lock:
-            if not force and self.usage_cache and time.time() - self.usage_cache["at"] <= self.usage_ttl:
-                return self.usage_cache["data"]
-            if self._usage_refreshing and self.usage_cache:
-                return self.usage_cache["data"]
+            if self._usage_refreshing or not force and time.time() - self.usage_at <= self.usage_ttl:
+                return False
             self._usage_refreshing = True
+            return True
+
+    def _read_usage(self) -> None:
+        """Read what is new, and remember whether it worked, for the Quotas page."""
         try:
-            return self._collect_usage()
+            keep = own_settings.get(self.settings.data_dir, "usage_keep")
+            usage.collect(self.settings.claude_home, self.settings.codex_home, self.settings.opencode_db,
+                          data_dir=self.settings.data_dir, keep_days=None if keep == "always" else int(keep))
+            self.usage_error = ""
+            self.usage_at = time.time()
+        except Exception as exc:
+            self.usage_error = type(exc).__name__
+            raise
         finally:
             with self._usage_lock:
                 self._usage_refreshing = False
 
-    def _collect_usage(self) -> dict:
-        """Read token usage and remember whether it worked, for the Quotas page."""
-        try:
-            data = usage.collect(
-                self.settings.claude_home,
-                self.settings.codex_home,
-                self.settings.opencode_db,
-                data_dir=self.settings.data_dir,
-            )
-        except Exception as exc:
-            self.usage_error = type(exc).__name__
-            raise
-        with self._usage_lock:
-            self.usage_cache = {"at": time.time(), "data": data}
-        self.usage_error = ""
-        return data
-
     def schedule_usage_refresh(self) -> None:
-        """Kick off a background refresh if one is not already running."""
-        with self._usage_lock:
-            if self._usage_refreshing:
-                return
-            self._usage_refreshing = True
+        """The same behind the page, which never waits for the logs."""
+        if not self._start_usage():
+            return
 
         def _worker() -> None:
             try:
-                self._collect_usage()
+                self._read_usage()
             except Exception as exc:
                 # The page keeps the last good figures; usage_error says they are old.
                 _log.warning("Token usage refresh failed (%s)", type(exc).__name__)
-            finally:
-                with self._usage_lock:
-                    self._usage_refreshing = False
 
         threading.Thread(target=_worker, daemon=True).start()
-
-    def token_usage(self) -> dict:
-        """Return cached token usage immediately without blocking HTTP requests."""
-        with self._usage_lock:
-            cached = self.usage_cache
-        if cached:
-            if time.time() - cached["at"] > self.usage_ttl:
-                self.schedule_usage_refresh()
-            return cached["data"]
-        self.schedule_usage_refresh()
-        return {"days": 7, "apps": []}
 
     def refresh_go(self) -> str:
         # OpenCode Go's usage endpoint costs nothing: ask at most every 5 minutes in the background.

@@ -57,7 +57,7 @@
   var lastOwnText = "", limitCard = null;
   BC.setWords(T);
   var helpers = BC.createHelpers({ box: $("[data-helpers]"), thread: function () { return threadId; } });       // HX-61
-  var toolsView = BC.createToolsView(log, {
+  var toolsView = BC.createToolsView(log, { csrf: csrf,
     T: T,
     showToolName: true,
     onInsert: function (kind) {
@@ -789,6 +789,7 @@
     }
     showPayg();
     updateFullMode();
+    if (info) asks.set(info.asks); else asks.start("");
     syncHeaderContext(info);
     syncComposer();
     context = info ? info.context || null : null;
@@ -1264,11 +1265,17 @@
     return d.toDateString() === now.toDateString() ? time
       : d.toLocaleDateString(lang, { weekday: "short" }) + " " + time;
   }
+  // HX-73: what is left or what is used, as he chose on Quotas for this device.
+  function limitText(q) {
+    var used = false;
+    try { used = localStorage.getItem("huo-limits-as") === "used"; } catch (e) { /* silent: what is left, as always */ }
+    return used ? T.qchip_used.replace("{pct}", q.used) : T.qchip_left.replace("{pct}", q.left);
+  }
   function renderQuota(q) {
     if (!quotaChip) return;
     quotaChip.hidden = !q;
     if (!q) return;
-    var parts = [q.exhausted ? T.quota_exhausted : T.qchip_left.replace("{pct}", q.left)];
+    var parts = [q.exhausted ? T.quota_exhausted : limitText(q)];
     if (q.resets_at) parts.push(T.qchip_resets.replace("{time}", resetClock(q.resets_at)));
     if (q.age) parts.push(T.qchip_read.replace("{age}", q.age));
     quotaChip.textContent = parts.join(" · ");
@@ -1388,6 +1395,12 @@
       .catch(function () {});
   }
 
+  var asks = window.HuoAsks.create({          // HX-62
+    T: T, chat: function () { return chat; }, call: api, open: function () { composer.open("mode"); },
+    place: function () { return (root.querySelector("[data-mode]:checked") || {}).value || "confirm"; },
+    drawn: function () { if (composer) syncComposer(); }
+  });
+
   composer = window.BatonChat.initComposerControls({
     root: root,
     labels: { locked: T.locked, filterModels: T.filter_models },
@@ -1410,17 +1423,19 @@
       {
         id: "mode", title: T.lbl_mode, shortcut: "Shift+Tab",
         label: function () {
-          if (hostRadio && hostRadio.checked) return T.host_label;
-          if (fullRadio && fullRadio.checked) return webOn() ? T.full_label + " · " + T.open_web_label : T.full_label;
-          return webOn() ? T.confirm_label + " · " + T.open_web_label : T.confirm_label;
+          var name = hostRadio && hostRadio.checked ? T.host_label : fullRadio && fullRadio.checked ? T.full_label : T.confirm_label;
+          if (asks.short() && matchMedia("(max-width: 959px)").matches) return asks.short();      // its colour still says the place
+          return [name, asks.short(), !(hostRadio && hostRadio.checked) && webOn() ? T.open_web_label : ""].filter(Boolean).join(" · ");
         },
         tone: function () {
           if (hostRadio && hostRadio.checked) return "warn";
           if (fullRadio && fullRadio.checked) return "bad";
           return webOn() ? "warn" : "";
         },
-        isLocked: function () { return !!chat && (busy || changing); },
+        isLocked: function () { return !!chat && (changing || busy && !asks.levels().length); },
         renderPopover: function (body, close) {
+          asks.draw(body, close);           // HX-62: first what changes at once; then the place, which is another session
+          if (asks.levels().length > 1) body.appendChild(el("span", "cc-pop-title asks-place", T.asks_place));
           var modes = [
             { val: "confirm", radio: confirmRadio, title: T.confirm_label, desc: confirmDesc(), danger: false },
             { val: "full", radio: fullRadio, title: T.full_label, desc: fullNote ? fullNote.textContent : T.full_off, danger: true },
@@ -1438,7 +1453,7 @@
             var active = item.radio.checked;
             var row = el("button", "cc-pop-mode" + (active ? " is-active" : "") + (item.danger ? " is-danger" : "") + (item.warn ? " is-warn" : ""));
             row.type = "button";
-            row.disabled = !!item.radio.disabled;
+            row.disabled = !!item.radio.disabled || !!chat && busy && !active;      // the place waits for the turn; what it asks does not
             if (active) row.setAttribute("aria-current", "true");
             var top = el("span", "cc-pop-mode-head");
             top.appendChild(el("span", "cc-pop-mode-title", item.title));
@@ -1544,7 +1559,11 @@
     isBusy: function () { return !!busy; },
     onCancel: stopTurn,
     onCycleMode: function (openChip) {
+      // HX-62: everything, everything but editing, its own reviewer and, before the first message, All permissions.
+      var levels = asks.levels(), next = levels.indexOf(asks.level()) + 1;
+      if (levels.length > 1 && (chat || next < levels.length)) { asks.choose(levels[next % levels.length]); return; }
       if (chat) return;
+      asks.choose(levels[0]);
       if (fullRadio && !fullRadio.disabled) {
         if (fullRadio.checked && confirmRadio) confirmRadio.checked = true;
         else fullRadio.checked = true;
@@ -1662,6 +1681,7 @@
     }
     folderMoved();
     updateFullMode();
+    asks.start(th.asks);
     syncHeaderContext();
     syncComposer();
     notes.refresh(folderSel.value);
@@ -1943,12 +1963,13 @@
       if (st === "in_progress" || st === "pending") setStatus(((T.kinds && T.kinds[ev.kind]) || ev.kind || "tool") + " " + (ev.title || ev.name || ""));
     } else if (ev.type === "permission") {
       stopCurrentThink();
-      toolsView.onPermission(ev, function (allow, note) {
+      toolsView.onPermission(ev, function (allow, note, always) {
         var body = { id: ev.id, allow: allow };
+        if (always) body.always = always;
         if (note) body.note = note;
         return api("/api/agents/" + encodeURIComponent(chat.id) + "/permission", body);
       }, { canNote: agent === "claude-code" });   // only Claude takes a reason with a denial (GN-167)
-      setStatus(T.perm_title + " · " + (T.perm_keys || "1 / 2"));
+      setStatus(T.perm_title + (matchMedia("(pointer: coarse)").matches ? "" : " · " + (T.perm_keys || "1 / 2")));
       if (window.HuoNotices) window.HuoNotices.away("asks");
     } else if (ev.type === "question") {
       if (window.HuoNotices) window.HuoNotices.away("asks");
@@ -1986,6 +2007,8 @@
     } else if (ev.type === "settings") {
       chat.model = ev.model; chat.effort = ev.effort;
       note("muted small ag-settings", settingsText(ev));
+    } else if (ev.type === "asks") {
+      asks.set(ev); return;
     } else if (ev.type === "notice") {
       note("muted small", (T[ev.key] || ev.key).replace("{effort}", ev.effort || "").replace("{session}", ev.session || "").replace("{reason}", ev.reason || "?"));
     } else if (ev.type === "resend") {
@@ -2096,6 +2119,7 @@
       folder: folderSel.value, mode: mode ? mode.value : "confirm",
       open_web: !!(mode && (mode.value === "confirm" || mode.value === "full") && webOn()),
       resume: resumeSel ? resumeSel.value : "",
+      asks: asks.asked(),
       thread_id: threadId || "", fast: !!speedSel.value && canGoFast()
     });
     if (mine !== view) {

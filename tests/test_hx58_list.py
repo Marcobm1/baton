@@ -223,3 +223,38 @@ def test_a_glance_reads_as_words():
     from baton.chat_history import plain_words
     said = plain_words("## Hecho\n\n- `auth/session.py`: **bien**, [la PR](https://x)\n\n| a | b |\n|---|---|\n\n```py\nx = 1\n```\nfin 2 * 3")
     assert said.split() == "Hecho auth/session.py: bien, la PR fin 2 * 3".split()
+
+
+@browser_only
+def test_an_older_list_never_covers_a_newer_one(chromium, huo):  # noqa: F811
+    browser, expect = chromium
+    app = huo[0]
+    tid = make(app.state.ctx.chat_history, "Primero")
+    with chat_site(app) as base:
+        page = browser.new_page(viewport={"width": 1280, "height": 820})
+        page.set_default_timeout(8000)
+        try:
+            page.goto(base + f"/chat?agent=claude-code&thread={tid}")
+            title, late = page.locator(".thread-title").first, []
+            expect(title).to_have_text("Primero")
+            page.route("**/api/chat-threads?*", lambda route: late.append((route, route.fetch())) if not late else route.continue_())
+            page.evaluate("document.dispatchEvent(new Event('baton-threads-changed'))")
+            _wait(lambda: late or page.wait_for_timeout(20))
+            app.state.ctx.chat_history.rename_thread(tid, "Segundo")
+            page.evaluate("document.dispatchEvent(new Event('baton-threads-changed'))")
+            expect(title).to_have_text("Segundo")
+            page.evaluate("""() => { window.shown = []; new MutationObserver(() => shown.push(document.querySelector('.thread-title').textContent))
+                .observe(document.querySelector('.thread-title').closest('nav, ul, [data-thread-list]') || document.body, { childList: true, subtree: true }); }""")
+            late[0][0].fulfill(response=late[0][1])
+            page.wait_for_timeout(300)
+            assert "Primero" not in page.evaluate("shown") and title.inner_text() == "Segundo"
+            # And it does not take away the menu he has open: it waits until it closes.
+            page.locator(".thread-act").first.click()
+            app.state.ctx.chat_history.rename_thread(tid, "Tercero")
+            page.evaluate("document.dispatchEvent(new Event('baton-threads-changed'))")
+            page.wait_for_timeout(300)
+            expect(page.get_by_role("menuitem", name="Rename")).to_be_visible()
+            page.keyboard.press("Escape")
+            expect(title).to_have_text("Tercero")
+        finally:
+            page.close()

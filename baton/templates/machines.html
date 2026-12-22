@@ -243,6 +243,7 @@
         <button type="submit" class="btn ghost small" data-save>{{ t.save }}</button>
       </div>
     </form>
+    {% for key, kind in own_kinds.items() if kind.group == 'computer' %}{{ own_row(key) }}{% endfor %}
     <section class="set-row is-wide" id="places" aria-labelledby="places-title">
       <h4 id="places-title">{{ t.pl_title }}</h4>
       {% if places_notice %}<p class="mach-ok" role="status">{{ places_notice }}</p>{% endif %}

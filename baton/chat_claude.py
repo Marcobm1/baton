@@ -51,7 +51,7 @@ from .agent_chat import (
     _as_text,
     _clip,
 )
-from .chat_documents import is_own_upload
+from .chat_documents import own_upload
 from . import chat_fork, chat_questions, worker_requests
 from .chat_commands import OfferedCommands
 from .chat_goal import GoalState
@@ -59,6 +59,7 @@ from .chat_helpers import Helpers
 from .chat_context import COMPACT_COMMAND, ContextState, claude_request_tokens, claude_window
 from .chat_plan import CLAUDE_PLAN_TOOLS, PlanState
 from .chat_queue import PromptQueue
+from .chat_rules import ASK, Ask, Asks, site
 from .chat_settings import SETTINGS_TIMEOUT, SettingsChange, SettingsError
 from .claude_live import LiveAnswer
 from .ping import _NO_WINDOW, find_claude
@@ -141,6 +142,23 @@ def fork_flags(fork: bool, aside: bool, resumed: bool = True) -> list[str]:
     if aside:
         return [*(["--fork-session"] if resumed else []), "--no-session-persistence", "--permission-mode", "plan"]
     return ["--fork-session"] if fork else []
+
+
+def _ask_of(tool: str, given: dict[str, Any], req: dict[str, Any]) -> Ask:
+    """HX-62: what Claude asks. What its own safety checks stopped always waits for the owner."""
+    blocked = str(req.get("blocked_path") or "")
+    if req.get("classifier_approvable") is not None or req.get("decision_reason_type") == "safetyCheck":
+        return ASK
+    if _tool_kind(tool) == "edit":
+        path = given.get("file_path") or given.get("notebook_path")
+        return Ask("edit", paths=(path, *([blocked] if blocked else []))) if isinstance(path, str) else ASK
+    if tool in SHELL_TOOLS and isinstance(given.get("command"), str) and not given.get("dangerouslyDisableSandbox"):
+        return Ask("command", given["command"], program=not blocked)
+    if tool == "WebFetch":
+        return Ask("site", site(given.get("url")))
+    if tool == "WebSearch":
+        return Ask("search")
+    return Ask("tool", tool) if tool.startswith("mcp__") else ASK
 
 
 def _tool_kind(name: str) -> str:
@@ -267,7 +285,7 @@ class _ClaudeProcess:
 
 
 @dataclass
-class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange, OfferedCommands, Helpers):
+class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange, OfferedCommands, Helpers, Asks):
     """One interactive Claude Code conversation over stream-json stdio."""
 
     id: str
@@ -383,6 +401,19 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
             self.emit("notice", key="ag_resumed", session=self.resume_id[:12])
 
     # ----------------------------------------------------------- settings
+    def _apply_level(self, level: str) -> None:
+        """HX-62: in "auto" Claude's own classifier looks at each action first. "edits" is only Baton's."""
+        if (level == "auto") == (self.level == "auto") or not self.client:
+            return
+        mode = "auto" if level == "auto" else "default"
+        try:
+            got = self.client.control_request("set_permission_mode", {"mode": mode}, SETTINGS_TIMEOUT)
+        except AcpError as exc:
+            raise SettingsError("ag_asks_no", str(exc)[:300]) from exc
+        now = str((got or {}).get("mode") or mode)
+        if now != mode and not (mode == "default" and now == "manual"):
+            raise SettingsError("ag_asks_no", now)         # his plan, his model or his settings have none
+
     def _apply_settings(self, model: str, effort: str) -> dict:
         req = self.client.control_request
         if model != self.model:
@@ -844,7 +875,7 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
             self._send_perm_response(rid, True, req.get("input") if isinstance(req.get("input"), dict) else {}, "")
             return
         asked = req.get("input") if isinstance(req.get("input"), dict) else {}
-        if tool_name == "Read" and is_own_upload(getattr(self, "upload_dir", None), asked.get("file_path")):
+        if tool_name == "Read" and own_upload(self, asked.get("file_path")):
             # Reading back what the owner attached to this conversation is not a new question.
             self._send_perm_response(rid, True, asked, "")
             return
@@ -857,6 +888,19 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
         tool_input = req.get("input") if isinstance(req.get("input"), dict) else {}
         blocked_path = str(req.get("blocked_path") or "")
         tid = str(req.get("tool_use_id") or "")
+        ask = _ask_of(tool_name, tool_input, req)
+        if self.goes_on(ask):
+            if asker:
+                self.helper_moves(asker, asks=False)
+            with self.cond:
+                known = self._tools_of(asker).get(tid)
+                if known is not None:
+                    known["unasked"] = True
+                    known = dict(known)
+            self._send_perm_response(rid, True, tool_input, "")
+            if known is not None:
+                self._step(asker, "tool", **known)
+            return
         desc = str(req.get("description") or "")
         command = str(tool_input.get("command") or "") if isinstance(tool_input.get("command"), str) else ""
         title = (desc or command or blocked_path or display)[:300]
@@ -865,7 +909,8 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
 
         perm = Permission(
             id=secrets.token_urlsafe(16), rpc_id=rid, allow="allow", deny="deny",
-            expires=time.time() + self.permission_timeout,
+            expires=time.time() + self.permission_timeout, ask=ask,
+            offers=[] if req.get("suppress_always_allow_rule") is True else self.offers(ask),
         )
         perm.timer = threading.Timer(self.permission_timeout, self.answer, args=(perm.id, False, "timeout"))
         perm.timer.daemon = True
@@ -883,6 +928,7 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
                 locations=locs,
                 diffs=diffs,
                 can_allow=True,
+                always=perm.offers,
                 expires=perm.expires,
                 **({"helper": self.helpers[asker]["title"] or self.helpers[asker]["kind"]} if asker in self.helpers else {}),
             )

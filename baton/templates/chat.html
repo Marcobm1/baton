@@ -98,7 +98,6 @@
             <div id="chat-menu-pop" class="chat-menu-pop" role="menu">
               <button type="button" class="chat-menu-item" role="menuitem" data-chat-review>{{ 'Explorar y preparar relevo' if lang == 'es' else 'Explore and hand off' }}</button>
               <a class="chat-menu-item" role="menuitem" data-to-task="/tasks/new" hidden href="/tasks/new">{{ t.chat_to_task }} →</a>
-              {% if is_agent and can_chat and terminal_ready %}<button type="button" class="chat-menu-item" role="menuitem" data-run-item>{{ t.wb_run }}</button>{% endif %}
               {% if is_agent %}<button type="button" class="chat-menu-item worker-menu" role="menuitem" data-new-worker>{{ t.worker_form_title }}</button>{% endif %}
               {# HX-04: the other two ways a conversation goes on. Each opens its form; none starts anything. #}
               <a class="chat-menu-item" role="menuitem" data-to-task="/townhall#council" hidden href="/townhall#council">{{ t.cw_next }}: {{ t.cw_debate|lower }} →</a>
@@ -114,6 +113,7 @@
                 </select></label>{% endif %}
               <label class="chat-menu-item chat-menu-check"><input type="checkbox" data-keep-top checked> {{ t.chat_keep_top }}</label>
               <button type="button" class="chat-menu-item" role="menuitem" data-chat-find title="Ctrl+F">{{ t.find_label }}</button>
+              {% if is_agent and can_chat and terminal_ready %}<button type="button" class="chat-menu-item" role="menuitem" data-run-item>{{ t.wb_run }}</button>{% endif %}
               <button type="button" class="chat-menu-item" role="menuitem" data-thread-rename disabled>{{ t.chat_rename }}</button>
               <button type="button" class="chat-menu-item danger" role="menuitem" data-thread-delete disabled>{{ t.chat_delete }}</button>
             </div>

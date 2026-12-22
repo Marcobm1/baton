@@ -517,6 +517,22 @@ at night the page got lighter. The palette lost the ring inside its own box and 
 
 Test: `tests/test_hx37_keys_browser.py`.
 
+## HX-38 | His commands for a project
+
+T3 Code has the project's scripts in the header; Huo has now "Project commands" (the play button;
+on a phone, in the ⋯ menu), wherever there are terminals: with an access key and `BATON_TERMINAL` on.
+
+- He writes a name and a command of one line; they are kept by folder (`project_commands`,
+  `baton/project_commands.py`), at most 20 in each.
+- **Pressing one** opens a terminal of its own, with its name, and types the command there: it is
+  seen, answered and stopped like anything he typed. If that terminal is open, it goes to it;
+  "again" types it once more. The page only sends the id, never a command.
+- **What the project offers** (scripts of `package.json` with its package manager, targets of the
+  `Makefile`, Django's server) is a suggestion. An agent can change those files, so it cannot be run
+  from there: he adds it, and what is kept is the text he saw.
+
+Tests: `tests/test_hx38_commands.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

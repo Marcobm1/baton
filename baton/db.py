@@ -368,6 +368,13 @@ _SCHEMA_SQL = (
         tokens TEXT NOT NULL DEFAULT '',
         at REAL NOT NULL
     )""",
+    """CREATE TABLE IF NOT EXISTS devices (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        made REAL NOT NULL,
+        seen REAL NOT NULL,
+        ended REAL NOT NULL DEFAULT 0
+    )""",
     """CREATE TABLE IF NOT EXISTS push_devices (
         id TEXT PRIMARY KEY,
         endpoint TEXT NOT NULL,
@@ -805,6 +812,8 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
             ON CONFLICT(key) DO UPDATE SET value=CAST(value AS INTEGER)+1;
             END""")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_finished_activity ON tasks(finished_at DESC)")
+    if "session" not in {row[1] for row in conn.execute("PRAGMA table_info(push_devices)")}:
+        conn.execute("ALTER TABLE push_devices ADD COLUMN session TEXT NOT NULL DEFAULT ''")      # HX-77: its device
     cols = {row[1] for row in conn.execute("PRAGMA table_info(tasks)")}
     if "diff_stat" not in cols:
         conn.execute("ALTER TABLE tasks ADD COLUMN diff_stat TEXT")

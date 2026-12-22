@@ -134,7 +134,7 @@
   }
   document.addEventListener("pointerdown", event => { if (pop && !pop.contains(event.target) && !chip.contains(event.target)) close(); });
   document.addEventListener("keydown", event => {
-    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.code === "KeyS" && !event.target.closest(".wb-term, .wb-term-stage, .wb-web-stage, .wb-edit, dialog")) {
+    if (window.HuoKey.is(event, "keep") && !event.target.closest(".wb-term, .wb-term-stage, .wb-web-stage, .wb-edit, dialog")) {
       event.preventDefault();
       keep();
     }

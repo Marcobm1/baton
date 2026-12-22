@@ -314,7 +314,7 @@ def test_the_page_only_names_an_agent_and_needs_his_key(page):
     _wait(lambda: _versions(page)["claude-code"]["version"] == "2.1.355")
     _wait(lambda: _versions(page)["claude-code"]["update"]["state"] == "done")
     assert "2.1.330 → 2.1.355" in _versions(page)["claude-code"]["update"]["text"] and not _versions(page)["claude-code"]["notice"]
-    text = page.client.get("/machines").text
+    text = page.client.get("/settings").text
     assert 'data-agent-row="claude-code"' in text and "2.1.355" in text
 
 
@@ -534,7 +534,7 @@ def test_the_line_goes_away_for_that_version_and_a_busy_agent_waits(chromium, pa
     with chat_site(page.app) as base:
         tab = browser.new_page(viewport={"width": 1280, "height": 800})
         try:
-            tab.goto(f"{base}/machines#agents")
+            tab.goto(f"{base}/settings#agents")
             row = tab.locator('[data-agent-row="claude-code"]')
             expect(row).to_contain_text("2.1.355 is out")
             expect(tab.locator('[data-agent-row="codex"] [data-line]')).to_have_text("Up to date")
@@ -554,7 +554,7 @@ def test_the_line_goes_away_for_that_version_and_a_busy_agent_waits(chromium, pa
             tab.get_by_role("button", name="Do not say it again for this version").click()
             expect(tab.locator(".agent-notice")).to_be_hidden()
             _wait(lambda: not _versions(page)["claude-code"]["notice"])
-            assert _versions(page)["claude-code"]["new"]             # /machines still says it
+            assert _versions(page)["claude-code"]["new"]             # /settings still says it
         finally:
             tab.close()
 
@@ -568,7 +568,7 @@ def test_the_models_are_chosen_and_the_first_one_is_kept(chromium, page, width):
         errors = []
         tab.on("pageerror", lambda e: errors.append(str(e)))
         try:
-            tab.goto(f"{base}/machines")
+            tab.goto(f"{base}/settings#s-agents")
             row = tab.locator('[data-agent-row="claude-code"]')
             row.locator("details.agent-models > summary").click()
             row.get_by_role("switch", name="Offer Haiku 5.5").press("Space")
@@ -584,7 +584,7 @@ def test_the_models_are_chosen_and_the_first_one_is_kept(chromium, page, width):
             first = tab.locator("#start-chat")
             expect(first.locator('option[value="claude-code|claude-opus-5-7"]')).to_have_count(1)
             first.get_by_label("New chats start with").select_option("claude-code|opus")
-            tab.wait_for_url("**/machines?start=chat#start-chat")
+            tab.wait_for_url("**/settings?start=chat#start-chat")
             expect(first.get_by_label("Effort")).to_be_visible()
             assert page.ctx.agent_prefs["chat"]["model"] == "opus" and tab.evaluate("document.documentElement.scrollWidth <= innerWidth") and errors == []
             tab.goto(f"{base}/chat")

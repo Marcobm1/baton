@@ -82,16 +82,16 @@ export function readCsv(text) {
   return rows;
 }
 
+// What a file calls by a name beside it, from the folder.
+function beside(path, to) {
+  if (/^(?:[a-z][a-z0-9+.-]*:|\/|#)/i.test(to)) return to;
+  const out = [];
+  for (const part of (path.slice(0, path.lastIndexOf("/") + 1) + to).split("/")) { if (part === "..") out.pop(); else if (part && part !== ".") out.push(part); }
+  return out.join("/");
+}
 function markdown(text, path, tools) {
-  const {make, folder} = tools, body = make("div", "msg-body wb-doc");
+  const {make, folder} = tools, body = make("div", "msg-body wb-doc"), join = to => beside(path, to);
   const front = /^---\n([\s\S]*?)\n---(?:\n|$)/.exec(text);
-  const here = path.includes("/") ? path.slice(0, path.lastIndexOf("/") + 1) : "";
-  const join = to => {
-    if (/^(?:[a-z][a-z0-9+.-]*:|\/|#)/i.test(to)) return to;
-    const out = [];
-    for (const part of (here + to).split("/")) { if (part === "..") out.pop(); else if (part && part !== ".") out.push(part); }
-    return out.join("/");
-  };
   window.BatonChat.drawMd(body, (front ? "```yaml\n" + front[1] + "\n```\n\n" : "") + text.slice(front ? front[0].length : 0));
   // Its pictures and links start at the file, not at the folder.
   body.querySelectorAll("img[data-shot-path]").forEach(img => {
@@ -137,7 +137,7 @@ export function render(got, path, tools) {
   const {make, t, folder} = tools, raw = "/api/workbench/raw?" + new URLSearchParams({folder: folder(), path, v: got.size});
   switch (got.as || got.kind) {
     case "markdown": return markdown(got.text, path, tools);
-    case "page": return window.HuoFrame.make(got.text, path);
+    case "page": return window.HuoFrame.make(window.HuoFrame.carry(got.text, to => beside(path, to)), path);
     case "table": return table(readCsv(got.text), tools);
     case "notebook": return notebook(got.text, tools);
     case "drawing": { const img = make("img", "wb-image is-drawing"); img.alt = path; img.src = raw; return img; }

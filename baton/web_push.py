@@ -162,7 +162,12 @@ class WebPush:
     def devices(self) -> list[dict[str, Any]]:
         return [{"id": r["id"], "name": r["name"], "every": bool(r["every"]), "added_at": r["added_at"], "failed": r["failed"]} for r in self._rows()]
 
-    def add(self, subscription: Any, *, agent: str = "", every: bool | None = None, issued: float = 0) -> dict[str, Any]:
+    def end_session(self, session: str) -> None:
+        """HX-77: that device was signed out, so it gets nothing more."""
+        with db.connect(self.data_dir) as conn:
+            conn.execute("DELETE FROM push_devices WHERE session = ? AND session != ''", (session,))
+
+    def add(self, subscription: Any, *, agent: str = "", every: bool | None = None, issued: float = 0, session: str = "") -> dict[str, Any]:
         """Keep a browser's address, or its new keys. ValueError for one that is not a push service's."""
         keys = subscription.get("keys") if isinstance(subscription, dict) else None
         endpoint = str(subscription.get("endpoint") or "") if isinstance(subscription, dict) else ""
@@ -177,10 +182,10 @@ class WebPush:
             raise ValueError("too many devices")
         with db.connect(self.data_dir) as conn:
             conn.execute(
-                "INSERT INTO push_devices (id, endpoint, public, secret, name, every, seal, issued, added_at, seen_at)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET public = excluded.public, secret = excluded.secret,"
-                " name = excluded.name, seal = excluded.seal, issued = excluded.issued, seen_at = excluded.seen_at, failed = 0",
-                (ident, endpoint, b64(public), b64(secret), device_name(agent), every is not False, self.seal(), issued, now, now))
+                "INSERT INTO push_devices (id, endpoint, public, secret, name, every, seal, issued, added_at, seen_at, session)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET public = excluded.public, secret = excluded.secret,"
+                " name = excluded.name, seal = excluded.seal, issued = excluded.issued, seen_at = excluded.seen_at, session = excluded.session, failed = 0",
+                (ident, endpoint, b64(public), b64(secret), device_name(agent), every is not False, self.seal(), issued, now, now, session))
             if every is not None:
                 conn.execute("UPDATE push_devices SET every = ? WHERE id = ?", (every, ident))
         return next(d for d in self.devices() if d["id"] == ident)

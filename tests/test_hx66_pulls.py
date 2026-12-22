@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 
 import httpx
 import pytest
@@ -108,7 +109,7 @@ def test_when_github_does_not_answer_the_last_list_stands(site):
     got = client.get("/api/pulls/list")
     assert got.status_code == 200 and got.json()["old"] is True and got.json()["age"] == 100
     assert client.get("/api/pulls/list", params={"state": "all"}).status_code == 502
-    hub.refuse["graphql"] = httpx.Response(403, json={"message": "API rate limit exceeded"}, headers={"x-ratelimit-remaining": "0", "x-ratelimit-reset": "99999999999"})
+    hub.refuse["graphql"] = httpx.Response(403, json={"message": "API rate limit exceeded"}, headers={"x-ratelimit-remaining": "0", "x-ratelimit-reset": str(int(time.time()) + 600)})
     slow = client.get("/api/pulls/list", params={"state": "merged"})
     asked = len(hub.asked)
     assert slow.status_code == 503 and "slow" in slow.json()["detail"].lower() or "despacio" in slow.json()["detail"]

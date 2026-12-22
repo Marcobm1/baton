@@ -1,4 +1,4 @@
-"""Opt-in browser checks of the /machines worktree forms without JavaScript."""
+"""Opt-in browser checks of the /settings worktree forms without JavaScript."""
 
 import os
 
@@ -36,7 +36,7 @@ def test_worktree_cleanup_card_without_scripts(chromium, tmp_path, monkeypatch, 
                                   is_mobile=mobile, has_touch=mobile, java_script_enabled=False)
     try:
         page = context.new_page()
-        page.goto(f"http://127.0.0.1:{sock.getsockname()[1]}/machines")
+        page.goto(f"http://127.0.0.1:{sock.getsockname()[1]}/settings")
         card = page.locator("#worktrees")
         expect(card.get_by_role("heading")).to_have_text("Disco y worktrees" if lang == "es" else "Disk and worktrees")
         expect(card.locator(".worktree-preview strong")).to_have_text(
@@ -89,24 +89,25 @@ def test_a_switch_is_saved_when_it_is_pressed(chromium, tmp_path, width):
         page = context.new_page()
         faults = []
         page.on("pageerror", lambda e: faults.append(str(e)))
-        page.goto(f"http://127.0.0.1:{sock.getsockname()[1]}/machines")
+        page.goto(f"http://127.0.0.1:{sock.getsockname()[1]}/settings#restart-continue")
         row = page.locator("#restart-continue")
         switch = row.get_by_role("switch", name="Go on with interrupted tasks and chats after a restart")
         expect(switch).to_be_checked()
         expect(row.locator("[data-save]")).to_be_hidden()
         switch.click()
-        page.wait_for_url("**/machines?continue=saved#restart-continue")
+        page.wait_for_url("**/settings?continue=saved#restart-continue")
         expect(switch).not_to_be_checked()
         expect(row.get_by_role("status")).to_be_visible()
         expect(row).to_be_in_viewport()
         # The days beside it are saved with it, and a number out of range is not.
+        page.evaluate("location.hash = 'worktrees-daily'")          # HX-75: it is in another section
         days = page.get_by_role("spinbutton", name="Keep for (days)")
         days.fill("0")
         days.press("Tab")
         assert "cleanup=saved" not in page.url
         days.fill("9")
         days.press("Tab")
-        page.wait_for_url("**/machines?cleanup=saved#worktrees")
+        page.wait_for_url("**/settings?cleanup=saved#worktrees")
         expect(days).to_have_value("9")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth") and faults == []
     finally:

@@ -24,7 +24,7 @@ from test_task_rows import _stamp, _task
 
 BASE = "http://testserver"
 PAGES = ["/", "/p/me/demo", "/p/me/demo?tab=map", "/tasks", "/tasks/run", "/tasks/failed", "/tasks/new",
-         "/chat", "/townhall", "/quotas", "/models", "/machines", "/ranking", "/tools", "/notes"]
+         "/chat", "/townhall", "/quotas", "/models", "/machines", "/settings", "/ranking", "/tools", "/notes"]
 GROUND = {"light": pwa.mode_colours()["light"]["ground"], "dark": pwa.mode_colours()["dark"]["ground"]}
 
 

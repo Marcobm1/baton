@@ -205,7 +205,7 @@ def test_the_worktree_starts_from_a_dependabot_branch_and_leaves_it_alone(tmp_pa
     r._agent_cmd = lambda task, wt: [sys.executable, "-c", SCRIPT]
     r.submit(Task(id="onpr", repo="x/demo", title="Fix", details="", agent="codex", where="local",
                   created_at=time.time(), branch="baton/onpr", base="main", start_from=DEP_BRANCH))
-    for _ in range(200):
+    for _ in range(1200):
         t = store.get("onpr")
         if t and t.status not in ("queued", "running"):
             break

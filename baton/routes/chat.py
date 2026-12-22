@@ -454,7 +454,10 @@ async def chat_page(
     chat_js = _chat_strings(ctx.t, ctx.settings.lang, agent)
     own = await asyncio.to_thread(own_settings.everything, ctx.settings.data_dir)
     chat_js |= {"asks_default": own["chat_asks"], "asks_levels": {mode: chat_rules.levels_for(agent, mode) for mode in MODES}}     # HX-62
+    if own["chat_enter"] == "line":
+        chat_js["kbd_hint"] = ctx.t["chat_kbd_hint_line"]
     chat_js |= {"steers": own["chat_busy"] == "steer", "sent_on": ctx.t["more_sent_on"], "sent_open": ctx.t["more_sent_open"]}
+    chat_js["vis"] = {k[4:]: v for k, v in ctx.t.items() if k.startswith("vis_")} | {"off": not own["chat_visuals"]}      # HX-63
     more = {k[5:]: v for k, v in ctx.t.items() if k.startswith("more_")} | {"steers": chat_js["steers"], "suggests": own["chat_suggest"]}
     # AO-13: the named checks a goal may end on, by chat folder (names only).
     goal_checks = await asyncio.to_thread(
@@ -467,7 +470,7 @@ async def chat_page(
             agent=AGENTS[instead], other=" · ".join(filter(None, (AGENTS[agent], readable_model_name(start["model"]))))) if instead else ""}
                 if start else None),
         selected_folder=folder, linked_prompt=linked_prompt, linked_hidden=linked_hidden, linked_model=model[:200] if is_agent else "", linked_docs=linked_docs, local_folders=local_folders, alt_agents=alt_agents, chat_js=chat_js, find_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("find_")},
-        more_strings=more, keys_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("keys_")},
+        own_enter=own["chat_enter"], more_strings=more, keys_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("keys_")},
         wb_strings={k: v for k, v in ctx.t.items() if k.startswith("wb_")}, pull_strings={k[3:]: v for k, v in ctx.t.items() if k.startswith("pw_")},
         approval=approval, container_confirm=container_confirm, goal_checks=goal_checks,
         terminal_ready=ctx.terminal_ready, editor_ready=is_agent and await asyncio.to_thread(here, request),
@@ -1426,7 +1429,7 @@ async def chat_context_view(agent: Literal["claude-code", "codex", "gemini", "op
     before = await _before(ctx, existing, place, as_text=bool(waiting)) if existing else None
     if before and before[0]:
         pieces.append(chat_given.Piece(chat_given.BEFORE, before[0], True, "", before[2], before[1]))
-    pieces.append(chat_given.Piece(chat_given.RULES, chat_given.rules(agent), True))
+    pieces.append(chat_given.Piece(chat_given.RULES, chat_given.rules(agent, hint=ctx.agent_chats.chat_hint()), True))
     return JSONResponse({**base, "state": "next", "at": 0, "pieces": [p.view() for p in pieces]},
                         headers={"Cache-Control": "no-store"})
 
@@ -1608,7 +1611,7 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
         prompt_text = f"{carry}\n\n{prompt_text}"
     if first and getattr(chat, "steps_in_prompt", False):
         # An ACP agent has no system prompt: how to hand the owner a step goes here (CH-06).
-        prompt_text = f"{prompt_text}\n\n{worker_requests.CHAT_HINT}"
+        prompt_text = f"{prompt_text}\n\n{getattr(chat, 'hint', worker_requests.CHAT_HINT)}"
     saved_note = clean or (f"[{len(attached_paths)} image(s)]" if attached_paths else "")
     if documents or file_paths:
         named = [d.name for d in documents] + [chat_files.shown_name(p.name) for p in file_paths]
@@ -1638,7 +1641,7 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
         tid = getattr(chat, "_thread_id", "")
         if tid and first:
             # HX-06: what went with it, as it was; his notes may change tomorrow.
-            pieces.append(chat_given.Piece(chat_given.RULES, chat_given.rules(chat.agent, getattr(chat, "isolated", False)), True))
+            pieces.append(chat_given.Piece(chat_given.RULES, chat_given.rules(chat.agent, getattr(chat, "isolated", False), getattr(chat, "hint", worker_requests.CHAT_HINT)), True))
             await asyncio.to_thread(chat_given.record, ctx.store.dir, tid, pieces)
         if tid and outcome == "started":
             await asyncio.to_thread(_sync_agent_thread, ctx, chat)         # what came before it, first
@@ -1788,11 +1791,11 @@ def send_at_reset(ctx: AppContext, chat: Any, *, on: bool = False) -> dict:
     if info["resets_at"] is None:
         raise LimitError("limit_err_time")
     tid = getattr(chat, "_thread_id", "")
+    # GN-140: a copy in SQLite, so a Huo restart before the reset does not lose it. It is there before the
+    # send can go off: one kept afterwards would be sent again at the next start.
+    keep = (lambda: chat_resend.save(ctx, tid, chat, info["resets_at"])) if tid else None
     forget = (lambda: db.claim_chat_resend(ctx.settings.data_dir, tid)) if tid else None
-    chat_limit.schedule(chat, info["resets_at"], lambda words, note: chat_resend.send(ctx, chat, words, note), done=forget, on=on)
-    if tid:
-        # GN-140: a copy in SQLite, so a Huo restart before the reset does not lose it.
-        chat_resend.save(ctx, tid, chat, info["resets_at"])
+    chat_limit.schedule(chat, info["resets_at"], lambda words, note: chat_resend.send(ctx, chat, words, note), keep=keep, done=forget, on=on)
     return info | {"scheduled": info["resets_at"]}
 
 

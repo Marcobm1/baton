@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse, Response
 
 from .. import pwa, quotas
 from ..task_queue import ordered_queue
+from . import settings
 from .deps import CTX, AppContext
 
 router = APIRouter()
@@ -19,10 +20,24 @@ DIAGRAM_CSP = ("default-src 'none'; script-src 'self'; style-src 'unsafe-inline'
                "frame-ancestors 'self'; sandbox allow-scripts")
 
 
+# HX-63: the wall around a page an agent wrote (static/frame.js). That page is a frame inside this one
+# and has this same policy: scripts and styles of its own, pictures it carries, and no address at all,
+# not even to go to.
+VISUAL_CSP = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; "
+              "media-src data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox allow-scripts")
+
+
 @router.get("/diagram-frame")
 async def diagram_frame(request: Request, ctx: AppContext = CTX):
     response = ctx.page(request, "diagram_frame.html", "chat")
     response.headers["Content-Security-Policy"] = DIAGRAM_CSP
+    return response
+
+
+@router.get("/visual-frame")
+async def visual_frame(request: Request, ctx: AppContext = CTX):
+    response = ctx.page(request, "visual_frame.html", "chat")
+    response.headers["Content-Security-Policy"] = VISUAL_CSP
     return response
 
 
@@ -57,7 +72,7 @@ async def workspace_search(q: str = Query("", max_length=100), ctx: AppContext =
     """Session-only jump targets. Do not extend read-only token permissions."""
     words = q.strip().casefold().split()
     if not words:
-        return JSONResponse({"projects": [], "tasks": [], "threads": []}, headers={"Cache-Control": "no-store"})
+        return JSONResponse({"projects": [], "tasks": [], "threads": [], "settings": []}, headers={"Cache-Control": "no-store"})
     (projects, _), tasks, threads = await asyncio.gather(
         ctx.hub.load(), asyncio.to_thread(ctx.store.search_titles, q.strip()),
         asyncio.to_thread(ctx.chat_history.list_threads, limit=5, query=q.strip()))
@@ -70,7 +85,7 @@ async def workspace_search(q: str = Query("", max_length=100), ctx: AppContext =
         for name in get_close_matches(words[0], names, n=3, cutoff=0.75):
             p = names[name]
             matches.append({"id": p.id, "title": p.status.name, "repo": p.repo})
-    return JSONResponse({"projects": matches[:6], "tasks": tasks, "threads": threads}, headers={"Cache-Control": "no-store"})
+    return JSONResponse({"projects": matches[:6], "tasks": tasks, "threads": threads, "settings": settings.find(ctx.t, words)}, headers={"Cache-Control": "no-store"})
 
 
 @router.get("/api/projects")

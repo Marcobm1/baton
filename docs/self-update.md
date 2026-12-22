@@ -1,6 +1,6 @@
 # Updating the running Baton checkout
 
-Decision, 2026-11-24 (UI moved to `/machines#self-update` on 2026-11-26). The server owns one update worker. The timer, the
+Decision, 2026-11-24 (UI in `/settings#self-update` since 2026-12-22). The server owns one update worker. The timer, the
 Machines page form and the task completion callback wake the same worker. The
 checkout is identified from the loaded Baton package so starting the service
 from another directory cannot update an unrelated repository.
@@ -62,7 +62,7 @@ cache. See [testing.md](testing.md) for how long the suite takes.
 
 If the retry succeeds, validation continues to restart. The `validated` and
 `running` entries in `updates.jsonl` include `flaky_tests` with the test names
-that passed on retry. The **Baton updates** card on `/machines` restores these
+that passed on retry. The **Updates** section of `/settings` restores these
 names after restart and shows them until the next update attempt. Test
 parameters and captured output are omitted from both places.
 
@@ -80,7 +80,7 @@ Templates are loaded once at start-up, like the Python code and the strings,
 so a running Baton always serves one consistent version. When the checkout
 moves without a restart (a manual `git pull`, an agent switching branches),
 every page shows a **Restart to update** pill that links to this section of
-`/machines`. Before 2026-11-29 templates were re-read on every request and
+`/settings`. Before 2026-11-29 templates were re-read on every request and
 pages asked for strings the process did not have, which returned 500.
 
 The server log (`baton.log` in the data folder, when Baton runs without a

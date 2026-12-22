@@ -1,5 +1,5 @@
 """HX-74: the agents of this computer: their version and its update, on or off, their models, and
-what a new chat or task starts with (/machines#agents, and the list of models of the chat)."""
+what a new chat or task starts with (/settings#agents, and the list of models of the chat)."""
 
 from __future__ import annotations
 
@@ -213,7 +213,7 @@ async def agent_power(request: Request, agent: str = Form(""), enabled: bool = F
     await asyncio.to_thread(agent_prefs.set_on, ctx.settings.data_dir, _agent(ctx, agent), enabled)
     ctx.townhall_catalog = None
     ctx.runner.forget_available()
-    return RedirectResponse(f"/machines?agent={agent}#agent-{agent}", status_code=303)
+    return RedirectResponse(f"/settings?agent={agent}#agent-{agent}", status_code=303)
 
 
 @router.post("/machines/agent-start")
@@ -233,11 +233,11 @@ async def agent_start(request: Request, key: str = Form(""), choice: str = Form(
         await asyncio.to_thread(agent_prefs.choose, ctx.settings.data_dir, key, agent, model, effort if agent else "")
     except ValueError as exc:
         raise HTTPException(400, "Unknown choice") from exc
-    return RedirectResponse(f"/machines?start={key}#start-{key}", status_code=303)
+    return RedirectResponse(f"/settings?start={key}#start-{key}", status_code=303)
 
 
 def for_page(ctx: AppContext) -> dict[str, Any]:
-    """What /machines draws. It runs no program: the script fills the lists of models afterwards."""
+    """What /settings draws. It runs no program: the script fills the lists of models afterwards."""
     prefs = ctx.agent_prefs
     return {"rows": [view(ctx, agent, prefs) for agent in agent_prefs.MANAGED], "prefs": prefs,
             "choices": agent_prefs.CHOICES, "label": readable_model_name}

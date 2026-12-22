@@ -209,6 +209,20 @@ def test_by_itself_only_when_he_turned_it_on_and_with_the_words_of_the_house(cha
     assert len(chat.wrote()) == 2 and not pull_watch.of(ctx.settings.data_dir, chat.id)["seen"]["owed"]
 
 
+def test_two_looks_at_once_say_it_once(chat):
+    """The minute's look and his own press can read the same row before either of them writes."""
+    item = pull()
+    hub = chat.start(item)
+    chat.press("follow", repo="u/demo", number=7)
+    data = chat.app.state.ctx.settings.data_dir
+    (first,), (second,) = pull_watch.every(data), pull_watch.every(data)
+    now = first["looked_at"] + 60
+    assert pull_watch.save(data, first, {**first["seen"], "misses": 1}, now) and not pull_watch.save(data, second, second["seen"], now + 1)
+    assert pull_watch.save(data, first, first["seen"], now)                                # the same look again
+    hub.touch(item, comments={"totalCount": 1, "nodes": [said("ana", "Hello", "2099-01-01T00:00:00Z", **HOUSE)]})
+    assert len(chat.later()) == 1
+
+
 def test_by_itself_ends_after_a_few_times_and_never_with_a_fork(chat, monkeypatch):
     monkeypatch.setattr(pull_watch, "MOST", 1)
     item = pull(runs=[])

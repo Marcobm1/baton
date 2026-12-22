@@ -29,6 +29,7 @@
   var scrollBtn = $("[data-scroll-bottom]");
   var scrollEl = $("[data-chat-scroll]");
   var scroller = BC.createScroller(scrollBtn, scrollEl);
+  document.addEventListener("huo:grew", function () { scroller.follow(false); });      // HX-63: a visual got its height
   var attachments = BC.createAttachments(root, text, { csrf: csrf, T: T, anyFile: true, maxImages: 10, onChange: function () { syncSend(); } });
   window.HuoAttach = attachments;      // HX-53: the "@" menu adds conversations
   // TL-11: "n / 20,000" from 90 % of what the server takes; past it the text can go as a document.
@@ -353,7 +354,7 @@
         if (!answer.frame) answer.frame = requestAnimationFrame(function () {
           answer.frame = null;
           if (!answer.el.isConnected) return;
-          BC.drawMd(answer.el, answer.text);
+          BC.drawMd(answer.el, answer.text, true);
           logEl.scrollTop = logEl.scrollHeight;
         });
       } else if (ev.type === "notice" && ev.key === "aside_declined") {
@@ -918,7 +919,10 @@
     renderContext();
     renderCold();
     // The model and effort chips open and close with the turn (GN-46).
-    if (was !== on) syncComposer();
+    if (was !== on) {
+      syncComposer();
+      if (composer) composer.redraw("mode");      // open since before: its places wait for the turn, and now do not
+    }
   }
 
   // --------------------------------------------------------------- goal
@@ -1457,7 +1461,7 @@
       { id: "model", title: T.lbl_model, select: modelSel, label: function () { return chat ? modelLabel(chat.model) : selectedLabel(modelSel); }, isLocked: function () { return !!chat && (busy || changing); }, selectExtra: function () { return { catalogTabs: catalogTabs(), star: window.HuoAgents && {
           name: window.HuoAgents.words.agm_fav, has: function (model) { return starred.indexOf(model) >= 0; },
           set: function (model, on) { return window.HuoAgents.mark(agent, model, "fav", on).then(renewModels); } } }; },
-        settings: window.HuoAgents && { href: "/machines#agent-" + agent, name: window.HuoAgents.words.agm_settings },
+        settings: window.HuoAgents && { href: "/settings#agent-" + agent, name: window.HuoAgents.words.agm_settings },
         opened: function (body) {
           // The line goes over the search and the list, inside what scrolls on a phone.
           if (window.HuoAgents) window.HuoAgents.notice(agent, body, function () {
@@ -1528,6 +1532,7 @@
             wrow.type = "button";
             wrow.setAttribute("role", "switch");
             wrow.setAttribute("aria-checked", on ? "true" : "false");
+            wrow.disabled = !!chat && busy;       // another container, so it waits for the turn like the places
             var whead = el("span", "cc-pop-mode-head");
             whead.appendChild(el("span", "cc-pop-mode-title", T.open_web_label + ": " + (on ? T.open_web_state_on : T.open_web_state_off)));
             wrow.appendChild(whead);
@@ -1985,7 +1990,7 @@
       // A step for the owner (CH-06) becomes a card; a block still arriving stays hidden.
       // A worker request (AO-08) is drawn as its own card from what the server saved.
       var stepped = BC.splitSteps(BC.splitWorkerRequests(parts.text, !!m.final), !!m.final);
-      BC.drawMd(m.bubble.body, stepped.text);
+      BC.drawMd(m.bubble.body, stepped.text, !m.final);
       notes.renderProposals(m.bubble.body, parts.proposals);
       BC.renderStepCards(m.bubble.body, stepped.steps, stepOpts);
       if (m.text) {

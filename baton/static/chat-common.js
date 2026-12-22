@@ -112,13 +112,16 @@ SOFTWARE.
     (img.closest(".md-shot") || img).replaceWith(said);
   }, true);
 
+  function marked(text) {
+    return saidFiles(pictures(links(esc(text)
+      .replace(/~~([^~\n]+)~~/g, "<del>$1</del>")
+      .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;:!?]|$)/g, "$1<em>$2</em>"))));
+  }
   function inline(raw) {
     return raw.split(/(`[^`\n]+`)/).map(function (part, i) {
       if (i % 2) return "<code>" + esc(part.slice(1, -1)) + "</code>";
-      return saidFiles(pictures(links(esc(part)
-        .replace(/~~([^~\n]+)~~/g, "<del>$1</del>")
-        .replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>")
-        .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;:!?]|$)/g, "$1<em>$2</em>"))));
+      return window.HuoMaths ? window.HuoMaths.around(part, marked) : marked(part);      // HX-63
     }).join("");
   }
 
@@ -151,7 +154,19 @@ SOFTWARE.
     var text = code.join("\n");
     return window.HuoCode && (closed || code.length <= OPEN_COLOURED) ? window.HuoCode.paint(text, lang) : esc(text);
   }
-  function codeBlock(lang, code, closed) {
+  // HX-63: ```html visual <title>, for visuals.js to draw. Any other HTML of an answer is code.
+  var VISUAL = /^visual(?:\s+(.*))?$/i, lineWord = function (n) { return (str("vis", {}).lines || "{n}").replace("{n}", n); };
+  function visualOf(lang, rest) {
+    var said = /^(?:html|svg)$/i.test(lang) && VISUAL.exec(rest.trim());
+    return said ? { kind: lang.toLowerCase(), title: (said[1] || "").replace(/^(["'])(.*)\1$/, "$2").replace(/^title=/i, "").trim().slice(0, 200) } : null;
+  }
+  // Its place while the agent writes it.
+  function visualWait(visual, code) {
+    var words = str("vis", {});
+    return '<div class="visual-wait">' + iconHtml("image") + '<span class="visual-name">' + esc(visual.title || words.label || "Visual") + '</span><span class="visual-count" aria-hidden="true">' +
+      esc((words.coming || "") + " · " + lineWord(code.length)) + "</span></div>";
+  }
+  function codeBlock(lang, code, closed, visual) {
     var long = code.length > CODE_FOLD, folded = long && !openCode[codeKey(lang, code)];
     var wrap = codeWrap();
     var head = '<div class="code-head"><span class="code-lang">' + esc(lang || "code") + '</span>' +
@@ -164,17 +179,18 @@ SOFTWARE.
     return '<div class="code-block' + (wrap ? " is-wrap" : "") + (folded ? " is-folded" : "") + '"' +
            (long ? ' data-code-key="' + esc(codeKey(lang, code)) + '"' : "") +
            // HX-42: a whole diagram, for diagram.js to draw.
-           (closed && String(lang).toLowerCase() === "mermaid" ? ' data-diagram=""' : "") + '>' + head +
+           (closed && String(lang).toLowerCase() === "mermaid" ? ' data-diagram=""' : "") +
+           (visual ? ' data-visual="' + esc(visual.title) + '" data-kind="' + visual.kind + '"' + (closed ? "" : " data-cut") : "") + '>' + head +
            '<pre><code>' + codeHtml(lang, code, closed) + '</code></pre>' + more + '</div>';
   }
 
   var LIST_RE = /^([ \t]*)([-*+]|(\d+)[.)])\s+(.*)$/;
   function indentOf(ws) { return ws.replace(/\t/g, "    ").length; }
 
-  function md(src) { return mdBlocks(src).join(""); }
+  function md(src) { return mdBlocks(src).join(""); }     // no visuals here: nothing scans it
   // The same HTML in pieces, one per top-level element, so a growing answer only draws again
-  // the pieces that changed (HX-32, `drawMd`).
-  function mdBlocks(src) {
+  // the pieces that changed (HX-32, `drawMd`). `live`: more of it is coming.
+  function mdBlocks(src, live) {
     var blocks = [], open = "", lines = String(src || "").replace(/\r/g, "").split("\n"), i = 0;
     // TL-02: a stack of open lists, one per indent level. Each <li> stays open so a deeper
     // list nests inside it; "start" carries the first number of every ordered list.
@@ -231,7 +247,7 @@ SOFTWARE.
     }
 
     while (i < lines.length) {
-      var line = lines[i], fence = line.match(/^\s*```\s*([\w+#.-]*)/);
+      var line = lines[i], fence = line.match(/^\s*```\s*([\w+#.-]*)[ \t]*(.*)$/);
       if (fence) {
         flushAll();
         var lang = fence[1] || "";
@@ -239,7 +255,17 @@ SOFTWARE.
         for (i++; i < lines.length && !/^\s*```/.test(lines[i]); i++) code.push(lines[i]);
         var closed = i < lines.length;
         i++;
-        put(codeBlock(lang, code, closed));
+        var visual = window.HuoVisual && visualOf(lang, fence[2]);
+        put(visual && !closed && live ? visualWait(visual, code) : codeBlock(lang, code, closed, visual));
+        continue;
+      }
+
+      var maths = window.HuoMaths && window.HuoMaths.block(lines, i);
+      if (maths) {
+        flushPara(); flushQuote();
+        if (!/^[ \t]{2,}/.test(line)) closeList();        // under an item, it is the item's
+        put(maths.html);
+        i = maths.next;
         continue;
       }
 
@@ -331,8 +357,8 @@ SOFTWARE.
 
   // Draw `src` in `body`, keeping the elements that did not change. A long answer that grows
   // stays as fast as a short one, and what the owner selected or scrolled in it stays put.
-  function drawMd(body, src) {
-    var next = mdBlocks(src), old = body._mdBlocks, same = 0;
+  function drawMd(body, src, live) {
+    var next = mdBlocks(src, live), old = body._mdBlocks, same = 0;
     if (!old || body.children.length !== old.length) {
       body.innerHTML = next.join("");
     } else {
@@ -344,6 +370,7 @@ SOFTWARE.
       if (same < next.length) body.insertAdjacentHTML("beforeend", next.slice(same).join(""));
     }
     if (window.HuoDiagram && body.querySelector('[data-diagram=""]')) window.HuoDiagram.scan(body);
+    if (window.HuoVisual && (body._hasVisual || body.querySelector("[data-visual]"))) { body._hasVisual = true; window.HuoVisual.scan(body); }
     if (window.HuoFiles) window.HuoFiles.scan(body);
     // One element per piece, or the next call draws everything again.
     body._mdBlocks = body.children.length === next.length ? next : null;
@@ -660,7 +687,7 @@ SOFTWARE.
   // HX-58: Ctrl+Z takes back the last thing put away, while its Undo is there and he is not writing.
   var lastUndo = null;
   document.addEventListener("keydown", function (ev) {
-    if (!lastUndo || !(ev.ctrlKey || ev.metaKey) || ev.shiftKey || ev.altKey || ev.key.toLowerCase() !== "z") return;
+    if (!lastUndo || !window.HuoKey.is(ev, "undo")) return;
     var box = ev.target.closest && ev.target.closest("input, textarea, [contenteditable]");
     if ((box && box.value !== "") || Date.now() > lastUndo.until) return;
     ev.preventDefault();
@@ -1338,6 +1365,7 @@ SOFTWARE.
     });
     function draw(threads) {
       listEl.innerHTML = "";
+      window.HuoRow = null;
       lastThreads = threads || [];
       threads = lastThreads.filter(function (th) { return !hiddenThreads[th.id] && (!only || projectKey(th) === only); });
       hideGlance();
@@ -1540,6 +1568,11 @@ SOFTWARE.
           ].filter(function (it) { return it !== null; }).map(function (it) { return it || null; }));
         }
         more.addEventListener("click", function (ev) { ev.stopPropagation(); openMenu(); });
+        // HX-81: the same from the keyboard, for the open one (chat-keys.js).
+        if (th.id === activeId) window.HuoRow = {
+          pin: th.archived ? null : function () { place(th, { pinned: !th.pinned }); }, archive: th.archived ? null : function () { archive(th); }, rename: rename,
+          link: function () { window.BatonNotify.copyAndTell(new URL(link.getAttribute("href"), location.href).href); }
+        };
         item.addEventListener("contextmenu", function (ev) {
           hideGlance();
           if (ev.shiftKey || ev.target.closest("input")) return;    // Shift + right button: the browser's own menu
@@ -3122,12 +3155,16 @@ SOFTWARE.
     function hint() { textarea.setAttribute("enterkeyhint", isTouch() ? "enter" : "send"); }
     hint();
     if (touchQuery && touchQuery.addEventListener) touchQuery.addEventListener("change", hint);
+    // HX-81: he can have Enter for a new line. Then Ctrl+Enter sends, and with Shift it does the other thing.
+    var chat = document.querySelector("[data-chat-root]"), lines = !!chat && chat.dataset.enter === "line";
     textarea.addEventListener("keydown", function (e) {
-      if (e.key !== "Enter" || e.isComposing || e.shiftKey) return;
-      if (isTouch() && !e.ctrlKey && !e.metaKey) return;   // a new line
+      if (e.key !== "Enter" || e.isComposing) return;
+      var ctrl = e.ctrlKey || e.metaKey;
+      if (e.shiftKey && !(lines && ctrl)) return;
+      if ((isTouch() || lines) && !ctrl && !(lines && e.altKey)) return;   // a new line
       e.preventDefault();
       // HX-60: Ctrl+Enter does the other thing while the agent works; Alt+Enter sends and starts another.
-      onSend({ other: e.ctrlKey || e.metaKey, next: e.altKey });
+      onSend({ other: ctrl && (!lines || e.shiftKey), next: e.altKey });
     });
     // Tapping send must not blur the field, so the keyboard stays up after every message.
     var form = textarea.form;

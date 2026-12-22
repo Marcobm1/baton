@@ -96,3 +96,8 @@
     if (Date.now() - lastActivity < 60000 || ticks % 4 === 0) poll();
   }, 5000);
 })();
+// HX-75: the settings moved to /settings. A link to one of them that somebody kept still arrives.
+(function () {
+  var id = location.hash.slice(1);
+  if (location.pathname === "/machines" && id && !document.getElementById(id)) location.replace("/settings" + location.hash);
+})();

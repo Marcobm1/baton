@@ -59,6 +59,7 @@
       {{ space_button('lk-icon') }}
       <a class="lk-icon" href="/tasks" aria-label="{{ t.tasks_nav or 'Tasks' }}" title="{{ t.tasks_nav or 'Tasks' }}">{{ icon('tasks') }}</a>
       <a class="lk-icon" href="/quotas" aria-label="{{ t.quotas }}" title="{{ t.quotas }}">{{ icon('quotas') }}</a>
+      <a class="lk-icon" href="/settings" aria-label="{{ t.st_title }}" title="{{ t.st_title }}">{{ icon('settings') }}</a>
       <button class="lk-icon" type="button" data-jump hidden aria-haspopup="dialog" aria-label="{{ t.jump }}" title="{{ t.jump }}">{{ icon('keyboard') }}</button>
       {{ look_button('lk-icon lk-look') }}
       <button type="button" class="theme-cycle" data-theme-cycle
@@ -73,7 +74,7 @@
   <div class="chat-sidebar-backdrop" data-sidebar-backdrop></div>
 
   <div class="chat-pane">
-    <section class="chat" data-chat-root data-drop="{{ t.chat_drop }}" data-agent="{{ agent }}" data-csrf="{{ csrf }}"
+    <section class="chat" data-chat-root data-enter="{{ own_enter }}" data-drop="{{ t.chat_drop }}" data-agent="{{ agent }}" data-csrf="{{ csrf }}"
              {% if is_agent %}data-agents data-container-confirm="{{ '1' if container_confirm else '0' }}" data-sandbox-ready="{{ '1' if oc.sandbox_ready else '0' }}" data-sandbox-setup="{{ oc.sandbox_setup or '' }}" data-confirm-setup="{{ oc.confirm_setup if oc.confirm_setup is defined else (oc.sandbox_setup or '') }}"{% else %}data-chat{% endif %}>
       <header class="chat-topbar" data-chat-topbar>
         <div class="chat-topbar-main">
@@ -90,9 +91,9 @@
         </div>
         <div class="chat-topbar-actions">
           {% if is_agent and can_chat %}<button type="button" class="btn ghost small wb-toggle lk-card-toggle" data-card-toggle aria-expanded="false" aria-controls="thread-card" aria-label="{{ 'Detalles' if lang == 'es' else 'Details' }}" title="{{ 'Detalles' if lang == 'es' else 'Details' }}">{{ icon('card') }}</button>{% endif %}
-          {% if is_agent and can_chat %}<button type="button" class="btn ghost small wb-toggle" data-panel-toggle aria-expanded="false" aria-controls="workbench" aria-label="{{ t.wb_panel }}" title="{{ t.wb_panel }} (Ctrl+Alt+B)"><span class="wb-stats" data-panel-count hidden></span>{{ icon('rightpanel') }}</button>{% if terminal_ready %}
+          {% if is_agent and can_chat %}<button type="button" class="btn ghost small wb-toggle" data-panel-toggle aria-expanded="false" aria-controls="workbench" aria-label="{{ t.wb_panel }}" title="{{ t.wb_panel }}" data-key-title="side"><span class="wb-stats" data-panel-count hidden></span>{{ icon('rightpanel') }}</button>{% if terminal_ready %}
           <button type="button" class="btn ghost small wb-toggle wb-run-toggle" data-run-toggle data-palette="{{ t.wb_run }}" aria-haspopup="dialog" aria-expanded="false" aria-controls="run-menu" aria-label="{{ t.wb_run }}" title="{{ t.wb_run }}">{{ icon('play') }}</button>
-          <button type="button" class="btn ghost small wb-toggle wb-terminal-toggle" data-terminal-toggle aria-expanded="false" aria-label="{{ t.wb_terminal }}" title="{{ t.wb_terminal }} (Ctrl+J)">{{ icon('drawer') }}</button>{% endif %}{% endif %}
+          <button type="button" class="btn ghost small wb-toggle wb-terminal-toggle" data-terminal-toggle aria-expanded="false" aria-label="{{ t.wb_terminal }}" title="{{ t.wb_terminal }}" data-key-title="terminal">{{ icon('drawer') }}</button>{% endif %}{% endif %}
           {% if can_chat %}<button type="button" class="btn ghost small chat-new-icon" data-new aria-label="{{ t.chat_new }}" title="{{ t.chat_new }}">{{ icon('plus') }}</button>{% endif %}
           <details class="chat-menu" data-chat-menu>
             <summary class="chat-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-controls="chat-menu-pop" aria-label="{{ t.chat_more_actions }}" title="{{ t.chat_more_actions }}">⋯</summary>
@@ -238,7 +239,7 @@
               <span class="empty-icon" aria-hidden="true">{{ icon('chat') }}</span>
               <h3 class="empty-title">{{ t.empty_chat_setup_title }}</h3>
               {% if is_agent %}
-                {% if oc.off %}<p class="empty-body">{{ t.agv_chat_off.format(agent=agents[agent]) }} <a href="/machines#agent-{{ agent }}">{{ t.agv_turn_on }}</a></p>
+                {% if oc.off %}<p class="empty-body">{{ t.agv_chat_off.format(agent=agents[agent]) }} <a href="/settings#agent-{{ agent }}">{{ t.agv_turn_on }}</a></p>
                 {% elif not oc.available %}<p class="warn">{{ t['ag_unavailable' ~ suffix] }}</p>
                 {% elif agent != 'opencode' and not oc.groups %}<p class="warn">{{ t['ag_no_models' ~ suffix] }}</p>
                 {% elif not oc.folders %}<p class="warn">{{ t.ag_no_folders }}</p>
@@ -399,7 +400,7 @@
             <div id="cc-popover" class="cc-popover" data-cc-popover hidden role="dialog"></div>
           </form>
           <div class="composer-status composer-kbd small muted" data-composer-status>
-            <span class="status-left is-hint" data-status-text>{{ t.chat_kbd_hint }}</span>
+            <span class="status-left is-hint" data-status-text>{{ chat_js.kbd_hint }}</span>
             {% if is_agent %}
             <span class="status-right" data-status-meta></span>
             <span class="ctx-meter" data-ctx-meter hidden>
@@ -428,6 +429,7 @@
     <script src="/static/diagram.js?v={{ css_v }}" defer></script>
     <script src="/static/menu.js?v={{ css_v }}" defer></script>
     <script src="/static/frame.js?v={{ css_v }}" defer></script>
+    <script src="/static/visuals.js?v={{ css_v }}" defer></script>
     <script src="/static/chat-files.js?v={{ css_v }}" defer></script>
     <script src="/static/chat-hands.js?v={{ css_v }}" defer></script>
     <script src="/static/chat-marks.js?v={{ css_v }}" defer></script>

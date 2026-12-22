@@ -560,7 +560,7 @@ All settings are environment variables (or a `.env` file); see
 | `BATON_OWNER_TAG` | `(Owner)` | Checklist prefix for owner-only actions in `STATUS.md` ("Your turn"). Plain names are wrapped automatically (e.g. `Alice` → `(Alice)`). |
 | `BATON_REPOS` | — | Only these repos (`owner/name,...`). |
 | `BATON_EXCLUDE` | — | Skip these repos. |
-| `BATON_LANG` | `en` | `en` or `es`. |
+| `BATON_LANG` | `en` | `en` or `es`. The choice in [Settings](docs/settings.md) goes before it. |
 | `BATON_CACHE_SECONDS` | `300` | Reuse GitHub answers for this long. |
 | `BATON_PING_CLAUDE_MINUTES` | `0` | Minutes between automatic Claude quota checks (0 = off; 5-10 recommended). Skipped when a fresher reading exists. |
 | `BATON_PING_CODEX_MINUTES` | `0` | Same for Codex. |
@@ -598,7 +598,7 @@ All settings are environment variables (or a `.env` file); see
 | `BATON_TELEGRAM_APPROVALS` | `1` | Allow once / Deny buttons on Telegram approval reminders, read by outbound long polling ([docs](docs/telegram-approvals.md)). `0` = reminder only. |
 | `BATON_INBOX_REPO`, `BATON_INBOX_LABEL`, `BATON_INBOX_AUTHORS`, `BATON_INBOX_TARGET_REPO`, `BATON_INBOX_AGENT`, `BATON_INBOX_MODEL`, `BATON_INBOX_EFFORT` | off, `huo-task`, repo owner, inbox repo, `opencode`, first Go model, `medium` | Task inbox: labelled issues from allowed authors become limited tasks (OpenCode, local AI, or Claude Code in its restricted `auto` mode; PR left open) only after Allow on Telegram ([docs](docs/task-inbox.md)). |
 | `BATON_ALERT_WEBHOOK_URL` | — | Optional generic JSON Webhook or ntfy.sh URL for alerts and task notices. |
-| `BATON_NOTIFY_TASKS` | `1` | `1` enables task notices with the [preferences on Machines](docs/machines.md#notification-preferences-gn-117). `0` disables task notices across channels. |
+| `BATON_NOTIFY_TASKS` | `1` | `1` enables task notices with the [preferences in Settings](docs/machines.md#notification-preferences-gn-117). `0` disables task notices across channels. |
 | `BATON_DOCKER_WATCH` | `1` | `1` checks the Docker engine every few minutes and alerts on `/machines` and Telegram, once per outage, when Docker Desktop is down or crashed (with the known fix); `0` turns it off. See [docs/machines.md](docs/machines.md). |
 | `BATON_PUBLIC_URL` | — | Address that opens Baton from the phone (e.g. the Tailscale Serve HTTPS URL); used for task links in Telegram notices. Empty = `http://127.0.0.1:8787`. Short or Detailed Telegram reports are chosen on `/machines`. |
 

@@ -47,7 +47,7 @@ without them.
    broken maps.
 3. **Flaky tests (GN-170, GN-173).** Fix today's three flakes. Then, when CI
    fails, re-run only the failed jobs once; if they pass, record the flake
-   (`~/.baton/flaky.json`, shown on /machines) and merge. A real failure fails
+   (`~/.baton/flaky.json`, shown on `/settings`) and merge. A real failure fails
    again, so only chance failures get through, and each one is recorded to fix.
 4. **Map guard and queue alerts (GN-174, GN-175).** After every merge, check
    each map strictly; repair the two known shapes, otherwise send one Telegram
@@ -147,7 +147,7 @@ pytest `FAILED` lines, then calls `rerun-failed-jobs`. Until the new attempt sho
 failed check runs (known by id, `failed_ids` in `checks()`) count as pending, so the old result is
 never taken for the new one. A pass writes the flake to `~/.baton/flaky.json` (`baton/flaky.py`:
 newest 100 flakes, and the commits already re-run, so a restart or a second wait never re-runs the
-same commit twice), shows it in the "Flaky tests" drawer on /machines and sends one Telegram line
+same commit twice), shows it in the "Flaky tests" drawer on `/settings` and sends one Telegram line
 (`Notifier.notify_flaky`, filtered like a failure). A second failure leaves the PR open with "failed
 on GitHub again after a re-run". The re-run needs **Actions: Read and write** on the token; without
 it GitHub answers 403, the task log says so, and the first failure stands as before.

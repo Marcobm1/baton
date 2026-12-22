@@ -22,7 +22,7 @@ Rules, all from the GN-117 settings (`notify_preferences.py`):
 - the repo is the chat's `folder_key` when it looks like `owner/repo`; a chat in another folder
   is never muted by repo.
 
-**Timed mute.** Next to the permanent list, `/machines` has "Mute for 2 h", "Mute until
+**Timed mute.** Next to the permanent list, `/settings` has "Mute for 2 h", "Mute until
 tomorrow 08:00" (next 08:00 in the quiet-hours zone) and "Unmute". It is stored as
 `muted_until` lines (`owner/repo <unix seconds>`); lapsed ones are ignored and dropped on the
 next change. It silences task reports and chat lines alike, and saving the settings form

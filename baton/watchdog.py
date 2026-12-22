@@ -15,12 +15,14 @@ commit's dependencies or code are broken. See docs/self-update.md.
 
 from __future__ import annotations
 
+from contextlib import closing
 from importlib import metadata
 import json
 import os
 from pathlib import Path
 import re
 import signal
+import sqlite3
 import subprocess
 import sys
 import time
@@ -241,12 +243,24 @@ def watch(*, old: str, new: str, root: Path, data_dir: Path, url: str, python: s
     return outcome
 
 
+def _language(data_dir: Path) -> str:
+    """The one he chose on /settings (HX-75, `own_settings`), or that of .env. Only the standard library here."""
+    chosen = ""
+    try:
+        with closing(sqlite3.connect(f"file:{(data_dir / 'baton.sqlite3').as_posix()}?mode=ro", uri=True, timeout=5)) as conn:
+            row = conn.execute("SELECT value FROM meta WHERE key = 'own_language'").fetchone()
+            chosen = row[0] if row and row[0] in ("en", "es") else ""
+    except sqlite3.Error as exc:
+        log(f"the chosen language could not be read ({type(exc).__name__})")
+    return chosen or os.environ.get("BATON_LANG", "en").strip().lower()[:2]
+
+
 def main(args) -> int:
     root = Path(args.root).resolve()
     data_dir = Path(args.data_dir)
     outcome = watch(old=args.old, new=args.new, root=root, data_dir=data_dir,
                     url=health_url(args.host, args.port), timeout=args.timeout,
-                    lang=os.environ.get("BATON_LANG", "en").strip().lower()[:2],
+                    lang=_language(data_dir),
                     restart_args=dict(task=args.task, pid=args.pid, host=args.host, port=args.port,
                                       log_file=data_dir / "update-restart.log"))
     return 0 if outcome == "started" else 1

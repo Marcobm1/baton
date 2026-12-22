@@ -60,7 +60,7 @@ def test_machines_shows_env_file_hint_and_manual_restart_endpoint(tmp_path: Path
     )
     client = TestClient(app)
 
-    page = client.get("/machines").text
+    page = client.get("/settings").text
     assert "Falta BATON_TELEGRAM_CHAT_ID" in page
     assert str(tmp_path / ".env") in page
     assert "Reiniciar Huo" in page

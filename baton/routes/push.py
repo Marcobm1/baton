@@ -40,7 +40,8 @@ async def push_add(request: Request, ctx: AppContext = CTX):
     try:
         device = await asyncio.to_thread(
             push.add, body.get("subscription"), agent=request.headers.get("user-agent", ""),
-            every=every if isinstance(every, bool) else None, issued=session.issued if session else 0)
+            every=every if isinstance(every, bool) else None, issued=session.issued if session else 0,
+            session=session.device if session else "")
     except ValueError:
         raise HTTPException(400, ctx.t["own_push_refused"]) from None
     return JSONResponse({"device": device}, headers=PRIVATE)
@@ -50,7 +51,7 @@ async def push_add(request: Request, ctx: AppContext = CTX):
 async def push_test(ident: str, request: Request, ctx: AppContext = CTX):
     ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
     ok, said = await asyncio.to_thread(
-        lambda: _push(ctx).send(ctx.t["own_push_test_title"], ctx.t["own_push_test_body"], link="/machines#own-notices", tag="test", again=True, shown=True, urgent=True, only=ident))
+        lambda: _push(ctx).send(ctx.t["own_push_test_title"], ctx.t["own_push_test_body"], link="/settings#own-notices", tag="test", again=True, shown=True, urgent=True, only=ident))
     if not ok:
         raise HTTPException(502, said)
     return JSONResponse({"ok": True}, headers=PRIVATE)

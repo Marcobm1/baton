@@ -11,7 +11,7 @@
   --fs-xs: .6875rem; --fs-sm: .75rem; --fs-md: .8125rem; --fs-base: .875rem;
   --fs-lg: 1rem; --fs-xl: 1.125rem; --fs-2xl: 1.375rem; --fs-3xl: 1.75rem;
   --fs-field: 16px;   /* form fields on touch: below 16 px iOS zooms the page */
-  --side-w: 220px; --tab-h: 60px;
+  --side-w: 220px; --tab-h: 60px; --chat-w: 46rem;
   --ease-drawer: cubic-bezier(.32, .72, 0, 1);   /* overlays: quick start, soft landing (TL-04) */
 }
 
@@ -859,7 +859,7 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: var(-
 .login-card p { margin: 0; }
 /* TL-01: the page a refused action answers a browser with (error.html). */
 .error-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
-.login-form { display: grid; gap: .6rem; margin-top: .2rem; }
+.login-form { display: grid; gap: .6rem; margin-top: .2rem; } .login-form .btn { justify-content: center; }
 .login-form label { font-size: var(--fs-md); color: var(--muted); font-weight: 500; }
 .login-form input[type="password"] { width: 100%; padding: .55rem .7rem; border-radius: var(--radius-sm);
   border: 1px solid var(--line); background: var(--panel-2); color: var(--ink); font: inherit; }
@@ -1678,3 +1678,21 @@ dialog, .snooze-menu, .tab-more-sheet { overscroll-behavior: contain; }
 
 /* HX-43: the folds that end a task's page: the same box, a gap between them. */
 article > details.card { margin: .5rem 0 0; }
+
+/* HX-63: a formula (static/maths.js). Until its library comes it is read as it was written. */
+huo-math[display] { display: block; margin: .65rem 0; }
+/* HX-75: what he chose for this device on /settings (Appearance; theme.js keeps it). The sizes of the
+   conversation and of code are the same steps one or two places up or down, inside each of them. */
+:root[data-type-ui="s"] { font-size: 93.75%; } :root[data-type-ui="l"] { font-size: 107.5%; } :root[data-type-ui="xl"] { font-size: 115%; }
+:root[data-type-wide="l"] { --chat-w: 62rem; } :root[data-type-wide="xl"] { --chat-w: 100%; }
+:root[data-type-chat="s"] :is(.chat-log, .st-sample) { --fs-sm: .6875rem; --fs-md: .75rem; --fs-base: .8125rem; --fs-lg: .9375rem; --fs-xl: 1rem; font-size: var(--fs-base); }
+:root[data-type-chat="l"] :is(.chat-log, .st-sample) { --fs-xs: .75rem; --fs-sm: .8125rem; --fs-md: .9375rem; --fs-base: 1rem; --fs-lg: 1.125rem; --fs-xl: 1.25rem; font-size: var(--fs-base); }
+:root[data-type-chat="xl"] :is(.chat-log, .st-sample) { --fs-xs: .8125rem; --fs-sm: .9375rem; --fs-md: 1.0625rem; --fs-base: 1.125rem; --fs-lg: 1.25rem; --fs-xl: 1.4375rem; font-size: var(--fs-base); }
+:root[data-type-chat="l"] .chat-input.composer textarea { font-size: 1rem !important; } :root[data-type-chat="xl"] .chat-input.composer textarea { font-size: 1.125rem !important; }
+:root[data-type-code="s"] :is(.code-block, .wb-code, .wb-cell-out, .ag-diff-table, .gv-text, .wk-log, .pl-logs) { --fs-sm: .6875rem; --fs-md: .75rem; }
+:root[data-type-code="l"] :is(.code-block, .wb-code, .wb-cell-out, .ag-diff-table, .gv-text, .wk-log, .pl-logs) { --fs-sm: .875rem; --fs-md: .9375rem; }
+:root[data-type-code="xl"] :is(.code-block, .wb-code, .wb-cell-out, .ag-diff-table, .gv-text, .wk-log, .pl-logs) { --fs-sm: 1rem; --fs-md: 1.0625rem; }
+:root[data-type-lines="wrap"] .code-block pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+:root.paper-night[data-type-font="own"] { --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+:root.paper-night[data-type-mono="plex"] { --font-code: "IBM Plex Mono", ui-monospace, Consolas, monospace; }
+:root[data-type-still] *, :root[data-type-still] *::before, :root[data-type-still] *::after { transition-duration: 0s !important; animation-duration: 0s !important; animation-iteration-count: 1 !important; }

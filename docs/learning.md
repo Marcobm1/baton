@@ -95,6 +95,7 @@ readable without Baton:
 | ```` ```check ```` (YAML) | An inline question, graded in the page |
 | ```` ```python run ```` | Code he can run from the page, in the Docker sandbox ([LE-07](#runnable-python-blocks-le-07-2026-12-13)) |
 | ```` ```widget ```` (YAML: `src`, `title`, `height`) | An interactive piece, in a sandboxed frame |
+| `$…$`, `$$…$$` (or `\(…\)`, `\[…\]`) | A formula in TeX, drawn in the page; `$5` and `$HOME` stay text ([HX-63](visuals.md#formulas)) |
 
 **A `check` block / a `quiz.yml` question**: `id`, `type` (`single`, `multi`),
 `prompt`, `options`, `answer` (1-based index, or a list for `multi`), `explain`.

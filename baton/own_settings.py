@@ -1,7 +1,7 @@
 """HX-57: small choices of the owner that Huo keeps by itself (a switch, one of a few, a number).
 
 One list for all of them: a piece adds its line here, its two texts (`own_<key>` and
-`own_<key>_hint`, and `own_<key>_<value>` for each option) and a row on /machines with the
+`own_<key>_hint`, and `own_<key>_<value>` for each option) and a row on /settings with the
 `own` macro. They live in the `meta` table, so they hold for every device.
 """
 
@@ -44,13 +44,16 @@ class Setting:
 SETTINGS: dict[str, Setting] = {
     "chat_names": Setting(True),          # a model names each new conversation
     "chat_asks": Setting("each", ("each", "edits", "auto")),       # HX-62: what a new conversation asks him
+    "chat_enter": Setting("send", ("send", "line"), group="keys"),       # HX-81: Enter sends, or starts a line
     "chat_busy": Setting("queue", ("queue", "steer")),       # what he writes while the agent works
     "chat_suggest": Setting(False),       # a model suggests his next message (it uses quota)
+    "chat_visuals": Setting(True),        # HX-63: agents are told they may draw in an answer, and it is drawn
     "chat_limit": Setting(False),         # HX-76: one stopped by a usage limit goes on when it resets
     "chat_compact": Setting("never", ("never", "70", "80", "90")),       # compact by itself from this % of its context
     "chat_compact_idle": Setting(False),  # and a long one before its cache goes cold
     "chat_tidy": Setting("never", ("never", "7", "14", "30", "90")),     # archive what nobody touched in days
     "usage_keep": Setting("365", ("90", "180", "365", "730", "always"), group="computer"),    # HX-73: days of the history of tokens
+    "language": Setting("", ("en", "es"), group="page"),     # HX-75: "" is the one of .env (BATON_LANG)
     # HX-71: what "+" opens in the terminal; chosen in its menu, which lists the ones this computer has.
     "terminal_shell": Setting("first", ("first", "pwsh", "powershell", "cmd", "gitbash", "bash", "zsh", "fish", "sh", "own"), group="terminal"),
 }

@@ -1010,6 +1010,56 @@ Read ["Branches, commits and turns" in workbench.md](workbench.md#branches-commi
 - Not tried on Windows: a switch with a file open in another program, and a big repository with Git LFS (900 s at most).
 - Tests: `tests/test_hx65_branches.py`.
 
+## HX-75 | One settings page with search: language, type and widths, logs, processes, charts, storage
+
+- `/settings` is a page of its own (`baton/routes/settings.py`, `templates/settings.html`, `static/settings.js`, `settings.css`) with nine
+  sections, a search box and one section at a time; `/machines` keeps the alerts and the computers, with the last 24 hours of each. An old
+  address (`/machines#self-update`) is sent to the same row by `machines.js`. The forms keep their addresses under `/machines/…`.
+- A new row goes in `_ROWS` of `routes/settings.py` too (Ctrl+K reads it; a test checks that every one is on the page). One of `own_settings`
+  is added there by itself.
+- `ctx.speak(lang)` changes the language of all that is running: it replaces the words inside the same dictionaries. Whoever is built with
+  `strings(...)` or `lang=` and lives as long as the app has to be in its list in `web.py`.
+- Sizes, widths and letters are of each device: `baton-type` in `localStorage`, `data-type-…` on `<html>` (`base.html` before the first
+  paint, `theme.js` to change it, `style.css` for what each does). In the chat use the `--fs-…` steps and `--chat-w`, never a size of its own.
+- `baton/diagnostics.py`: the log (hidden keys, and the search looks only into what is shown), the programs Huo opened and whose they are,
+  the disk by parts, `VACUUM`, what the last updates brought, the licences and the charts.
+
+## HX-81 | Change the shortcuts; F6 between areas; the missing keys
+
+- `baton/keys.py` is the one list of shortcuts and `ctx.shortcuts` what the owner changed. **A script never compares `event.key` for a shortcut:
+  it asks `HuoKey.is(event, "name")`** (`static/keys.js`, on every page). `docs/shortcuts.md` says how to add one.
+- `static/chat-keys.js` has the actions of the chat by name; `keys.js` the ones of every page (F6, settings, usage, Paper or Night).
+- `window.HuoRow` has the actions of the open conversation (pin, archive, rename, link), set when the list draws it.
+- `data-key-title="terminal"` on a button writes its shortcut in its title; `data-key-text` writes only the keys.
+- The setting `chat_enter`: with "line", Enter starts a line and Ctrl+Enter sends.
+
+## HX-77 | Phones: pair with a QR, list and close sessions, how to reach this computer
+
+- A session cookie is `v4.<gen>.<first>.<exp>.<device>.<nonce>.<sig>`. **Ask `ctx.read_session(request)`, never `read_session_token` alone**: it also
+  refuses the devices that were signed out (`baton/devices.py`) and notes their last use.
+- To sign a browser in use `routes/auth.sign_in`, which puts it on the list too.
+- `/pair` is public like `/login`, with the same limit; its page needs `Referrer-Policy: same-origin`, because with `no-referrer` a browser
+  sends `Origin: null` in the form and `check_origin` refuses it.
+- `baton/reach.py` asks the `tailscale` program at most once a minute; tests replace `reach.program`.
+- `baton/qr.py` draws any short text (`qr.svg(text, label)`), up to 213 bytes.
+
+## HX-63 | Visuals an agent draws, in a closed frame; formulas
+
+Read [visuals.md](visuals.md): the mark, the wall around a page, what is a formula and what was left out.
+
+- **A mark in the answer** (```` ```html visual <title> ````), not a tool as in T3 Code: nothing new can call into Huo, and it works with every agent.
+  `AgentChats.chat_hint` is the one place that says what Huo adds to an agent's instructions; `chat.hint` is what that chat got.
+- **`HuoFrame.make` is the one way to show a page somebody else wrote.** It is two frames now. The HTML view of HX-56 was one, and a page in it could
+  send itself to another address with what it knew. A test that looks inside goes through both (`frame_locator("iframe")` twice).
+- `drawMd(body, text, live)`: `live` says more is coming, so a block without its end is a quiet place and not a cut one. `huo:grew` tells the
+  scroller that a drawing got its height.
+- **`<huo-math>`** draws itself wherever it is put, by the page (`HuoMaths`) or the server (`maths.enable(md)`). The two have the same rules on purpose: change both, and
+  the list in the test.
+- **Not solved:** on a phone a visual that never ends stops the page until the browser closes it; after the reload it waits for him. On a computer it does not.
+- **Not tried:** a real agent writing one, real Android and iPhone, Firefox and Safari (whether they stop a page from leaving its frame was read, not run).
+- Learn's widgets keep their single frame and still have the hole above; they come from his own repository.
+- Tests: `tests/test_hx63_visuals.py`.
+
 ## HX-70 | Web view: point at an element, forward, console, sizes, light and dark, recent; an agent can drive it
 
 Read ["A page of the PC"](workbench.md#a-page-of-the-pc-hx-24-hx-70), above all its Safety, before touching this.

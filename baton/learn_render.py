@@ -58,6 +58,7 @@ from urllib.parse import quote
 from markdown_it import MarkdownIt
 from markupsafe import Markup, escape
 
+from . import maths
 from .learn_pages import library_url, term_language, term_names
 from .learn_order import OptionOrder
 from .learn_progress import Answer
@@ -132,7 +133,7 @@ _URL_SCHEME = re.compile(r"[a-z][a-z0-9+.-]*:", re.I)
 
 
 def _build_markdown() -> MarkdownIt:
-    md = MarkdownIt("commonmark", {"html": False, "linkify": False, "typographer": False}).enable("table")
+    md = maths.enable(MarkdownIt("commonmark", {"html": False, "linkify": False, "typographer": False}).enable("table"))
     md.inline.ruler.before("link", "learn_ref", _references_rule)
     md.core.ruler.after("block", "learn_alerts", _alerts_rule)
     md.core.ruler.after("block", "learn_headings", _no_second_h1)

@@ -19,8 +19,8 @@ links:
 
 ## Done recently
 - 2026-12-22: HX-70: he points at a part of a page of the PC and says it in his message; its console, sizes and errors that explain themselves; Claude Code can use it if he lets it
+- 2026-12-22: HX-63: charts and mock-ups drawn inside an answer, in a frame with no network; formulas drawn in chat and Learn
 - 2026-12-22: HX-65: list, switch, create and delete branches from the chat and the panel, start a copy from any of them, read the commits, see what each turn changed and compare with another branch or commit
-- 2026-12-22: HX-74: each agent says its version and updates with a press, and its models are chosen, starred or added by hand
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -134,8 +134,8 @@ links:
 
 ## Log
 - 2026-12-22 (claude-code): HX-70: baton/web_view.py, web_log.py, web_agent.py, static/web-inside.js, static/workbench-web*.js
+- 2026-12-22 (claude-code): HX-63: `chat_visuals.py`, `maths.py`, `static/visuals.js`, `static/frame.js`, `static/maths.js`, KaTeX 0.19.1, `docs/visuals.md`
 - 2026-12-22 (claude-code): HX-65: `branches.py`, `static/branches.js`, `workbench-history.js`; `/api/workbench/branches`, `/commits`, `/turns`
 - 2026-12-22 (claude-code): HX-74: agent_updates.py, agent_prefs.py, routes/agent_tools.py, agent-tools.js; the chat's list of models tells of a new version
 - 2026-12-22 (claude-code): HX-60: `chat_stash.py`, `composer-more.js`, `queue_steer`, `Namer.suggest`, `prompt_links.hidden_marks`
 - 2026-12-22 (claude-code): HX-59: `web_push.py`, `routes/push.py`, `static/notices.js`, `docs/own-notices.md`; new package `cryptography`
-- 2026-12-22 (claude-code): HX-58: `chat-common.js`, `menu.js`, new `chat-recent.js`, `snoozed_until` in `chat_history.py`

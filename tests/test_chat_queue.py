@@ -254,6 +254,26 @@ def test_a_turn_that_ends_badly_holds_the_queue():
     assert chat.turns == ["first", "next"] and chat.busy is True and chat.queue == []
 
 
+def test_send_now_that_arrives_as_the_stopped_turn_ends_starts_one():
+    """He presses Stop and then "Send now": the turn may end while the second press is being read."""
+    chat = _Bare()
+    chat.submit("first")
+    chat.submit("next")
+    chat.user_stop()
+    (waiting,) = chat.queue
+
+    def ends_meanwhile(text):
+        chat.end(reason="cancelled")
+        return False
+
+    chat.steer = ends_meanwhile
+    assert chat.queue_send_now(waiting["id"]) == "started"
+    for thread in threading.enumerate():
+        if thread is not threading.current_thread() and thread.daemon:
+            thread.join(timeout=2)
+    assert chat.turns == ["first", "next"] and chat.queue == [] and chat.busy and not chat.queue_state()["held"]
+
+
 def test_a_closed_chat_takes_nothing():
     chat = _Bare()
     chat.alive = False

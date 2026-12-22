@@ -51,7 +51,7 @@ def test_colours_live_only_in_the_token_file():
     # and every template uses var(--…); the pieces that cannot (theme-color tags, the
     # manifest, the offline page) read the file through pwa.mode_colours().
     for name in sorted(p.name for p in STATIC.glob("*.css")):
-        if name == "paper-night.css" or name.startswith("xterm-"):   # xterm.js's own file, unchanged (HX-23)
+        if name == "paper-night.css" or name.startswith(("xterm-", "katex-")):   # their own files, unchanged (HX-23, HX-63)
             continue
         css = re.sub(r"/\*.*?\*/", "", (STATIC / name).read_text(encoding="utf-8"), flags=re.S)
         assert not HEX.findall(css), (name, HEX.findall(css))
@@ -65,7 +65,7 @@ def test_colours_live_only_in_the_token_file():
         assert not re.search(r"\b(rgba?|hsla?)\(", text), path.name
     # Scripts: only the white a photo gets under a transparent PNG before it becomes a JPEG.
     for path in sorted(STATIC.glob("*.js")):
-        if path.name.startswith("mermaid-"):                          # Mermaid's own file, unchanged (HX-42)
+        if path.name.startswith(("mermaid-", "katex-")):              # their own files, unchanged (HX-42, HX-63)
             continue
         found = [h for h in re.findall(r"[\"'](#[0-9a-fA-F]{3,8})[\"']", path.read_text(encoding="utf-8"))]
         assert found == (["#fff"] if path.name == "chat-common.js" else []), (path.name, found)
@@ -473,7 +473,7 @@ def test_huo_brand_favicon_and_dynamic_title(tmp_path, monkeypatch):
         restart=lambda: None,
     )
     custom_client = TestClient(custom_app)
-    page = custom_client.get("/machines").text
+    page = custom_client.get("/settings").text
     assert '<link rel="icon" type="image/svg+xml" href="/static/huo-icon.svg?v=' in page
     assert 'class="mark-img" src="/static/huo-icon.svg?v=' in page
     assert ">◆<" not in page
@@ -574,11 +574,11 @@ def _mobile_top(html: str) -> str:
 @pytest.mark.parametrize("lang,expected", [
     ("en", {
         "/": "Projects", "/tasks": "Tasks", "/chat": "Chat", "/townhall": "Town Hall",
-        "/quotas": "Quota windows", "/models": "Models", "/machines": "Machines", "/ranking": "Ranking",
+        "/quotas": "Quota windows", "/models": "Models", "/machines": "Machines", "/settings": "Settings", "/ranking": "Ranking",
     }),
     ("es", {
         "/": "Proyectos", "/tasks": "Tareas", "/chat": "Chat", "/townhall": "Town Hall",
-        "/quotas": "Cuotas", "/models": "Modelos", "/machines": "Máquinas", "/ranking": "Ranking",
+        "/quotas": "Cuotas", "/models": "Modelos", "/machines": "Máquinas", "/settings": "Ajustes", "/ranking": "Ranking",
     }),
 ])
 def test_mobile_top_shows_section_title_on_every_section(tmp_path, monkeypatch, lang, expected):

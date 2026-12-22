@@ -53,9 +53,14 @@ BATON_ACCESS_KEY=<paste-generated-key>
 
 Restart Baton, then sign in once from your desktop browser and once from your phone.
 
+### One device at a time, and adding a phone with a QR code (HX-77, 2026-12-22)
+Each signed-in browser has a name in Settings and can be signed out by itself, and a phone can come in with a
+one-time code instead of the key: [devices.md](devices.md) says what the code is, how long it lasts and what it does
+not protect from.
+
 ### Sign out every other device (GN-154, 2026-12-07)
 For a lost phone, or a computer that was signed in and should not be, the
-"Signed-in devices" card on `/machines` has **Sign out every other device**
+"Signed-in devices" row on `/settings` has **Sign out every other device**
 (POST `/machines/sign-out-all`, with CSRF, Origin check and a confirmation).
 
 - Every cookie carries a *generation* number inside its signed payload. Huo

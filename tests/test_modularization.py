@@ -26,7 +26,7 @@ def test_runner_and_web_modular_exports():
     assert callable(review_merge.finish_pr)
     assert callable(review_merge.wait_for_tests)
     assert callable(review_merge.run_review)
-    assert len(routes.ROUTERS) == 29   # Includes the daily workspace, pull requests (HX-66) and the one a chat follows (HX-67), the agents of this computer (HX-74), Learn (LE-02), Recurring (TL-16), Shift left (SL), Work (HX-04), Compare (HX-06) Race (AO-15) and Copies (HX-39) routers.
+    assert len(routes.ROUTERS) == 31   # Includes the devices (HX-77), the settings (HX-75), the daily workspace, pull requests (HX-66) and the one a chat follows (HX-67), the agents of this computer (HX-74), Learn (LE-02), Recurring (TL-16), Shift left (SL), Work (HX-04), Compare (HX-06) Race (AO-15) and Copies (HX-39) routers.
     assert routes.ROUTERS.count(routes.workspace.router) == 1
 
 

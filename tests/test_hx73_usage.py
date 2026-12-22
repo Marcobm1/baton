@@ -282,7 +282,7 @@ def test_the_page_and_what_he_changes_on_it(spent):
 
 def test_how_long_it_is_kept_is_his(spent):
     app, client, csrf = spent
-    assert "Keep the history of tokens" in client.get("/machines").text and "for one year" in client.get("/quotas").text
+    assert "Keep the history of tokens" in client.get("/settings").text and "for one year" in client.get("/quotas").text
     assert client.post("/machines/own", data={"key": "usage_keep", "value": "always", "csrf": csrf}).status_code == 200
     assert client.post("/machines/own", data={"key": "usage_keep", "value": "7", "csrf": csrf}).status_code == 400
     assert own_settings.get(app.state.ctx.settings.data_dir, "usage_keep") == "always" and "for good" in client.get("/quotas").text

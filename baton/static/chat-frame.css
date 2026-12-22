@@ -254,6 +254,10 @@
   .paper-night .chat.has-thread .composer:not(.options-open) .composer-chips .cc-chip-model { margin-left: auto; }
   .paper-night .chat.has-thread:not([data-agent="local"]) .composer:not(.options-open) .cc-chip-model::before { content: ""; flex: none; width: 15px; height: 15px; margin-right: .25rem; background: var(--logo-ink); -webkit-mask: var(--logo) center / contain no-repeat; mask: var(--logo) center / contain no-repeat; }
   .paper-night .chat.has-thread .composer.options-open .composer-chips { flex-wrap: wrap; }
+  /* A message that is too long says so on a line of its own, never on top of the model. */
+  .paper-night .composer-bar:has(.cc-count:not([hidden])) { flex-wrap: wrap; }
+  .paper-night .composer-bar:has(.cc-count:not([hidden])) .composer-right { flex: 1 0 100%; }
+  .paper-night .composer-right .cc-count { margin-right: auto; }
   .paper-night .chat.has-thread .composer.options-open .composer-chips [data-cc-chip="folder"] { display: inline-flex; }
 }
 .tc-row .wb-stats { font-weight: 500; font-size: var(--fs-sm); line-height: 1; }

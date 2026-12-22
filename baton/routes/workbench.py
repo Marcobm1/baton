@@ -370,10 +370,11 @@ async def git_action(request: Request, ctx: AppContext = CTX):
             raise WorkbenchError("pr", 502, str(exc) if isinstance(exc, GitHubError) else "") from exc
 
     def write_pull(where: Path) -> None:
-        """Its title and description, unless he has written them (HX-89)."""
+        """What he left empty of its title and its description (HX-89)."""
         words["base"] = github(lambda: ctx.hub.default_branch(git_actions.state(where)["repo"]))
-        if not words["title"]:
-            words["title"], words["text"] = writer.pull(where, words["base"])
+        if not words["title"] or not words["text"]:
+            title, text = writer.pull(where, words["base"])
+            words.update(title=words["title"] or title, text=words["text"] or text)
 
     def open_pull(where: Path) -> dict[str, Any]:
         found, draft = git_actions.state(where), body.get("draft") is True
@@ -386,7 +387,7 @@ async def git_action(request: Request, ctx: AppContext = CTX):
             git_actions.check(path, key)
             if not git_actions.state(path).get("repo"):
                 raise WorkbenchError("no_origin", 409)
-            words["title"] = ""
+            words.update(title="", text="")
             write_pull(path)
             return {"title": words["title"], "text": words["text"], "base": words["base"]}
         try:

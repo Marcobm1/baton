@@ -131,14 +131,14 @@ def filled(shape: str, certain: str) -> str:
     return f"{certain}\n\n{shape}"
 
 
-def _lines(folder: Path, paths: list[str], scope: str) -> str:
+def _lines(folder: Path, paths: list[str], scope: str, to: str = "") -> str:
     out: list[str] = []
     left = MAX_INPUT
     for path in paths:
         if workbench.secret(path) or left <= 0:
             continue
         try:
-            got = workbench.patch(folder, path, scope)
+            got = workbench.patch(folder, path, scope, to=to)
         except WorkbenchError as exc:
             log.info("Commit text: a file was left out (%s)", exc.key)
             continue
@@ -201,10 +201,11 @@ class Writer:
                                         ).split("\0") if t.strip()]
         shape, text, paths = template(folder, base), "", []
         if texts:
-            paths = [f["path"] for f in workbench.changes(folder, "branch")["files"]]
+            sent = workbench.head(folder)                    # what is not in a commit does not go with it
+            paths = [f["path"] for f in workbench.changes(folder, "branch", to=sent)["files"]]
             if len(texts) > 1 or shape or self.style.rules:
                 text = self._ask(_PULL + (_SHAPE if shape else ""), "Commits:\n" + "\n\n".join(texts)[:5000]
-                                 + (f"\n\nPull request template:\n{shape}" if shape else "") + "\n\nChanges:\n" + _lines(folder, paths, "branch"), folder)
+                                 + (f"\n\nPull request template:\n{shape}" if shape else "") + "\n\nChanges:\n" + _lines(folder, paths, "branch", sent), folder)
         if not text:
             last, _, why = (texts[-1] if texts else workbench.branch(folder)).partition("\n")
             text = last + "\n\n" + filled(shape, why.strip() if len(texts) < 2 else "\n".join("- " + t.splitlines()[0] for t in texts))

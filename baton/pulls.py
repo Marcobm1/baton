@@ -354,13 +354,13 @@ def tasks_of(text: str) -> list[tuple[int, bool, str]]:
     return found
 
 
-def boxes(body: str, repo: str) -> int:
-    """How many boxes of a description can be ticked from the page: all of them, or none when what the page draws
-    is not, box by box, what is written on GitHub."""
+def boxes(body: str, repo: str) -> list[bool]:
+    """Whether each box of a description is ticked, for the page to tick them; none when what the page draws is
+    not, box by box, what is written on GitHub."""
     body = body.replace("\r\n", "\n")
     there, drawn = tasks_of(body), tasks_of(readable(body, repo, MAX_SOURCE))
     same = [(on, readable(words, repo)) for _, on, words in there] == [(on, words) for _, on, words in drawn]
-    return len(there) if same else 0
+    return [on for _, on, _ in there] if same else []
 
 
 def mark_of(title: str, body: str) -> str:
@@ -378,7 +378,7 @@ def shape(repo_node: dict[str, Any], me: str) -> dict[str, Any]:
     out: dict[str, Any] = {
         "kind": "issue" if node["__typename"] == "Issue" else "pr", "repo": repo, "private": bool(repo_node.get("isPrivate")), "archived": archived,
         "number": node["number"], "url": _url(node.get("url")), "title": _line(title), "source": {"title": title, "body": body, "mark": mark_of(title, body)},
-        "text": readable(body, repo, MAX_SOURCE), "boxes": boxes(body, repo) if can["edit"] else 0, "state": _state(node), **_who(node.get("author")), "mine": bool(node.get("viewerDidAuthor")), "me": me,
+        "text": readable(body, repo, MAX_SOURCE), "boxes": boxes(body, repo) if can["edit"] else [], "state": _state(node), **_who(node.get("author")), "mine": bool(node.get("viewerDidAuthor")), "me": me,
         "created": node.get("createdAt") or "", "updated": node.get("updatedAt") or "", "closed": node.get("closedAt") or "",
         "labels": _labels(node.get("labels")), "assigned": [str(n.get("login")) for n in _nodes(node.get("assignees"))],
         "talk": talk, "talk_more": max(0, ((node.get("comments") or {}).get("totalCount") or 0) - len(_nodes(node.get("comments")))), "can": can}
@@ -785,7 +785,7 @@ class Pulls:
         n, on, text = body.get("n"), body.get("on"), one["source"]["body"].replace("\r\n", "\n")
         if not one["can"]["edit"] or type(n) is not int or type(on) is not bool:
             raise PullError("asked", 400)
-        if body.get("mark") != one["source"]["mark"] or not 0 <= n < one["boxes"]:
+        if body.get("mark") != one["source"]["mark"] or not 0 <= n < len(one["boxes"]):
             raise PullError("ticked", 409)
         at = tasks_of(text)[n][0]
         await self._rest("PATCH", f"/repos/{one['repo']}/{'issues' if one['kind'] == 'issue' else 'pulls'}/{one['number']}",

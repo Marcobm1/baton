@@ -14,7 +14,7 @@ from typing import Any
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
-from .. import config, diagnostics, keys, own_settings, places, restart_continue, snooze
+from .. import config, diagnostics, keys, own_settings, places, restart_continue, snooze, tongue
 from ..agents import AGENTS
 from ..api_tokens import CHAT_SCOPES, READ
 from ..worktree_cleanup import MAX_DAYS
@@ -33,7 +33,7 @@ SECTIONS = (("general", "st_general", "settings"), ("look", "st_look", "look"), 
 
 # What Ctrl+K finds: (id of the row, section, its name, what it says). His own small choices are added below.
 _ROWS = (
-    ("language", "general", "st_language", "st_language_hint"), ("keep-awake", "general", "ka_title", "ka_hint"),
+    ("language", "general", "st_language", "st_language_hint"), ("device-language", "general", "st_tongue", "st_tongue_hint"), ("keep-awake", "general", "ka_title", "ka_hint"),
     ("restart-continue", "general", "rc_switch", "rc_hint"), ("places", "general", "pl_title", "pl_hint"),
     ("look-mode", "look", "theme", ""), ("look-colours", "look", "look", ""), ("look-ui", "look", "st_look_ui", "st_look_ui_hint"),
     ("look-chat", "look", "st_look_chat", ""), ("look-code", "look", "st_look_code", "st_look_code_hint"),
@@ -97,7 +97,7 @@ async def render(request: Request, ctx: AppContext, *, section: str = "", status
     compacted = {"ok": True, "msg": t["st_compact_done"].format(size=human(int(freed)))} if freed.isascii() and freed.isdigit() else (
         {"ok": False, "msg": t["st_compact_failed"]} if freed == "no" else None)
     return ctx.page(
-        request, "settings.html", "settings", status_code=status_code, open_section=section,
+        request, "settings.html", "settings", status_code=status_code, open_section=section, own_lang=ctx.settings.lang, device_lang=tongue.now(""),
         st_sections=[(key, t[name], mark) for key, name, mark in SECTIONS],
         plain_draft=plain_draft, preferences_draft=preferences_draft,
         own=own, own_kinds=own_settings.SETTINGS, moments=snooze.chosen(own["chat_snooze"]),

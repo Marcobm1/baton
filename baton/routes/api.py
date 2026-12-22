@@ -113,7 +113,7 @@ async def api_tasks(ctx: AppContext = CTX):
 
 @router.get("/api/models")
 async def api_models(ctx: AppContext = CTX):
-    return JSONResponse(await asyncio.to_thread(ctx.models.overview, ctx.settings.lang))
+    return JSONResponse(await asyncio.to_thread(ctx.models.overview, ctx.lang))
 
 
 @router.get("/manifest.webmanifest")
@@ -175,7 +175,7 @@ async def webmanifest(ctx: AppContext = CTX):
 @router.get("/sw.js")
 async def service_worker(ctx: AppContext = CTX):
     """The service worker (GN-118). It must live at the root to control every page."""
-    body = pwa.service_worker_js(ctx.t, ctx.settings.title, ctx.settings.lang)
+    body = pwa.service_worker_js(ctx.t, ctx.settings.title, ctx.lang)
     return Response(body, media_type="text/javascript",
                     headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
 

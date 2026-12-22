@@ -87,7 +87,7 @@ def _baton_repo(ctx: AppContext) -> str:
 def _evaluate(ctx: AppContext, cards: list[dict]) -> None:
     ctx.alerts.evaluate(
         cards,
-        local_gpu_busy=local_gpu_busy(ctx.models, ctx.settings.lang),
+        local_gpu_busy=local_gpu_busy(ctx.models, ctx.lang),
     )
 
 

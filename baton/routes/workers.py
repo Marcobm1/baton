@@ -136,7 +136,7 @@ async def workers_form(thread_id: str, ctx: AppContext = CTX):
         # The conversation's own agent and model, if a worker can use them.
         "default": {"agent": thread.get("agent") or "", "model": thread.get("model") or "",
                     "effort": "" if effort == "default" else effort},
-        "context": chat_workers.context(thread, ctx.settings.lang),
+        "context": chat_workers.context(thread, ctx.lang),
         "max_details": MAX_DETAILS,
         "effort_labels": {e: chat_workers.effort_label(e, ctx.t)
                           for c in choices for m in c["models"] for e in m["efforts"]},

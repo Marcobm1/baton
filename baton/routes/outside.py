@@ -232,7 +232,7 @@ async def _with(ctx: AppContext, body: dict[str, Any], key: str) -> tuple[str, s
         used = (t["model"] for t in ctx.chat_history.list_threads(limit=100) if t["agent"] == agent)
         return next((m for m in used if m in offered), offered[0] if offered else "")
     model = model or await asyncio.to_thread(usual)
-    if agent == "opencode" and is_abliterated(model, (await asyncio.to_thread(ctx.models.overview, ctx.settings.lang))["models"]):
+    if agent == "opencode" and is_abliterated(model, (await asyncio.to_thread(ctx.models.overview, ctx.lang))["models"]):
         raise _no(ctx, "abliterated", 403)
     return agent, model, str(body.get("effort") or ("" if body.get("model") else first.get("effort")) or "default")
 

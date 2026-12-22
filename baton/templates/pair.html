@@ -28,6 +28,7 @@
   <link rel="stylesheet" href="/static/paper-night.css?v={{ css_v }}">
   {# GN-118: the service worker that shows "Can't reach Huo"; it never stores pages. #}
   <script src="/static/sw-register.js?v={{ css_v }}" defer></script>
+  <script src="/static/tongue.js?v={{ css_v }}" defer></script>
 </head>
 <body>
 <div class="login-shell">
@@ -47,6 +48,7 @@
     </form>
     <p class="muted small" data-pair-none>{{ t.dv_pair_none }}</p>
     <p class="small"><a href="/login">{{ t.dv_pair_key }}</a></p>
+    <p><button type="button" class="btn ghost small" data-tongue="{{ 'en' if lang == 'es' else 'es' }}" lang="{{ 'en' if lang == 'es' else 'es' }}">{{ 'English' if lang == 'es' else 'Español' }}</button></p>
   </section>
 </div>
 <script>
@@ -58,6 +60,7 @@
     form.hidden = false;
     document.querySelector("[data-pair-none]").hidden = true;
     form.querySelector("button").focus();
+    document.addEventListener("huo:tongue", function () { history.replaceState(null, "", "#" + code); });
   })();
 </script>
 </body>

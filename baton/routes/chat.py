@@ -400,7 +400,7 @@ async def chat_page(
     if not is_agent:
         threads, view, local_folders = await asyncio.gather(
             asyncio.to_thread(_list_threads, ctx, limit=60),
-            asyncio.to_thread(ctx.models.overview, ctx.settings.lang),
+            asyncio.to_thread(ctx.models.overview, ctx.lang),
             asyncio.to_thread(ctx.folder_choices),
         )
         ids = [m["id"] for m in view["models"]]
@@ -467,7 +467,7 @@ async def chat_page(
             ):
                 if ag_id != agent and ag_id not in prefs["off"] and finder():
                     alt_agents.append({"id": ag_id, "label": ctx.t[label_key]})
-    chat_js = _chat_strings(ctx.t, ctx.settings.lang, agent)
+    chat_js = _chat_strings(ctx.t, ctx.lang, agent)
     own = await asyncio.to_thread(own_settings.everything, ctx.settings.data_dir)
     chat_js |= {"asks_default": own["chat_asks"], "asks_levels": {mode: chat_rules.levels_for(agent, mode) for mode in MODES}}     # HX-62
     if own["chat_enter"] == "line":
@@ -1259,7 +1259,7 @@ async def _check_full_model(ctx: AppContext, agent: str, model: str, *, setup: b
     With `setup`, also what is missing for the container, step by step (GN-46),
     instead of a plain "no".
     """
-    view = await asyncio.to_thread(ctx.models.overview, ctx.settings.lang)
+    view = await asyncio.to_thread(ctx.models.overview, ctx.lang)
     local_models = view["models"]
     # Abliterated models never get All permissions, even inside Docker.
     if is_abliterated(model, local_models):
@@ -1285,7 +1285,7 @@ async def _check_confirm_container(ctx: AppContext, agent: str, mode: str,
     if steps:
         raise HTTPException(403, f"{setup_text(ctx.t, steps)} {ctx.t['ag_confirm_host_hint']}")
     if agent == "opencode" and is_local_opencode_model(model):
-        view = await asyncio.to_thread(ctx.models.overview, ctx.settings.lang)
+        view = await asyncio.to_thread(ctx.models.overview, ctx.lang)
         return view["models"]
     return None
 

@@ -17,7 +17,7 @@ router = APIRouter()
 
 @router.get("/models", response_class=HTMLResponse)
 async def models_page(request: Request, error: str = "", ctx: AppContext = CTX):
-    view = await asyncio.to_thread(ctx.models.overview, ctx.settings.lang)
+    view = await asyncio.to_thread(ctx.models.overview, ctx.lang)
     return ctx.page(request, "models.html", "models", view=view, error=error[:300])
 
 

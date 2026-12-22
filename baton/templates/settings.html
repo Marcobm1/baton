@@ -61,9 +61,13 @@
       <div class="set-text"><h4 id="language-name">{{ t.st_language }}</h4><p id="language-hint">{{ t.st_language_hint }}</p>
         {% if request.query_params.get('language') %}<p class="mach-ok" role="status">{{ t.own_saved }}</p>{% endif %}</div>
       <div class="set-control"><select name="language" aria-labelledby="language-name" aria-describedby="language-hint" data-save-now>
-        <option value="es" lang="es"{% if lang == 'es' %} selected{% endif %}>Español</option><option value="en" lang="en"{% if lang != 'es' %} selected{% endif %}>English</option></select>
+        <option value="es" lang="es"{% if own_lang == 'es' %} selected{% endif %}>Español</option><option value="en" lang="en"{% if own_lang != 'es' %} selected{% endif %}>English</option></select>
         <button type="submit" class="btn ghost small" data-save>{{ t.save }}</button></div>
     </form>
+    {# HX-93: a cookie of this browser (tongue.js); nothing is sent to be saved. #}
+    <div class="set-row" id="device-language"><div class="set-text"><h4 id="tongue-name">{{ t.st_tongue }}</h4><p id="tongue-hint">{{ t.st_tongue_hint }}</p></div>
+      <div class="set-control"><select data-tongue aria-labelledby="tongue-name" aria-describedby="tongue-hint">
+        {% for value, name in (('', t.st_tongue_same), ('es', 'Español'), ('en', 'English')) %}<option value="{{ value }}"{% if value %} lang="{{ value }}"{% endif %}{% if value == device_lang %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></div></div>
     {% if keep_awake %}
     <form method="post" action="/machines/keep-awake" class="set-row" id="keep-awake" data-save-form>
       <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -709,6 +713,7 @@
 <script id="st-strings" type="application/json">{{ words|tojson }}</script>
 <script src="/static/machines.js?v={{ css_v }}" defer></script>
 <script src="/static/settings.js?v={{ css_v }}" defer></script>
+<script src="/static/tongue.js?v={{ css_v }}" defer></script>
 <script src="/static/voice-mic.js?v={{ css_v }}" defer></script>
 <script src="/static/settings-moments.js?v={{ css_v }}" defer></script>
 <script src="/static/voice-models.js?v={{ css_v }}" defer></script>

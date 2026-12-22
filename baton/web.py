@@ -107,6 +107,7 @@ from .telegram_approvals import TelegramApprovals
 from .terminals import Terminals
 from .web_push import WebPush
 from .web_view import WebViews
+from .tongue import Language, PerDevice, Words, now
 from .townhall_bridge import TownHallService
 from .colleague_transport import contained_adapters
 from .orchestration import OrchestrationService, Workspace
@@ -519,12 +520,12 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     agent_chats.on_permission_unseen = notifier.notify_unseen
     # GN-205, HX-78: Bearer tokens that may only GET the status endpoints, or only use the conversations.
     read_tokens = api_tokens.ApiTokenStore(settings.data_dir)
-    t = strings(settings.lang, settings.title)
+    t = Words(settings.lang, settings.title)                              # HX-93: in the language of who asks
     devices = Devices(settings.data_dir)
     devices.on_end = notifier.push.end_session
 
     templates.env.globals.update(
-        t=t, title=settings.title, version=__version__, lang=settings.lang, csrf=csrf_token,
+        t=t, title=settings.title, version=__version__, lang=Language(lambda: settings.lang), csrf=csrf_token,
         agents=AGENTS, auth_enabled=auth_enabled, active_alerts_count=alerts.active_count,
         # DS-02: the browser bar's colour in Paper and in Night (static/paper-night.css).
         theme_colors=pwa.theme_colours(),
@@ -537,12 +538,10 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         return {k: v for k, v in t.items() if k[:4] in ("agv_", "agm_", "agh_")}
 
     def speak(lang: str) -> None:
-        """Change the language of everything that is running (HX-75). The words are replaced in the same
-        dictionaries, so whoever holds one speaks the new language from its next sentence."""
+        """Change the language of everything that is running (HX-75), but for the devices that chose theirs
+        (HX-93). Whoever holds the words speaks the new language from its next sentence."""
         settings.lang = lang
-        t.update(strings(lang, settings.title))
-        templates.env.globals["lang"] = lang
-        templates.env.globals["agent_strings"].update(agent_words())
+        t.change_to(lang)
         for part in (notifier, docker_watch, guard_watch, telegram_approvals, task_inbox):
             if part is not None and hasattr(part, "lang"):
                 part.lang = lang
@@ -553,10 +552,10 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     templates.env.filters["repo_md"] = _render_repo_md
     templates.env.filters["dur"] = _duration
     templates.env.filters["short_dur"] = task_card.short_duration   # "45s", "4m", "1h 05m" (GN-110)
-    templates.env.filters["ordinal"] = lambda n: ordinal(n, settings.lang)
+    templates.env.filters["ordinal"] = lambda n: ordinal(n, now(settings.lang))
     templates.env.filters["tok"] = usage.human
     # Task messages and quota errors are stored in English; show them in the page's language.
-    templates.env.filters["stored"] = lambda text: stored_text.localize(text, settings.lang, settings.title)
+    templates.env.filters["stored"] = lambda text: stored_text.localize(text, now(settings.lang), settings.title)
     # {**a, **b} for query strings: a None value drops that parameter.
     templates.env.filters["combine"] = lambda base, changes: {**base, **changes}
     # A task in a work folder stores "folder:<slug>" where others store owner/repo.
@@ -648,7 +647,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         return agent_prefs.load(settings.data_dir)
 
     templates.env.globals["agents_off"] = lambda: prefs()["off"]
-    templates.env.globals["agent_strings"] = agent_words()
+    templates.env.globals["agent_words"] = agent_words
     finders = {"claude-code": lambda: find_claude(), "codex": lambda: find_codex(),
                "gemini": lambda: find_agy(), "opencode": lambda: find_opencode()}
     agent_versions = AgentUpdates(settings.data_dir, finders, admission=runner.queue_admission)
@@ -1046,4 +1045,5 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         return JSONResponse({"detail": "Authentication required."}, status_code=401)
 
     register_routes(app)
+    app.add_middleware(PerDevice)      # HX-93: the last one is the first to see a request
     return app

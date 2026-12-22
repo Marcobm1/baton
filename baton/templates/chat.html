@@ -482,7 +482,7 @@
     <script src="/static/capture.js?v={{ css_v }}" defer></script>
     <script src="/static/composer-more.js?v={{ css_v }}" defer></script>{% endif %}
     {% if 'shared' in request.query_params %}<script id="shared-strings" type="application/json">{{ shared_strings|tojson }}</script>{% endif %}
-    {% if is_agent %}<script id="agent-strings" type="application/json" data-csrf="{{ csrf }}">{{ agent_strings|tojson }}</script>
+    {% if is_agent %}<script id="agent-strings" type="application/json" data-csrf="{{ csrf }}">{{ agent_words()|tojson }}</script>
     <script src="/static/agent-tools.js?v={{ css_v }}" defer></script>
     <script src="/static/agent-health.js?v={{ css_v }}" defer></script>{% endif %}
     {% if is_agent %}<script src="/static/chat-asks.js?v={{ css_v }}" defer></script><script src="/static/chat-kept.js?v={{ css_v }}" defer></script>{% endif %}

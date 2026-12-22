@@ -121,7 +121,7 @@ def opener(ctx: Any, port: int) -> tuple[int, dict[str, str]] | None:
 def _owners(ctx: Any) -> dict[int, dict[str, str]]:
     """{pid: whose it is} of what each part of Huo has started."""
     found = _agents(ctx)
-    for row in ctx.models.overview(ctx.settings.lang)["models"]:
+    for row in ctx.models.overview(ctx.lang)["models"]:
         if row.get("pid"):
             found[int(row["pid"])] = {"kind": "model", "name": str(row.get("name") or row.get("id") or ""), "href": "/models"}
     return found

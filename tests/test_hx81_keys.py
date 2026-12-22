@@ -55,7 +55,7 @@ def test_a_change_holds_takes_it_from_the_other_and_goes_back(tmp_path):
     assert now.put("model", ["Ctrl+K", "Alt+M"]) == ["jump"] and now.of("jump") == ()
     assert keys.Keys(tmp_path).of("model") == ("Ctrl+K", "Alt+M")                       # after a restart
     page = now.page()
-    assert page["model"] == {"g": "write", "k": ["Ctrl+K", "Alt+M"], "o": 1} and page["send"]["f"] == 1 and "o" not in page["new"]
+    assert page["model"] == {"i": list(keys.COMMANDS).index("model"), "g": "write", "k": ["Ctrl+K", "Alt+M"], "o": 1} and page["send"]["f"] == 1 and "o" not in page["new"]
     # Going back takes back what was given away.
     assert now.reset("jump") == ["model"] and now.of("jump") == ("Ctrl+K",) and now.of("model") == ("Alt+M",)
     now.reset()

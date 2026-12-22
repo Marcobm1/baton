@@ -177,6 +177,7 @@
       node.addEventListener("click", press);
       return node;
     };
+    const own = node => { node.classList.add("is-own"); return node; };        // changed: it always shows the way back
     async function save(row, body) {
       try {
         const got = await api("keys", {name: row ? row.dataset.key : "", ...body});
@@ -230,7 +231,7 @@
           shown.push(none);
         }
         place.replaceChildren(
-          ...(one.o ? [button("undo", T.stj_key_reset + ": " + name, () => save(row, {reset: true}))] : []), ...shown,
+          ...(one.o ? [own(button("undo", T.stj_key_reset + ": " + name, () => save(row, {reset: true})))] : []), ...shown,
           ...(one.k.length ? [button("x", T.stj_key_drop + ": " + name, () => save(row, {keys: one.k.slice(0, -1)}))] : []));
       });
       all.hidden = !Object.values(now).some(one => one.o);

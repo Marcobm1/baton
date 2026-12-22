@@ -48,7 +48,7 @@
 .st-key-press { display: inline-flex; align-items: center; gap: .2rem; min-height: 32px; padding: .15rem .35rem; border: 1px solid transparent; border-radius: var(--radius-sm); background: none; color: var(--muted); font: 400 var(--fs-sm)/1.4 var(--sans); cursor: pointer; }
 .st-key-press:hover { background: var(--row-hover); } .st-key-press.is-waiting { padding-inline: .7rem; border-color: var(--accent); color: var(--accent-text); } .st-key-press.is-none { padding-inline: .6rem; }
 .st-key-act { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-xs); background: none; color: var(--faint); cursor: pointer; opacity: 0; } .st-key-act .icon { width: 14px; height: 14px; } .st-key-act:hover { background: var(--row-hover); color: var(--ink); }
-.set-row:is(:hover, :focus-within) .st-key-act { opacity: 1; } @media (hover: none) { .st-key-act { opacity: 1; } }
+.st-key-act.is-own, .set-row:is(:hover, :focus-within) .st-key-act { opacity: 1; } .st-keys [data-key-now]:not(:has(.st-key-press)) { padding-right: 2.2rem; } @media (hover: none) { .st-key-act { opacity: 1; } }
 @media (max-width: 899px) {
   .st { display: block; } .st-nav { position: static; } .st[data-now] .st-nav, .st:not([data-now]).is-ready .st-panels { display: none; }
   .st-nav a { min-height: 48px; padding-inline: .4rem; border-radius: 0; border-top: 1px solid var(--line); color: var(--ink); font-size: var(--fs-lg); } .st-nav li:first-child a { border-top: 0; } .st-nav a .icon { width: 18px; height: 18px; color: var(--muted); }

@@ -28,7 +28,7 @@
       return !!one && !event.isComposing && names(event).some(function (n) { return one.k.indexOf(n) >= 0; });
     },
     name: function (event) { return names(event)[0] || ""; },
-    all: function () { return Object.keys(map).map(function (name) { return { name: name, group: map[name].g, keys: map[name].k.map(parts), fixed: !!map[name].f }; }); },
+    all: function () { return Object.keys(map).sort(function (a, b) { return map[a].i - map[b].i; }).map(function (name) { return { name: name, group: map[name].g, keys: map[name].k.map(parts), fixed: !!map[name].f }; }); },
     keys: function (name) { return map[name] ? map[name].k.map(parts) : []; },
     text: function (name) { return map[name] && map[name].k.length ? parts(map[name].k[0]).join(mac ? "" : "+") : ""; },
     parts: parts,

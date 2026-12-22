@@ -85,11 +85,11 @@ class Keys:
         return self._read().get(name, COMMANDS[name].keys)
 
     def page(self) -> dict[str, dict[str, Any]]:
-        """What the pages get: {name: {g: group, k: presses, f: fixed, o: changed by him}}."""
+        """What the pages get: {name: {i: place in the list, g: group, k: presses, f: fixed, o: changed by him}}."""
         with self._lock:
             own = self._read()
-            return {name: {"g": one.group, "k": list(own.get(name, one.keys)), **({"f": 1} if one.fixed else {}), **({"o": 1} if name in own else {})}
-                    for name, one in COMMANDS.items()}
+            return {name: {"i": i, "g": one.group, "k": list(own.get(name, one.keys)), **({"f": 1} if one.fixed else {}), **({"o": 1} if name in own else {})}
+                    for i, (name, one) in enumerate(COMMANDS.items())}
 
     def put(self, name: str, keys: list[str]) -> list[str]:
         """These presses for `name`. The names of those that lost one of them. KeyError: there is no such

@@ -1024,6 +1024,15 @@ Read ["Branches, commits and turns" in workbench.md](workbench.md#branches-commi
 - `baton/diagnostics.py`: the log (hidden keys, and the search looks only into what is shown), the programs Huo opened and whose they are,
   the disk by parts, `VACUUM`, what the last updates brought, the licences and the charts.
 
+## HX-81 | Change the shortcuts; F6 between areas; the missing keys
+
+- `baton/keys.py` is the one list of shortcuts and `ctx.shortcuts` what the owner changed. **A script never compares `event.key` for a shortcut:
+  it asks `HuoKey.is(event, "name")`** (`static/keys.js`, on every page). `docs/shortcuts.md` says how to add one.
+- `static/chat-keys.js` has the actions of the chat by name; `keys.js` the ones of every page (F6, settings, usage, Paper or Night).
+- `window.HuoRow` has the actions of the open conversation (pin, archive, rename, link), set when the list draws it.
+- `data-key-title="terminal"` on a button writes its shortcut in its title; `data-key-text` writes only the keys.
+- The setting `chat_enter`: with "line", Enter starts a line and Ctrl+Enter sends.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

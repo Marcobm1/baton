@@ -424,8 +424,11 @@ SOFTWARE.
       if (!anchor) release();
       return !!anchor;
     }
+    var settling = 0, lastTop = 0;
     function sync() {
       var dist = distanceFromBottom();
+      // Up and away from the end, by whatever means: it is no longer the end he wants.
+      if (sc) { if (sc.scrollTop < lastTop - 2 && dist > 2) settling = 0; lastTop = sc.scrollTop; }
       // His own scroll to the end, once the answer is longer than the screen: follow again.
       if (anchored() && Date.now() > quietUntil && spacerHeight() === 0 && dist < 110) release();
       pinned = !anchored() && dist < 110;
@@ -444,7 +447,6 @@ SOFTWARE.
     // A chat that has just been put at its end stays there while the page finishes: a worker's
     // card gets its buttons, a picture its height, the box its row of chips. The first thing he
     // does ends that, so opening something near the end never moves it from under his finger.
-    var settling = 0;
     function mine() { settling = 0; }
     if (sc && window.ResizeObserver) {
       var keep = new ResizeObserver(function () {

@@ -14,7 +14,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45  # Windows takes 20 to 32 minutes, depending on the machine GitHub gives
     permissions:
       contents: read
     steps:

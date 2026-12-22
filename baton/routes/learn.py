@@ -742,11 +742,10 @@ async def learn_phase(subject_id: str, topic_id: str, phase: str, request: Reque
         raise HTTPException(404, "This topic has no such phase.")
     extra: dict[str, Any] = {}
     if phase in ("reading-check", "exercises"):
-        snap, answers = await asyncio.gather(
-            _topic_snapshot(ctx, subject.id, topic.id),
-            asyncio.to_thread(_submissions(ctx).of_topic, subject.id, topic.id),
-        )
-        extra["answers"] = answers
+        # The attempts first: a correction is saved after its mark (learn_correct.py), so read the other way round,
+        # or both at once, a correction that arrives in between is drawn with its step not done.
+        extra["answers"] = await asyncio.to_thread(_submissions(ctx).of_topic, subject.id, topic.id)
+        snap = await _topic_snapshot(ctx, subject.id, topic.id)
     elif phase == "quiz":
         render = _renderer(ctx, course, topic=topic)
         snap, extra = await asyncio.gather(

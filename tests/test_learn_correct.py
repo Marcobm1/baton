@@ -10,6 +10,7 @@ import html
 import json
 import re
 import subprocess
+import threading
 import time
 from pathlib import Path
 
@@ -20,6 +21,7 @@ from baton import db, learn_correct
 from baton.learn_correct import (MAX_FIELD, STALE_AFTER, CorrectionUnavailable, Corrector, Submission, Submissions,
                                  build_prompt, command, read_rubric)
 from baton.learn_correct import run_claude as real_run_claude      # the original, before conftest replaces it
+from baton.learn_progress import ProgressStore
 from baton.learning import load_course
 from test_learn_pages import EN, ES, EXAMPLE, PART1, SUBJECT, TOPIC, TOPIC_DIR, course_copy, main_of, make_client  # noqa: F401
 from test_learn_progress import token
@@ -247,6 +249,31 @@ def test_the_page_asks_for_the_block_while_it_is_being_corrected(tmp_path):
     assert "<strong>Logrado</strong>" in client.get(url).json()["html"]
     assert client.get(f"{TOPIC}/answers/exercise/nope").status_code == 404
     assert client.get(f"{TOPIC}/answers/part/{EXERCISE}").status_code == 404
+
+
+def test_a_correction_that_arrives_while_the_page_is_read_comes_with_its_step_done(tmp_path, monkeypatch):
+    client = make_client(tmp_path)
+    data = client.app.state.ctx.settings.data_dir
+    subs = Submissions(data)
+    subject, topic = TOPIC.split("/")[-2:]
+    sub = subs.add(subject, topic, "reading-check", "reading-check", "References.")
+    progress_read, read_attempts, read_progress = threading.Event(), Submissions.of_topic, ProgressStore.topic_snapshot
+
+    def progress(self, *args):
+        found = read_progress(self, *args)
+        progress_read.set()
+        return found
+
+    def attempts(self, *args):
+        progress_read.wait(.5)                       # if the progress is read at the same time, it is read before this
+        ProgressStore(data).set_mark(subject, topic, "reading-check", "reading-check")
+        subs.corrected(sub.id, "**Done**", "Claude Code")
+        return read_attempts(self, *args)
+
+    monkeypatch.setattr(ProgressStore, "topic_snapshot", progress)
+    monkeypatch.setattr(Submissions, "of_topic", attempts)
+    page = client.get(f"{TOPIC}/phase/reading-check").text
+    assert 'class="learn-correction"' in page and 'class="learn-done"' in page
 
 
 def test_the_correction_is_shown_as_safe_markdown(tmp_path):

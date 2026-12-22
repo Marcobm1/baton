@@ -138,8 +138,8 @@ def around(text: str, start: int, end: int, *, before: int = 40, after: int = 90
         left = "…" + left.split(" ", 1)[-1]
     if end + after < len(text):
         right = right.rsplit(" ", 1)[0] + "…"
-    # Markdown's own marks. Only a mark that opens a line takes its space with it.
-    left, right = (re.sub(r"(?m)^[ \t]*[#>]+ ?|[#*`|>]+", "", x) for x in (left, right))
+    # Markdown's own marks, and not the spaces beside them: below, several make one.
+    left, right = (re.sub(r"[#*`|>]+", "", x) for x in (left, right))
     left, hit, right = (re.sub(r"\s+", " ", x) for x in (left, re.sub(r"[*`]+", "", hit), right))
     left = left.lstrip()
     return {"text": left + hit + right, "at": len(left.encode("utf-16-le")) // 2, "len": len(hit.encode("utf-16-le")) // 2}

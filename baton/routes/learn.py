@@ -58,6 +58,11 @@ order (``_renderer``).
 LE-20: today's session has its own routes in ``learn_session.py``, registered before
 these; the card that offers it on ``/learn`` is built here (``_session_card``).
 
+LE-24: ``POST /learn/.../help/{part}`` asks the helper (``learn_help.Helper``, ``ctx.learn_helper``)
+about the part he is reading and answers with its panel drawn again. ``_help_page`` is what
+the helper gets to know: the part, the checks without an answer (prompts only) and the
+exercises without an attempt (statements only); no rubric and no answer he has not seen.
+
 LE-15: ``GET /learn/search.json`` is the quick search's index (``learn_search``): topics,
 parts, both names of each glossary term and the papers, from the loaded course only.
 """
@@ -76,6 +81,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Resp
 from markupsafe import Markup, escape
 
 from ..learn_correct import MAX_FIELD, Submissions, clean
+from ..learn_help import MAX_PICKED, MAX_QUESTION, HelpUnavailable, Page, part_text, sections_text
 from ..learn_home import continue_card, current_topic, subject_numbers, subject_path, subject_ring
 from ..learn_order import OptionOrder
 from ..learn_mastery import (COUNT_PLANNED_TOPICS, course_evidence, course_scores, shown,
@@ -338,19 +344,21 @@ async def learn_study_time(request: Request, ctx: AppContext = CTX):
 async def learn_progress_export(ctx: AppContext = CTX):
     """His progress as JSON, to keep or move (it is his data). Before the subject routes."""
     _require_learn(ctx)
-    data, subs, reviews, study, reading, sessions = await asyncio.gather(
+    data, subs, reviews, study, reading, sessions, helped = await asyncio.gather(
         asyncio.to_thread(_store(ctx).export),
         asyncio.to_thread(_submissions(ctx).all),
         asyncio.to_thread(_reviews(ctx).export),
         asyncio.to_thread(_study_time(ctx).export),
         asyncio.to_thread(_reading(ctx).export),
         asyncio.to_thread(_sessions(ctx).export),
+        asyncio.to_thread(ctx.learn_helper.store.export),
     )
     data["submissions"] = [sub.export() for sub in subs]
     data.update(reviews)
     data.update(study)
     data.update(reading)
     data.update(sessions)
+    data.update(helped)
     name = f"learn-progress-{time.strftime('%Y-%m-%d')}.json"
     return JSONResponse(data, headers={"Content-Disposition": f'attachment; filename="{name}"',
                                        "Cache-Control": "no-store"})
@@ -864,9 +872,102 @@ async def learn_part(subject_id: str, topic_id: str, part_id: str, request: Requ
     ask = "/chat?" + urlencode({"agent": "claude-code", "learn": f"{subject.id}/{topic.id}/{part.id}"})
     # LE-13: the outline's two numbers, from the same rule as every ring.
     score = topic_score(topic_evidence(topic, snap, corrected))
-    return _topic_page(request, ctx, course, subject, topic, "part", part_id, snap=snap, graded=graded, ask_url=ask,
-                       template="learn_part.html", note=note, position=position, max_note=MAX_NOTE,
+    helper = await asyncio.to_thread(_help_panel, ctx, course, topic, part, snap,
+                                     check=request.query_params.get("help", ""),
+                                     failed=request.query_params.get("help_failed", ""))
+    render = _renderer(ctx, course, topic=topic, graded=graded)
+    render.helper = helper is not None
+    return _topic_page(request, ctx, course, subject, topic, "part", part_id, snap=snap, render=render, ask_url=ask,
+                       template="learn_part.html", note=note, position=position, max_note=MAX_NOTE, helper=helper,
                        demonstrated=shown(score.demonstrated), seen=shown(score.seen))
+
+
+# --- LE-24: the helper --------------------------------------------------------------------
+
+def _help_panel(ctx: AppContext, course: Course, topic: Topic, part: Part, snap: Snapshot, *,
+                check: str = "", failed: str = "") -> dict | None:
+    """What ``_learn_help.html`` draws, or ``None`` when there is no helper here.
+
+    ``check`` is the question he asks from (only one he already answered) and ``failed``
+    why the last question got no reply."""
+    if ctx.learn_helper is None or not ctx.learn_helper.on:
+        return None
+    asked = next((q for q in part.checks if q.id == check and (topic.subject, topic.id, q.id) in snap.last), None)
+    return {"exchanges": ctx.learn_helper.store.of_part(topic.subject, topic.id, part.id), "check": asked,
+            "render": _renderer(ctx, course, topic=topic), "model": ctx.learn_helper.model,
+            "failed": ctx.t.get(f"learn_help_why_{failed}", "") if failed else "",
+            "max_question": MAX_QUESTION, "url": f"/learn/{topic.subject}/{topic.id}/help/{part.id}"}
+
+
+def _help_page(ctx: AppContext, course: Course, topic: Topic, part: Part, snap: Snapshot, sent: set) -> Page:
+    render = _renderer(ctx, course, topic=topic)
+    where = (topic.subject, topic.id)
+    drawn = "".join(render.block(block) for block in part.blocks if not isinstance(block, Question))
+    titles = dict(_renderer(ctx, course, topic=topic).outline(part)[0])
+    return Page(topic.subject, topic, part, part_text(part, render.reference_text), sections_text(drawn), titles,
+                pending=[q for q in part.checks if (*where, q.id) not in snap.last],
+                untried=[e for e in topic.exercises if (*where, "exercise", e.id) not in sent],
+                language=course.language or ctx.settings.lang, reader=course.reader)
+
+
+@router.post("/learn/{subject_id}/{topic_id}/help/{part_id}")
+async def learn_help(subject_id: str, topic_id: str, part_id: str, request: Request, ctx: AppContext = CTX):
+    """LE-24: one question to the helper. JSON ``{"question", "quick", "section", "picked", "check"}``
+    with the ``X-Baton-CSRF`` header (answered with the panel's exchanges), or a form without scripts.
+    ``quick`` is one of the panel's three buttons, each a fixed question about his section."""
+    is_json = _wants_json(request)
+    if is_json:
+        ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+        try:
+            data = await request.json()
+        except ValueError:
+            raise HTTPException(400, "The body is not JSON.") from None
+        data = data if isinstance(data, dict) else {}
+    else:
+        data = await _form(request, ctx)
+    course = await _course(ctx)
+    _, topic = _topic(course, subject_id, topic_id)
+    part = _part_of(course, subject_id, topic_id, part_id)
+    if ctx.learn_helper is None or not ctx.learn_helper.on:
+        raise HTTPException(404, "There is no helper here.")
+    question, picked = clean(str(data.get("question") or "")).strip(), clean(str(data.get("picked") or "")).strip()
+    if len(question) > MAX_QUESTION:
+        raise HTTPException(413, ctx.t["learn_help_too_long"] % MAX_QUESTION)
+    if data.get("quick") in ("other", "example", "ask"):
+        question = ctx.t[f"learn_help_say_{data.get('quick')}"]
+    snap, (sent, _) = await asyncio.gather(_topic_snapshot(ctx, topic.subject, topic.id),
+                                           _sent_and_corrected(ctx, topic.subject, topic.id))
+    asked = next((q for q in part.checks if q.id == data.get("check")), None)
+    answer = snap.last.get((topic.subject, topic.id, asked.id)) if asked else None
+    graded = (asked, answer.chosen) if asked and answer else None     # a check he has not answered is not sent
+    if not question and graded:
+        question = ctx.t["learn_help_still"]
+    back = f"/learn/{topic.subject}/{topic.id}/{part.id}"
+    if not question:
+        if is_json:
+            return JSONResponse({"error": ctx.t["learn_help_empty"]}, status_code=400)
+        return RedirectResponse(f"{back}#learn-help", status_code=303)
+
+    def run():
+        page = _help_page(ctx, course, topic, part, snap, sent)
+        section = data.get("section")
+        section = section if section in page.titles else ""
+        return ctx.learn_helper.ask(page, question, section=section, picked=picked[:MAX_PICKED], graded=graded)
+
+    failed = ""
+    try:
+        await asyncio.to_thread(run)
+    except HelpUnavailable as exc:
+        failed = exc.reason
+    if is_json:
+        if failed:
+            return JSONResponse({"error": ctx.t[f"learn_help_why_{failed}"]}, status_code=503)
+        panel = await asyncio.to_thread(_help_panel, ctx, course, topic, part, snap)
+        html = ctx.templates.env.get_template("_learn_help.html").render(helper=panel)
+        return JSONResponse({"html": html, "terms": panel["render"].term_data()},
+                            headers={"Cache-Control": "no-store"})
+    query = f"?help_failed={failed}" if failed else ""
+    return RedirectResponse(f"{back}{query}#learn-help", status_code=303)
 
 
 def _part_of(course: Course, subject_id: str, topic_id: str, part_id: str) -> Part:
@@ -978,6 +1079,7 @@ async def learn_check(subject_id: str, topic_id: str, question_id: str, request:
     if not is_json:
         return RedirectResponse(f"{part_url}?checked={question_id}#check-{question_id}", status_code=303)
     render = _renderer(ctx, course, topic=topic, graded={question.id: answer})
+    render.helper = ctx.learn_helper is not None and ctx.learn_helper.on
     html = render.check_in(part, question)
     return JSONResponse({"correct": correct, "html": html, "terms": render.term_data()},
                         headers={"Cache-Control": "no-store"})

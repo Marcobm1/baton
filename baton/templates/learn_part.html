@@ -13,7 +13,8 @@
 {% block refresh %}{% endblock %}
 {% block title %}{{ step.part.title }} · {{ t.learn_nav }}{% endblock %}
 {% block styles %}<link rel="stylesheet" href="/static/learn.css?v={{ css_v }}">
-<script src="/static/learn.js?v={{ css_v }}" defer></script>{% endblock %}
+<script src="/static/learn.js?v={{ css_v }}" defer></script>
+{% if helper %}<script src="/static/learn-help.js?v={{ css_v }}" defer></script>{% endif %}{% endblock %}
 {% block main %}
 {% set part = step.part %}
 {# Drawn first: the stop lists the sections and the rail the terms the text draws. #}
@@ -98,7 +99,7 @@
         <span class="learn-notes-status" role="status"></span></p>
     </form>
   </section>
-  {% if ask_url %}<p class="learn-ask"><a class="btn ghost small" href="{{ ask_url }}">{{ t.learn_ask }}</a></p>{% endif %}
+  {% if ask_url and not helper %}<p class="learn-ask"><a class="btn ghost small" href="{{ ask_url }}">{{ t.learn_ask }}</a></p>{% endif %}
 </div>
 
 {# The topic: its two numbers (learn_mastery, LE-13), its phases, and under Theory one row per
@@ -129,10 +130,45 @@
 </nav>
 </div>
 
-{# On a phone: Previous, the topic outline and Next, in the bottom bar. #}
-<nav class="learn-readbar" aria-label="{{ t.learn_pager }}">
+{% if helper %}
+{# LE-24: the helper. A button opens it: beside the text on a PC, a bottom sheet on a phone
+   (static/learn-help.js). Without scripts it is a plain form at the end of the page. #}
+<a class="btn learn-help-open" href="#learn-help" data-learn-help-open>{{ t.learn_help }}</a>
+<dialog class="learn-help" id="learn-help" open aria-labelledby="learn-help-title" data-msg-wait="{{ t.learn_help_wait }}"
+        data-msg-failed="{{ t.learn_help_why_failed }}" data-msg-picked="{{ t.learn_help_picked }}">
+  <header class="learn-help-head">
+    <h2 id="learn-help-title" tabindex="-1">{{ t.learn_help }}</h2>
+    <button type="button" class="learn-help-close" data-learn-help-close aria-label="{{ t.learn_close }}">{{ icon('x') }}</button>
+  </header>
+  <div class="learn-help-scroll">
+    <p class="learn-help-lead"{% if helper.exchanges %} hidden{% endif %}>{{ t.learn_help_lead }}</p>
+    <div class="learn-help-log" data-learn-help-log>{% include "_learn_help.html" %}</div>
+    <p class="learn-help-status" role="status">{{ helper.failed }}</p>
+  </div>
+  <form method="post" action="{{ helper.url }}" data-learn-help-form>
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="check" value="{{ helper.check.id if helper.check else '' }}">
+    <p class="learn-help-about" data-learn-help-about{% if not helper.check %} hidden{% endif %}><span>{% if helper.check %}{{ t.learn_help_about }}{% endif %}</span>
+      <button type="button" class="learn-help-drop" aria-label="{{ t.learn_help_drop }}" data-msg-check="{{ t.learn_help_about }}">{{ icon('x') }}</button></p>
+    <p class="learn-help-where" data-learn-help-where hidden>{{ t.learn_help_where }} <b></b></p>
+    <p class="learn-help-quick">
+      {% for key in ('other', 'example', 'ask') %}<button type="submit" name="quick" value="{{ key }}" class="btn ghost small">{{ t['learn_help_quick_' ~ key] }}</button>{% endfor %}
+    </p>
+    <div class="learn-help-write">
+      <label class="learn-sr" for="learn-help-question">{{ t.learn_help_question }}</label>
+      <textarea id="learn-help-question" name="question" rows="2" maxlength="{{ helper.max_question }}" placeholder="{{ t.learn_help_question }}"></textarea>
+      <button type="submit" class="learn-help-send">{{ t.learn_help_send }}</button>
+    </div>
+    <p class="learn-help-foot">{{ t.learn_help_foot }} <a href="{{ ask_url }}">{{ t.learn_help_chat }}</a></p>
+  </form>
+</dialog>
+{% endif %}
+
+{# On a phone: Previous, the topic outline, the helper (LE-24) and Next, in the bottom bar. #}
+<nav class="learn-readbar{% if helper %} has-help{% endif %}" aria-label="{{ t.learn_pager }}">
   <a href="{{ prev_step.url if prev_step else topic_href }}">← {{ t.learn_prev }}</a>
-  <a href="#learn-outline">{{ t.learn_topic_index }}</a>
+  <a href="#learn-outline">{{ t.learn_help_outline if helper else t.learn_topic_index }}</a>
+  {% if helper %}<a href="#learn-help" data-learn-help-open>{{ t.learn_help }}</a>{% endif %}
   <a href="{{ next_url }}">{{ t.learn_next }} →</a>
 </nav>
 </section>

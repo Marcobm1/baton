@@ -131,6 +131,9 @@ class Settings:
     # local-AI work before merging (empty = the CLI's own default).
     review_claude_model: str = "opus"
     review_claude_effort: str = "medium"
+    # LE-24: model and effort of the helper on a part's page in Learn (empty model = no helper).
+    learn_help_model: str = "claude-sonnet-5-6"
+    learn_help_effort: str = "low"
     # Checklist prefix for owner-only actions in STATUS.md (e.g. "(Owner)").
     owner_tag: str = "(Owner)"
     # Scratch folder offered by the Agents chat next to the local repositories.
@@ -246,6 +249,8 @@ class Settings:
             max_parallel=max(1, int(os.environ.get("BATON_MAX_PARALLEL", "3") or 3)),
             review_claude_model=os.environ.get("BATON_REVIEW_CLAUDE_MODEL", "opus").strip(),
             review_claude_effort=os.environ.get("BATON_REVIEW_CLAUDE_EFFORT", "medium").strip().lower(),
+            learn_help_model=os.environ.get("BATON_LEARN_HELP_MODEL", "claude-sonnet-5-6").strip(),
+            learn_help_effort=os.environ.get("BATON_LEARN_HELP_EFFORT", "low").strip().lower(),
             owner_tag=normalize_owner_tag(os.environ.get("BATON_OWNER_TAG", "")),
             chat_scratch=os.environ.get("BATON_CHAT_SCRATCH", "").strip(),
             work_folders=parse_work_folders(os.environ.get("BATON_WORK_FOLDERS", "")),

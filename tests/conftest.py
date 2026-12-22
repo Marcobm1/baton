@@ -274,6 +274,19 @@ def _host_agent_hidden_from_learn_corrections(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _host_agent_hidden_from_the_learn_helper(monkeypatch):
+    # LE-24: the helper on a part's page asks the real Claude Code CLI too. Same rule: no
+    # agent here, so the page does not offer it; its tests inject ``run`` and ``find``.
+    from baton import learn_help
+
+    def no_agent(system, user, **kwargs):
+        raise learn_help.HelpUnavailable("no_agent", "no real agent in tests")
+
+    monkeypatch.setattr(learn_help, "find_agent", lambda: None)
+    monkeypatch.setattr(learn_help, "run_claude", no_agent)
+
+
+@pytest.fixture(autouse=True)
 def _host_git_config_hidden(monkeypatch, tmp_path_factory):
     # GN-196: the owner's PC sets a global core.hooksPath (agent-guard, GN-191)
     # whose pre-push hook refuses pushes to unapproved remotes, so every test that

@@ -581,6 +581,7 @@ All settings are environment variables (or a `.env` file); see
 | `BATON_CLOUD_TASKS` | `1` | `0` hides the GitHub Actions option. |
 | `BATON_AUTO_MERGE` | `1` | Local tasks: merge the pull request when the tests pass; OpenCode and local-AI work after a review by Claude Code. `0` leaves a draft for you. |
 | `BATON_REVIEW_CLAUDE_MODEL`, `BATON_REVIEW_CLAUDE_EFFORT` | `opus`, `medium` | Model and reasoning effort Claude Code reviews OpenCode and local-AI work with. Empty = the CLI's default. A value the CLI doesn't list falls back to its default. |
+| `BATON_LEARN_HELP_MODEL`, `BATON_LEARN_HELP_EFFORT` | `claude-sonnet-5-6`, `low` | Model and effort of the helper on a part's page in Learn, through Claude Code ([docs](docs/learning.md#the-helper-le-24-2026-12-22)). An empty model turns it off. |
 | `BATON_MAX_PARALLEL` | `3` | Local tasks running at the same time on this computer (always one per repository); the rest wait in the queue. |
 | `BATON_SELF_UPDATE` | `1` | Automatically update a native Baton checkout. Set to `0` to disable automatic and manual update checks. |
 | `BATON_SCHEDULED_TASK` | `Baton` | Windows Task Scheduler name restarted after native self-updates. |

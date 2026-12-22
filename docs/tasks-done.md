@@ -522,3 +522,5 @@ to these IDs; agents do not need to read it.
   ([when it speaks](learning.md#a-reminder-a-day-le-19-2026-12-22)).
 - [x] [LE-23] 2026-12-22 Review boxes of 90 and 180 days, and the cards that had left come back (after: LE-09)
   ([why](learning.md#review-queue-le-09-2026-12-13)).
+- [x] [LE-24] 2026-12-22 A helper on each part: explains with the text, hints at what is pending (after: LE-14, LE-08)
+  ([what it knows and what is checked](learning.md#the-helper-le-24-2026-12-22)).

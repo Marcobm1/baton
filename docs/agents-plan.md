@@ -717,6 +717,31 @@ from AO-05). One tap merges the one he chooses; the others' pull requests are cl
 Check: fake-runner tests: three siblings with the same prompt; a loser is never merged; a
 held agent's sibling waits while the others run; the judge's provider is not a racer's.
 
+**As it was done (2026-12-22)** (`baton/race.py`, `baton/routes/race.py`, table `races`,
+`tasks.race_id`). "Race" in New task adds one or two runners to the agent chosen above
+(Claude Code, Codex, Gemini, OpenCode), and says how many runs it costs and what each has left.
+Not for a follow-up, a map item, a pull request, a work folder, the cloud or "Plan first". A
+retry or a continuation of a runner takes its place. Runs of one repository still go one after
+another, as any two tasks of it do; each starts from the base branch, not from the one before.
+
+- **The judge** starts within a minute of the last end, once their checks on GitHub have ended
+  (it waits up to 45 minutes for them). It is Claude Code or Codex, the two Huo can start
+  read-only with nothing saved, and never one that ran: **with both in the race there is no
+  judge**, and the form says so before he queues it. It runs in its container; if that is not
+  ready the card says so and offers "on this computer", which only his press starts.
+- **What it gets**: the task, and for A, B and C in an order drawn at random the report, the
+  checks and the diff, with the agents' and models' names taken out and secrets scrubbed. A diff
+  is read from the clone (what was pushed), since the run's own copy is gone when it ends. Each
+  is cut at 45,000 characters and says so. A report can still give its author away by its style.
+- **The card** is on the page of every runner. "Choose this one" follows the rules of "Merge now"
+  (GN-160) and takes two presses; then the others' pull requests are closed with a comment that
+  says why. Their branches stay. OpenCode's work is still merged only on GitHub, as before; after
+  that the card offers to close the others.
+- **Ranking** gets the judge's marks as an agent's review whose comment starts with `[race]`.
+
+Not tried with the real CLIs: [HX-34] in STATUS.md. Tests: `tests/test_ao15_race.py`,
+`tests/test_ao15_race_browser.py`.
+
 ### AO-16
 
 **Bench: one of his merged tasks becomes a repeatable case** (L-04, first part). T3 Code

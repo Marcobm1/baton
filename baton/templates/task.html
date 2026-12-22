@@ -12,7 +12,7 @@
   <span class="mobile-loc-sep" aria-hidden="true">›</span>
   <span class="mobile-loc-cur" title="{{ task.title }}">{{ task.title }}</span>
 {%- endblock %}
-{% block refresh %}{% if named_checks and named_checks.running %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
+{% block refresh %}{% if named_checks and named_checks.running %}<meta http-equiv="refresh" content="5">{% elif race and task.finished and not race.chosen and not race.verdict %}<meta http-equiv="refresh" content="30">{% endif %}{% endblock %}
 {% block styles %}{% if trace %}<link rel="stylesheet" href="/static/replay.css?v={{ css_v }}">{% endif %}{% endblock %}
 {% block main %}
 <div class="page-head page-head-back"><a class="back-link" href="/tasks">← {{ t.tasks_nav }}</a>{% if task.status_project_id %}<a class="back-link back-to-map" href="/p/{{ task.status_project_id|urlencode }}?tab=map{% if task.status_task_id %}#{{ task.status_task_id|urlencode }}{% endif %}">← {{ t.back_to_map }}</a>{% endif %}</div>
@@ -80,8 +80,10 @@
   </section>
   {% endif %}
 
+  {% if race %}{% include "_race.html" %}{% endif %}
+
   <div class="task-actions">
-    {% if task.pr_url and not (next_step and next_step.kind == 'merge') %}<a class="btn{% if next_step %} ghost{% endif %}" href="{{ task.pr_url }}">{{ t.open_pr_link }} ↗</a>
+    {% if task.pr_url and not (next_step and next_step.kind == 'merge') %}<a class="btn{% if next_step or race %} ghost{% endif %}" href="{{ task.pr_url }}">{{ t.open_pr_link }} ↗</a>
     {% elif task.branch and report.pushed %}<a class="btn ghost small" href="https://github.com/{{ task.repo }}/tree/{{ task.branch|urlencode }}">{{ task.branch }} ↗</a>{% endif %}
     {% if task.issue_url %}<a class="btn" href="{{ task.issue_url }}">{{ t.open_issue_link }} ↗</a>{% endif %}
     {% if not pending and task.finished %}<a class="btn ghost" href="/tasks/new?followup={{ task.id|urlencode }}">{{ t.continue_task }}</a>{% endif %}
@@ -499,7 +501,7 @@
 {% if pr_state and pr_state.state == 'open' and pr_state.checks.failed and pr_state.head_sha %}
 <script src="/static/failed-logs.js?v={{ css_v }}" defer></script>
 {% endif %}
-{% if task.status in ['queued', 'running'] or (next_step and next_step.kind == 'merge_now') %}
+{% if task.status in ['queued', 'running'] or (next_step and next_step.kind == 'merge_now') or (race and not race.chosen) %}
 <script src="/static/task-live.js?v={{ css_v }}" defer></script>
 {% endif %}
 {% if trace %}

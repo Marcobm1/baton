@@ -175,6 +175,9 @@ class Task:
     # AO-10: what its latest agent run was allowed: {"mode", "flags", "where", "guard",
     # "network"} (`run_trail.py`); what it did is in `journals/<id>.jsonl`.
     allowed: dict = field(default_factory=dict)
+    # AO-15: the race it runs in, the same task given to two or three agents (`race.py`); "" =
+    # none. Its PR is always left open: the owner picks one, and Baton closes the others.
+    race_id: str = ""
 
     @property
     def finished(self) -> bool:
@@ -291,6 +294,7 @@ def _task_from_row(row: sqlite3.Row) -> Task:
         plan_first=bool(row["plan_first"]) if "plan_first" in row.keys() else False,
         plan=_json_dict(row["plan"] if "plan" in row.keys() else ""),
         allowed=_json_dict(row["allowed"] if "allowed" in row.keys() else ""),
+        race_id=(row["race_id"] or "") if "race_id" in row.keys() else "",
     )
 
 
@@ -298,8 +302,8 @@ _UPSERT_SQL = """INSERT INTO tasks(
     id, repo, title, details, agent, where_kind, created_at, status, branch, base,
     worktree, pr_url, issue_url, message, finished_at, open_pr, model, steps, effort,
     summary, issue_number, reviewer, review, reviewer_model, reviewer_effort, merged,
-    priority, started_at, review_rating, diff_stat, artifacts, status_project_id, status_task_id, predecessor_runs, chat_thread_id, policy_key, queue_rank, start_from, fix_of, start_after, untrusted, limit_stop, subagents, pr_closed, recurring, reports, questions, agent_session, resumed_from, plan_first, plan, allowed
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    priority, started_at, review_rating, diff_stat, artifacts, status_project_id, status_task_id, predecessor_runs, chat_thread_id, policy_key, queue_rank, start_from, fix_of, start_after, untrusted, limit_stop, subagents, pr_closed, recurring, reports, questions, agent_session, resumed_from, plan_first, plan, allowed, race_id
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT(id) DO UPDATE SET
     repo = excluded.repo,
     title = excluded.title,
@@ -351,7 +355,8 @@ ON CONFLICT(id) DO UPDATE SET
     resumed_from = excluded.resumed_from,
     plan_first = excluded.plan_first,
     plan = excluded.plan,
-    allowed = excluded.allowed"""
+    allowed = excluded.allowed,
+    race_id = excluded.race_id"""
 
 
 class TaskStore:
@@ -643,6 +648,14 @@ class TaskStore:
                                 (thread_id,)).fetchall()
         return [_task_from_row(r) for r in rows]
 
+    def for_race(self, race_id: str) -> list[Task]:
+        """AO-15: the runs of a race, oldest first."""
+        with db_connect(self.dir) as conn:
+            self._maybe_migrate(conn)
+            rows = conn.execute("SELECT * FROM tasks WHERE race_id = ? AND race_id != '' ORDER BY created_at ASC, id ASC",
+                                (race_id,)).fetchall()
+        return [_task_from_row(r) for r in rows]
+
     def by_policy_key(self, policy_key: str) -> Task | None:
         """Return the queue task bound to a managed policy attempt key, if any."""
         if not policy_key:
@@ -694,6 +707,7 @@ class TaskStore:
             1 if task.plan_first else 0,
             json.dumps(task.plan) if task.plan else "",
             json.dumps(task.allowed) if task.allowed else "",
+            task.race_id,
         )
         conn.execute(_UPSERT_SQL, params)
         try:

@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import FastAPI
 
 from . import (
-    api, auth, chat, compare, learn, machines, models, notes, orchestration, projects, quotas, ranking, recurring, shift_left, tasks,
+    api, auth, chat, compare, learn, machines, models, notes, orchestration, projects, quotas, race, ranking, recurring, shift_left, tasks,
     terminals, tools, townhall, web_view, work, workbench, workers, workspace,
 )
 from .deps import AppContext
@@ -17,6 +17,7 @@ ROUTERS = (
     ranking.router,
     recurring.router,   # before tasks.router: /tasks/recurring is not a task id
     tasks.router,
+    race.router,
     models.router,
     tools.router,
     machines.router,

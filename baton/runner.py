@@ -617,7 +617,7 @@ class Runner:
                        status_project_id=old.status_project_id, status_task_id=old.status_task_id,
                        predecessor_runs=list(old.predecessor_runs), chat_thread_id=old.chat_thread_id,
                        start_from=INTERRUPTED_PREFIX + old.id if carried else "",
-                       fix_of=old.fix_of, untrusted=old.untrusted)
+                       fix_of=old.fix_of, untrusted=old.untrusted, race_id=old.race_id)
             old.limit_stop = {**old.limit_stop, "retry": new.id}
             # Its dependents in a chain now wait for the retry instead of the stopped run.
             moved = []
@@ -740,7 +740,7 @@ class Runner:
         """TL-09: a running task whose PR is open, unmerged, and whose worktree is still
         there. Only tasks Baton would merge itself: never an inbox (untrusted) or a
         managed policy task, never a work folder, and not with auto-merge off."""
-        if (not self.auto_merge or task.where != "local" or task.policy_key or task.untrusted
+        if (not self.auto_merge or task.where != "local" or task.policy_key or task.untrusted or task.race_id
                 or is_folder_task(task) or not task.open_pr or task.merged or task.pr_closed
                 or not task.pr_url or not is_task_branch(task.branch)):
             return False
@@ -2311,6 +2311,9 @@ class Runner:
                     if task.untrusted:
                         after = ("It came from the GitHub task inbox, so Baton never merges it: "
                                  "review it before merging.")
+                    elif task.race_id:
+                        after = ("It runs in a race against other agents with the same task, so Baton never "
+                                 "merges it by itself: the owner picks one and the others are closed.")
                     elif not self.auto_merge or task.policy_key:
                         after = "Review it before merging."
                     elif task.agent in REVIEWED_AGENTS:
@@ -2330,8 +2333,8 @@ class Runner:
 
             if publish:
                 # Policy-governed tasks (HU-01) NEVER auto-merge regardless of host defaults,
-                # and neither do tasks from the GitHub task inbox (GN-202).
-                if self.auto_merge and not task.policy_key and not task.untrusted:
+                # and neither do tasks from the GitHub task inbox (GN-202) or in a race (AO-15).
+                if self.auto_merge and not task.policy_key and not task.untrusted and not task.race_id:
                     fix = self._merge_published(task, repo_dir, wt, ident, step)
                 if not task.merged:
                     self._check_cancelled(task)

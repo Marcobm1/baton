@@ -110,6 +110,18 @@
       <input type="checkbox" name="plan_first" value="1" {% if plan_first %}checked{% endif %}>
       {{ t.plan_first }} <span class="small muted">· {{ t.plan_first_help }}</span>
     </label>
+    {% if racers|length %}
+    {# AO-15: the same task to one or two more agents; the first is the one chosen above. #}
+    <details class="race-box" id="race-box"{% if racers|length < 2 and not catalogs.get(racers[0]) %} hidden{% endif %}
+             data-quota="{{ quota_texts|tojson|forceescape }}" data-cost="{{ t.race_cost }}" data-nobody="{{ t.race_nobody_form }}">
+      <summary>{{ t.race_form }} <span class="small muted">· {{ t.race_form_help }}</span></summary>
+      {% for n in (2, 3) %}<label>{{ t.race_runner|format(n) }}
+        <select name="racer"><option value="">{{ t.race_none }}</option>{% for a in racers %}<optgroup label="{{ agents[a] }}">{% if a == 'opencode' %}{% for g in oc_groups %}{% for m in g.models %}<option value="opencode:{{ m }}">{{ m }}</option>{% endfor %}{% endfor %}{% else %}<option value="{{ a }}:">{{ agents[a] }} · {{ t.cli_default }}</option>{% for m, item in (catalogs.get(a) or {}).items() if m %}<option value="{{ a }}:{{ m }}">{{ agents[a] }} · {{ item.label or m }}</option>{% endfor %}{% endif %}</optgroup>{% endfor %}</select>
+      </label>{% endfor %}
+      <p class="small muted" id="race-cost" role="status"></p>
+      <p class="small muted">{{ t.race_form_note }}</p>
+    </details>
+    {% endif %}
     <label id="priority-settings">{{ t.priority }}
       <select name="priority">{% for p in priorities %}<option value="{{ p }}" {% if p == priority %}selected{% endif %}>{{ t['prio_' ~ p] }}</option>{% endfor %}</select>
     </label>

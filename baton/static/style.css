@@ -698,7 +698,7 @@ ol.upcoming li:hover .btn.small, ol.upcoming .btn.small:focus-visible { opacity:
 .plan-change { display: grid; gap: .4rem; justify-items: start; }
 .plan-change textarea { width: 100%; box-sizing: border-box; }
 .plan-earlier .plan-round { margin-top: .6rem; }
-.plan-first-box { display: block; margin: .4rem 0; }
+.task-form label.plan-first-box { display: block; margin: .6rem 0; line-height: 1.5; } .task-form label.plan-first-box > input { width: auto; min-height: 0; margin: 0 .4rem 0 0; vertical-align: -2px; }
 /* GN-226: an agent's queue held by its usage limit (Tasks). */
 .quota-hold-actions { display: flex; gap: .5rem 1rem; flex-wrap: wrap; align-items: center; margin-top: .35rem; }
 /* TL-16: Tasks > Recurring. */
@@ -1641,3 +1641,14 @@ dialog, .snooze-menu, .tab-more-sheet { overscroll-behavior: contain; }
 @media (max-width: 899px) { .similar-tasks a { display: inline-flex; align-items: center; min-height: 44px; } }
 /* HX-08: what a provider says of itself (provider-status.js). */
 .provider-says:is([data-state="minor"], [data-state="maintenance"]) { color: var(--warn); } .provider-says:is([data-state="major"], [data-state="critical"]) { color: var(--bad); }
+
+/* AO-15: the runs of a race side by side, and its section in New task. */
+.race-card { margin: 1rem 0; padding: .9rem 1rem; border: 1px solid var(--line); border-radius: var(--radius-md); }
+.race-card h3 { margin: 0; } .race-said { margin: .3rem 0 .7rem; color: var(--muted); }
+.race-rows { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: .7rem; margin: 0; padding: 0; list-style: none; }
+.race-row { display: flex; flex-direction: column; gap: .45rem; min-width: 0; padding: .7rem .8rem; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow-wrap: anywhere; }
+.race-row.is-best { border-color: var(--ok); } .race-row.is-out > :not(form) { opacity: .7; }
+.race-row form { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: auto; } .race-row .two-step-hint:empty { display: none; } .race-marks { display: block; color: var(--muted); }
+.race-card > form { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .8rem; }
+.race-box { margin: .6rem 0; } .race-box select { width: 100%; } .race-box label { margin: .5rem 0; }
+@media (max-width: 899px) { .race-card .btn, .race-card a { min-height: 44px; } .race-card a { display: inline-flex; align-items: center; } }

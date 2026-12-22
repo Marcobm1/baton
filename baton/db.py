@@ -388,6 +388,17 @@ _SCHEMA_SQL = (
         b TEXT NOT NULL,
         PRIMARY KEY (project_id, a, b)
     )""",
+    # AO-15: one task given to several agents: who judged, what it said and which one he chose.
+    """CREATE TABLE IF NOT EXISTS races (
+        id TEXT PRIMARY KEY,
+        at REAL NOT NULL,
+        letters TEXT NOT NULL DEFAULT '{}',
+        judge TEXT NOT NULL DEFAULT '',
+        verdict TEXT NOT NULL DEFAULT '',
+        tries INTEGER NOT NULL DEFAULT 0,
+        chosen TEXT NOT NULL DEFAULT '',
+        decided_at REAL
+    )""",
     # HX-05: a team he saved for the mandate form (`teams.py`); it grants nothing.
     """CREATE TABLE IF NOT EXISTS saved_teams (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -728,6 +739,10 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     if "allowed" not in cols:
         # AO-10: what its latest agent run was allowed (JSON, `run_trail.py`; "" = not recorded).
         conn.execute("ALTER TABLE tasks ADD COLUMN allowed TEXT NOT NULL DEFAULT ''")
+    if "race_id" not in cols:
+        # AO-15: the race it runs in (`race.py`); "" for other tasks.
+        conn.execute("ALTER TABLE tasks ADD COLUMN race_id TEXT NOT NULL DEFAULT ''")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_race ON tasks(race_id) WHERE race_id != ''")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_tasks_recurring ON tasks(recurring, status) "
                  "WHERE recurring != ''")
     rt_cols = {row[1] for row in conn.execute("PRAGMA table_info(recurring_templates)")}

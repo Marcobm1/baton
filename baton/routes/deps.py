@@ -108,6 +108,7 @@ class AppContext:
     learn_runner: Any = None     # learn_run.LearnRunner (LE-07): python run blocks in the Docker sandbox
     learn_order: Any = None      # learn_order.OptionOrder (LE-18): options shown shuffled, stable
     task_checks: Any = None      # task_checks.TaskChecks (TL-15): named checks from the task page
+    race_judge: Any = None       # race.Judging (AO-15)
     recurring: Any = None        # recurring.RecurringTasks (TL-16): templates on Tasks > Recurring
     continue_once: Once = field(default_factory=Once)   # HX-09: one new chat per press of Continue in
     provider_status: ProviderStatus = field(default_factory=ProviderStatus)     # HX-08

@@ -1,0 +1,44 @@
+{# AO-15: the runs of one race side by side, what the judge said, and his choice (routes/race.py). #}
+{% set v = race.verdict %}
+<section class="race-card" id="race" aria-labelledby="race-title">
+  <h3 id="race-title">{{ t.race_title }}</h3>
+  <p class="race-said small" role="status">
+    {%- if race.chosen %}{{ t.race_chosen|format(race.chosen_label) }}
+    {%- elif race.judging %}{{ t.race_judging|format(race.judging) }}
+    {%- elif race.best %}{{ t.race_best|format(race.judge, race.best) }}
+    {%- elif v.scores %}{{ t.race_best_none|format(race.judge) }}
+    {%- elif v.error %}{{ t['race_err_' ~ v.error] }}
+    {%- elif race.done < race.all %}{{ (t.race_running_alone if race.no_judge else t.race_running)|format(race.done, race.all) }}
+    {%- else %}{{ t.race_waiting }}{% endif -%}
+  </p>
+  <ul class="race-rows">
+    {% for r in race.rows %}
+    <li class="race-row{% if r.best %} is-best{% endif %}{% if r.closed %} is-out{% endif %}">
+      <div class="race-who">{% if r.here %}<strong aria-current="true">{{ r.label }}</strong>{% else %}<a href="/tasks/{{ r.id|urlencode }}#race">{{ r.label }}</a>{% endif %}
+        {% if r.merged %}<span class="pill st-done">{{ t.merged }}</span>{% elif r.closed %}<span class="pill pr-muted">{{ t.race_lost }}</span>
+        {% elif r.status != 'done' %}<span class="pill st st-{{ r.status }}">{{ t['st_' ~ r.status] }}</span>{% endif %}
+        {% if r.best %}<span class="pill pr-ok">{{ t.race_pick_of_judge }}</span>{% endif %}</div>
+      <div class="race-facts small muted">{% if r.size %}<span class="diff-chip"><span class="diff-ins">+{{ r.size.insertions }}</span> <span class="diff-del">-{{ r.size.deletions }}</span></span> · {{ r.size.files }} {{ t.files_changed }}{% endif %}
+        {% if r.checks in ('passed', 'failed', 'pending', 'none') %} · {{ t['checks_' ~ r.checks] }}{% endif %}{% if r.conflicts %} · {{ t.pr_conflicts }}{% endif %}{% if r.spent %} · {{ r.spent }}{% endif %}
+        {% if r.pr_url %} · <a href="{{ r.pr_url }}" target="_blank" rel="noopener">PR #{{ r.number }} ↗</a>{% endif %}</div>
+      {% if r.score %}<div class="race-score small"><span class="race-marks">{{ t.race_marks|format(r.score.fulfillment, r.score.correctness, r.score.rework) }}</span> {{ r.score.comment }}</div>{% endif %}
+      {% if not race.chosen and r.sha and race.done == race.all %}
+      <form method="post" action="/races/{{ race.id }}/choose" class="two-step" data-two-step>
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="task" value="{{ r.id }}"><input type="hidden" name="sha" value="{{ r.sha }}">
+        <button type="submit" class="btn small{% if not r.best %} ghost{% endif %}" data-step-go data-confirm="{{ t.race_choose_confirm.format(number=r.number, sha=r.sha[:7]) }}">{{ t.race_choose }}</button>
+        <button type="button" class="btn ghost small" data-step-keep hidden>{{ t.merge_now_keep }}</button>
+        <span class="small two-step-hint" data-step-hint role="status" data-text="{{ t.race_choose_hint }}"></span>
+      </form>
+      {% elif not race.chosen and r.pr_url and r.status == 'done' and race.done == race.all %}<div class="small muted">{{ t.race_reviewed|format(agents[r.agent]) if r.reviewed else t.race_not_yet }}</div>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% if race.left %}
+  <form method="post" action="/races/{{ race.id }}/choose"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="task" value="{{ race.chosen }}">
+    <button type="submit" class="btn ghost small">{{ t.race_close_rest|format(race.left|length) }}</button></form>
+  {% elif not race.chosen and v.error in ('place', 'failed') %}
+  <form method="post" action="/races/{{ race.id }}/judge" class="race-again"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="task" value="{{ task.id }}">
+    <button type="submit" class="btn ghost small">{{ t.race_again }}</button>
+    {% if v.error == 'place' %}<button type="submit" class="btn ghost small" name="here" value="1">{{ t.race_here }}</button>{% endif %}</form>
+  {% endif %}
+</section>

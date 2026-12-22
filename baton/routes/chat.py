@@ -29,6 +29,7 @@ from ..chat_notify import viewing
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent, seen_path
 from ..learn_pages import part_for_chat
 from .. import agent_prefs, next_step, prompt_links, chat_approvals, chat_rules, chat_compare, chat_context, chat_continue, chat_files, chat_fork, chat_fresh, chat_given, chat_handover, chat_helpers, chat_limit, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_stash, chat_steps, chat_workers, db, goal_check, outside, own_settings, projects, pull_watch, quotas, worker_requests
+from .. import chat_goal
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..agents import AGENTS, repo_key
 from ..chat_history import BY, HOOK, MAX_LISTED, TIMER, VALID_AGENTS, sent_meta
@@ -83,6 +84,7 @@ def _attach_thread(chat, thread_id: str) -> None:
 def _set_asks(ctx: AppContext, chat, thread: dict | None, level: str) -> None:
     """HX-62: what a conversation asks him when its agent starts: what he had allowed in it, in this
     same place, or what he chose for new ones. An agent without that level asks everything."""
+    chat.restore_goal((thread or {}).get("goal_kept"))             # HX-92
     saved = chat_rules.kept(str((thread or {}).get("asks") or ""), chat.mode)
     if saved:
         chat.restore_asks(saved)
@@ -194,7 +196,10 @@ def _sync_agent_thread(ctx: AppContext, chat, *, force_partial: bool = False) ->
                 ctx.chat_history.append_message(
                     tid, "system", f"{int(ev.get('before') or 0)} {int(ev.get('after') or 0)}", meta="compacted")
                 last_persisted = idx + 1
-            elif kind == "goal" and ev.get("state") == "ended":
+            elif kind == "goal" and (ev.get("state") != "ended" or ev.get("quiet")):
+                ctx.chat_history.set_goal(tid, chat_goal.keep(ev))      # HX-92: what he can go on with
+            elif kind == "goal":
+                ctx.chat_history.set_goal(tid, chat_goal.keep(ev))
                 # Why a goal ended, as "<reason> <detail>". It can end in the middle of a
                 # turn (the owner wrote): what the agent had said so far is saved first.
                 flush()
@@ -653,7 +658,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
                 "goal_help", "goal_count", "goal_end_btn", "goal_continue", "goal_err_busy",
                 "goal_end_done", "goal_end_blocked", "goal_end_cap", "goal_end_message", "goal_end_stopped",
                 "goal_end_ended", "goal_end_approval", "goal_end_quota", "goal_end_error", "goal_end_closed",
-                "goal_end_step",
+                "goal_end_step", "goal_paused", "goal_stopped", "goal_pause", "goal_go_on",      # HX-92
                 # AO-13: a goal that ends on a named check.
                 "goal_check_title", "goal_check_none", "goal_check_help", "goal_chip_check", "goal_check_running",
                 "goal_check_waiting", "goal_check_pass", "goal_check_fail", "goal_check_error",
@@ -2188,7 +2193,30 @@ async def agents_goal_stop(request: Request, chat_id: str, ctx: AppContext = CTX
     """End the goal: nothing automatic is sent any more. The turn that is running goes on."""
     ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
     chat = _get_chat(ctx, chat_id)
-    await asyncio.to_thread(chat.stop_goal, "ended")
+    await asyncio.to_thread(chat.clear_goal)
+    return JSONResponse(_chat_payload(chat))
+
+
+@router.post("/api/agents/threads/{thread_id}/goal/stop")
+async def thread_goal_stop(request: Request, thread_id: str, ctx: AppContext = CTX):
+    """HX-92: he wants no more of a goal whose agent is closed."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    await asyncio.to_thread(ctx.chat_history.set_goal, thread_id, "")
+    return JSONResponse({"goal": None})
+
+
+@router.post("/api/agents/{chat_id}/goal/{action}")
+async def agents_goal_pause(request: Request, chat_id: str, action: Literal["pause", "resume"], ctx: AppContext = CTX):
+    """HX-92: leave the goal for later, or go on with it."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    chat = _get_chat(ctx, chat_id)
+    if action == "resume" and (chat.goal or {}).get("check") and chat.goal_check is None:      # its agent started again since
+        chat.goal_check = goal_check.runner(ctx.task_checks, ctx.settings.data_dir, chat._notes_folder[0], chat.folder)
+        chat.goal_files = lambda folder=chat.folder: goal_check.fingerprint(folder)
+    try:
+        await asyncio.to_thread(chat.pause_goal if action == "pause" else chat.resume_goal)
+    except (GoalError, ChatError) as exc:
+        raise _agent_error(ctx, exc) from exc
     return JSONResponse(_chat_payload(chat))
 
 

@@ -325,6 +325,7 @@ class ChatHistory:
         out["messages"] = [{**dict(m), "tools": _tools_from_db(m["tools"]), "files": chat_files.from_db(m["files"])} for m in msgs]
         out["plan"] = _plan_from_db(out.get("plan") or "")
         out["cache"] = _cache_from_db(out.get("cache") or "")
+        out["goal_kept"] = json.loads(out["goal_kept"]) if out.get("goal_kept") else None      # HX-92
         return out
 
     def set_cache(self, thread_id: str, used: Any, ttl: Any, at: Any) -> bool:
@@ -343,6 +344,11 @@ class ChatHistory:
             cur = conn.execute("UPDATE chat_threads SET plan = ? WHERE id = ?",
                                (json.dumps(plan, ensure_ascii=False) if plan else "", thread_id))
             return cur.rowcount > 0
+
+    def set_goal(self, thread_id: str, goal: str) -> None:
+        """HX-92: the goal he can go on with (`chat_goal.keep`), or none."""
+        with db.connect(self.data_dir) as conn:
+            conn.execute("UPDATE chat_threads SET goal_kept = ? WHERE id = ?", (goal, thread_id))
 
     def set_asks(self, thread_id: str, asks: str) -> None:
         """HX-62: what this conversation no longer asks him (`chat_rules.keep`)."""

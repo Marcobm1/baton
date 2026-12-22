@@ -1085,6 +1085,9 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     if thread_cols and "asks" not in thread_cols:
         # HX-62: what it no longer asks him, and the place where he allowed it (JSON).
         conn.execute("ALTER TABLE chat_threads ADD COLUMN asks TEXT NOT NULL DEFAULT ''")
+    if thread_cols and "goal_kept" not in thread_cols:
+        # HX-92: a goal he paused, or that stopped before it was met, to go on with it (`chat_goal.keep`).
+        conn.execute("ALTER TABLE chat_threads ADD COLUMN goal_kept TEXT NOT NULL DEFAULT ''")
     for column in ("pinned_at", "archived_at", "snoozed_until", "stopped_at"):      # HX-58: until when he put it off; HX-78: when he pressed Stop
         if thread_cols and column not in thread_cols:
             # HX-10: when he pinned or archived the conversation (0 = not).

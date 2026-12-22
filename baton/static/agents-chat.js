@@ -996,26 +996,45 @@
   function renderGoal(goal) {
     var box = $("[data-goal]");
     if (!box) return;
-    var active = !!(chat && goal && goal.state === "active");
-    box.hidden = !active;
+    // HX-92: one he paused, or that stopped before it was met, stays here to go on with it.
+    var active = !!(chat && goal && goal.state === "active"), waits = !!goal && !active && !goal.quiet
+      && (goal.state === "paused" || goal.state === "ended" && ["done", "met", "ended"].indexOf(goal.reason) < 0);
+    box.hidden = !active && !waits;
+    box.classList.toggle("is-waiting", waits);
     box.replaceChildren();
-    if (!active) return;
-    box.appendChild(el("span", "cc-goal-label", T.goal));
+    if (box.hidden) return;
+    box.appendChild(el("span", "cc-goal-label", active ? T.goal : goal.state === "paused" ? T.goal_paused : T.goal_stopped));
     box.appendChild(el("span", "cc-goal-count", T.goal_count.replace("{n}", goal.used).replace("{max}", goal.max)));
     box.appendChild(el("span", "cc-goal-text", goal.objective));
     if (goal.check) {
       var r = goal.result, tone = goal.checking || !r ? "" : r.outcome === "pass" ? " is-good" : " is-bad";
       box.appendChild(el("span", "cc-goal-check" + tone, goalResultText(goal)));
     }
-    var end = el("button", "cc-goal-end", T.goal_end_btn);
-    end.type = "button";
-    end.addEventListener("click", function () {
-      end.disabled = true;
-      api("/api/agents/" + encodeURIComponent(chat.id) + "/goal/stop")
-        .then(function (info) { renderGoal(info.goal); })
-        .catch(function (e) { note("warn", T.error + " " + e.message); end.disabled = false; });
+    function button(words, press) {
+      var b = el("button", "cc-goal-end", words);
+      b.type = "button";
+      b.addEventListener("click", function () {
+        b.disabled = true;
+        press().catch(function (e) { if (e.left) return; note("warn", T.error + " " + e.message); b.disabled = false; });
+      });
+      box.appendChild(b);
+    }
+    function tell(what) {
+      return api(chat ? "/api/agents/" + encodeURIComponent(chat.id) + "/goal/" + what
+        : "/api/agents/threads/" + encodeURIComponent(threadId) + "/goal/stop").then(function (info) { renderGoal(info.goal); });
+    }
+    if (active) button(T.goal_pause, function () { return tell("pause"); });
+    else button(T.goal_go_on, async function () {
+      var idle = !busy;
+      if (idle) setBusy(true);
+      try { await ensureChat(); await tell("resume"); } catch (e) {
+        var s = log.querySelector(".ag-starting"); if (s) s.remove();
+        if (idle && !e.left) setBusy(false);
+        throw e;
+      }
+      if (idle) listen();
     });
-    box.appendChild(end);
+    button(T.goal_end_btn, function () { return tell("stop"); });
   }
   function goalEndText(reason, detail) {
     return (T["goal_end_" + reason] || T.goal_end_ended).replace("{detail}", detail || "").trim();
@@ -1935,6 +1954,7 @@
     setCache(th.cache || null);
     // The plan saved with the thread; a running agent's own copy is newer.
     planView.set(th.live && th.live.alive && (th.live.plan || []).length ? th.live.plan : th.plan);
+    renderGoal(th.live && th.live.alive ? th.live.goal : th.goal_kept);
     // Its agent is still running (a reload, or the same thread on another
     // device): join it. Events before `after` are the saved messages above.
     if (th.live && th.live.alive) {
@@ -2177,7 +2197,7 @@
       planView.set(ev.entries); return;
     } else if (ev.type === "goal") {
       renderGoal(ev);
-      if (ev.state === "ended") note("muted small", goalEndText(ev.reason, ev.detail));
+      if (ev.state === "ended" && !ev.quiet) note("muted small", goalEndText(ev.reason, ev.detail));
     } else if (ev.type === "context") {
       context = { used: ev.used, limit: ev.limit, can_compact: ev.can_compact };
       renderContext(); return;

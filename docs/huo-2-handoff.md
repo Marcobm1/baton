@@ -681,6 +681,15 @@ step, "Mark as done" is no longer a second filled button.
 
 Tests: those of the task page; `test_gn155_snooze.py` for "Next for you".
 
+## HX-50 | A new task is written as a message
+
+The form was a box with another box inside. What to do is now one box, as the chat's: the title and under it
+the rest (`.task-compose`, `task_new.html`). The repository is above it, with "Reuse a recent task" beside.
+Under it, who does it: each agent with its logo, and in one line the model, the effort and the priority. The
+fields, their names and the scripts are the same; the labels are there for a screen reader and as hints.
+
+Tests: those of the form (`test_gn121_new_task_browser.py`, `test_drafts_browser.py`, `test_ao15_race_browser.py`).
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

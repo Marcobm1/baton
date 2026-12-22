@@ -50,16 +50,19 @@
     <p class="small muted" id="recent-note" role="status" hidden></p>
   </details>
   {% endif %}
-  <label class="wide">{{ t.task_name }}
-    <input name="title" required maxlength="200" autofocus value="{{ draft_title }}">
+  {# HX-50: what to do is written as in the chat's box: the title, and under it the rest. #}
+  <div class="wide task-compose">
+  <label><span class="task-compose-label">{{ t.task_name }}</span>
+    <input name="title" required maxlength="200" autofocus value="{{ draft_title }}" placeholder="{{ t.task_name }}">
   </label>
   {# HX-08: what looks like this title already (/api/similar-tasks). A hint; it stops nothing. #}
   <div class="wide similar-tasks small" id="similar-tasks" data-skip="{{ status_task_id or '' }}" data-done="{{ t.tm_similar_done }}" data-queue="{{ t.sim_queue }}" role="status" hidden>
     <p>{{ t.sim_title }}</p><ul></ul>
   </div>
-  <label class="wide">{{ t.task_details }}
-    <textarea name="details" rows="5" maxlength="{{ details_limit }}">{{ draft_details }}</textarea>
+  <label><span class="task-compose-label">{{ t.task_details }}</span>
+    <textarea name="details" rows="6" maxlength="{{ details_limit }}" placeholder="{{ t.task_details }}">{{ draft_details }}</textarea>
   </label>
+  </div>
 
   <details class="wide ws-tools" data-task-tools>
     <summary>{{ 'Plantillas y previsión de cola' if lang == 'es' else 'Templates and queue preview' }}</summary>
@@ -76,6 +79,7 @@
       {% set pick = (key == initial.agent) if initial.agent else not first.done %}
       <label class="choice {% if why %}off{% endif %}">
         <input type="radio" name="where" value="local:{{ key }}" {% if why %}disabled{% elif pick and not first.done %}checked{% set first.done = true %}{% endif %}>
+        {% if key == 'local' %}{{ icon('models') }}{% else %}<span class="agent-mark" data-mark="{{ marks[key] }}" aria-hidden="true"></span>{% endif %}
         <span class="c-title">{{ agents[key] }}{% if key == initial.agent == "local" and initial.model %} · {{ initial.model }}{% endif %}</span>
         <span class="small muted">{% if why %}{{ why }}{% else %}{{ t['agent_help_' ~ key|replace('-', '_')] }}{% endif %}</span>
         {% set q = quota_line.get(key) %}
@@ -105,6 +109,9 @@
       <p class="warn small" id="oc-payg-warning" {% if not oc_payg_initial %}hidden{% endif %}>{{ t.oc_payg_warning }}</p>
     </div>
     {% endif %}
+    <label id="priority-settings">{{ t.priority }}
+      <select name="priority">{% for p in priorities %}<option value="{{ p }}" {% if p == priority %}selected{% endif %}>{{ t['prio_' ~ p] }}</option>{% endfor %}</select>
+    </label>
     {# AO-07: Claude Code and Codex plan read-only first; the rest runs after his approval. #}
     <label class="plan-first-box" id="plan-first" data-agents="{{ plan_agents }}">
       <input type="checkbox" name="plan_first" value="1" {% if plan_first %}checked{% endif %}>
@@ -122,9 +129,6 @@
       <p class="small muted">{{ t.race_form_note }}</p>
     </details>
     {% endif %}
-    <label id="priority-settings">{{ t.priority }}
-      <select name="priority">{% for p in priorities %}<option value="{{ p }}" {% if p == priority %}selected{% endif %}>{{ t['prio_' ~ p] }}</option>{% endfor %}</select>
-    </label>
     <details class="inline-help small muted">
       <summary>{{ t.merge_queue_help_label }}</summary>
       <p>{{ t.auto_merge_option if auto_merge else t.open_pr_option }}</p>

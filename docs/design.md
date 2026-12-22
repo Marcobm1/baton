@@ -37,6 +37,13 @@ with a blue accent, one press away. This part wins over the ones below.
   with the colours there already are. 150 lines of our own instead of a library, so an
   unknown language stays plain and nothing is downloaded.
 
+- **The other pages, the same frame** (HX-33, `pages-frame.css`, the last sheet of every page
+  but the chat and Learn). The list at the left is as wide as the chat's, with rows of 32 px and
+  its three controls in one line at the foot; the title of a page is 18 px in a 52 px head;
+  buttons are 32 px on a computer and keep their 44 px on a phone. What is chosen or open is grey
+  (`--selected` and `--accent-soft` point at `--row-on` there); the accent is left for the one
+  main action, for links and for what waits for him. An agent is its mark, not two letters; what is
+  new is a dot. On a phone the bar at the top says the page's name and the page does not repeat it.
 
 ## Paper and Night on every page (DS-02, 2026-12-13)
 

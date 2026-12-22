@@ -49,7 +49,7 @@ def test_task_list_updates_in_place_and_typed_text_survives(chromium, tmp_path, 
         runner.store.save(_task("c", created=2))
         page.clock.run_for(11_000)
         expect(status).to_contain_text("Paused while you edit")
-        page.locator("main h2").click()     # the field loses focus, the text stays
+        page.locator("#note").blur()        # the field loses focus, the text stays
         page.clock.run_for(3_000)
         page.wait_for_timeout(300)
         expect(page.locator("#note")).to_have_value("half a thought")

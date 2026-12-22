@@ -1,0 +1,107 @@
+/* HX-33: the chat's quiet frame on the other pages (docs/design.md, "One quiet frame"). It comes
+   after every other sheet of a page: the same list at the left, one size of title, controls and
+   rows, and colour only where something waits for him. Learn keeps its own shell. */
+.paper-night body:not(.page-chat, .page-learn) { --selected: var(--row-on); --accent-soft: var(--row-on);
+  font: 400 var(--fs-base)/1.6 var(--sans); -webkit-font-smoothing: antialiased; letter-spacing: -.003em; }
+@media (min-width: 1200px) { .paper-night:not([data-sidebar="collapsed"]):has(body:not(.page-chat, .page-learn)) { --side-w: 272px; } }
+
+/* --- the list at the left, as in the chat -------------------------------------------- */
+.paper-night .sidebar { gap: 0; padding: 0 .5rem .5rem; border-right-color: var(--line); }
+.paper-night .sidebar .side-top { height: 52px; padding: 0 .15rem 0 .3rem; }
+.paper-night .sidebar .brand { gap: .45rem; }
+.paper-night .sidebar .mark { width: 22px; height: 22px; border-radius: var(--radius-2xs); } .paper-night .sidebar .mark-img { width: 22px; height: 22px; }
+.paper-night .sidebar .brand-name { font-size: var(--fs-base); font-weight: 600; letter-spacing: -.015em; }
+.paper-night .sidebar .jump-trigger { min-height: 32px; margin: 0 0 .6rem; padding: 0 .55rem; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); font-size: var(--fs-base); }
+.paper-night .sidebar .jump-trigger:hover { background: var(--row-hover); color: var(--ink); }
+.paper-night .sidebar .jump-trigger kbd { border: 0; background: none; color: var(--faint); font: 400 var(--fs-sm)/1 var(--sans); }
+.paper-night .side-nav { gap: 1px; }
+.paper-night .sidebar .side-nav :is(a, summary) { min-height: 32px; padding: 0 .55rem; gap: .6rem; border-radius: var(--radius-sm); color: var(--muted); font-size: var(--fs-base); font-weight: 400; }
+.paper-night .side-nav :is(a, summary):hover { background: var(--row-hover); color: var(--ink); }
+.paper-night .side-nav a[aria-current="page"] { background: var(--row-on); color: var(--ink); font-weight: 500; }
+.paper-night .side-nav .space-group:not([open]):has([aria-current="page"]) > summary { background: var(--row-on); color: var(--ink); }
+.paper-night .side-nav .icon { width: 16px; height: 16px; }
+.paper-night .side-nav .space-group > a { padding-inline-start: 1.6rem; font-size: var(--fs-base); }
+.paper-night .side-nav .space-arrow .icon { width: 14px; height: 14px; }
+.paper-night .side-nav .nav-badge:not([data-alert-badge]) { background: none; color: var(--accent-text); font: 500 var(--fs-sm)/1 var(--sans); }
+@media (min-width: 900px) {
+  .paper-night:not([data-sidebar="collapsed"]) .side-foot { display: flex; align-items: center; gap: .15rem; padding: .5rem .15rem 0; }
+  .paper-night:not([data-sidebar="collapsed"]) .side-foot :is(.side-theme-cycle, .side-logout .btn-link) { display: grid; place-items: center; width: 30px; height: 30px; min-height: 0; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; }
+  .paper-night:not([data-sidebar="collapsed"]) .side-foot :is(.side-theme-cycle, .side-logout) .side-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .paper-night:not([data-sidebar="collapsed"]) .side-foot :is(.side-theme-cycle, .side-logout .btn-link):hover { background: var(--row-hover); }
+  .paper-night:not([data-sidebar="collapsed"]) .side-foot .conn-sidebar { flex: 1; width: auto; margin: 0; padding: 0 .4rem; border: 0; background: none; }
+  .paper-night .side-foot .icon { width: 16px; height: 16px; }
+  .paper-night main { padding-top: 0; }
+}
+
+/* --- the head of a page ---------------------------------------------------------------- */
+.paper-night .page-head { min-height: 52px; margin-bottom: 1rem; padding-bottom: 0; border-bottom: 0; }
+.paper-night main :is(.page-head h2, h2:first-child, section:first-child > h2:first-child) { font-size: var(--fs-xl); font-weight: 600; letter-spacing: -.02em; }
+.paper-night main :is(h3, h3.group, .eyebrow) { font-size: var(--fs-base); font-weight: 600; letter-spacing: -.01em; } .paper-night h3.group::after { content: none; }
+.paper-night .page-head .btn { min-height: 32px; }
+
+/* --- controls ------------------------------------------------------------------------ */
+@media (min-width: 900px) {
+  .paper-night main :is(.btn, button.btn, button[type="submit"]) { min-height: 32px; padding-block: 0; font-size: var(--fs-md); font-weight: 500; border-radius: var(--radius-sm); }
+  .paper-night main .btn.small { min-height: 28px; padding: 0 .65rem; }
+  .paper-night main .needs-bar .btn { min-height: 28px; }
+  .paper-night main .btn.next-step-primary { min-height: 44px; }      /* the one thing a finished task asks for */
+}
+.paper-night main .chip { border-color: transparent; border-radius: var(--radius-sm); background: none; font-weight: 400; }
+.paper-night main .chip:hover { background: var(--row-hover); border-color: transparent; }
+.paper-night main .chip[aria-current] { background: var(--row-on); border-color: transparent; color: var(--ink); font-weight: 500; }
+.paper-night main .chip[aria-current] .count { background: none; box-shadow: none; color: var(--muted); }
+.paper-night main .chip .count { background: none; padding: 0; font: 400 var(--fs-sm)/1 var(--sans); }
+
+/* --- rows and boxes -------------------------------------------------------------------- */
+.paper-night main :is(.card, .detail, .quota, .manual, .task-form, .project-row-card) { border-radius: var(--radius); }
+.paper-night #tasks-live .needs-bar { background: none; border: 1px solid var(--line); }
+.paper-night #tasks-live .needs-bar .btn { color: var(--muted) !important; }
+.paper-night #tasks-live .task-card.is-new { background: none; box-shadow: none; } .paper-night #tasks-live .task-card:hover { background: var(--row-hover); }
+.paper-night main .needs-new { width: 8px; height: 8px; padding: 0; overflow: hidden; border-radius: 50%; font-size: 0; }
+.paper-night .snooze-btn { border-color: transparent; background: none; } .paper-night .snooze-btn:hover { background: var(--row-hover); border-color: transparent; }
+.paper-night .agent-mark { display: inline-block; flex: none; min-width: 0; width: 13px; height: 13px; padding: 0; border: 0; border-radius: 0; opacity: 1; vertical-align: -2px; color: var(--muted); font-size: 0; }
+.paper-night .agent-mark:is([data-mark="Cc"], [data-mark="Cx"], [data-mark="G"], [data-mark="Oc"]) { background: var(--logo-ink); -webkit-mask: var(--logo) center / contain no-repeat; mask: var(--logo) center / contain no-repeat; }
+.paper-night .agent-mark:is([data-mark="Cc"], [data-mark="Cx"], [data-mark="G"], [data-mark="Oc"])::before { content: none; }
+.paper-night .agent-mark[data-mark="Cc"] { --logo: url("/static/anthropic.svg"); --logo-ink: var(--claude); }
+.paper-night .agent-mark[data-mark="Cx"] { --logo: url("/static/openai.svg"); --logo-ink: var(--ink); }
+.paper-night .agent-mark[data-mark="G"] { --logo: url("/static/gemini.svg"); --logo-ink: var(--gemini); }
+.paper-night .agent-mark[data-mark="Oc"] { --logo: url("/static/opencode.svg"); --logo-ink: var(--opencode); }
+.paper-night .agent-mark:is([data-mark="L"], [data-mark="☁"]) { width: auto; font: 500 var(--fs-sm)/1 var(--sans); }
+.paper-night .st-word { font-weight: 500; } .paper-night .task-title { font-weight: 500; }
+.paper-night main :is(.badge, .pill) { font-weight: 500; }
+.paper-night .next-for-you-link { border: 1px solid var(--line); border-radius: var(--radius-sm); background: none; } .paper-night .next-for-you-label { font-weight: 500; }
+
+/* --- fields and choices ---------------------------------------------------------------- */
+.paper-night main :is(input:not([type=radio], [type=checkbox]), select, textarea) { background-color: var(--panel); }
+.paper-night main :is(input, select, textarea):focus { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
+.paper-night .task-form .choice { background: none; } .paper-night .task-form .choice:has(input:checked) { background: var(--row-hover); border-color: var(--accent); }
+.paper-night .task-search button[type="submit"] { border-color: var(--line); background: none; color: var(--ink) !important; } .paper-night .task-search button[type="submit"]:hover { background: var(--row-hover); }
+
+/* --- switches, tabs and the team's pages ------------------------------------------------ */
+.paper-night main :is(.tm-view button, .review-tabs .btn)[aria-pressed="true"] { background: var(--row-on); color: var(--ink); }
+.paper-night main #projects .chip[aria-current], .paper-night main #projects .chip:hover { border-color: transparent; color: var(--ink); }
+.paper-night main #projects .attn-eyebrow .count { background: none; color: var(--muted); font-weight: 400; }
+.paper-night main .team-nav { margin-bottom: 1rem; } .paper-night main .team-nav a { padding: .7rem .7rem; border-bottom-width: 2px; font-weight: 400; } .paper-night main .team-nav a[aria-current] { font-weight: 500; }
+.paper-night main .team-nav svg { width: 16px; height: 16px; }
+.paper-night main .th-item { padding: .6rem .7rem; border: 0; background: none; } .paper-night main .th-item:hover { background: var(--row-hover); }
+.paper-night main .th-item a:first-child { color: var(--ink); text-decoration: none; } .paper-night main .th-item a:first-child:hover { text-decoration: underline; } .paper-night main .th-item strong { font-weight: 500; }
+.paper-night main .th-item code, .paper-night main .th-pill { font-family: var(--sans); } .paper-night main .th-item code { padding: 0; border: 0; background: none; color: inherit; font-size: inherit; }
+.paper-night main .th-pill { padding: 0; border: 0; background: none; font-weight: 400; font-size: var(--fs-sm); text-transform: lowercase; }
+.paper-night main .th-head h1 { font-size: var(--fs-xl); font-weight: 600; letter-spacing: -.02em; }
+
+/* --- on a phone: the bar at the top already says the page's name ------------------------- */
+@media (max-width: 899px) {
+  .paper-night .page-head { min-height: 0; } .paper-night main .page-head > h2:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .paper-night main .page-head-actions { flex: 1; flex-wrap: nowrap; gap: .5rem; } .paper-night main .page-head-actions .live-status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .paper-night main .page-head-actions .live-status.is-failed { overflow: visible; white-space: normal; }     /* its Retry button */
+  .paper-night .mobile-top .mark, .paper-night .mobile-top .mark-img { width: 26px; height: 26px; border-radius: var(--radius-xs); }
+  .paper-night .tab-bar a[aria-current="page"]::after { content: none; } .paper-night .tab-bar :is(a, summary)[aria-current="page"] { color: var(--ink); font-weight: 500; }
+  .paper-night main .btn { font-weight: 500; }
+}
+
+/* A page without a head of its own does not start against the edge. */
+@media (min-width: 900px) { .paper-night main > :is(.th-head, .stale, .notice, .next-for-you):first-child { margin-top: 1rem; } }
+.paper-night main .orch-replan .btn { border-color: var(--line); background: none; color: var(--ink) !important; } .paper-night main .orch-replan .btn:hover { background: var(--row-hover); }
+/* Folded, the mark, the button and the search each keep their own place. */
+.paper-night[data-sidebar="collapsed"] .sidebar .side-top { height: auto; gap: .4rem; padding: .85rem 0 .3rem; }
+.paper-night[data-sidebar="collapsed"] .sidebar .jump-trigger { width: 38px; padding: 0; justify-content: center; }

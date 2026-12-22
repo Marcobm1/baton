@@ -381,6 +381,34 @@ one of his messages, in the chat's menu, or `/compare`).
 
 Tests: `tests/test_hx06_context.py`, `tests/test_hx06_compare.py`, `tests/test_hx06_compare_browser.py`.
 
+## HX-07 | Supervision
+
+**Replay** (`replay.py`, `GET /api/work/task/<id>/replay`, `workbench-replay.js`): a tab of the
+task in the side panel, and a section of the task's own page. It draws, in order, the steps Huo
+saved and the tool calls of the run's journal (AO-10), each with its number and the time since the
+start. Play and the slider only move the page: the test checks that playing asks the server for
+nothing, starts no agent and sends nothing.
+
+- **What stands out** comes from fixed rules and each line names the events it rests on; pressing
+  a number goes there. "On record" is what the journal holds (a bulk delete, a file outside the
+  folder, a file that looks like it keeps secrets, `--no-verify`, a report that contradicts the
+  change). "Can be ordinary" is a pattern that often is (existing tests or CI edited, the network,
+  the same call four times or more, ten minutes with nothing recorded).
+- **What the record lacks is said first.** No journal: only Huo's steps. Calls read from the
+  output at the end have an order and no time, and are put in the longest stretch between two
+  steps. An agent can write in its own journal, so it is a lead and not a proof.
+- Texts go through `secret_scrub` again. The raw log and the commands stay where they were.
+
+**Another opinion** (`POST …/observe`), only when he asks: one Claude Code or Codex in a
+read-only session of its own, in an empty folder, gets the numbered record, what was asked and the
+agent's report, without the agent's name. Its points count only if they name events that exist;
+the others are left out and counted. They are shown apart as "Not checked", are kept in
+`run_opinions` (the last one of each task) and change nothing: no state, no verdict, no merge.
+
+WS-10 (real cases with labels) is still open: the rules here are not measured on them.
+
+Tests: `tests/test_hx07_replay.py`, `tests/test_hx07_replay_browser.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

@@ -13,6 +13,7 @@
   <span class="mobile-loc-cur" title="{{ task.title }}">{{ task.title }}</span>
 {%- endblock %}
 {% block refresh %}{% if named_checks and named_checks.running %}<meta http-equiv="refresh" content="5">{% endif %}{% endblock %}
+{% block styles %}{% if trace %}<link rel="stylesheet" href="/static/replay.css?v={{ css_v }}">{% endif %}{% endblock %}
 {% block main %}
 <div class="page-head page-head-back"><a class="back-link" href="/tasks">← {{ t.tasks_nav }}</a>{% if task.status_project_id %}<a class="back-link back-to-map" href="/p/{{ task.status_project_id|urlencode }}?tab=map{% if task.status_task_id %}#{{ task.status_task_id|urlencode }}{% endif %}">← {{ t.back_to_map }}</a>{% endif %}</div>
 {# GN-155: "Next for you: … →" to the oldest other task that waits on the owner. The server
@@ -440,7 +441,13 @@
          data-start="{{ log_start }}"{% if not log_lines %} hidden{% endif %}>{% for line in log_lines %}<span class="task-log-line">{{ line }}</span>{% endfor %}</pre>
   </section>
   {% endif %}
-  {% if trace %}{% include "_execution.html" %}{% endif %}
+  {% if trace %}{% include "_execution.html" %}
+  {# HX-07: the run again, event by event. Read when it is opened. #}
+  <details class="card" id="run-replay" data-run-replay="{{ task.id }}" data-csrf="{{ csrf }}">
+    <summary>{{ t.wb_o_title }}</summary>
+    <div data-replay-place></div>
+  </details>
+  <script id="replay-strings" type="application/json">{{ replay_strings|tojson }}</script>{% endif %}
   <details id="task-details">
     <summary>{{ t.task_details_short }}</summary>
     {% if task.details %}<h3>{{ t.objective }}</h3><div class="md">{{ task.details|md|safe }}</div>{% endif %}
@@ -491,5 +498,8 @@
 {% endif %}
 {% if task.status in ['queued', 'running'] or (next_step and next_step.kind == 'merge_now') %}
 <script src="/static/task-live.js?v={{ css_v }}" defer></script>
+{% endif %}
+{% if trace %}
+<script src="/static/run-replay.js?v={{ css_v }}" defer></script>
 {% endif %}
 {% endblock %}

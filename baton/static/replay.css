@@ -1,0 +1,22 @@
+/* HX-07: the replay of a run (workbench-replay.js), in the Work tab and on the task's page. */
+.rp { min-width: 0; font: 400 var(--fs-base)/1.5 var(--sans); } .rp > *, .rp > .rp-note { margin: 0 0 1rem; } .rp > :last-child { margin-bottom: 0; }
+.rp-note { margin: 0; max-width: 46rem; color: var(--muted); font-size: var(--fs-sm); line-height: 1.5; }
+.rp-part h3 { margin: 0 0 .4rem; font: 500 var(--fs-sm)/1.4 var(--sans); color: var(--faint); } .rp-part h3::after { content: none; }
+.rp-finds { list-style: none; margin: 0; padding: 0; } .rp-find { display: grid; gap: .1rem; margin: 0; padding: .5rem 0; border-top: 1px solid var(--line); } .rp-find:last-child { border-bottom: 1px solid var(--line); }
+.rp-text { overflow-wrap: anywhere; } .rp-from { display: flex; flex-wrap: wrap; align-items: center; gap: .1rem .3rem; color: var(--muted); font-size: var(--fs-sm); }
+.rp-sure { margin-right: .3rem; } .rp-find[data-sure="seen"] .rp-sure { color: var(--ink); font-weight: 500; }
+.rp button.rp-jump { min-width: 0; min-height: 24px; padding: 0 .3rem; border: 0; border-radius: var(--radius-2xs); background: none; color: var(--accent-text); font: 400 var(--fs-sm)/1 var(--mono); } .rp button.rp-jump:hover { background: var(--row-hover); filter: none; }
+.rp-player { display: flex; align-items: center; gap: .7rem; } .rp-player input { flex: 1; min-width: 0; accent-color: var(--accent); }
+.rp button.rp-play { display: grid; place-items: center; flex: none; width: 32px; height: 32px; min-height: 0; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: none; color: var(--ink); } .rp button.rp-play:hover { background: var(--row-hover); filter: none; } .rp-play .icon { width: 14px; height: 14px; }
+.rp-count { flex: none; color: var(--muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.rp-line { position: relative; list-style: none; max-height: 26rem; margin: .6rem 0 0; padding: 0; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-md); }
+.rp-event { display: grid; grid-template-columns: 2.6rem 4.6rem minmax(0, 1fr); gap: .3rem; margin: 0; padding: .3rem .7rem; font-size: var(--fs-sm); line-height: 1.5; } .rp-event:focus { outline: none; }
+.rp-event[data-kind="step"] .rp-what { font-weight: 500; } .rp-event b { font-weight: 500; } .rp-what { overflow-wrap: anywhere; }
+.rp-n, .rp-time { color: var(--faint); font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rp-kind { color: var(--warn); } .rp-event.is-now { background: var(--row-on); }
+.rp-event.is-ahead > * { visibility: hidden; } .rp-event.is-found { background: var(--row-on); box-shadow: inset 2px 0 0 var(--accent); }
+.rp-ask { display: flex; flex-wrap: wrap; gap: .5rem; margin: .6rem 0 0; } .rp-ask select { flex: 1 1 12rem; min-width: 0; min-height: 32px; padding: 0 .5rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel); color: var(--ink); font: 400 var(--fs-md)/1 var(--sans); }
+.rp-other > * + * { margin-top: .5rem; } .rp-wrong { margin: .5rem 0 0; }
+.is-asking::after { content: ""; display: inline-block; width: .5rem; height: .5rem; margin-left: .5rem; border-radius: 50%; background: var(--accent); animation: rp-wait 1.2s ease-in-out infinite alternate; } @keyframes rp-wait { to { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .is-asking::after { animation: none; } }
+@media (max-width: 899px) { .rp button.rp-jump { min-width: 44px; min-height: 44px; } .rp button.rp-play { width: 44px; height: 44px; } .rp-player input { min-height: 44px; } .rp-ask select, .rp-ask .btn { min-height: 44px; } .rp-ask select { font-size: var(--fs-field); } .rp-event { grid-template-columns: 2.3rem minmax(0, 1fr); } .rp-time { display: none; } }

@@ -210,6 +210,14 @@ export function mount(body, {make, iconButton, failure, ask, stats, fileCard, t,
     }});
   }
   function shut() { source?.close(); source = null; }
+  // HX-07: the run again, event by event. Its file loads the first time.
+  function replay(place, one) {
+    const here = new URL(import.meta.url);
+    import(new URL("workbench-replay.js" + here.search, here).href).then(({draw}) => {
+      if (tab === "replay" && place.isConnected) draw(place, {id: one.id, t, csrf: () => document.querySelector("[data-chat-root]").dataset.csrf,
+        ask: (path, options) => ask(path.replace("/api/work/", ""), {}, options, "work")});
+    }).catch(() => place.replaceChildren(failure(t("failed"))));
+  }
 
   function drawDebate(one) {
     const people = one.people.map(p => p.name + (p.model ? " · " + p.model : ""));
@@ -248,7 +256,7 @@ export function mount(body, {make, iconButton, failure, ask, stats, fileCard, t,
     shut();
     const inside = make("div", "wk-one");
     if (one.kind === "task") {
-      const views = [["result", result], ...(one.plan ? [["plan", plan]] : []), ["changes", changes], ["checks", checks], ["log", log]];
+      const views = [["result", result], ...(one.plan ? [["plan", plan]] : []), ["changes", changes], ["checks", checks], ["log", log], ...(one.finished && one.started_at ? [["replay", replay]] : [])];
       const [bar, place] = tabs(one, views);
       inside.append(bar, place);
     } else inside.append(...(one.kind === "debate" ? drawDebate(one) : drawObjective(one)));

@@ -109,6 +109,7 @@ class AppContext:
     task_checks: Any = None      # task_checks.TaskChecks (TL-15): named checks from the task page
     recurring: Any = None        # recurring.RecurringTasks (TL-16): templates on Tasks > Recurring
     continue_once: Once = field(default_factory=Once)   # HX-09: one new chat per press of Continue in
+    observers: dict = field(default_factory=dict)     # HX-07: task id -> the observer reading its record now
     compares: Compares = field(default_factory=Compares)     # HX-06: two answers, before he chooses
     # AO-08: the server's event loop, so a chat turn or Telegram's poller can run a route's coroutine.
     loop: Any = None

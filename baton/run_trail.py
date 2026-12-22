@@ -219,6 +219,11 @@ def read(path: Path) -> list[dict]:
                "kinds": [k for k in kinds if k in agent_guard.JOURNAL_KINDS] if isinstance(kinds, list) else []}
         if ev.get("what"):
             rec["what"] = secret_scrub.scrub(str(ev["what"]))[:agent_guard.JOURNAL_WHAT]
+        # HX-07: when it was, for the replay. A line read from the stream has the end of the run.
+        if isinstance(ev.get("ts"), (int, float)) and not isinstance(ev["ts"], bool):
+            rec["ts"] = ev["ts"]
+        if ev.get("src") == "stream":
+            rec["src"] = "stream"
         out.append(rec)
     return out
 

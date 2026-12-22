@@ -67,9 +67,16 @@ def _evidence(source: dict | None, body: dict) -> list[dict[str, Any]]:
 
 async def _close(ctx: AppContext, one: Compare) -> None:
     for side in one.sides:
-        chat, side.chat = side.chat, None
-        if chat is not None:
-            await asyncio.to_thread(ctx.agent_chats.close, chat.id)
+        await _close_side(ctx, side)
+
+
+async def _close_side(ctx: AppContext, side: Side) -> None:
+    """End a side's process. What it wrote is read first: it is gone with it."""
+    chat = side.chat
+    if chat is not None:
+        side.text = side.text or side.read()[:chat_compare.MAX_KEPT]
+        side.chat = None
+        await asyncio.to_thread(ctx.agent_chats.close, chat.id)
 
 
 @router.post("/api/chat-compares")
@@ -166,10 +173,7 @@ async def compare_choose(request: Request, compare_id: str, ctx: AppContext = CT
         raise HTTPException(409, ctx.t["cmp_err_wait"])
     if ctx.compares.drop(compare_id) is None:       # chosen already, from another tab
         raise HTTPException(404, ctx.t["cmp_err_gone"])
-    if side is None:
-        for left in one.sides:                      # what an unfinished one had written is kept too
-            left.text = left.text or left.read()[:chat_compare.MAX_KEPT]
-    await _close(ctx, one)
+    await _close(ctx, one)      # what an unfinished one had written is kept too
     one.chosen = letter
     if side is not None:
         one.new_thread = await asyncio.to_thread(_go_on, ctx, one, side)

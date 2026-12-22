@@ -373,6 +373,14 @@ _SCHEMA_SQL = (
         sides TEXT NOT NULL,
         chosen TEXT NOT NULL DEFAULT ''
     )""",
+    # HX-07: what an observer said of a finished run, the last time he asked (`replay.py`).
+    """CREATE TABLE IF NOT EXISTS run_opinions (
+        task_id TEXT PRIMARY KEY,
+        at REAL NOT NULL,
+        label TEXT NOT NULL,
+        dropped INTEGER NOT NULL DEFAULT 0,
+        findings TEXT NOT NULL
+    )""",
     # HX-05: a team he saved for the mandate form (`teams.py`); it grants nothing.
     """CREATE TABLE IF NOT EXISTS saved_teams (
         id INTEGER PRIMARY KEY AUTOINCREMENT,

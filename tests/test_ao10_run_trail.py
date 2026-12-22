@@ -290,6 +290,7 @@ def test_a_run_stores_what_it_was_allowed_and_the_hook_journals_it(tmp_path, mon
     assert done.allowed == {"mode": "full", "flags": ["--dangerously-skip-permissions"], "where": "host",
                             "guard": True, "network": None}
     records = run_trail.read(run_trail.journal_path(store.dir, "h1"))
+    assert records[0].pop("ts") > 0          # when it was, for the replay (HX-07)
     assert records == [{"tool": "Bash", "kinds": ["network"], "what": "curl example.org"}]   # no stream copy
 
 

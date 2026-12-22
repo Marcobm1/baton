@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: Supervision of runs (HX-07)
+next: Other spaces and performance (HX-08)
 updated: 2026-12-22
 updated_by: claude-code
 open_source: true
@@ -17,14 +17,14 @@ links:
 ---
 
 ## Done recently
+- 2026-12-22: HX-07: the replay of a run, what stands out with the events it rests on, and another agent's opinion on request ([docs](docs/huo-2-handoff.md#hx-07--supervision)).
 - 2026-12-22: HX-06: the Context tab (what Huo adds to a chat, with profiles) and two answers compared without names ([docs](docs/huo-2-handoff.md#hx-06--context-and-comparison)).
 - 2026-12-22: HX-05: saved teams, what a mandate could take before approving it, and a reviewed handoff when a quota runs out ([docs](docs/huo-2-handoff.md#hx-05--team-controls)).
-- 2026-12-22: HX-33: the other pages have the chat's quiet frame ([docs](docs/design.md#one-quiet-frame-two-sets-of-colours-hx-30-2026-12-22)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
 ### Huo 2.0 (HX)
-- [ ] [HX-07] Supervision: replay a run, findings with their evidence, an optional observer
+- [ ] [HX-08] Other spaces and performance
 ### Agents and orchestrator (AO)
 - [ ] [AO-25] (Marco) Live check: Plan first with the real Claude Code and Codex (after: AO-07)
   [Plan](docs/agents-plan.md#ao-07)
@@ -148,9 +148,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-22 (claude-code): HX-07: `replay.py`, the Replay tab and the task page section, `run_opinions`. Next: HX-08.
 - 2026-12-22 (claude-code): HX-06 done: `chat_compare.py`, one question to two read-only sessions, names after the choice. Next: HX-07.
 - 2026-12-22 (claude-code): HX-06: `chat_given.py`, the Context tab, profiles in Notes. Next: two answers compared without names.
 - 2026-12-22 (claude-code): HX-05: `teams.py`, `saved_teams`, `/preview` on the mandate form, `limit_review`.
 - 2026-12-22 (claude-code): HX-33: `pages-frame.css`, the last sheet of every page but the chat and Learn.
 - 2026-12-22 (claude-code): HX-04: `routes/work.py`, `workbench-work.js`, `fileCard` shared; read-only by design.
-- 2026-12-22 (claude-code): HX-04: `chat_work.py`, `chat_links`, `/work`, the three forms from a chat, `#work-<id>`.

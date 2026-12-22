@@ -46,6 +46,9 @@ SETTINGS: dict[str, Setting] = {
     "chat_asks": Setting("each", ("each", "edits", "auto")),       # HX-62: what a new conversation asks him
     "chat_busy": Setting("queue", ("queue", "steer")),       # what he writes while the agent works
     "chat_suggest": Setting(False),       # a model suggests his next message (it uses quota)
+    "chat_limit": Setting(False),         # HX-76: one stopped by a usage limit goes on when it resets
+    "chat_compact": Setting("never", ("never", "70", "80", "90")),       # compact by itself from this % of its context
+    "chat_compact_idle": Setting(False),  # and a long one before its cache goes cold
     "chat_tidy": Setting("never", ("never", "7", "14", "30", "90")),     # archive what nobody touched in days
     "usage_keep": Setting("365", ("90", "180", "365", "730", "always"), group="computer"),    # HX-73: days of the history of tokens
     # HX-71: what "+" opens in the terminal; chosen in its menu, which lists the ones this computer has.

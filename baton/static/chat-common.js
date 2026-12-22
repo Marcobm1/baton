@@ -4062,7 +4062,7 @@ SOFTWARE.
     status.setAttribute("role", "status");
     status.hidden = true;
     [title, when, cli, actions, status].forEach(function (n) { box.appendChild(n); });
-    var info = null, ticker = 0, retired = false, lastPoll = 0;
+    var info = null, ticker = 0, retired = false, lastPoll = 0, asked = 0;
 
     function say(text, bad) {
       status.textContent = text || "";
@@ -4145,6 +4145,8 @@ SOFTWARE.
       return opts.fetchInfo().then(function (data) {
         info = data;
         draw();
+        // HX-76: he has it on that it goes on by itself, and Huo is about to say when.
+        if (info.auto && !info.scheduled && info.resets_at && info.can_resend && asked++ < 3) setTimeout(function () { if (!retired) load(); }, 1500);
         if (!ticker) ticker = setInterval(tick, 5000);
       }).catch(function (e) { when.textContent = ""; say((T.error || "Error:") + " " + ((e && e.message) || ""), true); });
     }

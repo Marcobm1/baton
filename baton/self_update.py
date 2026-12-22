@@ -8,6 +8,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import time
+from typing import Callable
 
 from .git_lock import GitLockError, is_lock_error, run_locked
 from .watchdog import stale_git_pins  # noqa: F401  (also used by tests)
@@ -26,6 +27,7 @@ class CommandFailure(RuntimeError):
 PYTEST_TIMEOUT = 1800
 # TL-10: building the app once in a fresh process takes seconds; this is generous.
 SMOKE_TIMEOUT = 180
+SETTLE = 180
 # Run in a new process from the checkout, so it imports the new commit's code and
 # builds the app on an empty, temporary data folder. Exits at once: create_app
 # starts no server, and a stray thread must not keep the check waiting.
@@ -65,6 +67,7 @@ _TEST_NAME = re.compile(r"[\w.-][\w./-]*\.py::\w+(?:::\w+)*")
 class SelfUpdate:
     def __init__(self, root, runner, enabled, restart):
         self.root, self.runner, self.restart = root, runner, restart
+        self.at_work: Callable[[], bool] = lambda: False       # HX-76: whether an agent works in a chat
         self.python = Path(sys.executable)
         if self.python.name.lower() == "pythonw.exe":
             self.python = self.python.with_name("python.exe")
@@ -263,6 +266,13 @@ class SelfUpdate:
             self.error = str(exc)
             self.reason = "failed"
 
+    def settle(self):
+        """HX-76: a turn that began during the tests may be about to end. After that it is cut, and it
+        goes on by itself in the new process (`chat_kept.py`)."""
+        until = time.monotonic() + SETTLE
+        while self.at_work() and time.monotonic() < until:
+            time.sleep(1)
+
     def apply(self, old, target):
         new = None
         dependencies = False
@@ -290,6 +300,7 @@ class SelfUpdate:
             self.failed_target = ""
             self.error = ""
             self.record(old, new, "validated")
+            self.settle()
             # TL-10: the restart helper starts `baton watchdog`, which rolls back
             # if a server built from `new` never answers /healthz.
             self.restart(boot_check=(old, new))

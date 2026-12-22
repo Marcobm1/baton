@@ -19,16 +19,14 @@ A row is deleted before anything is sent, so a message goes out at most once.
 from __future__ import annotations
 
 import logging
-import os
 import time
-from pathlib import Path
 from typing import Any
 
-from . import chat_files, chat_limit, db
+from . import chat_limit, db
+from .chat_kept import WENT_ON, writing
+from .chat_revive import CannotRevive, revive
 
 _log = logging.getLogger(__name__)
-
-RESUMABLE = ("claude-code", "codex")
 
 
 def _user_turns(thread: dict | None) -> int:
@@ -37,11 +35,29 @@ def _user_turns(thread: dict | None) -> int:
 
 def save(ctx: Any, thread_id: str, chat: Any, at: float) -> bool:
     """Keep the send that `chat_limit.schedule` just set up. False when there is nothing to keep."""
-    last = chat_limit.last_message(chat)
-    if last is None or not thread_id:
+    last = getattr(chat, "_resend", None)
+    if not last or not thread_id:
         return False
     users = _user_turns(ctx.chat_history.get_thread(thread_id))
-    return db.save_chat_resend(ctx.settings.data_dir, thread_id, at, last[0], last[1], users)
+    return db.save_chat_resend(ctx.settings.data_dir, thread_id, at, last["text"], last["note"], users)
+
+
+def send(ctx: Any, chat: Any, text: str, note: str) -> bool:
+    """Send it, saved as he would have: his message again, or (HX-76, no note) a line that it goes on."""
+    from .routes.chat import _sync_agent_thread
+
+    tid = getattr(chat, "_thread_id", "")
+    said = note or str(((ctx.chat_history.get_thread(tid) if tid else None) or {}).get("title") or "")
+    flags = {"resent": True} if note else {"resent": True, "after": "limit"}
+    with writing(chat):
+        if chat.submit(text, note=note or said, flags=flags) != "started":
+            return False
+        if tid:
+            _sync_agent_thread(ctx, chat)
+            ctx.chat_history.append_message(tid, *(("user", note) if note else ("system", "limit")), meta="" if note else WENT_ON)
+            if not note:
+                ctx.chat_history.set_failed(tid, False)
+    return True
 
 
 def run_due(ctx: Any, now: float | None = None) -> list[tuple[str, str]]:
@@ -70,38 +86,15 @@ def run_due(ctx: Any, now: float | None = None) -> list[tuple[str, str]]:
 
 
 def _resume_and_send(ctx: Any, tid: str, row: dict) -> str:
-    from .agent_chat import ChatError
-    from .routes.chat import _attach_thread
-
     thread = ctx.chat_history.get_thread(tid)
     if thread is None or _user_turns(thread) != row["users"]:
         return "skipped"                  # gone, or the owner wrote since
-    session = thread.get("session_id") or ""
-    if thread["agent"] not in RESUMABLE or not session:
-        return "dropped"
-    folder = next((f for f in ctx.chat_folders() if f["key"] == thread["folder_key"]), None)
-    if folder is None or (thread["mode"] == "full" and folder.get("kind") == "folder"):
-        return "dropped"
-    path = Path(os.path.realpath(folder["path"]))
-    # A session saved on this computer resumes only there, and so does a work folder (GN-178).
-    mode = ctx.agent_chats.resolve_mode(
-        thread["agent"], thread["mode"], work_folder=folder.get("kind") == "folder", resume_id=session)
     try:
-        chat = ctx.agent_chats.create(
-            path, folder["label"], thread["model"], thread["effort"], mode, thread["agent"],
-            folder_key=folder["key"], resume_id=session, earlier=chat_files.folders_of(thread["messages"]),
-        )
-    except ChatError as exc:
-        _log.info("A saved send-at-reset could not resume its chat (%s)", exc.key)
+        chat = revive(ctx, thread)
+    except CannotRevive as exc:
+        _log.info("A saved send-at-reset could not resume its chat (%s)", exc.why)
         return "dropped"
-    _attach_thread(chat, tid)
-    chat._notes_folder = (folder["key"], folder["label"])
-    chat._notes_sent = True               # the conversation already had its start
-    if hasattr(chat, "restore_plan"):
-        chat.restore_plan(thread.get("plan"))
-    outcome = chat.submit(row["text"], note=row["note"], flags={"resent": True})
-    if outcome != "started":
+    if not send(ctx, chat, row["text"], row["note"]):
         return "dropped"
-    ctx.chat_history.append_message(tid, "user", row["note"])
     chat.emit("resend", state="sent")
     return "sent"

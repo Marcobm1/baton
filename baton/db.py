@@ -552,6 +552,12 @@ _SCHEMA_SQL = (
         users INTEGER NOT NULL,
         created_at REAL NOT NULL
     )""",
+    # HX-76: what a conversation is in the middle of (a turn, messages waiting), kept while it lasts.
+    """CREATE TABLE IF NOT EXISTS chat_midway (
+        thread_id TEXT PRIMARY KEY REFERENCES chat_threads(id) ON DELETE CASCADE,
+        state TEXT NOT NULL,
+        at REAL NOT NULL
+    )""",
     """CREATE TABLE IF NOT EXISTS host_mandates (
         objective_id TEXT NOT NULL,
         mandate_id TEXT NOT NULL,
@@ -1161,6 +1167,26 @@ def claim_chat_resend(data_dir: Path, thread_id: str) -> bool:
     with connect(data_dir) as conn:
         cur = conn.execute("DELETE FROM chat_resends WHERE thread_id = ?", (thread_id,))
     return cur.rowcount > 0
+
+
+def keep_chat_midway(data_dir: Path, thread_id: str, state: str) -> None:
+    """HX-76: what a conversation is in the middle of; "" when it is no longer in the middle of anything."""
+    import time as _time
+
+    with connect(data_dir) as conn:
+        if not state:
+            conn.execute("DELETE FROM chat_midway WHERE thread_id = ?", (thread_id,))
+        elif conn.execute("SELECT 1 FROM chat_threads WHERE id = ?", (thread_id,)).fetchone():
+            conn.execute("INSERT OR REPLACE INTO chat_midway (thread_id, state, at) VALUES (?, ?, ?)",
+                         (thread_id, state, _time.time()))
+
+
+def chat_midway(data_dir: Path, thread_id: str = "") -> dict[str, str]:
+    """{thread id: its state} of every conversation in the middle of something, or of one."""
+    with connect(data_dir) as conn:
+        rows = conn.execute("SELECT thread_id, state FROM chat_midway" + (" WHERE thread_id = ?" if thread_id else " ORDER BY at"),
+                            (thread_id,) if thread_id else ()).fetchall()
+    return {r["thread_id"]: r["state"] for r in rows}
 
 
 def delete_chat_session(data_dir: Path, agent: str, session_id: str) -> bool:

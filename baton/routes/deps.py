@@ -102,6 +102,7 @@ class AppContext:
     find_codex_fn: Callable[[], str | None] = lambda: None
     # HX-74: a list of models as it is offered: his favourites first, without the hidden ones (but `keep`).
     offer_fn: Callable[..., dict] = lambda agent, models, keep=(): models
+    chat_keeper: Any = None      # HX-76: chat_kept.Keeper
     agent_versions: Any = None   # AgentUpdates
     # GN-126: the same refresh as `baton ping claude|codex`: name -> (ok, message).
     refresh_quota_fn: Callable[[str], tuple[bool, str]] = lambda name: (False, "not available")

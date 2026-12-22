@@ -129,6 +129,7 @@
                 <label class="chat-menu-item chat-menu-check">{{ icon('pin') }}<span>{{ t.chat_keep_top }}</span><input type="checkbox" data-keep-top checked></label>
               </div>
               <div class="chat-menu-group" role="group" aria-label="{{ t.chat_delete }}">
+                {% if is_agent %}{{ item('refresh', t.kept_restart_agent, 'data-agent-restart hidden') }}{% endif %}
                 {% if is_agent and can_chat %}{{ item('foldergit', t.wb_copy_delete ~ '…', 'data-copy-delete-item hidden', 'danger') }}{% endif %}
                 {{ item('trash', t.chat_menu_delete, 'data-thread-delete disabled', 'danger') }}
               </div>
@@ -443,7 +444,7 @@
     <script src="/static/composer-more.js?v={{ css_v }}" defer></script>{% endif %}
     {% if is_agent and can_chat %}<script id="agent-strings" type="application/json" data-csrf="{{ csrf }}">{{ agent_strings|tojson }}</script>
     <script src="/static/agent-tools.js?v={{ css_v }}" defer></script>{% endif %}
-    {% if is_agent %}<script src="/static/chat-asks.js?v={{ css_v }}" defer></script>{% endif %}
+    {% if is_agent %}<script src="/static/chat-asks.js?v={{ css_v }}" defer></script><script src="/static/chat-kept.js?v={{ css_v }}" defer></script>{% endif %}
     <script src="/static/{{ 'agents-chat.js' if is_agent else 'chat.js' }}?v={{ css_v }}" defer></script>
   </div>
   {% if is_agent and can_chat %}

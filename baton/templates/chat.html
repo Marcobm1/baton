@@ -363,6 +363,7 @@
     {% if is_agent and can_chat %}<script id="wb-strings" type="application/json">{{ wb_strings|tojson }}</script>
     <script src="/static/workbench-loader.js?v={{ css_v }}" defer></script>
     <script src="/static/composer-menu.js?v={{ css_v }}" defer></script>{% endif %}
+    {% if is_agent and agent in ('claude-code', 'codex') %}<script src="/static/provider-status.js?v={{ css_v }}" defer></script>{% endif %}
     {% if is_agent %}<script src="/static/shift-left.js?v={{ css_v }}" defer></script>{% endif %}
     {% if is_agent %}<script src="/static/chat-workers.js?v={{ css_v }}" defer></script>{% else %}<script src="/static/chat-loop.js?v={{ css_v }}" defer></script>{% endif %}
     <script src="/static/{{ 'agents-chat.js' if is_agent else 'chat.js' }}?v={{ css_v }}" defer></script>

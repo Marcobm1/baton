@@ -271,6 +271,9 @@
     <p><strong>{{ t.result }}</strong> · {% if task.limit_stop %}{{ t.failure_limit_stop|format(agents.get(task.agent, task.agent)) }}{% elif report.failure == 'quota' %}{{ t.failure_quota|format(agents.get(task.agent, task.agent)) }}{% elif report.failure %}{{ t['failure_' ~ report.failure] }}{% else %}{{ task.message|stored or t['st_' ~ task.status] }}{% endif %}{% if report.suggestion %} {{ t.failure_opencode_go_suggest|format(report.suggestion) }}{% endif %}</p>
     {% endif %}
     {% if report.reason %}<p>{{ t.oc_cli_reason if task.agent == 'opencode' else (t.codex_cli_reason if task.agent == 'codex' else t.cli_reason) }} · {{ report.reason }}</p>{% endif %}
+    {# HX-08: a run that failed just now, and its provider says it has a problem. #}
+    {% if task.status == 'failed' and task.agent in ('claude-code', 'codex') and task.finished_at and not task.limit_stop %}<p class="small" data-provider-status="{{ task.agent }}" data-until="{{ (task.finished_at + 7200)|int }}" hidden></p>
+    <script src="/static/provider-status.js?v={{ css_v }}" defer></script>{% endif %}
     {% if not task.summary and report.summary %}<p><strong>{{ t.agent_summary }}</strong> · {{ report.summary|truncate(240) }}</p>{% endif %}
     {% if report.checks and not task.summary %}<p><strong>{{ t.checks }}</strong> · {{ report.checks|truncate(240) }}</p>{% endif %}
   {% endif %}

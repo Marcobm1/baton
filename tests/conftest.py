@@ -254,3 +254,15 @@ def pytest_runtest_makereport(item, call):
             report.outcome = "failed"
             report.longrepr = f"BATON_REQUIRE_BROWSER=1 but the browser test was skipped: {reason}"
     return report
+
+
+@pytest.fixture(autouse=True)
+def _no_real_status_pages(monkeypatch):
+    # HX-08: Quotas and a failed chat read the providers' public status pages. No test does; one
+    # that needs an answer patches this name again (tests/test_hx08_provider_status.py).
+    from baton import provider_status
+
+    async def nothing(_url):
+        return None
+
+    monkeypatch.setattr(provider_status, "fetch", nothing)

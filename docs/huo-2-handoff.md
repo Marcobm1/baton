@@ -425,7 +425,18 @@ in that project, so "Live check: …" does not make two tasks alike. Two tasks w
 other are steps, not copies. Tried on this repository's 360 tasks: 13 pairs, each of them about the
 same thing.
 
-Tests: `tests/test_hx08_similar.py`.
+**What the provider says of itself** (`provider_status.py`, `/api/providers/status`). Claude's and
+OpenAI's public status pages, read when he opens Quotas, when a chat of Claude Code or Codex ends in
+an error, and on the page of a task that failed in the last two hours. The agent's own part of the
+page ("Claude Code", "Codex") counts before the page as a whole, and its incident is linked. After a
+failure the line only shows when something is wrong. A page that cannot be read says nothing about
+the service: Quotas then has only the link. The request has no key, cookie or data of his, follows
+no redirect, and one reading serves five minutes.
+
+Not tried against the real pages (this was written where they cannot be reached). If OpenAI's page
+stops offering `api/v2/summary.json`, Codex will show the link and nothing else.
+
+Tests: `tests/test_hx08_similar.py`, `tests/test_hx08_provider_status.py`.
 
 ## Update protocol
 

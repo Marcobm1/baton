@@ -5,13 +5,24 @@ from __future__ import annotations
 import asyncio
 import time
 
-from fastapi import APIRouter, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi import APIRouter, Form, HTTPException, Request
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
-from .. import quotas
+from .. import provider_status, quotas
 from .deps import CTX, AppContext
 
 router = APIRouter()
+
+
+@router.get("/api/providers/status")
+async def provider_says(agent: str, ctx: AppContext = CTX):
+    """HX-08: what the agent's provider says of itself on its public status page."""
+    if agent not in provider_status.SOURCES:
+        raise HTTPException(404, "No status page for this agent.")
+    got = await ctx.provider_status.get(agent)
+    name = f"{got['who']} ({got['part']})" if got["part"] and got["part"].casefold() != got["who"].casefold() else got["who"]
+    return JSONResponse({**got, "text": ctx.t[f"pv_{got['state']}"].format(who=name), "link": ctx.t["pv_open"]},
+                        headers={"Cache-Control": "no-store"})
 
 
 @router.get("/quotas", response_class=HTMLResponse)

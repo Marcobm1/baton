@@ -283,10 +283,16 @@ COMPACT_ERRORS = (sqlite3.Error, OSError)
 
 # ------------------------------------------------------------------- updates
 
+_brought: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
+
+
 def brought(updater: Any, limit: int = 12, span: str = "") -> list[dict[str, Any]]:
     """The latest changes of the Huo that is running, or those of `span` ("old..new"): [{title, number, at}]."""
+    asked = (str(getattr(updater, "root", "")), span or getattr(updater, "running", ""), limit)
+    if asked in _brought:                        # HX-98: what is behind a commit does not change, and git takes 35 ms
+        return list(_brought[asked])
     try:
-        said = updater.git("log", span or updater.running, f"-{limit * 3}", "--merges", "--first-parent", "--format=%ct%x09%s%x09%b%x1e")
+        said = updater.git("log", asked[1], f"-{limit * 3}", "--merges", "--first-parent", "--format=%ct%x09%s%x09%b%x1e")
     except (OSError, RuntimeError, AttributeError) as exc:
         _log.info("Could not read what the last updates brought (%s)", type(exc).__name__)
         return []
@@ -298,6 +304,10 @@ def brought(updater: Any, limit: int = 12, span: str = "") -> list[dict[str, Any
         title = next((line.strip() for line in body.splitlines() if line.strip()), subject)
         if at.isdigit() and number:
             out.append({"title": title[:200], "number": int(number[1]), "at": int(at)})
+    if asked[0]:
+        if len(_brought) > 20:
+            _brought.clear()
+        _brought[asked] = out[:limit]
     return out[:limit]
 
 

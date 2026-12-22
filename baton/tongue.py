@@ -51,6 +51,22 @@ class Words(Mapping[str, str]):
     def __len__(self) -> int:
         return len(self._now())
 
+    # As a `Mapping` these would ask for the language once for each word (HX-98): a page goes over all of them many times.
+    def items(self):
+        return self._now().items()
+
+    def keys(self):
+        return self._now().keys()
+
+    def values(self):
+        return self._now().values()
+
+    def get(self, key, default=None):
+        return self._now().get(key, default)
+
+    def __contains__(self, key: object) -> bool:
+        return key in self._now()
+
 
 class Language:
     """`lang` in the templates. A macro sees the globals and not the page's own values, so the global itself has to

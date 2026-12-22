@@ -18,7 +18,6 @@ import json
 import logging
 import os
 import re
-import shutil
 import stat
 import subprocess
 import threading
@@ -28,7 +27,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from . import claude_own
+from . import claude_own, programs
 from .agents import ALWAYS_DENIED, NO_GIT_CHANGES, OPENCODE_ENV, _rule, with_servers
 from .ping import _NO_WINDOW
 
@@ -199,7 +198,7 @@ def _cached_docker_probe(kind: str, arg: str, exe: str, fn) -> bool:
 
 
 def find_docker() -> str | None:
-    return shutil.which("docker")
+    return programs.which("docker")
 
 
 def docker_available(image: str = DEFAULT_SANDBOX_IMAGE) -> bool:

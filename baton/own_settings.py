@@ -94,13 +94,16 @@ SETTINGS: dict[str, Setting] = {
 }
 
 
-def get(data_dir: Path, key: str) -> Any:
+def _read(key: str, raw: str) -> Any:
     setting = SETTINGS[key]
-    raw = db.meta_value(data_dir, "own_" + key)
     try:
         return setting.read(raw) if raw else setting.default
     except ValueError:
         return setting.default
+
+
+def get(data_dir: Path, key: str) -> Any:
+    return _read(key, db.meta_value(data_dir, "own_" + key))
 
 
 def put(data_dir: Path, key: str, raw: str) -> Any:
@@ -112,4 +115,5 @@ def put(data_dir: Path, key: str, raw: str) -> Any:
 
 
 def everything(data_dir: Path) -> dict[str, Any]:
-    return {key: get(data_dir, key) for key in SETTINGS}
+    kept = db.meta_values(data_dir, ("own_" + key for key in SETTINGS))
+    return {key: _read(key, kept.get("own_" + key, "")) for key in SETTINGS}

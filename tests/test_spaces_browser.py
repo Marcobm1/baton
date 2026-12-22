@@ -37,6 +37,8 @@ def test_spaces_and_return_to_draft(chromium, spaces, width):
         assert page.goto(base + "/chat?agent=codex").ok
         draft = page.locator("[data-text]")
         draft.fill("Keep this draft")
+        if width < 960:
+            page.locator(".sidebar-toggle").click()        # on a phone the spaces are at the foot of the list
         switch = page.locator('[popovertarget="space-picker"]:visible')
         switch.focus()
         page.keyboard.press("Enter")

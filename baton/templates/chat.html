@@ -5,7 +5,8 @@
 {% block refresh %}{% endblock %}
 {% block styles %}
 <link rel="stylesheet" href="/static/workbench.css?v={{ css_v }}">
-<link rel="stylesheet" href="/static/chat.css?v={{ css_v }}">{% endblock %}
+<link rel="stylesheet" href="/static/chat.css?v={{ css_v }}">
+<link rel="stylesheet" href="/static/chat-frame.css?v={{ css_v }}">{% endblock %}
 {% macro agent_select() %}
       <label><span class="label">{{ t.ag_agent }}</span>
         <select data-agent-switch>
@@ -25,27 +26,14 @@
 {% set suggestions = [t.chat_sug_arch, t.chat_sug_diff, t.chat_sug_plan] if is_agent else [t.chat_sug_explain, t.chat_sug_review, t.chat_sug_ideas] %}
 <div class="chat-shell" data-chat-shell>
   <aside id="chat-sidebar" class="chat-sidebar" aria-label="{{ t.chat_history }}">
-    <div class="chat-tools">
-      <a class="chat-home" href="/" title="{{ t.projects }}">
-        <img src="/static/huo-icon.svg?v={{ css_v }}" width="24" height="24" alt="">
-        {{ title }}
-      </a>
-      {{ space_button('chat-space') }}
-      <button class="jump-trigger" type="button" data-jump hidden aria-haspopup="dialog" aria-label="{{ t.jump }}">{{ icon('search') }}</button>
+    <div class="lk-top">
+      <button type="button" class="lk-icon" data-sidebar-toggle aria-controls="chat-sidebar" aria-expanded="false" aria-label="{{ t.chat_history }}" title="{{ t.chat_history }}">{{ icon('sidebar') }}</button>
+      <a class="lk-brand" href="/" title="{{ t.projects }}"><img src="/static/huo-icon.svg?v={{ css_v }}" width="20" height="20" alt="">{{ title }}</a>
       {{ conn_status('sidebar') }}
-      <button type="button" class="theme-cycle" data-theme-cycle
-              data-label-prefix="{{ t.theme }}" data-label-auto="{{ t.theme_auto }}"
-              data-label-light="{{ t.theme_light }}" data-label-dark="{{ t.theme_dark }}"
-              aria-label="{{ t.theme }}" title="{{ t.theme }}">
-        <span data-when="auto">{{ icon('auto') }}</span><span data-when="light">{{ icon('light') }}</span><span data-when="dark">{{ icon('dark') }}</span>
-      </button>
     </div>
-    <div class="chat-sidebar-head">
-      <button type="button" class="btn ghost small chat-new-wide" data-sidebar-new>{{ icon('plus') }} {{ t.chat_new }}</button>
-      <input type="search" class="thread-search" data-thread-search placeholder="{{ t.chat_search }}" aria-label="{{ t.chat_search }}">
-    </div>
-    <div class="history-heading">
-      <h2 class="chat-recents">{{ t.chat_history }}</h2>
+    <div class="lk-search">
+      <label>{{ icon('search') }}<input type="search" data-thread-search placeholder="{{ 'Buscar' if lang == 'es' else 'Search' }}" aria-label="{{ t.chat_search }}"></label>
+      <span class="lk-icon lk-group" title="{{ 'Agrupar historial' if lang == 'es' else 'Group history' }}">{{ icon('filter') }}
       <select data-history-view aria-label="{{ 'Agrupar historial' if lang == 'es' else 'Group history' }}"
               data-unassigned="{{ 'Sin proyecto' if lang == 'es' else 'No project' }}"
               data-more="{{ 'Ver {n} más' if lang == 'es' else 'Show {n} more' }}"
@@ -54,6 +42,8 @@
         <option value="project">{{ 'Por proyecto' if lang == 'es' else 'By project' }}</option>
         <option value="archived">{{ 'Archivadas' if lang == 'es' else 'Archived' }}</option>
       </select>
+      </span>
+      <button type="button" class="lk-icon" data-sidebar-new aria-label="{{ t.chat_new }}" title="{{ t.chat_new }}">{{ icon('compose') }}</button>
     </div>
     <div class="thread-list" data-thread-list>
       {% if not threads %}
@@ -62,6 +52,19 @@
         <p class="muted small thread-empty-hint">{{ t.chat_history_empty_hint }}</p>
       </div>
       {% endif %}
+    </div>
+    <div class="lk-foot">
+      {{ space_button('lk-icon') }}
+      <a class="lk-icon" href="/tasks" aria-label="{{ t.tasks_nav or 'Tasks' }}" title="{{ t.tasks_nav or 'Tasks' }}">{{ icon('tasks') }}</a>
+      <a class="lk-icon" href="/quotas" aria-label="{{ t.quotas }}" title="{{ t.quotas }}">{{ icon('quotas') }}</a>
+      <button class="lk-icon" type="button" data-jump hidden aria-haspopup="dialog" aria-label="{{ t.jump }}" title="{{ t.jump }}">{{ icon('keyboard') }}</button>
+      {{ look_button('lk-icon lk-look') }}
+      <button type="button" class="theme-cycle" data-theme-cycle
+              data-label-prefix="{{ t.theme }}" data-label-auto="{{ t.theme_auto }}"
+              data-label-light="{{ t.theme_light }}" data-label-dark="{{ t.theme_dark }}"
+              aria-label="{{ t.theme }}" title="{{ t.theme }}">
+        <span data-when="auto">{{ icon('auto') }}</span><span data-when="light">{{ icon('light') }}</span><span data-when="dark">{{ icon('dark') }}</span>
+      </button>
     </div>
   </aside>
   <div class="chat-sidebar-backdrop" data-sidebar-backdrop></div>
@@ -83,8 +86,9 @@
           </div>
         </div>
         <div class="chat-topbar-actions">
-          {% if is_agent and can_chat %}<button type="button" class="btn ghost small wb-toggle" data-panel-toggle aria-expanded="false" aria-controls="workbench" aria-label="{{ t.wb_panel }}" title="{{ t.wb_panel }} (Ctrl+Alt+B)"><span class="wb-stats" data-panel-count hidden></span>{{ icon('panel') }}</button>{% if terminal_ready %}
-          <button type="button" class="btn ghost small wb-toggle wb-terminal-toggle" data-terminal-toggle aria-expanded="false" aria-label="{{ t.wb_terminal }}" title="{{ t.wb_terminal }} (Ctrl+J)">{{ icon('terminal') }}</button>{% endif %}{% endif %}
+          {% if is_agent and can_chat %}<button type="button" class="btn ghost small wb-toggle lk-card-toggle" data-card-toggle aria-expanded="false" aria-controls="thread-card" aria-label="{{ 'Detalles' if lang == 'es' else 'Details' }}" title="{{ 'Detalles' if lang == 'es' else 'Details' }}">{{ icon('card') }}</button>{% endif %}
+          {% if is_agent and can_chat %}<button type="button" class="btn ghost small wb-toggle" data-panel-toggle aria-expanded="false" aria-controls="workbench" aria-label="{{ t.wb_panel }}" title="{{ t.wb_panel }} (Ctrl+Alt+B)"><span class="wb-stats" data-panel-count hidden></span>{{ icon('rightpanel') }}</button>{% if terminal_ready %}
+          <button type="button" class="btn ghost small wb-toggle wb-terminal-toggle" data-terminal-toggle aria-expanded="false" aria-label="{{ t.wb_terminal }}" title="{{ t.wb_terminal }} (Ctrl+J)">{{ icon('drawer') }}</button>{% endif %}{% endif %}
           {% if can_chat %}<button type="button" class="btn ghost small chat-new-icon" data-new aria-label="{{ t.chat_new }}" title="{{ t.chat_new }}">{{ icon('plus') }}</button>{% endif %}
           <details class="chat-menu" data-chat-menu>
             <summary class="chat-menu-trigger" aria-haspopup="menu" aria-expanded="false" aria-controls="chat-menu-pop" aria-label="{{ t.chat_more_actions }}" title="{{ t.chat_more_actions }}">⋯</summary>
@@ -186,6 +190,7 @@
       </div>
       {% endif %}
 
+      {% if is_agent and can_chat %}<aside class="thread-card" id="thread-card" data-thread-card hidden></aside><script src="/static/thread-card.js?v={{ css_v }}" defer></script>{% endif %}
       <div class="chat-scroll" data-chat-scroll>
         <div class="chat-column">
           {% if approval %}<p class="warn small" role="status" data-approval-notice="{{ approval }}">{{ t['ag_approval_' ~ approval] }}</p>{% endif %}
@@ -262,6 +267,7 @@
               </details>
             </div>
           </div>
+          <p class="turn-now" data-turn-now hidden><span class="turn-now-ring" aria-hidden="true"></span><span data-turn-time></span><span class="turn-now-step" data-turn-step></span></p>
           {% endif %}
         </div>
       </div>
@@ -269,7 +275,7 @@
       {% if can_chat %}
       <div class="chat-dock" data-chat-dock>
         <div class="chat-dock-inner">
-          <button type="button" class="scroll-bottom" data-scroll-bottom hidden aria-label="{{ t.chat_scroll_bottom }}">↓</button>
+          <button type="button" class="scroll-bottom" data-scroll-bottom hidden aria-label="{{ t.chat_scroll_bottom }}">{{ icon('down') }}</button>
           <div class="cc-plan" data-plan hidden></div>
           {% if is_agent %}<div class="cc-goal" data-goal hidden aria-live="polite"></div>{% endif %}
           <div class="cc-queue" data-queue hidden aria-live="polite"></div>
@@ -279,7 +285,7 @@
             <textarea data-text rows="1" placeholder="{{ t.wb_placeholder if is_agent else t.chat_placeholder }}" aria-label="{{ t.chat_placeholder }}"></textarea>
             <div class="composer-bar" data-composer-bar>
               <div class="composer-chips" data-composer-chips>
-                <button type="button" class="cc-chip cc-icon-chip" data-attach-btn title="{{ t.chat_attach }}" aria-label="{{ t.chat_attach }}">{{ icon('plus') }}</button>
+                <button type="button" class="cc-chip cc-icon-chip" data-attach-btn title="{{ t.chat_attach }}" aria-label="{{ t.chat_attach }}">{{ icon('clip') }}</button>
                 <button type="button" class="cc-chip" data-cc-chip="agent" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.ag_agent }}"></button>
                 <button type="button" class="cc-chip cc-chip-model" data-cc-chip="model" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.chat_model }}"></button>
                 {% if is_agent %}
@@ -347,6 +353,7 @@
     <script id="chat-strings" type="application/json">{{ chat_js|tojson }}</script>
     <script src="/static/review-loader.js?v={{ css_v }}" defer></script>
     <script id="chat-bootstrap" type="application/json">{{ {'threads': threads, 'active_thread': active_thread, 'selected_folder': selected_folder, 'linked_prompt': linked_prompt, 'linked_docs': linked_docs or [], 'goal_checks': goal_checks or {}}|tojson }}</script>
+    <script src="/static/code-colour.js?v={{ css_v }}" defer></script>
     <script src="/static/chat-common.js?v={{ css_v }}" defer></script>
     {% if is_agent and can_chat %}<script id="wb-strings" type="application/json">{{ wb_strings|tojson }}</script>
     <script src="/static/workbench-loader.js?v={{ css_v }}" defer></script>

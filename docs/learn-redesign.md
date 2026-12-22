@@ -53,7 +53,8 @@ Never tell two states apart by hue alone: they also differ in lightness or shape
 
 ## Type
 
-- **Lora** for reading and headings, **Poppins** for the interface, **IBM Plex
+- **Lora** for reading and headings, **Inter** for the interface
+  (Poppins until HX-30), **IBM Plex
   Mono** for code. All three are under the SIL Open Font License: ship the woff2
   files in `baton/static/fonts/` with their licence texts. No font CDN, as for
   everything else in Learn.

@@ -69,7 +69,7 @@ def test_what_is_finished_is_not_drawn_again(page):
       BatonChat.drawMd(out, src + ' And more.');
       return [...out.children].map((el, i) => el === before[i]);
     }""", ANSWER)
-    assert kept[-1] is False and all(kept[:-1]) and len(kept) == 7
+    assert all(kept) and len(kept) == 7      # the last one too: only what is in it changes
 
 
 def test_a_long_code_block_grows_in_place(page):

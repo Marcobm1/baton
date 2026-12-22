@@ -1088,6 +1088,7 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 @supports (overflow-anchor: auto) {
   .chat-log > .msg-assistant:has(~ .msg-assistant ~ .msg-assistant) { content-visibility: auto; contain-intrinsic-size: auto 240px;
     padding-inline: .7rem; margin-inline: -.7rem; max-width: calc(100% + 1.4rem); }
+  .chat-log.is-read > .msg-assistant.msg-assistant { content-visibility: visible !important; }
 }
 
 /* HX-22: his own messages can be copied and edited from there. */

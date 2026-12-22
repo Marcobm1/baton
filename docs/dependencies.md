@@ -36,15 +36,16 @@ A dependency in a repository the token cannot read shows as blocked.
 
 ## Fonts for Paper and Night (LE-12, 2026-12-13)
 
-Learn uses Lora (reading and headings), Poppins (interface) and IBM Plex Mono (code)
+Huo uses Inter (since HX-30; Poppins until then); Learn also Lora (reading and headings) and IBM Plex Mono (code)
 ([learn-redesign.md](learn-redesign.md#type)). All three are under the SIL Open Font
 License 1.1; the licence texts are next to the files in `baton/static/fonts/`
-(`Lora-OFL.txt`, `Poppins-OFL.txt`, `IBMPlexMono-OFL.txt`, from
+(`Inter-OFL.txt`, `Lora-OFL.txt`, `IBMPlexMono-OFL.txt`; the last two from
 `https://github.com/google/fonts/tree/main/ofl/<family>/OFL.txt`). No font CDN: the
 pages load them from Huo itself.
 
 **Source.** Google Fonts, which builds and serves these families from their own
-projects (cyrealtype/Lora-Cyrillic, itfoundry/Poppins, IBM/plex). Each file is the
+projects (cyrealtype/Lora-Cyrillic, IBM/plex); Inter comes from the npm package
+`@fontsource-variable/inter` 5.3.2 (rsms/inter). Each Google file is the
 woff2 that `https://fonts.googleapis.com/css2?family=...` names for the **latin**
 subset, downloaded on 2026-12-13 with a desktop Chrome user agent.
 
@@ -59,9 +60,7 @@ Lora is a variable font (weight 400 to 700) in one file per style.
 |---|---|---|---|---|
 | `lora-latin.woff2` | Lora, normal, 400-700 | 3.008 | https://fonts.gstatic.com/s/lora/v37/0QIvMX1D_JOuMwr7Iw.woff2 | `ddb8c66035104e233fc024669183aad3738b6daa16deee2ebb1241bd0f98ace1` |
 | `lora-italic-latin.woff2` | Lora, italic, 400-700 | 3.008 | https://fonts.gstatic.com/s/lora/v37/0QIhMX1D_JOuMw_LIftL.woff2 | `d824d807d4d832d12c87932d0b8ec1314dcfd502157a56dee6bb04cf8a3768ae` |
-| `poppins-400-latin.woff2` | Poppins, regular | 4.004 | https://fonts.gstatic.com/s/poppins/v24/pxiEyp8kv8JHgFVrJJfecg.woff2 | `7d93459d86585bfcdbb7e0376056226adb25821ee54b96236fe2123e9560929f` |
-| `poppins-500-latin.woff2` | Poppins, medium | 4.004 | https://fonts.gstatic.com/s/poppins/v24/pxiByp8kv8JHgFVrLGT9Z1xlFQ.woff2 | `cd36de204aca2d5fa263a731f7c20009b5e3d754ba1f1e03c33e93a48f3e7446` |
-| `poppins-600-latin.woff2` | Poppins, semibold | 4.004 | https://fonts.gstatic.com/s/poppins/v24/pxiByp8kv8JHgFVrLEj6Z1xlFQ.woff2 | `f4e80d9dfd374d02989b87a27b5ed4cb78fbb177c27f1478e9a8b0afb7513149` |
+| `inter-latin.woff2` | Inter, normal, 100-900 | 5.3.2 (package) | https://registry.npmjs.org/@fontsource-variable/inter/-/inter-5.3.2.tgz, `files/inter-latin-wght-normal.woff2` | `7607354f1c7c3affaa83d5efbc70b35528d5f4a9d2976f5537c21a5ffc9caa90` |
 | `ibm-plex-mono-400-latin.woff2` | IBM Plex Mono, regular | 2.3 | https://fonts.gstatic.com/s/ibmplexmono/v23/-F63fjptAgt5VM-kVkqdyU8n1i8q1w.woff2 | `7ced53420784c93cecccb7c27237594f0e41e5a7990581565f0aef8eda9e9d2f` |
 | `ibm-plex-mono-600-latin.woff2` | IBM Plex Mono, semibold | 2.3 | https://fonts.gstatic.com/s/ibmplexmono/v23/-F6qfjptAgt5VM-kVkqdyU8n3vAOwlBFgg.woff2 | `cecb8f0bc58b996a828bc0a23e2814e4acec33f0f531adf565c0248e242061e1` |
 
@@ -70,6 +69,15 @@ character outside it (say a Greek letter in a formula) is drawn with the fallbac
 font of the stack (Georgia, the system sans, the system monospace), never as a
 missing box. To update: download again the same way, check the character map,
 replace the files and this table.
+
+## Icons (HX-30, 2026-12-22)
+
+The shapes in `static/icons.js` and in the `icon()` macro of `base.html` are Lucide's
+(`lucide-static` 1.94.0 from npm, tarball sha256 `87657154b89374c1d11842cfe2e86f128d5a0991ef28324e6442d8b1ec8fe124`),
+ISC licence, some of them from Feather (MIT): `static/icons-LICENSE.txt`. Only the shapes of
+the icons Huo uses are copied, as text; nothing is loaded from elsewhere. Until then they
+were drawn for Huo. To add one: copy the contents of its `<svg>` to both files under Huo's
+own name (`tests/test_copy_cleanup.py` compares them).
 
 ## xterm.js for the terminal (HX-23, 2026-12-21)
 

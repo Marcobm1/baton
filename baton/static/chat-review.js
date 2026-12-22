@@ -29,11 +29,16 @@ export function review(options = {}) {
   const root = document.querySelector("[data-chat-root]");
   const input = root.querySelector("[data-text]");
   const thread = new URL(location.href).searchParams.get("thread");
+  document.dispatchEvent(new Event("huo:draw-all"));
+  // Answers off the screen are not laid out (HX-16), and innerText of those is empty.
+  const log = root.querySelector("[data-log]");
+  log.classList.add("is-read");
   const messages = Array.from(root.querySelectorAll("[data-log] article.msg")).map((node,i) => {
     const text = node.querySelector(".msg-body")?.innerText.trim() || "";
     const user = node.classList.contains("msg-user");
     return {node,i,text,user,key:i+"-"+fingerprint(text)};
   }).filter(x => x.text);
+  log.classList.remove("is-read");
   const dialog = element(document.body,"dialog","","ws-dialog chat-review");
   const header = element(dialog,"div","","daily-bar");
   const title = t("Explorar conversación","Explore conversation");

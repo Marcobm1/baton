@@ -99,7 +99,7 @@ def _open(browser, base, width, path="/chat?agent=codex"):
     page.set_default_timeout(5000)
     assert page.goto(base + path).ok
     if width < 960:
-        page.locator("[data-sidebar-toggle]").click()
+        page.locator(".sidebar-toggle").click()
     return page
 
 
@@ -137,7 +137,7 @@ def test_pin_archive_undo_and_the_archive_view(chromium, server, width):  # noqa
         page.reload()
         expect(view).to_have_value("date")                           # a visit, not a view he comes back to
         if width < 960:
-            page.locator("[data-sidebar-toggle]").click()
+            page.locator(".sidebar-toggle").click()
         page.locator("[data-thread-search]").fill("Dos")
         expect(titles).to_have_text(["Dos"])
         expect(page.locator(".thread-meta")).to_contain_text("Archivada")
@@ -185,7 +185,7 @@ def test_a_failure_waits_first_until_he_opens_it(chromium, server):  # noqa: F81
     page.set_default_timeout(5000)
     try:
         page.goto(base + "/chat?agent=codex")
-        toggle = page.locator("[data-sidebar-toggle]")
+        toggle = page.locator(".sidebar-toggle")
         expect(toggle).to_have_class("btn ghost small sidebar-toggle has-news")   # said with the list closed
         toggle.click()
         expect(page.locator(".thread-title")).to_have_text(["Roto", "Bien"])

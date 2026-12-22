@@ -63,9 +63,10 @@ def test_a_new_chat_on_a_phone_shows_agent_and_folder(chromium, server):  # noqa
     browser, expect = chromium
     context, page = _open(browser, server[0], "/chat?agent=codex", 360, True)
     try:
-        for name in ("agent", "folder", "model", "mode"):
+        for name in ("agent", "model", "mode"):
             expect(page.locator(f'[data-cc-chip="{name}"]')).to_be_in_viewport(ratio=1)
-        assert _rows(page) == 2
+        expect(page.locator("[data-empty-folder]")).to_be_in_viewport(ratio=1)     # the folder is in the question (HX-15)
+        assert _rows(page) == 1
     finally:
         context.close()
 

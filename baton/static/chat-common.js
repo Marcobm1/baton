@@ -37,6 +37,15 @@ SOFTWARE.
   }
 
   // Drawn icons from static/icons.js (loaded first by base.html), not text symbols.
+  // Two letters on a colour of their own: whose chat it is, at a glance.
+  function projectMark(label) {
+    var name = String(label || "").split("/").pop(), mark = document.createElement("span");
+    mark.className = "thread-mono";
+    mark.setAttribute("aria-hidden", "true");
+    mark.textContent = name.slice(0, 2).toUpperCase();
+    mark.dataset.hue = Array.from(name).reduce(function (sum, c) { return (sum * 31 + c.charCodeAt(0)) % 9973; }, 7) % 6;
+    return mark;
+  }
   function iconHtml(name) { return window.HuoIcon ? window.HuoIcon.html(name) : ""; }
   function icon(name) { return window.HuoIcon ? window.HuoIcon.el(name) : document.createTextNode(""); }
 
@@ -106,7 +115,12 @@ SOFTWARE.
     return wrapOn;
   }
   function codeKey(lang, code) { return lang + "\n" + (code[0] || "") + "\n" + (code[1] || ""); }
-  function codeBlock(lang, code) {
+  var OPEN_COLOURED = 150;    // lines: past that, a block still being written waits for its colours
+  function codeHtml(lang, code, closed) {
+    var text = code.join("\n");
+    return window.HuoCode && (closed || code.length <= OPEN_COLOURED) ? window.HuoCode.paint(text, lang) : esc(text);
+  }
+  function codeBlock(lang, code, closed) {
     var long = code.length > CODE_FOLD, folded = long && !openCode[codeKey(lang, code)];
     var wrap = codeWrap();
     var head = '<div class="code-head"><span class="code-lang">' + esc(lang || "code") + '</span>' +
@@ -117,7 +131,7 @@ SOFTWARE.
                esc(str("code_show_all", "Show all")) + " · " + code.length + "</button>" : "";
     return '<div class="code-block' + (wrap ? " is-wrap" : "") + (folded ? " is-folded" : "") + '"' +
            (long ? ' data-code-key="' + esc(codeKey(lang, code)) + '"' : "") + '>' + head +
-           '<pre><code>' + esc(code.join("\n")) + '</code></pre>' + more + '</div>';
+           '<pre><code>' + codeHtml(lang, code, closed) + '</code></pre>' + more + '</div>';
   }
 
   var LIST_RE = /^([ \t]*)([-*+]|(\d+)[.)])\s+(.*)$/;
@@ -189,8 +203,9 @@ SOFTWARE.
         var lang = fence[1] || "";
         var code = [];
         for (i++; i < lines.length && !/^\s*```/.test(lines[i]); i++) code.push(lines[i]);
+        var closed = i < lines.length;
         i++;
-        put(codeBlock(lang, code));
+        put(codeBlock(lang, code, closed));
         continue;
       }
 
@@ -256,13 +271,26 @@ SOFTWARE.
     if (is.lastIndexOf('<div class="code-block', 0) !== 0) return false;
     var a = was.lastIndexOf(CODE_END), b = is.lastIndexOf(CODE_END);
     var code = box.querySelector("pre code");
-    if (a < 0 || !code || is.lastIndexOf(was.slice(0, a), 0) !== 0) return false;
+    if (a < 0 || !code || code.firstElementChild || is.lastIndexOf(was.slice(0, a), 0) !== 0) return false;
+    if (is.indexOf("<span class=\"ck-") >= 0) return false;
     code.append(is.slice(a, b).replace(/&(amp|lt|gt|quot|#39);/g, function (all, name) { return CHARS[name]; }));
     code.normalize();
     if (was.slice(a) !== is.slice(b)) {      // the line count of "Show all"
       while (box.lastElementChild.tagName !== "PRE") box.lastElementChild.remove();
       box.insertAdjacentHTML("beforeend", is.slice(b + CODE_END.length, -"</div>".length));
     }
+    return true;
+  }
+
+  // The same element with new contents, so that what fades in does it once (chat-frame.css).
+  function refill(box, html) {
+    var mould = document.createElement("template");
+    mould.innerHTML = html;
+    var fresh = mould.content.firstElementChild;
+    if (!fresh || fresh.tagName !== box.tagName) return false;
+    Array.from(box.attributes).forEach(function (a) { if (!fresh.hasAttribute(a.name)) box.removeAttribute(a.name); });
+    Array.from(fresh.attributes).forEach(function (a) { box.setAttribute(a.name, a.value); });
+    box.replaceChildren.apply(box, Array.from(fresh.childNodes));
     return true;
   }
 
@@ -275,7 +303,8 @@ SOFTWARE.
     } else {
       while (same < next.length && next[same] === old[same]) same++;
       if (same === next.length && same === old.length) return;
-      if (same < next.length && same === old.length - 1 && growCode(body.lastElementChild, old[same], next[same])) same++;
+      if (same < next.length && same === old.length - 1 &&
+          (growCode(body.lastElementChild, old[same], next[same]) || refill(body.lastElementChild, next[same]))) same++;
       while (body.children.length > same) body.lastElementChild.remove();
       if (same < next.length) body.insertAdjacentHTML("beforeend", next.slice(same).join(""));
     }
@@ -725,8 +754,11 @@ SOFTWARE.
     toggleBtns.forEach(function (b) {
       b.addEventListener("click", function () {
         if (wide.matches) {
-          shell.classList.toggle("history-folded");
+          var folded = shell.classList.toggle("history-folded");
           syncHistory();
+          // The pressed button goes away with the list, or with the header's: the focus moves to the other.
+          var next = toggleBtns.find(function (t) { return !!sidebarEl && sidebarEl.contains(t) !== folded; });
+          if (next) next.focus();
           return;
         }
         var opening = !shell.classList.contains("sidebar-open");
@@ -737,6 +769,7 @@ SOFTWARE.
     if (backdrop) backdrop.addEventListener("click", function () { setOpen(false, false); });
     document.addEventListener("keydown", function (ev) {
       if (ev.key !== "Escape" || ev.defaultPrevented || !shell.classList.contains("sidebar-open")) return;
+      if (document.querySelector("#space-picker:popover-open")) return;      // Escape closes that one first
       if (document.querySelector("[data-cc-popover]:not([hidden]), [data-chat-menu][open], dialog[open]")) return;
       ev.preventDefault();
       setOpen(false, true);
@@ -746,6 +779,41 @@ SOFTWARE.
         setOpen(false);
         opts.onNew();
       });
+    }
+
+    // HX-30: three lines, the project and the time, the title, the branch and whose model it is.
+    function dressRow(th, link, top, title, meta) {
+      var where = document.createElement("span"), project = document.createElement("span");
+      var full = th.folder_label || shortAgent(th.agent), name = full.split("/").pop();
+      where.className = "thread-where";
+      project.className = "thread-project";
+      project.textContent = name;
+      project.title = full;
+      where.append(projectMark(name), project);
+      Array.from(top.children).forEach(function (el) { if (el !== title) where.appendChild(el); });
+      meta.replaceChildren();
+      var folder = document.querySelector("[data-oc-folder]");
+      var option = folder && Array.from(folder.options).find(function (o) { return o.value === th.folder_key; });
+      var left = document.createElement("span");
+      left.className = "thread-branch";
+      var tag = th.archived && !showArchived() ? (T.archived_tag || "Archived") : "";
+      if (option && option.dataset.branch && !tag) left.append(icon("branch"), option.dataset.branch);
+      else left.textContent = tag;
+      var logo = document.createElement("span");
+      logo.className = "agent-logo";
+      logo.dataset.agent = th.agent;
+      logo.title = shortAgent(th.agent) + (th.model ? " · " + th.model : "");
+      logo.setAttribute("role", "img");
+      logo.setAttribute("aria-label", logo.title);
+      if (left.textContent) {
+        meta.append(left, logo);
+        link.append(where, title, meta);
+      } else {                          // nothing for a third line: the mark goes beside the title
+        var line = document.createElement("span");
+        line.className = "thread-line";
+        line.append(title, logo);
+        link.append(where, line);
+      }
     }
 
     function shortAgent(ag) {
@@ -816,7 +884,8 @@ SOFTWARE.
 
     var grouping = document.querySelector("[data-history-view]");
     var viewKey = "huo-history-view";
-    var folded = new Set(), expanded = new Set();
+    var folded = new Set(), expanded = new Set(), earlierFolded = true;
+    try { earlierFolded = localStorage.getItem("huo-earlier-folded") !== "0"; } catch (e) { /* silent: folded */ }
     if (grouping) {
       try {
         if (localStorage.getItem(viewKey) === "project") grouping.value = "project";
@@ -1075,8 +1144,7 @@ SOFTWARE.
           pin.classList.add("thread-pin");
           top.insertBefore(pin, when);
         }
-        link.appendChild(top);
-        link.appendChild(meta);
+        dressRow(th, link, top, title, meta);
         link.addEventListener("click", function (ev) {
           if (th.agent === currentAgent && opts.onSelect) {
             ev.preventDefault();
@@ -1165,6 +1233,30 @@ SOFTWARE.
         head.dataset.group = group;
         head.textContent = text;
         listEl.appendChild(head);
+        return head;
+      }
+      // The chats of other days wait behind their count, once there are enough to be in the way.
+      function foldEarlier(rows) {
+        if (searching || rows.length < 6) return;
+        var head = listEl.querySelector('.thread-group[data-group="earlier"]'), btn = document.createElement("button");
+        var n = document.createElement("span");
+        n.className = "thread-group-n";
+        n.textContent = rows.length + (total > lastThreads.length ? total - lastThreads.length : 0);
+        btn.type = "button";
+        btn.append(head.textContent, n, icon("right"));
+        head.replaceChildren(btn);
+        function apply() {
+          btn.setAttribute("aria-expanded", String(!earlierFolded));
+          rows.forEach(function (row) { row.hidden = earlierFolded && !row.classList.contains("is-active") && !row.dataset.state; });
+          var older = listEl.querySelector(".thread-more");
+          if (older) older.hidden = earlierFolded;
+        }
+        btn.addEventListener("click", function () {
+          earlierFolded = !earlierFolded;
+          try { localStorage.setItem("huo-earlier-folded", earlierFolded ? "1" : "0"); } catch (e) { /* silent: this page only */ }
+          apply();
+        });
+        apply();
       }
       // What waits for him first, then what he pinned (HX-14, HX-10). A chat is in one place only.
       var rest = threads, searching = !!(searchEl && searchEl.value.trim());
@@ -1184,14 +1276,15 @@ SOFTWARE.
       }
       if (byProject) renderProjects(rest, appendThread);
       else {
-        var lastGroup = "";
+        var lastGroup = "", earlier = [];
         rest.forEach(function (th) {
           var group = dayGroup(th.updated_at);
           if (group !== lastGroup) {
             lastGroup = group;
             heading(group, labels[GROUP_LABEL[group][0]] || GROUP_LABEL[group][1]);
           }
-          appendThread(th, listEl);
+          var row = appendThread(th, listEl);
+          if (group === "earlier") earlier.push(row);
         });
       }
       var left = searching ? 0 : total - lastThreads.length;
@@ -1203,6 +1296,7 @@ SOFTWARE.
         older.addEventListener("click", function () { older.disabled = true; shown += PAGE; refresh(); });
         listEl.appendChild(older);
       }
+      if (!byProject) foldEarlier(earlier);
     }
     // HX-14: with the list closed, its button says that a chat waits, failed or answered.
     function markToggle() {
@@ -1452,7 +1546,13 @@ SOFTWARE.
 
     function setContext(folder, branch) {
       if (folderBadge) {
-        folderBadge.textContent = shortPath(folder);
+        folderBadge.replaceChildren();
+        if (folder) {
+          var short = document.createElement("span");
+          short.className = "chat-meta-name";
+          short.textContent = shortPath(folder).split("/").pop();
+          folderBadge.append(projectMark(shortPath(folder)), short);
+        }
         folderBadge.title = folder || "";
         folderBadge.hidden = !folder;
       }
@@ -3636,7 +3736,7 @@ SOFTWARE.
   }
 
   window.BatonChat = {
-    esc: esc, el: el, md: md, drawMd: drawMd, createScroller: createScroller, formatTokens: formatTokens,
+    esc: esc, el: el, md: md, drawMd: drawMd, fmtDuration: fmtDuration, createScroller: createScroller, formatTokens: formatTokens,
     splitSteps: splitSteps, createStepCard: createStepCard, renderStepCards: renderStepCards, settleStep: settleStep, createLimitCard: createLimitCard,
     createContinueCard: createContinueCard, askCancelWorkers: askCancelWorkers, splitWorkerRequests: splitWorkerRequests,
     initSidebar: initSidebar, initHeader: initHeader,

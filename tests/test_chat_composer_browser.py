@@ -63,7 +63,7 @@ def test_phone_enter_adds_a_line_and_send_button_sends(chromium, chat_server, th
         expect(page.locator(".tab-bar")).to_be_hidden()
 
         page.locator(".chat-topbar-title").click()
-        expect(page.locator(".chat-exit")).to_be_in_viewport(ratio=1)
+        expect(page.locator(".sidebar-toggle")).to_be_in_viewport(ratio=1)
     finally:
         context.close()
 

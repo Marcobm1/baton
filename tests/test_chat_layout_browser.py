@@ -96,20 +96,22 @@ def test_chat_owns_the_viewport_and_history_collapses(chromium, server):
     page = browser.new_page(viewport={"width": 1280, "height": 800})
     try:
         assert page.goto(f"{base}/chat?agent=codex").ok
-        toggle = page.locator("[data-sidebar-toggle]")
+        toggle = page.locator("[data-sidebar-toggle]:visible")     # the list's, or the header's when it is folded
         expect(toggle).to_have_attribute("aria-expanded", "true")
         expect(page.locator(".sidebar, .tab-bar, .mobile-top")).to_have_count(0)
         toggle.click()
         expect(page.locator("#chat-sidebar")).to_be_hidden()
+        expect(toggle).to_be_focused()
         expect(page.locator(".chat-exit")).to_be_visible()
         expect(page.locator("button[data-new]")).to_be_visible()
         assert page.locator(".chat-pane").bounding_box()["width"] == 1280
         page.set_viewport_size({"width": 390, "height": 700})
-        expect(toggle).to_have_attribute("aria-expanded", "false")
-        toggle.click()
+        header_toggle = page.locator(".sidebar-toggle")
+        expect(header_toggle).to_have_attribute("aria-expanded", "false")
+        header_toggle.click()
         expect(page.locator("[data-sidebar-new]")).to_be_focused()
         page.keyboard.press("Escape")
-        expect(toggle).to_be_focused()
+        expect(header_toggle).to_be_focused()
         page.set_viewport_size({"width": 1280, "height": 800})
         toggle.click()
         expect(page.locator("#chat-sidebar")).to_be_visible()
@@ -143,8 +145,9 @@ def test_chat_options_keep_draft_and_scope(chromium, server, width):
         expect(options).to_be_focused()
         expect(goal).to_be_hidden()
         expect(draft).to_have_value(prompt)
-        for key in ("folder", "mode"):
-            expect(page.locator(f'[data-cc-chip="{key}"]')).to_be_in_viewport(ratio=1)
+        where = '[data-cc-chip="folder"]' if width > 960 else "[data-empty-folder]"      # HX-30: in the question
+        for what in (where, '[data-cc-chip="mode"]'):
+            expect(page.locator(what)).to_be_in_viewport(ratio=1)
         expect(page.locator("[data-send]")).to_be_in_viewport(ratio=1)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     finally:
@@ -163,7 +166,7 @@ def test_project_history(chromium, server, width):
     try:
         assert page.goto(base + "/chat?agent=codex").ok
         if width < 960:
-            page.locator("[data-sidebar-toggle]").click()
+            page.locator(".sidebar-toggle").click()
         view = page.locator("[data-history-view]")
         expect(view).to_have_value("date")
         view.select_option("project")
@@ -188,7 +191,7 @@ def test_project_history(chromium, server, width):
         page.reload()
         expect(view).to_have_value("project")
         if width < 960:
-            page.locator("[data-sidebar-toggle]").click()
+            page.locator(".sidebar-toggle").click()
         view.select_option("date")
         expect(page.locator(".thread-item")).to_have_count(7)
         expect(page.locator(".thread-folder")).to_have_count(0)

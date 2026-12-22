@@ -3,13 +3,13 @@
    file only uses var(--…), so both modes stay in step. Sizes and corners are below. */
 
 /* ---------------------------------------------------------------- tokens */
-/* The fonts (--sans is Poppins, --mono IBM Plex Mono, Lora for reading) are set in
-   paper-night.css with their @font-face rules. Corners follow docs/learn-redesign.md:
-   cards 16, buttons and fields 12 (--radius-button), small pieces 8 and 6. */
+/* The fonts (--sans is Inter, --mono the system's; Learn reads in Lora) are set in
+   paper-night.css with their @font-face rules. Sizes are 11, 12, 13, 14, 16, 18, 22 and 28;
+   corners: cards 16, buttons, fields and rows 8 (--radius-button), small pieces 6 and 4. */
 :root {
-  --radius-lg: 18px; --radius: 16px; --radius-sm: 8px; --radius-xs: 6px;
-  --fs-xs: .7rem; --fs-sm: .78rem; --fs-md: .85rem; --fs-base: .92rem;
-  --fs-lg: 1rem; --fs-xl: 1.2rem; --fs-2xl: 1.5rem; --fs-3xl: 1.85rem;
+  --radius-lg: 18px; --radius: 16px; --radius-md: 10px; --radius-sm: 8px; --radius-xs: 6px; --radius-2xs: 4px;
+  --fs-xs: .6875rem; --fs-sm: .75rem; --fs-md: .8125rem; --fs-base: .875rem;
+  --fs-lg: 1rem; --fs-xl: 1.125rem; --fs-2xl: 1.375rem; --fs-3xl: 1.75rem;
   --fs-field: 16px;   /* form fields on touch: below 16 px iOS zooms the page */
   --side-w: 220px; --tab-h: 60px;
   --ease-drawer: cubic-bezier(.32, .72, 0, 1);   /* overlays: quick start, soft landing (TL-04) */
@@ -21,8 +21,7 @@
    display (.btn is inline-flex) silently shows an element the JS hid. */
 [hidden] { display: none !important; }
 html { background: var(--bg); min-height: 100%; }
-/* A long path or address breaks instead of pushing the page sideways: Poppins is
-   wider than the system face it replaced (DS-02). */
+/* A long path or address breaks instead of pushing the page sideways. */
 body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--ink);
        font: 14.5px/1.55 var(--sans); -webkit-font-smoothing: antialiased; overflow-wrap: break-word; }
 a { color: var(--accent); text-underline-offset: 2px; }
@@ -252,7 +251,7 @@ progress::-moz-progress-bar { background: var(--accent); border-radius: 999px; }
 
 /* Markdown, tables, logs */
 /* DS-02: markdown is the long text of Huo (a task's objective, summary and review, a
-   project's task details), so it reads in Lora; its tables and code keep Poppins and mono. */
+   project's task details), so it has a reading face of its own, its tables and code the usual ones. */
 .md { margin-top: .8rem; overflow-wrap: anywhere; font-family: var(--font-reading); line-height: 1.6; }
 .md table { font-family: var(--font-ui); }
 .md table, .tok-table { border-collapse: collapse; width: 100%; }

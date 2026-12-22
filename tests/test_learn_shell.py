@@ -95,15 +95,15 @@ def _font_table() -> dict[str, str]:
 def test_fonts_are_the_files_recorded_with_their_licences():
     table = _font_table()
     shipped = {p.name for p in FONTS.glob("*.woff2")}
-    assert shipped == set(table) and len(shipped) == 7
+    assert shipped == set(table) and len(shipped) == 5
     for name, digest in table.items():
         assert hashlib.sha256((FONTS / name).read_bytes()).hexdigest() == digest, name
-    for licence in ("Lora-OFL.txt", "Poppins-OFL.txt", "IBMPlexMono-OFL.txt"):
+    for licence in ("Lora-OFL.txt", "Inter-OFL.txt", "IBMPlexMono-OFL.txt"):
         text = (FONTS / licence).read_text(encoding="utf-8")
         assert "SIL Open Font License, Version 1.1" in text, licence
     css = (STATIC / "paper-night.css").read_text(encoding="utf-8")
     faces = re.findall(r"@font-face \{(.*?)\}", css, re.S)
-    assert len(faces) == 7
+    assert len(faces) == 5
     for face in faces:
         assert "font-display: swap" in face
         name = re.search(r'url\("/static/fonts/([\w-]+\.woff2)"\)', face).group(1)

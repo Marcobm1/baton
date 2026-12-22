@@ -16,7 +16,7 @@ from pathlib import Path
 STATIC = Path(__file__).resolve().parents[1] / "baton" / "static"
 TOKENS_CSS = STATIC / "paper-night.css"
 HUO_SHEETS = ("style.css", "daily.css", "quotas.css", "models.css", "machines.css", "chat.css",
-              "townhall.css", "task-map.css")
+              "townhall.css", "task-map.css", "chat-frame.css", "workbench.css")
 ALL_SHEETS = (*HUO_SHEETS, "learn.css")
 
 RGBA = tuple[float, float, float, float]
@@ -47,19 +47,31 @@ def blocks() -> dict[str, dict[str, str]]:
         "light": hex_values(_body(css, "\n:root.paper-night")),
         "dark-auto": hex_values(_body(css, ':root.paper-night:not([data-theme="light"])')),
         "dark": hex_values(_body(css, ':root.paper-night[data-theme="dark"]')),
+        # HX-30: the black and white colours, laid over the ones above.
+        "mono-light": hex_values(_body(css, '\n:root.paper-night[data-look="mono"]')),
+        "mono-dark-auto": hex_values(_body(css, ':root.paper-night[data-look="mono"]:not([data-theme="light"])')),
+        "mono-dark": hex_values(_body(css, ':root.paper-night[data-look="mono"][data-theme="dark"]')),
     }
 
 
 def tokens(mode: str) -> dict[str, str]:
-    """Every colour name of a mode ("light" is Paper, "dark" is Night) as a hex value."""
+    """Every colour name of a mode ("light" is Paper, "dark" is Night, "mono-light" and
+    "mono-dark" the black and white ones) as a hex value."""
     css = _strip(TOKENS_CSS.read_text(encoding="utf-8"))
     values = dict(blocks()["light"])
-    if mode == "dark":
+    if mode.endswith("dark"):
         values.update(blocks()["dark"])
+    if mode.startswith("mono"):
+        values.update(blocks()["mono-light"])
+    if mode == "mono-dark":
+        values.update(blocks()["mono-dark"])
     aliases = _aliases(_body(css, "\n:root.paper-night", 1))
     for name, target in aliases.items():
         if target in values:          # --sans and --mono point at fonts, not colours
             values[name] = values[target]
+    # The black look says a few of Huo's names itself: its buttons are deeper than its accent.
+    for block in {"mono-light": ("mono-light",), "mono-dark": ("mono-light", "mono-dark")}.get(mode, ()):
+        values.update({k: v for k, v in blocks()[block].items() if k in aliases})
     return values
 
 

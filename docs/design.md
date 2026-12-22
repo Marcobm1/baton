@@ -7,6 +7,37 @@ replace the near-black theme of 2026-11-26 on every page (DS-02), and dropped th
 Graphite restyle (#344). The sections below "Components" are the history of each
 page; where they name an old colour or font, this top part wins.
 
+## One quiet frame, two sets of colours (HX-30, 2026-12-22)
+
+Marco chose it from three working versions: the shape and the measures of T3 Code's chat
+([what was compared](t3code-review-4.md)) with Huo's colours, and a second set, black and white
+with a blue accent, one press away. This part wins over the ones below.
+
+- **Colours.** Paper and Night as they were. `data-look="mono"` on `<html>` swaps the values
+  of the same roles (`paper-night.css`), in both modes; nothing else changes. The choice is
+  "Colours: Huo / Black and white" under the mode button, a round half-filled icon in the
+  chat, and an action in Ctrl+K. It is kept on the device (`localStorage`, `baton-look`) and
+  set before the first paint. A third set of colours is one more block in that file.
+- **Type.** Inter for everything but Learn, which keeps Lora for reading and IBM Plex Mono for
+  code; code elsewhere uses the system's (Consolas on Windows). Body 14 px. Weight says what is
+  open or new: 400 for a chat already read, 500 for the one that is open.
+- **Icons.** Lucide's shapes, 1.75 px lines, 16 px in the chat
+  ([dependencies](dependencies.md#icons-hx-30-2026-12-22)).
+- **The chat's frame** (`chat-frame.css`, after `chat.css`): a list of 272 px with a search
+  row and icons, no boxes; rows of three lines (project and time, title, branch and whose
+  model it is); a header of 52 px with "project / title"; a reading column of 46 rem; his
+  messages in a bubble of at most 80 %, the agent's as plain text; a message box with
+  16 px corners, the model on the right and one round button. A card on the right has the
+  folder, the branch, the changes and the tasks that came out of the chat (`thread-card.js`).
+- **Older chats wait behind their count** ("Earlier 7"), from six on. A chat that waits,
+  failed, answered or is open stays in sight.
+- **While a turn runs** a line under the last words says for how long and the step. New blocks
+  of the answer fade in once; with reduced motion they just appear.
+- **Code has colours** (`code-colour.js`): comments, texts, numbers, keywords, calls and types
+  with the colours there already are. 150 lines of our own instead of a library, so an
+  unknown language stays plain and nothing is downloaded.
+
+
 ## Paper and Night on every page (DS-02, 2026-12-13)
 
 - **One token file.** `static/paper-night.css` holds every colour: the 24 roles of
@@ -45,15 +76,11 @@ page; where they name an old colour or font, this top part wins.
   Running and queued used to share amber; now queued is the quiet grey.
 - **Providers:** `--claude` (Paper uses accent-text, Night the accent), `--openai`,
   and `--gemini`, `--opencode` for dots only.
-- **Type.** Poppins for the interface (body 15 px), Lora for page and section
-  headings (`h1`, `h2`) and long reading text (markdown: a task's objective, summary
-  and review, a project's task details; their tables stay in Poppins), IBM Plex Mono for code, logs, ids,
-  numbers in tables and keyboard keys. Labels, table heads, pills and form labels
-  are sentence case in Poppins (`--fs-sm`, pills `--fs-xs`): no uppercase
-  monospace label is left. Chat messages stay in Poppins: a conversation is read
-  in short turns, and #345 is reworking that page.
-- **Corners.** Cards 16 px (`--radius`), buttons and fields 12 px
-  (`--radius-button`), small pieces 8 and 6, pills fully round.
+- **Type.** See the first section (Poppins, Lora and IBM Plex Mono until HX-30). Labels, table
+  heads, pills and form labels are sentence case (`--fs-sm`, pills `--fs-xs`): no uppercase
+  monospace label is left.
+- **Corners.** Cards 16 px (`--radius`), buttons, fields and rows 8 px
+  (`--radius-button`, 12 until HX-30), small pieces 6 and 4, pills fully round.
 - **Contrast.** Two tests: `test_every_rule_with_a_text_and_a_background_reaches_4_5_to_1`
   reads every rule of every Huo stylesheet that sets both a text and a background
   (`color-mix()` worked out as the browser does, a see-through one laid over a
@@ -104,16 +131,16 @@ Sizes and corners are tokens too, next to the colours in `static/style.css`.
 
 | Token | Value | Use |
 |---|---|---|
-| `--fs-xs` | .7rem | tiny labels, counters |
-| `--fs-sm` | .78rem | captions, chips, meta lines |
-| `--fs-md` | .85rem | secondary text, buttons |
-| `--fs-base` | .92rem | body text |
-| `--fs-lg` | 1rem | emphasis, small headings |
-| `--fs-xl` | 1.2rem | section headings |
-| `--fs-2xl` | 1.5rem | page titles, big numbers |
+| `--fs-xs` | .6875rem (11 px) | tiny labels, counters |
+| `--fs-sm` | .75rem (12) | captions, chips, meta lines |
+| `--fs-md` | .8125rem (13) | secondary text, buttons |
+| `--fs-base` | .875rem (14) | body text |
+| `--fs-lg` | 1rem (16) | emphasis, small headings |
+| `--fs-xl` | 1.125rem (18) | section headings |
+| `--fs-2xl` | 1.375rem (22) | page titles, big numbers |
 | `--fs-field` | 16px | touch form fields (below 16 px iOS zooms) |
-| `--radius-xs` / `-sm` / `--radius` | 6 / 8 / 16 px | tags and code / small buttons / cards (12 until DS-02) |
-| `--radius-button` | 12 px | buttons and fields (paper-night.css, DS-02) |
+| `--radius-2xs` / `-xs` / `-sm` / `-md` / `--radius` | 4 / 6 / 8 / 10 / 16 px | tags and code / small buttons / cards (12 until DS-02) |
+| `--radius-button` | 8 px | buttons and fields (paper-night.css, DS-02) |
 
 The ~70 old sizes were rounded to the nearest step (at most about 1 px
 change), so pages look the same. Alternative not taken: keep every size and
@@ -145,10 +172,10 @@ the contrast.
 ## Components
 
 - Cards: 16 px radius, 1 px border, no shadow (DS-02).
-- Labels and table heads: Poppins, sentence case, small and muted (DS-02; they
+- Labels and table heads: sentence case, small and muted (DS-02; they
   were uppercase monospace).
 - Numbers: tabular figures so columns don't jump.
-- Pills: Poppins, sentence case, with a status dot.
+- Pills: sentence case, with a status dot.
 - Bars: 6 px (4 px on project cards), rounded. Quota bars show what is *left*,
   like the number above them (they used to show what was used next to a "% left"
   label). The elapsed-time tick was dropped (2026-12-01): the pace verdict
@@ -159,9 +186,8 @@ the contrast.
   the week is used up). It counts on the server's clock (the page carries the
   server's time) and reloads once when a window resets, so the card shows it
   full. Days with no tokens draw no sparkline bar instead of a flat stub.
-- Fonts: Poppins, Lora and IBM Plex Mono, served by Huo from `static/fonts`
-  (DS-02; system fonts until then). No font CDN, no icon font: icons are inline
-  SVG drawn for Baton.
+- Fonts: Inter, and in Learn Lora and IBM Plex Mono, served by Huo from `static/fonts`.
+  No font CDN, no icon font: icons are inline SVG with Lucide's shapes (HX-30).
 - `prefers-reduced-motion` turns transitions off; focus is a visible 2 px
   outline in both themes.
 - Buttons: a bare `<button>` gets the primary look with a *plain* colour, so

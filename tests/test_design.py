@@ -33,7 +33,7 @@ def test_theme_switch_on_every_page(tmp_path, monkeypatch, lang):
         head = page[:page.index("</head>")]
         # DS-02: Paper and Night on every page, with the token file and the two first faces.
         assert f'<html lang="{lang}" class="paper-night">' in page, path
-        assert "/static/paper-night.css?v=" in head and "/static/fonts/poppins-400-latin.woff2" in head, path
+        assert "/static/paper-night.css?v=" in head and "/static/fonts/inter-latin.woff2" in head, path
         # The saved theme is applied by an inline script before the stylesheet loads.
         assert head.index('localStorage.getItem("baton-theme")') < head.index("/static/style.css"), path
         assert "data-theme-choice=" not in page
@@ -104,6 +104,10 @@ def test_night_blocks_match():
     # Night gives a value to every colour Paper has.
     found = blocks()
     assert found["dark"] == found["dark-auto"] and set(found["dark"]) == set(found["light"])
+    # The black and white set (HX-30) only changes roles that exist, the same way.
+    assert found["mono-dark"] == found["mono-dark-auto"]
+    extra = {"bubble", "primary", "on-primary"}      # names of Huo that are aliases in Paper and Night
+    assert set(found["mono-light"]) <= set(found["light"]) | extra and set(found["mono-dark"]) <= set(found["dark"]) | extra
 
 
 # The colours a text may have, and what is drawn under it where no rule sets a background.
@@ -115,7 +119,7 @@ DECOR = ("track", "line", "line-strong", "outline", "seen", "gemini", "opencode"
 UNDER = {".chip[aria-current] .count": "primary"}
 
 
-@pytest.mark.parametrize("mode", ["light", "dark"], ids=["paper", "night"])
+@pytest.mark.parametrize("mode", ["light", "dark", "mono-light", "mono-dark"])
 def test_every_text_colour_reaches_4_5_to_1_on_every_ground(mode):
     values = tokens(mode)
     failing = [(fg, bg, round(contrast(rgba(values[fg]), rgba(values[bg])), 2))
@@ -129,7 +133,7 @@ def test_every_text_colour_reaches_4_5_to_1_on_every_ground(mode):
     assert not failing, failing
 
 
-@pytest.mark.parametrize("mode", ["light", "dark"], ids=["paper", "night"])
+@pytest.mark.parametrize("mode", ["light", "dark", "mono-light", "mono-dark"])
 def test_every_rule_with_a_text_and_a_background_reaches_4_5_to_1(mode):
     # Every rule of every Huo stylesheet that sets both: its text over its background
     # (a see-through background over what lies under it, a card unless UNDER says).
@@ -157,7 +161,9 @@ def test_every_rule_with_a_text_and_a_background_reaches_4_5_to_1(mode):
 def test_text_and_background_use_the_right_kind_of_token():
     # A text colour is a text role, a background is a ground or a tint: a new colour
     # cannot slip past the two lists above. Plain accent never sits on its own tint.
-    allowed_text = {*TEXTS, "on-primary", "on-accent", "text", "text-secondary", "text-muted", "review", "st-color"}
+    allowed_text = {*TEXTS, "on-primary", "on-accent", "text", "text-secondary", "text-muted", "review", "st-color",
+                    "code-comment", "code-string", "code-number", "code-word", "code-call", "code-name",
+                    "hue"}      # a project's mark: decorative, its name is beside it (HX-30)
     for name in HUO_SHEETS:
         for selector, body in rules((STATIC / name).read_text(encoding="utf-8")):
             for used in re.findall(r"(?:^|[;\s])color:\s*var\(--([a-z0-9-]+)\)", body):
@@ -170,7 +176,7 @@ def test_text_and_background_use_the_right_kind_of_token():
 def test_the_states_differ_in_lightness_not_hue_alone():
     # Done, running, failed (and alerts) and queued: every pair at least 5 CIE L* apart in
     # both modes, so they still read apart in grey or for colour-blind eyes (docs/design.md).
-    for mode in ("light", "dark"):
+    for mode in ("light", "dark", "mono-light", "mono-dark"):
         values = tokens(mode)
         states = {name: lightness(values[name]) for name in ("ok", "warn", "bad", "queued")}
         names = sorted(states)
@@ -287,7 +293,7 @@ def test_ui2_chat_full_height_layout_header_and_branch_badges(tmp_path, monkeypa
         assert "data-chat-scroll" in html and 'class="chat-column"' in html, path
         assert "data-chat-dock" in html and 'class="chat-dock-inner"' in html, path
         assert 'class="chat-sidebar"' in html and "data-sidebar-toggle" in html, path
-        assert 'class="tab-bar"' not in html and 'class="chat-home" href="/"' in html, path
+        assert 'class="tab-bar"' not in html and 'class="lk-brand" href="/"' in html, path
         assert 'data-branch="ui-2-branch"' in html, path
 
     chat_css = (STATIC / "chat.css").read_text(encoding="utf-8")
@@ -721,6 +727,8 @@ def test_tl04_one_dialog_rule_that_moves_only_with_motion_allowed():
     for name in ALL_SHEETS:
         if name != "style.css":
             text = re.sub(r"/\*.*?\*/", "", (STATIC / name).read_text(encoding="utf-8"), flags=re.S)
+            # HX-30: the blocks of an answer fade in as they arrive, also only with motion allowed.
+            text = text.replace("@starting-style { .msg-body.is-live > * { opacity: 0; } }", "")
             assert "@starting-style" not in text and "allow-discrete" not in text.replace(
                 "content-visibility .2s allow-discrete", ""), name
     assert "@starting-style" not in outside and "huo-sheet-up .2s" not in outside

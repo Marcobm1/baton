@@ -864,7 +864,7 @@ html:not(.js) :is(.learn-help-open, .learn-help-close, .learn-help-drop) { displ
 .learn-help-foot a { color: var(--text-secondary); }
 .learn-help-found { background: var(--accent-tint); border-radius: 6px; transition: background-color .3s; }
 .learn-shell .learn-help-open { display: none; }
-.learn-help::backdrop { background: rgb(0 0 0 / .32); }
+.learn-help::backdrop { background: var(--scrim); }
 @media (max-width: 899.98px) {
   .learn-help.is-live[open] { left: 0; right: 0; top: auto; bottom: 0; width: 100%; max-width: none; max-height: 82dvh;
     border-radius: 16px 16px 0 0; border-bottom: 0; animation: learn-sheet-up .18s ease-out; }

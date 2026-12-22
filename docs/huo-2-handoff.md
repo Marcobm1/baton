@@ -642,6 +642,15 @@ Small things T3 Code has and one misses at once (`static/chat-hands.js`):
 
 No voice was heard: the test browser has none (HX-34). Tests: `tests/test_hx45_hands_browser.py`.
 
+## HX-46 | The marks of a long conversation
+
+On a PC, from four of his messages on, each has a small mark at the left edge, as in T3 Code
+(`static/chat-marks.js`). Passing over one shows how it begins and how it was answered; pressing it
+goes there. The longer mark is the one he is reading under. With the keyboard they are one stop, with
+the arrows inside. Without room beside the text (a narrow window, the details card open) there are none.
+
+Test: `tests/test_hx46_marks_browser.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

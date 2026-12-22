@@ -1037,6 +1037,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-22 (baton status compact)
 
 ### Done recently
+- 2026-12-22: HX-39: a conversation can work in its own copy of the repository, on its own branch, so two agents do not step on each other
 - 2026-12-22: HX-38: his commands for each project (its server, its tests), run in a terminal with one press
 - 2026-12-22: HX-37: the chat from the keyboard (Ctrl+/ shows the keys), and a darker page behind dialogs at night
 - 2026-12-22: HX-36: a search also looks at what was said in every chat and opens at the place; Ctrl+F finds in the open one
@@ -1062,6 +1063,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-21: HX-23: terminals of the PC in the chat, also from the phone; they need the access key ([docs](docs/workbench.md#the-terminal-hx-23)).
 
 ### Log
+- 2026-12-22 (claude-code): HX-36: `ChatHistory._said`, `static/chat-find.js`
 - 2026-12-22 (claude-code): TC-13: `static/debate.js`, `static/answer.css` shared with the chat
 - 2026-12-22 (claude-code): GN-214: `frame-ancestors 'self'` and `X-Frame-Options` on every page; a Learn widget keeps its own policy
 - 2026-12-22 (claude-code): AO-15: `baton/race.py`, `routes/race.py`, table `races`; merges stay his

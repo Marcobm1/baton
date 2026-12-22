@@ -96,6 +96,21 @@ only when a terminal opens (345 KB, no CDN). `tests/test_hx23_terminal.py` check
 To update: `npm pack` the new versions, copy the same files under their new names, change them in
 `workbench-terminal.js` and here.
 
+## Mermaid for the diagrams of an answer (HX-42, 2026-12-22)
+
+[Mermaid](https://github.com/mermaid-js/mermaid) (MIT, `baton/static/mermaid-LICENSE.txt`) turns the
+text of a diagram into a drawing; T3 Code uses it too. One file of the published npm package,
+unchanged: 2.7 MB (0.9 MB as it travels), loaded only when an answer has a diagram near the screen,
+and kept by the browser. `tests/test_hx42_diagrams.py` checks the hash.
+
+| File | npm package | File in the package | sha256 |
+|---|---|---|---|
+| `mermaid-13.0.0.min.js` | `mermaid@13.0.0` | `dist/mermaid.min.js` | `bf855332d909c8a5ec994c173e012110dea009ff1fc5d562cd736a76d4971bc5` |
+
+The text is an agent's, so Mermaid runs in a frame without origin whose policy lets it load Huo's two
+scripts and nothing else, and the page shows the result as an image. To update: `npm pack mermaid@X`,
+copy the file under its new name, change it in `templates/diagram_frame.html` and here, and run the tests.
+
 **pywinpty 3.1.2** (MIT), only on Windows, is how Python opens a pseudo-terminal there (ConPTY);
 Jupyter and Spyder use it. It ships Microsoft's `OpenConsole.exe` and `conpty.dll`. Linux and
 macOS need nothing: Python has `pty`.

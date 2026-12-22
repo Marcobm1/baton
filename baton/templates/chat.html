@@ -401,6 +401,7 @@
     <script id="chat-bootstrap" type="application/json">{{ {'threads': threads, 'active_thread': active_thread, 'selected_folder': selected_folder, 'linked_prompt': linked_prompt, 'linked_docs': linked_docs or [], 'goal_checks': goal_checks or {}}|tojson }}</script>
     <script src="/static/code-colour.js?v={{ css_v }}" defer></script>
     <script src="/static/chat-common.js?v={{ css_v }}" defer></script>
+    <script src="/static/diagram.js?v={{ css_v }}" defer></script>
     <script id="find-strings" type="application/json">{{ find_strings|tojson }}</script>
     <script src="/static/chat-find.js?v={{ css_v }}" defer></script>
     <script id="keys-strings" type="application/json">{{ keys_strings|tojson }}</script>

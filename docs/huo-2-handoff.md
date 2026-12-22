@@ -591,6 +591,22 @@ Tests: `tests/test_hx40_editor.py`.
 
 Test: the menu's walk in `tests/test_accessibility.py`; `tests/test_hx41_menu_browser.py`.
 
+## HX-42 | Diagrams in the answers
+
+A ` ```mermaid ` block of an answer is drawn, in a chat and in a debate, with the colours of the
+theme. "Code" turns it back, a press on it opens it larger, and "Copy" copies its text.
+
+- It is drawn when its block is closed and near the screen; until then, and when the text is not a
+  diagram, the code is what is seen. A wide one scrolls before its letters are too small.
+- **The text is an agent's, so Huo never puts Mermaid's drawing in its page.** `/diagram-frame` is a
+  frame without origin whose policy allows Huo's two scripts and nothing else (`static/diagram-frame.js`);
+  what comes back is shown as an image (`static/diagram.js`), which runs and loads nothing. A diagram
+  cannot change Mermaid's safe settings with a directive.
+- Mermaid is 2.7 MB in the repository, 0.9 MB as it travels, and only a page with a diagram asks
+  for it ([dependencies.md](dependencies.md)).
+
+Tests: `tests/test_hx42_diagrams.py`, with a diagram that tries to run and to call out.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

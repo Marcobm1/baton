@@ -941,5 +941,5 @@ rules: no emoji, no uppercase monospace labels, no help text for what is obvious
 ## Later ideas
 
 Level tests every 6 to 8 weeks with a history of scores; a daily reminder on
-Telegram when a review is due ([ideas.md](ideas.md)); diagrams from text (Mermaid) once there is a way to
-ship the renderer without a CDN; notes per part; search across the content.
+Telegram when a review is due ([ideas.md](ideas.md)); diagrams from text in the lessons (the chat draws
+them since HX-42, with the renderer in the repository); notes per part; search across the content.

@@ -33,10 +33,7 @@
       <button type="button" class="lk-icon" data-sidebar-toggle aria-controls="chat-sidebar" aria-expanded="false" aria-label="{{ t.chat_history }}" title="{{ t.chat_history }}">{{ icon('sidebar') }}</button>
       <a class="lk-brand" href="/" title="{{ t.projects }}"><img src="/static/huo-icon.svg?v={{ css_v }}" width="20" height="20" alt="">{{ title }}</a>
       {{ conn_status('sidebar') }}
-      <span class="lk-steps" data-list-steps hidden>
-        <button type="button" class="lk-icon" data-step-back aria-label="{{ t.ls_back }}" title="{{ t.ls_back }}">{{ icon('left') }}</button>
-        <button type="button" class="lk-icon" data-step-on aria-label="{{ t.ls_forward }}" title="{{ t.ls_forward }}">{{ icon('right') }}</button>
-      </span>
+      {{ steps() }}
     </div>
     <div class="lk-search">
       <label>{{ icon('search') }}<input type="search" data-thread-search placeholder="{{ 'Buscar' if lang == 'es' else 'Search' }}" aria-label="{{ t.chat_search }}"></label>

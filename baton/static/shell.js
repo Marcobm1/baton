@@ -5,6 +5,11 @@
 // it is and how its own update goes ("huo:shell", which update.js draws).
 (() => {
   "use strict";
+  // Back and forward, where there is no browser bar with them (style.css shows them).
+  document.addEventListener("click", event => {
+    const past = event.target.closest?.("[data-past]")?.dataset.past;
+    if (past === "back") history.back(); else if (past === "forward") history.forward();
+  });
   const shell = window.HuoShell, page = document.documentElement;
   const say = message => { try { shell?.postMessage(JSON.stringify(message)); } catch (error) { console.warn("The app did not take a message:", error.name); } };
   const api = window.HuoApp = { is: "", now: null, say };

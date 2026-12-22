@@ -532,7 +532,6 @@
 .setup-acts { display: flex; flex-wrap: wrap; gap: .4rem; padding: .35rem .75rem .65rem; }
 @media (max-width: 899px) { .setup-head { min-height: 44px; } .setup-tool { width: 40px; min-height: 40px; } .setup-line { flex-wrap: wrap; min-height: 40px; } .setup-line > .setup-note { order: 1; flex: 1 0 calc(100% - 1.5rem); margin: -.45rem 0 .3rem 1.5rem; white-space: normal; } .setup-line > .setup-note:empty { display: none; } .setup-line > .setup-name { flex: 1; min-width: 0; } .setup-stages:has(.setup-tool) > [data-key="copy"] .setup-time { margin-right: 6rem; } .setup-acts { display: grid; grid-template-columns: 1fr 1fr; } .setup-acts .btn:last-child:nth-child(odd) { grid-column: 1 / -1; } .setup-acts .btn { min-height: 44px; justify-content: center; text-align: center; white-space: normal; } }
 /* HX-91: the list in his hands: done, groups, drag and drop, projects, last searches, what weighs on this computer. */
-.lk-steps { display: inline-flex; margin-left: auto; } .lk-steps[hidden] { display: none; }
 [data-list-projects].is-on { color: var(--accent-text); background: var(--accent-soft); }
 .ls-strain { color: var(--warn); }
 .thread-folder > summary > .icon:first-child { flex: none; width: 14px; height: 14px; margin-right: .45rem; color: var(--muted); }

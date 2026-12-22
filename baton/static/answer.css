@@ -45,8 +45,8 @@
 .paper-night .msg-body > * { margin: .65rem 0; }
 .paper-night .msg-body > :first-child { margin-top: 0; } .paper-night .msg-body > :last-child { margin-bottom: 0; }
 .paper-night .msg-body :is(h3, h4, h5, h6) { margin: 1.25rem 0 .5rem; font-weight: 600; line-height: 1.3; letter-spacing: -.01em; color: var(--ink); }
-.paper-night .msg-body h3 { font-size: var(--fs-xl); } .paper-night .msg-body h4 { font-size: var(--fs-lg); }
-.paper-night .msg-body :is(h5, h6) { font-size: var(--fs-base); }
+.paper-night .msg-body h3 { font-size: 1.25rem; } .paper-night .msg-body h4 { font-size: var(--fs-xl); }
+.paper-night .msg-body h5 { font-size: var(--fs-lg); } .paper-night .msg-body h6 { font-size: var(--fs-base); }
 .paper-night .msg-body :is(ul, ol) { padding-inline-start: 1.25rem; }
 .paper-night .msg-body ol { padding-inline-start: 1.5rem; } .paper-night .msg-body ol > li::marker { font-variant-numeric: tabular-nums; }
 .paper-night .msg-body li + li, .paper-night .msg-body li > :is(ul, ol) { margin-top: .25rem; } .paper-night .msg-body li > :is(ul, ol) { margin-bottom: 0; }
@@ -84,8 +84,9 @@
 @media (max-width: 899px) { .diagram-box > button { width: 44px; height: 44px; } }
 
 /* HX-55: a file of the folder named in an answer opens; a table is copied from its corner. */
-.is-said-file { cursor: pointer; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); text-underline-offset: .22em; }
-.is-said-file:hover { text-decoration-color: currentColor; }
+.is-said-file { position: relative; cursor: pointer; } .is-said-file > .icon { position: absolute; inset-inline-start: 0; top: .1em; width: 1em; height: 1em; }      /* out of the line: a picture never stays alone at its end */
+.paper-night .msg-body .is-said-file { padding: 0; padding-inline-start: 1.25em; border-radius: var(--radius-2xs); background: none; color: var(--info); font: inherit; }
+.paper-night .msg-body .is-said-file:is(:hover, :focus-visible) { text-decoration: underline dotted; text-underline-offset: 3px; }
 .md-table-box { position: relative; }
 .md-table-copy { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--radius-sm); background: var(--ground); color: var(--muted); cursor: pointer; }
 .md-table-copy .icon { width: 15px; height: 15px; }

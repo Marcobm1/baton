@@ -97,7 +97,7 @@ def test_the_first_answer_names_it_once(huo):  # noqa: F811
 def test_he_can_turn_it_off(huo):  # noqa: F811
     app, client, headers = huo
     data = {"csrf": headers["X-Baton-CSRF"], "key": "chat_names"}
-    assert "Name new conversations" in client.get("/machines").text and own_settings.get(app.state.ctx.settings.data_dir, "chat_names")
+    assert "Name new conversations" in client.get("/settings").text and own_settings.get(app.state.ctx.settings.data_dir, "chat_names")
     assert "Saved" in client.post("/machines/own", data=data).text                     # a switch that is off sends nothing
     assert not own_settings.get(app.state.ctx.settings.data_dir, "chat_names")
     assert client.post("/machines/own", data={**data, "key": "nope"}).status_code == 400

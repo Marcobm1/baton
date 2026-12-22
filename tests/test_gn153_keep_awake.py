@@ -110,7 +110,7 @@ def test_machines_switch(tmp_path, monkeypatch):
     monkeypatch.setattr(ctx.machines, "list_machines", lambda: [])
     monkeypatch.setattr(ctx.keep_awake, "_set_state", lambda flags: 1)   # as on Windows, on any PC
     client = TestClient(app)        # no lifespan: no holding thread in this test
-    page = client.get("/machines").text
+    page = client.get("/settings").text
     assert 'id="keep-awake"' in page and T["ka_off"] in page
     assert client.post("/machines/keep-awake", data={"enabled": "true"}).status_code == 403
     response = client.post("/machines/keep-awake", data={"csrf": ctx.csrf_token, "enabled": "true"})

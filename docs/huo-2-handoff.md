@@ -1010,6 +1010,20 @@ Read ["Branches, commits and turns" in workbench.md](workbench.md#branches-commi
 - Not tried on Windows: a switch with a file open in another program, and a big repository with Git LFS (900 s at most).
 - Tests: `tests/test_hx65_branches.py`.
 
+## HX-75 | One settings page with search: language, type and widths, logs, processes, charts, storage
+
+- `/settings` is a page of its own (`baton/routes/settings.py`, `templates/settings.html`, `static/settings.js`, `settings.css`) with nine
+  sections, a search box and one section at a time; `/machines` keeps the alerts and the computers, with the last 24 hours of each. An old
+  address (`/machines#self-update`) is sent to the same row by `machines.js`. The forms keep their addresses under `/machines/…`.
+- A new row goes in `_ROWS` of `routes/settings.py` too (Ctrl+K reads it; a test checks that every one is on the page). One of `own_settings`
+  is added there by itself.
+- `ctx.speak(lang)` changes the language of all that is running: it replaces the words inside the same dictionaries. Whoever is built with
+  `strings(...)` or `lang=` and lives as long as the app has to be in its list in `web.py`.
+- Sizes, widths and letters are of each device: `baton-type` in `localStorage`, `data-type-…` on `<html>` (`base.html` before the first
+  paint, `theme.js` to change it, `style.css` for what each does). In the chat use the `--fs-…` steps and `--chat-w`, never a size of its own.
+- `baton/diagnostics.py`: the log (hidden keys, and the search looks only into what is shown), the programs Huo opened and whose they are,
+  the disk by parts, `VACUUM`, what the last updates brought, the licences and the charts.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

@@ -308,7 +308,7 @@ Nobody reads `events.log` by hand, so Huo does (`baton/guard_watch.py`, `GuardWa
   allowlist approves (`allowed: true`) is a normal change and is not alerted.
 - These alerts cannot be snoozed (like a new login): a refused exfiltration
   attempt must always reach Marco. Acknowledging one closes it.
-- The "Agent guard" card on `/machines` shows the last 24 h counts and the last
+- The "Agent guard" row on `/settings` shows the last 24 h counts and the last
   check, and warns when git is not using the guard's hook (`hook_not_installed`)
   or a repository skips it (`local_hooks_path`).
 - Messages hide a password in a URL and the home folder. If the audit itself

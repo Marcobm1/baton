@@ -1457,7 +1457,7 @@
       { id: "model", title: T.lbl_model, select: modelSel, label: function () { return chat ? modelLabel(chat.model) : selectedLabel(modelSel); }, isLocked: function () { return !!chat && (busy || changing); }, selectExtra: function () { return { catalogTabs: catalogTabs(), star: window.HuoAgents && {
           name: window.HuoAgents.words.agm_fav, has: function (model) { return starred.indexOf(model) >= 0; },
           set: function (model, on) { return window.HuoAgents.mark(agent, model, "fav", on).then(renewModels); } } }; },
-        settings: window.HuoAgents && { href: "/machines#agent-" + agent, name: window.HuoAgents.words.agm_settings },
+        settings: window.HuoAgents && { href: "/settings#agent-" + agent, name: window.HuoAgents.words.agm_settings },
         opened: function (body) {
           // The line goes over the search and the list, inside what scrolls on a phone.
           if (window.HuoAgents) window.HuoAgents.notice(agent, body, function () {

@@ -211,7 +211,7 @@ def test_settings_form_switches_the_style(tmp_path):
     app = web.create_app(Settings(data_dir=tmp_path, lang="en", self_update=False,
                                   telegram_bot_token="tok", telegram_chat_id="1"))
     with TestClient(app) as client:
-        page = client.get("/machines").text
+        page = client.get("/settings").text
         assert 'value="detailed" checked' in page and "Telegram task reports" in page
         csrf = app.state.ctx.csrf_token
         assert client.post("/machines/notify/style", data={"csrf": "bad", "style": "short"}).status_code == 403

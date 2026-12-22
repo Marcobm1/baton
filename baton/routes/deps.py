@@ -89,6 +89,7 @@ class AppContext:
     update_requested: asyncio.Event
     templates: Jinja2Templates
     t: dict[str, str]
+    speak: Callable[[str], None]          # change the language of all of it (HX-75)
     csrf_token: str
     login_csrf: str
     access_key: str

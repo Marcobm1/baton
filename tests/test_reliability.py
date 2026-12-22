@@ -47,7 +47,7 @@ def test_restart_notice_only_when_checkout_moved(tmp_path, monkeypatch):
     assert notice not in client.get("/tasks").text
     head("b" * 40)
     page = client.get("/tasks").text
-    assert notice in page and 'href="/machines#self-update"' in page
+    assert notice in page and 'href="/settings#self-update"' in page
     head("")  # unreadable .git: say nothing rather than a false alarm
     assert notice not in client.get("/tasks").text
 

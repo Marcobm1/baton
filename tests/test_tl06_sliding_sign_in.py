@@ -171,7 +171,7 @@ def test_past_180_days_the_middleware_does_not_renew(tmp_path, monkeypatch):
 
 def test_logout_is_not_undone_by_a_renewal(tmp_path, monkeypatch):
     client = _client_with(_app(tmp_path, monkeypatch), _token_with_days_left(10))
-    csrf = _csrf(client.get("/machines").text)   # this GET renews; take a fresh near-end cookie again
+    csrf = _csrf(client.get("/settings").text)   # this GET renews; take a fresh near-end cookie again
     _set(client, _token_with_days_left(10))
     r = client.post("/logout", data={"csrf": csrf}, follow_redirects=False)
     assert r.status_code == 303
@@ -185,7 +185,7 @@ def test_sign_out_all_keeps_this_device_and_its_first_sign_in(tmp_path, monkeypa
     token = _token_with_days_left(10, issued_days_ago=100)
     first = auth.read_session_token(token, KEY)
     client = _client_with(app, token)
-    csrf = _csrf(client.get("/machines").text)
+    csrf = _csrf(client.get("/settings").text)
     _set(client, token)
     r = client.post("/machines/sign-out-all", data={"csrf": csrf}, follow_redirects=False)
     assert r.status_code == 303

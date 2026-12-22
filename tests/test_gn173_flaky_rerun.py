@@ -204,7 +204,7 @@ def test_machines_lists_the_latest_flakes(tmp_path):
     assert runner.on_flaky is not None                  # wired to the notifier
     runner.flaky.record("x/demo", "abc", ["tests/test_x.py::test_race"],
                         pr_url="https://github.com/x/demo/pull/9")
-    page = TestClient(app).get("/machines")
+    page = TestClient(app).get("/settings")
     assert page.status_code == 200
     assert 'id="flaky-tests" open' in page.text
     assert "tests/test_x.py::test_race" in page.text and "https://github.com/x/demo/pull/9" in page.text

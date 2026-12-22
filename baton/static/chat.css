@@ -22,7 +22,7 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .chat .chat-log { gap: 1.4rem; }
 .chat .chat-input.composer { border-radius: 1.25rem; padding: .85rem; box-shadow: 0 4px 18px color-mix(in srgb, var(--ink) 6%, transparent); }
 .chat .chat-input.composer textarea { font-size: 1rem; line-height: 1.55; }
-.chat .chat-empty { max-width: 46rem; padding: 1rem 0; }
+.chat .chat-empty { max-width: var(--chat-w); padding: 1rem 0; }
 .chat .chat-empty .empty-title { font-size: clamp(1.35rem, 2.3vw, 1.75rem); font-weight: 550; }
 .chat .chat-suggests { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; border: 0; background: transparent; }
 .chat .chat-suggests .suggest-chip { border: 1px solid var(--line); border-radius: 1rem; padding: .5rem .85rem; }
@@ -426,7 +426,7 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .ag-diff-stats { display: inline-flex; gap: .4rem; font: 600 .72rem/1 var(--mono); flex: none; }
 .ag-stat-add { color: var(--ok); }
 .ag-stat-del { color: var(--bad); }
-.ag-diff-table { overflow-x: auto; max-height: 22rem; overflow-y: auto; font: .78rem/1.5 var(--mono);
+.ag-diff-table { overflow-x: auto; max-height: 22rem; overflow-y: auto; font: var(--fs-sm)/1.5 var(--mono);
                  font-variant-numeric: tabular-nums; }
 .ag-diff-row { display: grid; grid-template-columns: 2.5rem 2.5rem 1.2rem minmax(0, 1fr);
                padding: 0 .5rem 0 0; min-width: max-content; }

@@ -109,7 +109,7 @@
 /* --- conversation --------------------------------------------------------------------
    The measures of the reading column: 46rem of 14 px text, blocks .65rem apart, headings of
    18, 16 and 14, and code in its own colours. */
-.paper-night .chat-column { max-width: calc(46rem + 2.5rem); padding: 1rem 1.25rem 1.5rem; }
+.paper-night .chat-column { max-width: calc(var(--chat-w) + 2.5rem); padding: 1rem 1.25rem 1.5rem; }
 .paper-night .chat .chat-log { gap: 1rem; }
 .paper-night .msg-user { max-width: 80%; padding: .5rem .75rem; border: 0; border-radius: var(--radius); background: var(--bubble); font-size: var(--fs-base); line-height: 1.625; box-shadow: none; }
 
@@ -144,7 +144,7 @@
 
 /* --- composer ------------------------------------------------------------------------ */
 .paper-night .chat-dock { padding: .25rem 1.25rem .6rem; background: transparent; }
-.paper-night .chat-dock-inner { max-width: 46rem; }
+.paper-night .chat-dock-inner { max-width: var(--chat-w); }
 .paper-night .chat .chat-input.composer { padding: 1rem .5rem .5rem 1rem; border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--raised); box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 4%, transparent); }
 .paper-night .chat .chat-input.composer:focus-within { border-color: color-mix(in srgb, var(--text) 26%, var(--line)); box-shadow: none; outline: 0; }
 .paper-night .chat .chat-input.composer textarea { font: 400 var(--fs-base)/1.6 var(--sans); }

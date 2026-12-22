@@ -7,7 +7,7 @@
 <div class="kpis">
   <a class="kpi kpi-action" href="/machines"><span>{{ 'Equipos conectados' if es else 'Online machines' }}</span><strong>{{ online }}/{{ total }}</strong></a>
   <a class="kpi kpi-action" href="/machines"><span>{{ 'Alertas sin atender' if es else 'Unacknowledged alerts' }}</span><strong>{{ alerts }}</strong></a>
-  <a class="kpi kpi-action" href="/machines#background-errors"><span>{{ 'Errores desde el arranque' if es else 'Errors since startup' }}</span><strong>{{ errors }}</strong></a>
+  <a class="kpi kpi-action" href="/settings#background-errors"><span>{{ 'Errores desde el arranque' if es else 'Errors since startup' }}</span><strong>{{ errors }}</strong></a>
   <a class="kpi kpi-action" href="/tasks"><span>{{ 'En ejecución' if es else 'Running' }}</span><strong>{{ snapshot.running }}</strong></a>
 </div>
 <section class="card">

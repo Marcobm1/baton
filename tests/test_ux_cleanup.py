@@ -61,7 +61,7 @@ def test_mobile_tab_bar_shows_alert_badge_and_self_update_lives_on_machines(tmp_
     assert strings("es")["tokens_help"] in quotas_html  # kept as tooltip, not prose block
     assert '<span class="tab-badge" data-alert-badge>1</span>' in quotas_html
 
-    machines_html = client.get("/machines").text
+    machines_html = client.get("/settings").text
     assert 'id="self-update"' in machines_html
     assert strings("es")["mach_sub"] not in machines_html
     assert strings("es")["mach_none_remote"] not in machines_html

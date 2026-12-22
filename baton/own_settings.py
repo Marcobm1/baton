@@ -1,7 +1,7 @@
 """HX-57: small choices of the owner that Huo keeps by itself (a switch, one of a few, a number).
 
 One list for all of them: a piece adds its line here, its two texts (`own_<key>` and
-`own_<key>_hint`, and `own_<key>_<value>` for each option) and a row on /machines with the
+`own_<key>_hint`, and `own_<key>_<value>` for each option) and a row on /settings with the
 `own` macro. They live in the `meta` table, so they hold for every device.
 """
 
@@ -51,6 +51,7 @@ SETTINGS: dict[str, Setting] = {
     "chat_compact_idle": Setting(False),  # and a long one before its cache goes cold
     "chat_tidy": Setting("never", ("never", "7", "14", "30", "90")),     # archive what nobody touched in days
     "usage_keep": Setting("365", ("90", "180", "365", "730", "always"), group="computer"),    # HX-73: days of the history of tokens
+    "language": Setting("", ("en", "es"), group="page"),     # HX-75: "" is the one of .env (BATON_LANG)
     # HX-71: what "+" opens in the terminal; chosen in its menu, which lists the ones this computer has.
     "terminal_shell": Setting("first", ("first", "pwsh", "powershell", "cmd", "gitbash", "bash", "zsh", "fish", "sh", "own"), group="terminal"),
 }

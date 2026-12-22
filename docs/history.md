@@ -1037,6 +1037,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-22 (baton status compact)
 
 ### Done recently
+- 2026-12-22: HX-60: messages kept for later on every device; what he writes goes into the turn or waits, as he chooses; send and start another; a suggested one; a word before a key goes
 - 2026-12-22: HX-67: a chat follows a pull request and says when its checks end or somebody writes, with a button to ask for the fix; and one opens in a copy of its own, a fork's too
 - 2026-12-22: HX-66: pull requests and issues of every repository, on a page and in the chat's panel: diffs, checks, comments, reviews and merging with the method he picks
 - 2026-12-22: HX-71: the terminal: several together, find, clear, names, text size, a question before pasting several lines, and which shell opens
@@ -1107,6 +1108,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-21: HX-23: terminals of the PC in the chat, also from the phone; they need the access key ([docs](docs/workbench.md#the-terminal-hx-23)).
 
 ### Log
+- 2026-12-22 (claude-code): HX-57: `chat_titles.py`, `own_settings.py`, the `chats` topic of the shared stream
 - 2026-12-22 (claude-code): HX-67: baton/pull_watch.py, routes/pull_watch.py, static/chat-pulls.js, table pull_watches; chat_copies.py takes a pull request
 - 2026-12-22 (claude-code): HX-66: baton/pulls.py, routes/pulls.py, static/pulls.js, a tab of the chat's panel; docs/pull-requests.md
 - 2026-12-22 (claude-code): HX-71: workbench-screen.js, workbench-terminal.js, terminals.py, one stream for all, addon-search 0.16.0

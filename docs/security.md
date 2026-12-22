@@ -55,7 +55,7 @@ Restart Baton, then sign in once from your desktop browser and once from your ph
 
 ### Sign out every other device (GN-154, 2026-12-07)
 For a lost phone, or a computer that was signed in and should not be, the
-"Signed-in devices" card on `/machines` has **Sign out every other device**
+"Signed-in devices" row on `/settings` has **Sign out every other device**
 (POST `/machines/sign-out-all`, with CSRF, Origin check and a confirmation).
 
 - Every cookie carries a *generation* number inside its signed payload. Huo

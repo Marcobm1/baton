@@ -22,7 +22,7 @@ from test_task_map import MAP_STATUS, _make_project
 from browser_proxy import serve_from
 
 PAGES = ("/", "/p/me/demo", "/p/me/demo?tab=map", "/tasks", "/tasks/new", "/tasks/demo-failed",
-         "/quotas", "/models", "/tools", "/machines", "/chat", "/notes", "/ranking", "/townhall")
+         "/quotas", "/models", "/tools", "/machines", "/settings", "/chat", "/notes", "/ranking", "/townhall")
 
 # Lowest contrast of the text inside each visible button against the first
 # opaque background behind it (WCAG relative luminance). 3:1 is the floor for

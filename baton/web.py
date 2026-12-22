@@ -195,6 +195,7 @@ def next_in_chain(store: TaskStore, task):
 
 def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     settings = settings or Settings.from_env()
+    settings.lang = own_settings.get(settings.data_dir, "language") or settings.lang      # HX-75: chosen on /settings
     hub = Hub(settings)
     scheduler = Scheduler(
         settings.data_dir, settings.ping_claude_minutes,
@@ -507,6 +508,19 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         # phones, which cache hard) never keep an old copy after an update.
         css_v=_static_version(),
     )
+
+    def speak(lang: str) -> None:
+        """Change the language of everything that is running (HX-75). The words are replaced in the same
+        dictionaries, so whoever holds one speaks the new language from its next sentence."""
+        settings.lang = lang
+        t.update(strings(lang, settings.title))
+        templates.env.globals["lang"] = lang
+        for part in (notifier, docker_watch, guard_watch, telegram_approvals, task_inbox):
+            if part is not None and hasattr(part, "lang"):
+                part.lang = lang
+            if part is not None and isinstance(getattr(part, "t", None), dict):
+                part.t.update(strings(lang, settings.title))
+
     templates.env.filters["md"] = _render_md
     templates.env.filters["repo_md"] = _render_repo_md
     templates.env.filters["dur"] = _duration
@@ -646,6 +660,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         update_requested=update_requested,
         templates=templates,
         t=t,
+        speak=speak,
         csrf_token=csrf_token,
         login_csrf=login_csrf,
         access_key=access_key,

@@ -95,7 +95,7 @@ def test_a_switch_is_saved_when_it_is_pressed(chromium, tmp_path, width):
         expect(switch).to_be_checked()
         expect(row.locator("[data-save]")).to_be_hidden()
         switch.click()
-        page.wait_for_url("**/machines?continue=saved#restart-continue")
+        page.wait_for_url("**/settings?continue=saved#restart-continue")
         expect(switch).not_to_be_checked()
         expect(row.get_by_role("status")).to_be_visible()
         expect(row).to_be_in_viewport()
@@ -106,7 +106,7 @@ def test_a_switch_is_saved_when_it_is_pressed(chromium, tmp_path, width):
         assert "cleanup=saved" not in page.url
         days.fill("9")
         days.press("Tab")
-        page.wait_for_url("**/machines?cleanup=saved#worktrees")
+        page.wait_for_url("**/settings?cleanup=saved#worktrees")
         expect(days).to_have_value("9")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth") and faults == []
     finally:

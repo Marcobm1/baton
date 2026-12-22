@@ -144,7 +144,7 @@ def test_machine_tokens_and_access_key_are_not_read_tokens(tmp_path, monkeypatch
 def test_create_list_and_revoke_from_huo(tmp_path, monkeypatch):
     app = _app(tmp_path, monkeypatch)
     owner = _signed_in(app)
-    page = owner.get("/machines").text
+    page = owner.get("/settings").text
     assert 'id="api-tokens"' in page and 'action="/machines/api-tokens/add"' in page
     csrf = _csrf(page)
 
@@ -158,7 +158,7 @@ def test_create_list_and_revoke_from_huo(tmp_path, monkeypatch):
     raw = m.group(1)
     assert TestClient(app).get("/api/alerts", headers=_bearer(raw)).status_code == 200
 
-    listing = owner.get("/machines").text
+    listing = owner.get("/settings").text
     assert "Telegram assistant" in listing and raw not in listing       # listed, never shown again
     token_id = app.state.ctx.api_tokens.list()[0]["id"]
     assert f'action="/machines/api-tokens/{token_id}/revoke"' in listing
@@ -171,7 +171,7 @@ def test_create_list_and_revoke_from_huo(tmp_path, monkeypatch):
                          headers=_bearer(raw)).status_code == 401
 
     r = owner.post(f"/machines/api-tokens/{token_id}/revoke", data={"csrf": csrf}, follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"] == "/machines?token=revoked#api-tokens"
+    assert r.status_code == 303 and r.headers["location"] == "/settings?token=revoked#api-tokens"
     assert TestClient(app).get("/api/alerts", headers=_bearer(raw)).status_code == 401
     assert app.state.ctx.api_tokens.list() == []
 

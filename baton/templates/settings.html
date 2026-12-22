@@ -1,0 +1,541 @@
+{% extends "base.html" %}
+{# HX-75: every setting of Huo, in sections with a search box. Without scripts they are one after another.
+   settings.js shows one at a time, finds a row by its words and opens the one an address points to. #}
+{% block title %}{{ t.st_title }} · {{ title }}{% endblock %}
+{% block refresh %}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/machines.css?v={{ css_v }}"><link rel="stylesheet" href="/static/agent-tools.css?v={{ css_v }}"><link rel="stylesheet" href="/static/settings.css?v={{ css_v }}">{% endblock %}
+{% block main %}
+{% import "_macros.html" as m with context %}
+{% import "_charts.html" as charts with context %}
+{% macro switch(name, on, label, described) -%}
+<label class="set-switch"><input type="checkbox" name="{{ name }}" value="true"{% if on %} checked{% endif %} role="switch" aria-label="{{ label }}" aria-describedby="{{ described }}" data-save-now></label>
+{%- endmacro %}
+{# HX-57: a small choice of his (own_settings.py): its two texts are own_<key> and own_<key>_hint. #}
+{% macro live_switch(marks, name, hint) -%}
+<label class="set-switch"><input type="checkbox" role="switch" {{ marks|safe }} aria-labelledby="{{ name }}" aria-describedby="{{ hint }}"></label>
+{%- endmacro %}
+{% macro own_row(key) -%}
+{% set kind = own_kinds[key] %}
+<form method="post" action="/machines/own" class="set-row" id="own-{{ key }}" data-save-form>
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="key" value="{{ key }}">
+  <div class="set-text"><h4>{{ t['own_' ~ key] }}</h4><p id="own-{{ key }}-hint">{{ t['own_' ~ key ~ '_hint'] }}</p>
+    {% if request.query_params.get('own') == key %}<p class="mach-ok" role="status">{{ t.own_saved }}</p>{% endif %}</div>
+  <div class="set-control">
+    {% if kind.default is boolean %}<label class="set-switch"><input type="checkbox" name="value" value="on"{% if own[key] %} checked{% endif %} role="switch" aria-label="{{ t['own_' ~ key] }}" aria-describedby="own-{{ key }}-hint" data-save-now></label>
+    {% elif kind.options %}<select name="value" aria-label="{{ t['own_' ~ key] }}" aria-describedby="own-{{ key }}-hint" data-save-now>{% for one in kind.options %}<option value="{{ one }}"{% if own[key] == one %} selected{% endif %}>{{ t['own_' ~ key ~ '_' ~ one] }}</option>{% endfor %}</select>
+    {% else %}<input type="number" name="value" value="{{ own[key] }}" min="{{ kind.least }}" max="{{ kind.most }}" required aria-label="{{ t['own_' ~ key] }}" aria-describedby="own-{{ key }}-hint" data-save-now>{% endif %}
+    <button type="submit" class="btn ghost small" data-save>{{ t.save }}</button>
+  </div>
+</form>
+{%- endmacro %}
+{# A choice of this device (theme.js, "baton-type"): a few buttons in a row, the chosen one pressed. #}
+{% macro device_row(key, options) -%}
+<div class="set-row" id="look-{{ key }}">
+  <div class="set-text"><h4 id="look-{{ key }}-name">{{ t['st_look_' ~ key] }}</h4>{% if t['st_look_' ~ key ~ '_hint'] is defined %}<p>{{ t['st_look_' ~ key ~ '_hint'] }}</p>{% endif %}</div>
+  <div class="set-control"><div class="st-choice" role="group" aria-labelledby="look-{{ key }}-name">
+    {% for value, text in options %}<button type="button" data-type-key="{{ key }}" data-type-value="{{ value }}" aria-pressed="{{ 'true' if loop.first and value == '' else 'false' }}">{{ text }}</button>{% endfor %}
+  </div></div>
+</div>
+{%- endmacro %}
+{% macro panel(id, name) -%}
+<section class="st-panel" id="s-{{ id }}" data-panel="{{ id }}" aria-labelledby="s-{{ id }}-name"><h3 id="s-{{ id }}-name" tabindex="-1">{{ name }}</h3>{{ caller() }}</section>
+{%- endmacro %}
+{% set sizes = [('s', t.st_size_s), ('', t.st_size_m), ('l', t.st_size_l), ('xl', t.st_size_xl)] %}
+<section class="st" data-settings{% if open_section %} data-open="{{ open_section }}"{% endif %}>
+  <div class="page-head"><h2>{{ t.st_title }}</h2></div>
+  <nav class="st-nav" aria-label="{{ t.st_title }}">
+    <label class="st-search" hidden>{{ icon('search') }}<input type="search" maxlength="80" autocomplete="off" placeholder="{{ t.st_search }}" aria-label="{{ t.st_search }}" data-st-search></label>
+    <ul data-st-sections>{% for id, name, mark in st_sections %}<li><a href="#s-{{ id }}" data-st-to="{{ id }}">{{ icon(mark) }}<span>{{ name }}</span></a></li>{% endfor %}</ul>
+    <ul class="st-found" data-st-found hidden></ul>
+    <p class="muted small" data-st-none role="status" hidden>{{ t.st_none }}</p>
+  </nav>
+  <div class="st-panels">
+  <a class="st-back" href="/settings" data-st-back hidden>{{ icon('left') }}{{ t.st_title }}</a>
+
+  {% call panel('general', t.st_general) %}
+    <div class="set-card">
+    <form method="post" action="/settings/language" class="set-row" id="language" data-save-form>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="set-text"><h4 id="language-name">{{ t.st_language }}</h4><p id="language-hint">{{ t.st_language_hint }}</p>
+        {% if request.query_params.get('language') %}<p class="mach-ok" role="status">{{ t.own_saved }}</p>{% endif %}</div>
+      <div class="set-control"><select name="language" aria-labelledby="language-name" aria-describedby="language-hint" data-save-now>
+        <option value="es" lang="es"{% if lang == 'es' %} selected{% endif %}>Español</option><option value="en" lang="en"{% if lang != 'es' %} selected{% endif %}>English</option></select>
+        <button type="submit" class="btn ghost small" data-save>{{ t.save }}</button></div>
+    </form>
+    {% if keep_awake %}
+    <form method="post" action="/machines/keep-awake" class="set-row" id="keep-awake" data-save-form>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="set-text">
+        <h4>{{ t.ka_title }}</h4>
+        <p id="ka-hint">{{ t.ka_hint if keep_awake.supported else t.ka_unsupported }}</p>
+        {% if keep_awake.supported %}<p data-keep-awake="{{ 'holding' if keep_awake.holding else ('idle' if keep_awake.enabled else 'off') }}">{{ t.ka_holding if keep_awake.holding else (t.ka_idle if keep_awake.enabled else t.ka_off) }}</p>{% endif %}
+        {% if keep_awake_notice %}<p class="mach-ok" role="status">{{ keep_awake_notice }}</p>{% endif %}
+      </div>
+      {% if keep_awake.supported %}
+      <div class="set-control">
+        {{ switch('enabled', keep_awake.enabled, t.ka_switch, 'ka-hint') }}
+        <button type="submit" class="btn ghost small" data-save>{{ t.save }}</button>
+      </div>
+      {% endif %}
+    </form>
+    {% endif %}
+    <form method="post" action="/machines/restart-continue" class="set-row" id="restart-continue" data-save-form>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="set-text">
+        <h4>{{ t.rc_switch }}</h4>
+        <p id="rc-hint">{{ t.rc_hint }} {{ t.rc_hint_never }}</p>
+        {% if restart_continue_notice %}<p class="mach-ok" role="status">{{ restart_continue_notice }}</p>{% endif %}
+      </div>
+      <div class="set-control">
+        {{ switch('enabled', restart_continue, t.rc_switch, 'rc-hint') }}
+        <button type="submit" class="btn ghost small" data-save>{{ t.save }}</button>
+      </div>
+    </form>
+    <section class="set-row is-wide" id="places" aria-labelledby="places-title">
+      <h4 id="places-title">{{ t.pl_title }}</h4>
+      {% if places_notice %}<p class="mach-ok" role="status">{{ places_notice }}</p>{% endif %}
+      <p class="muted small">{{ t.pl_hint }}</p>
+      <form method="post" action="/machines/places" class="worktree-settings">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <table class="places-table small">
+          <thead><tr><th scope="col">{{ t.pl_agent }}</th><th scope="col">{{ t.pl_model }}</th><th scope="col">{{ t.pl_places }}</th></tr></thead>
+          <tbody>
+          {% for row in places + [none] %}
+            <tr>
+              <td><select name="agent" aria-label="{{ t.pl_agent }}">{% for key, name in place_agents.items() %}<option value="{{ key }}"{% if row and row.agent == key %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></td>
+              <td><input type="text" name="model" maxlength="80" value="{{ row.model if row else '' }}" placeholder="gpt-6.2-astra" aria-label="{{ t.pl_model }}"></td>
+              <td><input type="number" name="places" min="1" max="{{ places_max }}" value="{{ row.places if row else '' }}" aria-label="{{ t.pl_places }}"></td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        {% if not places %}<p class="muted small">{{ t.pl_none }}</p>{% endif %}
+        <button type="submit" class="btn ghost small">{{ t.save }}</button>
+      </form>
+    </section>
+    </div>
+  {% endcall %}
+
+  {% call panel('look', t.st_look) %}
+    <p class="muted small st-note">{{ t.st_look_note }}</p>
+    <div class="st-sample" aria-hidden="true">
+      <p class="msg-user"><span class="msg-body">{{ t.st_sample_ask }}</span></p>
+      <div class="msg-body"><p>{{ t.st_sample_answer }}</p><div class="code-block"><pre><code>def greet(name: str) -> str:
+    return f"Hello, {name}: this line is long enough to show what happens at the edge of the block"</code></pre></div></div>
+    </div>
+    <div class="set-card">
+    <div class="set-row" id="look-mode"><div class="set-text"><h4 id="look-mode-name">{{ t.theme }}</h4></div>
+      <div class="set-control"><div class="st-choice" role="group" aria-labelledby="look-mode-name">
+        <button type="button" data-theme-choice="auto">{{ icon('auto') }}{{ t.theme_auto }}</button><button type="button" data-theme-choice="light">{{ icon('light') }}{{ t.theme_light }}</button><button type="button" data-theme-choice="dark">{{ icon('dark') }}{{ t.theme_dark }}</button></div></div></div>
+    <div class="set-row" id="look-colours"><div class="set-text"><h4 id="look-colours-name">{{ t.look }}</h4></div>
+      <div class="set-control"><div class="st-choice" role="group" aria-labelledby="look-colours-name">
+        <button type="button" data-look-choice="">{{ t.look_huo }}</button><button type="button" data-look-choice="mono">{{ t.look_mono }}</button></div></div></div>
+    {{ device_row('ui', sizes) }}
+    {{ device_row('chat', sizes) }}
+    {{ device_row('code', sizes) }}
+    {{ device_row('wide', [('', t.st_wide_m), ('l', t.st_wide_l), ('xl', t.st_wide_xl)]) }}
+    {{ device_row('lines', [('', t.st_lines_slide), ('wrap', t.st_lines_wrap)]) }}
+    {{ device_row('font', [('', 'Inter'), ('own', t.st_font_own)]) }}
+    {{ device_row('mono', [('', t.st_font_own), ('plex', 'IBM Plex Mono')]) }}
+    {{ device_row('still', [('', t.st_still_system), ('yes', t.st_still_yes)]) }}
+    </div>
+    <button type="button" class="btn ghost small st-reset" data-type-reset hidden>{{ t.st_look_reset }}</button>
+  {% endcall %}
+
+  {% call panel('agents', t.agv_title) %}
+    {% include "_agents.html" %}
+  {% endcall %}
+
+  {% call panel('chats', t.set_chats) %}
+    <div class="set-card">
+    {% for key, kind in own_kinds.items() if kind.group == 'chats' %}{{ own_row(key) }}{% endfor %}
+    </div>
+  {% endcall %}
+
+  {% call panel('notices', t.set_notices) %}
+    <div class="set-card">
+    {# HX-59: this device's own notices; static/notices.js draws its state. #}
+    <section class="set-row own-notices" id="own-notices" data-own-notices aria-labelledby="own-notices-title"
+             data-missing="{{ t.own_push_missing }}" data-insecure="{{ t.own_push_insecure }}" data-install="{{ t.own_push_install }}" data-unsupported="{{ t.own_push_unsupported }}"
+             data-denied="{{ t.own_push_denied }}" data-refused="{{ t.own_push_refused }}" data-here="{{ t.own_push_here }}" data-failing="{{ t.own_push_failing }}" data-remove="{{ t.own_push_remove }}"
+             data-on="{{ t.own_push_on }}" data-saved="{{ t.own_saved }}">
+      <div class="set-text"><h4 id="own-notices-title">{{ t.own_push }}</h4><p id="own-notices-hint">{{ t.own_push_hint }}</p><p class="set-warn" data-notice-state hidden></p></div>
+      <div class="set-control"><button type="button" class="btn ghost small" data-notice-test disabled hidden>{{ t.own_push_test }}</button>{{ live_switch('data-notice-on disabled', 'own-notices-title', 'own-notices-hint') }}</div>
+      <ul data-notice-devices hidden></ul>
+    </section>
+    <section class="set-row" aria-labelledby="own-every-title">
+      <div class="set-text"><h4 id="own-every-title">{{ t.own_push_every }}</h4><p id="own-every-hint">{{ t.own_push_every_hint }}</p></div>
+      <div class="set-control">{{ live_switch('data-notice-every disabled', 'own-every-title', 'own-every-hint') }}</div>
+    </section>
+    <section class="set-row" aria-labelledby="own-sound-title">
+      <div class="set-text"><h4 id="own-sound-title">{{ t.own_sound }}</h4><p id="own-sound-hint">{{ t.own_sound_hint }}</p></div>
+      <div class="set-control">{{ live_switch('data-notice-sound', 'own-sound-title', 'own-sound-hint') }}</div>
+    </section>
+    <details class="mach-drawer" id="notify" data-notify-box{% if notify_result %} open{% endif %}>
+      <summary>
+        <span>{{ t.ntf_title }}</span>
+        <span class="muted small">{% if notifier and notifier.configured %}{{ notifier.channels|join(' · ') }}{% else %}—{% endif %}</span>
+      </summary>
+      <div class="mach-drawer-body">
+        {% if notify_result %}
+        <p class="{{ 'mach-ok' if notify_result.ok else 'warn' }}" role="status">{{ notify_result.msg }}</p>
+        {% endif %}
+        {% if notifier and notifier.configured %}
+        <p class="small">{{ t.ntf_active }}: <strong>{{ notifier.channels|join(' · ') }}</strong></p>
+        {% set prefs = preferences_draft or notifier.preferences %}
+        <form method="post" action="/machines/notify/preferences" class="ntf-preferences">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <label class="ntf-field small" for="ntf-task-mode">
+            {{ t.ntf_task_mode }}
+            <select id="ntf-task-mode" name="task_mode">
+              {% for mode in ('all', 'failures', 'off') %}
+              <option value="{{ mode }}"{% if prefs.task_mode == mode %} selected{% endif %}>{{ t['ntf_mode_' ~ mode] }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          {% if not notifier.notify_tasks %}<p class="muted small">{{ t.ntf_tasks_env_off }}</p>{% endif %}
+          <label class="ntf-field small" for="ntf-muted-repos">
+            {{ t.ntf_muted_repos }}
+            <textarea id="ntf-muted-repos" name="muted_repos" rows="2" spellcheck="false" autocapitalize="none" aria-describedby="ntf-repos-hint">{{ prefs.muted_repos }}</textarea>
+          </label>
+          <p class="muted small" id="ntf-repos-hint">{{ t.ntf_muted_repos_hint }}</p>
+          <label class="ntf-check small"><input type="checkbox" name="chats"{% if prefs.chats %} checked{% endif %}> {{ t.ntf_chats }}</label>
+          <label class="ntf-field small" for="ntf-subagents">
+            {{ t.ntf_subagent_threshold }}
+            <input type="number" id="ntf-subagents" name="subagent_threshold" min="1" max="50" step="1" value="{{ prefs.subagent_threshold }}" required aria-describedby="ntf-subagents-hint">
+          </label>
+          <p class="muted small" id="ntf-subagents-hint">{{ t.ntf_subagent_hint }}</p>
+          <label class="ntf-field small" for="ntf-approval">
+            {{ t.ntf_approval_minutes }}
+            <select id="ntf-approval" name="approval_minutes" aria-describedby="ntf-approval-hint">
+              {% for minutes in (10, 60, 240) %}
+              <option value="{{ minutes }}"{% if prefs.approval_minutes == minutes %} selected{% endif %}>{{ t['ntf_approval_' ~ minutes] }}</option>
+              {% endfor %}
+            </select>
+          </label>
+          <p class="muted small" id="ntf-approval-hint">{{ t.ntf_approval_hint }}</p>
+          <fieldset>
+            <legend class="small">{{ t.ntf_quiet_hours }}</legend>
+            <label class="ntf-check small"><input type="checkbox" name="quiet_enabled"{% if prefs.quiet_enabled %} checked{% endif %}> {{ t.ntf_quiet_enable }}</label>
+            <div class="ntf-hours">
+              <label class="ntf-field small">{{ t.ntf_quiet_start }} <input type="time" name="quiet_start" value="{{ prefs.quiet_start }}" required></label>
+              <label class="ntf-field small">{{ t.ntf_quiet_end }} <input type="time" name="quiet_end" value="{{ prefs.quiet_end }}" required></label>
+            </div>
+            <label class="ntf-field small">{{ t.ntf_quiet_zone }} <input type="text" name="quiet_zone" value="{{ prefs.quiet_zone }}" placeholder="Europe/Madrid" spellcheck="false" autocapitalize="none"></label>
+            <label class="ntf-check small"><input type="checkbox" name="quiet_failures"{% if prefs.quiet_failures %} checked{% endif %}> {{ t.ntf_quiet_failures }}</label>
+            <p class="muted small">{{ t.ntf_quiet_hint }}</p>
+          </fieldset>
+          <button type="submit" class="btn ghost small">{{ t.ntf_style_save }}</button>
+        </form>
+        <form method="post" action="/machines/notify/mute" class="ntf-preferences ntf-mute">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <label class="ntf-field small" for="ntf-mute-repo">
+            {{ t.ntf_mute_title }}
+            <input type="text" id="ntf-mute-repo" name="repo" placeholder="owner/repo" spellcheck="false" autocapitalize="none" required>
+          </label>
+          <button type="submit" name="duration" value="2h" class="btn ghost small">{{ t.ntf_mute_2h }}</button>
+          <button type="submit" name="duration" value="tomorrow" class="btn ghost small">{{ t.ntf_mute_tomorrow }}</button>
+          <button type="submit" name="duration" value="off" class="btn ghost small">{{ t.ntf_mute_off }}</button>
+          {% for r, until in notifier.preferences.timed_mutes().items() %}
+          <p class="muted small">{{ t.ntf_mute_active }}: {{ r }} · {{ until|when }}</p>
+          {% endfor %}
+        </form>
+        {% if notifier.telegram_ready %}
+        <form method="post" action="/machines/notify/style" class="ntf-style">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <fieldset>
+            <legend class="small">{{ t.ntf_style }}</legend>
+            <label class="small"><input type="radio" name="style" value="detailed"{% if notifier.style == 'detailed' %} checked{% endif %}> {{ t.ntf_style_detailed }}</label>
+            <label class="small"><input type="radio" name="style" value="short"{% if notifier.style == 'short' %} checked{% endif %}> {{ t.ntf_style_short }}</label>
+            <button type="submit" class="btn ghost small">{{ t.ntf_style_save }}</button>
+          </fieldset>
+          <p class="muted small">{{ t.ntf_style_hint }}</p>
+        </form>
+        {% if notifier.plain %}
+        <form method="post" action="/machines/notify/plain" class="ntf-plain" id="plain-reports">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <fieldset>
+            <legend class="small">{{ t.ntf_plain }}</legend>
+            <label class="small"><input type="checkbox" name="enabled" value="on"{% if notifier.plain.enabled %} checked{% endif %}> {{ t.ntf_plain_on }}</label>
+            <label class="small" for="plain-queue">{{ t.ntf_plain_queue }}</label>
+            <textarea id="plain-queue" name="queue" rows="6" spellcheck="false">{{ plain_draft if plain_draft is not none else notifier.plain.queue_text }}</textarea>
+            <div>
+              <button type="submit" class="btn ghost small">{{ t.ntf_style_save }}</button>
+              <button type="submit" name="reset" value="1" class="btn ghost small">{{ t.ntf_plain_reset }}</button>
+            </div>
+          </fieldset>
+          <p class="muted small">{{ t.ntf_plain_hint }}</p>
+          {% set last = notifier.plain.last %}
+          {% if last %}
+          <p class="small" role="status">{% if last.ok %}{{ t.ntf_plain_last_ok }}: {{ last.model }}{% else %}{{ t.ntf_plain_last_failed }}{% endif %}</p>
+          {% if last.skipped %}<ul class="muted small">{% for why in last.skipped %}<li>{{ why }}</li>{% endfor %}</ul>{% endif %}
+          {% endif %}
+        </form>
+        {% endif %}
+        {% endif %}
+        <form method="post" action="/machines/notify/test">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button type="submit" class="btn ghost small">{{ t.ntf_test_btn }}</button>
+        </form>
+        {% else %}
+        <p class="muted small">{{ t.ntf_off }}</p>
+        {% if notifier and notifier.telegram_bot_token and not notifier.telegram_chat_id %}
+        <p class="warn small">{{ t.ntf_missing_chat_id }}</p>
+        {% elif notifier and notifier.telegram_chat_id and not notifier.telegram_bot_token %}
+        <p class="warn small">{{ t.ntf_missing_token }}</p>
+        {% endif %}
+        {% if env_file %}<p class="muted small">{{ t.ntf_env_file }}: <code>{{ env_file }}</code></p>{% endif %}
+        {% endif %}
+      </div>
+    </details>
+    </div>
+  {% endcall %}
+
+  {% call panel('access', t.set_access) %}
+    <div class="set-card">
+    {% if guard and guard.enabled %}
+    <section class="set-row{% if guard.total or guard.problems %} has-bad{% endif %}" id="agent-guard" aria-labelledby="agent-guard-title">
+      <div class="set-text">
+        <h4 id="agent-guard-title">{{ t.guard_title }}</h4>
+        <p>{{ t.guard_hint }}</p>
+        {% for p in guard.problems %}
+        <p class="set-warn" data-guard-problem>{{ icon('warn') }} {{ t['guard_problem_' ~ p.kind] }} <code>{{ p.detail }}</code></p>
+        {% endfor %}
+      </div>
+      <p class="set-control set-state" data-guard-counts>
+        <span>{% if guard.total %}{{ t.guard_counts.format(push=guard.counts.push_blocked, cmd=guard.counts.command_blocked, remote=guard.counts.remote_added) }}{% else %}{{ t.guard_quiet }}{% endif %}</span>
+        <span>{% if guard.last_checked_at %}{{ t.guard_checked.format(time=guard.last_checked_at|when) }}{% else %}{{ t.guard_not_yet }}{% endif %}</span>
+      </p>
+    </section>
+    {% endif %}
+    <section class="set-row" id="sessions" aria-labelledby="sessions-title">
+      <div class="set-text">
+        <h4 id="sessions-title">{{ t.so_title }}</h4>
+        <p>{{ t.so_hint if auth_enabled else t.so_off }}</p>
+        {% if signed_out_notice %}<p class="mach-ok" role="status">{{ signed_out_notice }}</p>{% endif %}
+      </div>
+      {% if auth_enabled %}
+      <form method="post" action="/machines/sign-out-all" class="set-control" onsubmit="return confirm({{ t.so_confirm|tojson|forceescape }})">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button type="submit" class="btn ghost small">{{ t.so_button }}</button>
+      </form>
+      {% endif %}
+    </section>
+    <section class="set-row is-wide" id="api-tokens" aria-labelledby="api-tokens-title">
+      <h4 id="api-tokens-title">{{ t.apitok_title }}</h4>
+      <p class="muted small">{{ t.apitok_hint }}</p>
+      {% if not auth_enabled %}<p class="warn small">{{ t.apitok_auth_off }}</p>{% endif %}
+      {% if api_token_revoked %}<p class="mach-ok" role="status">{{ t.apitok_revoked }}</p>{% endif %}
+      {% if api_token_error %}<p class="warn small" role="alert">{{ api_token_error }}</p>{% endif %}
+      {% if api_token_created %}
+      <div class="mach-token" role="status">
+        <strong>{{ t.apitok_created.format(name=api_token_created.name) }}</strong>
+        <p class="small">{{ t.mach_token_once }}</p>
+        <pre><code>{{ api_token_created.token }}</code></pre>
+        <p class="small muted">{{ t.apitok_usage }}</p>
+        <pre><code>Authorization: Bearer {{ api_token_created.token }}</code></pre>
+      </div>
+      {% endif %}
+      {% if api_tokens %}
+      <ul class="apitok-list small">
+        {% for tok in api_tokens %}
+        <li>
+          <strong>{{ tok.name }}</strong>
+          <span class="muted">· {{ t.apitok_created_at }} {{ tok.created_at|when }} · {{ t.apitok_last_used }} {{ tok.last_used|when }}</span>
+          <form method="post" action="/machines/api-tokens/{{ tok.id }}/revoke" class="inline-form"
+                onsubmit="return confirm({{ t.apitok_revoke_confirm|tojson|forceescape }})">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button type="submit" class="btn ghost small">{{ t.apitok_revoke }}</button>
+          </form>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="muted small">{{ t.apitok_none }}</p>
+      {% endif %}
+      <form method="post" action="/machines/api-tokens/add" class="inline-form">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="text" name="name" maxlength="60" required placeholder="{{ t.apitok_name_placeholder }}" aria-label="{{ t.apitok_name_placeholder }}">
+        <button type="submit" class="btn small">{{ t.apitok_create }}</button>
+      </form>
+    </section>
+    </div>
+  {% endcall %}
+
+  {% call panel('storage', t.st_storage) %}
+    <div class="set-card">
+    <section class="set-row is-wide st-disk" id="disk" aria-labelledby="disk-name" data-disk hidden>
+      <h4 id="disk-name">{{ t.st_disk }}</h4><p class="muted small" data-disk-line>{{ t.st_measuring }}</p>
+      <div class="st-bar" data-disk-bar aria-hidden="true"></div><dl data-disk-parts></dl>
+    </section>
+    <section class="set-row" id="worktrees" aria-labelledby="worktrees-title">
+      <div class="set-text">
+        <h4 id="worktrees-title">{{ t.wt_title }}</h4>
+        <p class="worktree-preview">
+          <strong>{{ t.wt_preview_one if cleanup_count == 1 else t.wt_preview_many.format(count=cleanup_count) }}</strong>
+          {% if cleanup_count %}
+          <span> · {{ t.wt_unknown_size if cleanup_size is none else
+            (cleanup_size ~ ' B' if cleanup_size < 1024 else cleanup_size|filesizeformat(true)) }}</span>
+          {% endif %}
+        </p>
+        {% if cleanup_notice %}<p class="mach-ok" role="status">{{ cleanup_notice }}</p>{% endif %}
+      </div>
+      <form method="post" action="/machines/worktrees/clean" class="set-control">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button type="submit" class="btn ghost small"{% if not cleanup_count %} disabled{% endif %}>{{ t.wt_clean }}</button>
+      </form>
+    </section>
+    <form method="post" action="/machines/worktrees/settings" class="set-row" id="worktrees-daily" data-save-form>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="set-text"><h4>{{ t.wt_daily }}</h4><p id="wt-hint">{{ t.wt_hint }}</p></div>
+      <div class="set-control">
+        <label class="worktree-days">{{ t.wt_days }}
+          <input type="number" name="days" value="{{ cleanup_days }}" min="1" max="{{ cleanup_max_days }}" required data-save-now></label>
+        {{ switch('enabled', cleanup_enabled, t.wt_daily, 'wt-hint') }}
+        <button type="submit" class="btn ghost small" data-save>{{ t.save }}</button>
+      </div>
+    </form>
+    {% for key, kind in own_kinds.items() if kind.group == 'computer' %}{{ own_row(key) }}{% endfor %}
+    <form method="post" action="/settings/compact" class="set-row" id="compact">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="set-text"><h4>{{ t.st_compact }}</h4><p>{{ t.st_compact_hint }}</p>
+        {% if compacted %}<p class="{{ 'mach-ok' if compacted.ok else 'set-warn' }}" role="status">{{ compacted.msg }}</p>{% endif %}</div>
+      <div class="set-control"><button type="submit" class="btn ghost small">{{ t.st_compact_do }}</button></div>
+    </form>
+    </div>
+  {% endcall %}
+
+  {% call panel('updates', t.st_updates) %}
+    <div class="set-card">
+    {% if updater %}
+    <details class="mach-drawer" id="self-update" open>
+      <summary>
+        <span>{{ t.update_title }}</span>
+        <span class="muted small"><code>{{ updater.running[:12] or '—' }}</code> · {{ t['update_' ~ updater.reason] }}</span>
+      </summary>
+      <div class="mach-drawer-body">
+        {% if restart_result %}
+        <p class="{{ 'mach-ok' if restart_result.ok else 'warn' }}" role="status">{{ restart_result.msg }}</p>
+        {% endif %}
+        <p class="small">{{ t.update_running }} <code>{{ updater.running[:12] or '—' }}</code> ·
+           {{ t.update_checked }} {{ updater.checked|when }}</p>
+        {% if updater.pending %}<p class="small">{{ t.update_pending }} <code>{{ updater.pending[:12] }}</code></p>{% endif %}
+        {% if updater.error %}<p class="stale small">{{ t.update_error }}: {{ updater.error }}</p>{% endif %}
+        {% if updater.flaky_tests %}
+        <p class="small">{{ t.update_flaky_tests }}{% for name in updater.flaky_tests %} · <code>{{ name }}</code>{% endfor %}</p>
+        {% endif %}
+        {% if updater.enabled or updater.restart %}
+        <div class="task-actions">
+          {% if updater.enabled %}
+          <form method="post" action="/self-update">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button type="submit" class="btn ghost small">{{ t.update_now }}</button>
+          </form>
+          {% endif %}
+          {% if updater.restart %}
+          <form method="post" action="/machines/restart" onsubmit="return confirm({{ t.restart_confirm|tojson|forceescape }})">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button type="submit" class="btn ghost small">{{ t.restart_now }}</button>
+          </form>
+          {% endif %}
+        </div>
+        {% endif %}
+      </div>
+    </details>
+    {% endif %}
+    {% if brought %}
+    <section class="set-row is-wide" id="brought" aria-labelledby="brought-name"><h4 id="brought-name">{{ t.st_brought }}</h4>
+      <ol class="st-brought">{% for one in brought %}<li><time>{{ one.at|when }}</time><span>{{ one.title }}</span>{% if updater.repo %}<a href="https://github.com/{{ updater.repo }}/pull/{{ one.number }}" rel="noopener">#{{ one.number }}</a>{% endif %}</li>{% endfor %}</ol>
+    </section>
+    {% endif %}
+    <details class="mach-drawer" id="licences"><summary><span>{{ t.st_licences }}</span><span class="muted small">{{ licences|length }}</span></summary>
+      <div class="mach-drawer-body"><p class="muted small">{{ t.st_licences_hint }}</p>
+        <ul class="st-licences">{% for one in licences %}<li><a href="{{ one.href }}">{{ one.name }}</a></li>{% endfor %}</ul></div>
+    </details>
+    </div>
+  {% endcall %}
+
+  {% call panel('diagnostics', t.st_diagnostics) %}
+    <div class="set-card">
+    <section class="set-row is-wide" id="day" aria-labelledby="day-name"><h4 id="day-name">{{ t.st_day }}</h4>
+      {{ charts.day(chart) }}
+    </section>
+    <section class="set-row is-wide st-programs" id="programs" aria-labelledby="programs-name" data-programs hidden>
+      <div class="st-row-head"><h4 id="programs-name">{{ t.st_programs }}</h4><button type="button" class="btn ghost small" data-programs-again>{{ icon('reload') }}{{ t.st_again }}</button></div>
+      <p class="muted small" data-programs-huo role="status">{{ t.st_measuring }}</p>
+      <ul data-programs-mine></ul>
+      <h5>{{ t.st_programs_top }}</h5><ul data-programs-top></ul>
+    </section>
+    <section class="set-row is-wide st-log" id="log" aria-labelledby="log-name" data-log hidden>
+      <div class="st-row-head"><h4 id="log-name">{{ t.st_log }}</h4><button type="button" class="btn ghost small" data-log-copy>{{ icon('copy') }}{{ t.st_log_copy }}</button></div>
+      <p class="muted small">{{ t.st_log_hint.format(place=log_place) }}</p>
+      <div class="st-log-bar"><div class="st-choice" role="group" aria-labelledby="log-name">
+          <button type="button" data-log-level="all" aria-pressed="true">{{ t.st_log_all }}</button><button type="button" data-log-level="warn" aria-pressed="false">{{ t.st_log_warn }}</button><button type="button" data-log-level="bad" aria-pressed="false">{{ t.st_log_bad }}</button></div>
+        <input type="search" maxlength="120" autocomplete="off" placeholder="{{ t.st_log_find }}" aria-label="{{ t.st_log_find }}" data-log-find>
+        <label class="st-follow"><input type="checkbox" data-log-follow checked> {{ t.st_log_follow }}</label></div>
+      <ol data-log-lines tabindex="0" aria-labelledby="log-name"></ol>
+      <p class="muted small" data-log-end hidden></p>
+    </section>
+    <details class="mach-drawer" id="background-errors"{% if background_errors.count %} open{% endif %}>
+      <summary>
+        <span>{{ t.bg_errors_title }}</span>
+        <span class="muted small" data-background-error-count="{{ background_errors.count }}">{{ t.bg_errors_count.format(count=background_errors.count) }}</span>
+      </summary>
+      <div class="mach-drawer-body">
+        <p class="muted small">{{ t.bg_errors_hint }}</p>
+        {% if background_errors.recent %}
+        <div class="alerts-history-list">
+          {% for item in background_errors.recent %}
+          <div class="alert-row">
+            <div class="alert-main">
+              <span class="alert-meta">{{ item.at|when }}</span>
+              <strong>{{ item.where }}</strong>
+              <span class="alert-msg">{{ item.message }}</span>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% if investigate_href %}
+        <p class="small" id="bg-errors-investigate">
+          <a class="btn ghost small" href="{{ investigate_href }}">{{ t.bg_errors_investigate }}</a>
+          <span class="muted">{{ t.bg_errors_investigate_hint }}</span>
+        </p>
+        {% endif %}
+        {% else %}
+        <p class="small">{{ t.bg_errors_empty }}</p>
+        {% endif %}
+      </div>
+    </details>
+    <details class="mach-drawer" id="flaky-tests"{% if flaky %} open{% endif %}>
+      <summary>
+        <span>{{ t.flaky_title }}</span>
+        <span class="muted small">{{ t.flaky_count.format(count=flaky|length) }}</span>
+      </summary>
+      <div class="mach-drawer-body">
+        <p class="muted small">{{ t.flaky_hint }}</p>
+        {% if flaky %}
+        <div class="alerts-history-list">
+          {% for item in flaky %}
+          <div class="alert-row">
+            <div class="alert-main">
+              <span class="alert-meta">{{ item.at|when }}</span>
+              <strong>{{ item.repo }}</strong>
+              <span class="alert-msg">{% for name in item.names %}<code>{{ name }}</code>{% if not loop.last %} · {% endif %}{% endfor %}
+                {% if item.pr_url %} · <a href="{{ item.pr_url }}" rel="noopener">{{ t.flaky_pr }}</a>{% endif %}</span>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="small">{{ t.flaky_empty }}</p>
+        {% endif %}
+      </div>
+    </details>
+    </div>
+  {% endcall %}
+  </div>
+</section>
+<script id="st-strings" type="application/json">{{ words|tojson }}</script>
+<script src="/static/machines.js?v={{ css_v }}" defer></script>
+<script src="/static/settings.js?v={{ css_v }}" defer></script>
+{% endblock %}

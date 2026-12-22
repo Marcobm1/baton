@@ -37,7 +37,7 @@ Huo keeps its own name, logo, colours and words. What is copied is what it does.
 | HX-73 | Usage by period with its own history, what it would cost by API, cache savings, filters | done |
 | HX-74 | Agents: version, update, check again, on or off; favourite, hidden and own models; default and fallback; speed | done |
 | HX-75 | One settings page with search: language, type and widths, logs, processes, charts, storage | |
-| HX-76 | Chats go on after a restart; go on by themselves after a limit; compact by themselves | |
+| HX-76 | Chats go on after a restart; go on by themselves after a limit; compact by themselves | done |
 | HX-77 | Phones: pair with a QR, list and close sessions, how to reach this computer | |
 | HX-78 | Other agents and the terminal can start, read and answer conversations (MCP, `baton thread`) | |
 | HX-79 | A message on a schedule into a conversation, intervals, webhooks | |

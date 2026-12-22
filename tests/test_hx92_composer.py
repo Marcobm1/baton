@@ -23,7 +23,7 @@ def _whole(client, headers, chat):
     """The longest message reaches its agent whole, and not in its command line: Windows takes 32,767 characters there."""
     heard = []
     send = chat.client._send if hasattr(chat.client, "_send") else chat.client.send
-    setattr(chat.client, "_send" if hasattr(chat.client, "_send") else "send", lambda message: (heard.append(str(message)), send(message))[1])
+    setattr(chat.client, "_send" if hasattr(chat.client, "_send") else "send", lambda message, *more: (heard.append(str(message)), send(message, *more))[1])
     assert client.post(f"/api/agents/{chat.id}/prompt", json={"text": LONG}, headers=headers).status_code == 202
     _wait(lambda: not chat.busy)
     assert any(repr(LONG[-200:])[1:-1] in one and repr(LONG[:200])[1:-1] in one for one in heard)

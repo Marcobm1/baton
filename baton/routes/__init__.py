@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import FastAPI
 
 from . import (
-    agent_tools, api, auth, chat, chat_projects, compare, copies, devices, flows, hooks, learn, learn_session, machines, mcp, models, notes, orchestration, outside, projects, pull_watch, pulls, push, quotas, race, ranking, recurring, settings, shift_left, tasks,
+    agent_tools, api, auth, chat, chat_list, chat_projects, compare, copies, devices, flows, hooks, learn, learn_session, machines, mcp, models, notes, orchestration, outside, projects, pull_watch, pulls, push, quotas, race, ranking, recurring, settings, shift_left, tasks,
     terminals, tools, townhall, voice, web_view, work, workbench, workers, workspace,
 )
 from .deps import AppContext
@@ -26,6 +26,7 @@ ROUTERS = (
     agent_tools.router,
     settings.router,
     chat.router,
+    chat_list.router,
     chat_projects.router,
     mcp.router,
     workers.router,

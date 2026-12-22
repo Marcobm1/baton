@@ -303,23 +303,28 @@ class AcpClient:
             if line:
                 self.stderr.append(line[:500])
 
-    def _send(self, message: dict) -> None:
+    def _send(self, message: dict, stopped: Callable[[], bool] | None = None) -> bool:
+        """False when `stopped`, asked with the pipe in hand, said that it is no longer wanted."""
         data = (json.dumps(message, ensure_ascii=False) + "\n").encode("utf-8")
         with self._write:
+            if stopped is not None and stopped():
+                return False
             try:
                 self.proc.stdin.write(data)
                 self.proc.stdin.flush()
             except (OSError, ValueError):
                 pass  # the process is gone; _read reports it
+        return True
 
-    def request(self, method: str, params: dict, timeout: float | None = None) -> dict:
+    def request(self, method: str, params: dict, timeout: float | None = None, stopped: Callable[[], bool] | None = None) -> dict:
         with self._lock:
             self._next += 1
             rid = self._next
             waiter = {"event": threading.Event(), "reply": None}
             self._waiting[rid] = waiter
         try:
-            self._send({"jsonrpc": "2.0", "id": rid, "method": method, "params": params})
+            if not self._send({"jsonrpc": "2.0", "id": rid, "method": method, "params": params}, stopped):
+                return {"stopReason": "cancelled"}          # his Stop came first: the agent never reads it
             if not waiter["event"].wait(timeout):
                 raise AcpError(f"The agent did not answer {method} in {timeout:.0f} s.")
         finally:
@@ -521,17 +526,20 @@ class AgentChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
             if self.busy:
                 raise ChatError("ag_err_busy")
             self.busy = True
+            self._new_turn()
             self.last_active = time.time()
         self.emit("user", text=text, note=note or text, **flags)
         threading.Thread(target=self._turn, args=(text,), daemon=True).start()
 
-    def _turn(self, text: str) -> None:
+    def _new_turn(self) -> None:
         self._stopped = False
+
+    def _turn(self, text: str) -> None:
         try:
             result = self.client.request(
                 "session/prompt",
                 {"sessionId": self.session_id, "prompt": [{"type": "text", "text": text}]},
-                timeout=self.turn_timeout,
+                timeout=self.turn_timeout, stopped=lambda: self._stopped,
             )
             reason = str(result.get("stopReason") or "end_turn")
             if self.compacting and reason == "end_turn":

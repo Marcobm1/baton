@@ -14,7 +14,7 @@ from typing import Any
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
-from .. import diagnostics, keys, own_settings, places, restart_continue
+from .. import config, diagnostics, keys, own_settings, places, restart_continue, snooze
 from ..agents import AGENTS
 from ..api_tokens import CHAT_SCOPES, READ
 from ..worktree_cleanup import MAX_DAYS
@@ -27,7 +27,7 @@ router = APIRouter()
 STATIC = Path(__file__).resolve().parent.parent / "static"
 
 # (section, its name, its icon), in the order of the page.
-SECTIONS = (("general", "st_general", "settings"), ("look", "st_look", "look"), ("agents", "agv_title", "bot"), ("chats", "set_chats", "chat"), ("projects", "cp_title", "projects"), ("voice", "voc_title", "mic"), ("mcp", "mcp_title", "plug"), ("keys", "keys_title", "keyboard"),
+SECTIONS = (("general", "st_general", "settings"), ("look", "st_look", "look"), ("agents", "agv_title", "bot"), ("chats", "set_chats", "chat"), ("projects", "cp_title", "projects"), ("git", "st_git", "branch"), ("voice", "voc_title", "mic"), ("mcp", "mcp_title", "plug"), ("keys", "keys_title", "keyboard"),
             ("notices", "set_notices", "bell"), ("access", "set_access", "lock"), ("storage", "st_storage", "disk"),
             ("updates", "st_updates", "reload"), ("diagnostics", "st_diagnostics", "activity"))
 
@@ -38,9 +38,9 @@ _ROWS = (
     ("look-mode", "look", "theme", ""), ("look-colours", "look", "look", ""), ("look-ui", "look", "st_look_ui", "st_look_ui_hint"),
     ("look-chat", "look", "st_look_chat", ""), ("look-code", "look", "st_look_code", "st_look_code_hint"),
     ("look-wide", "look", "st_look_wide", "st_look_wide_hint"), ("look-lines", "look", "st_look_lines", ""),
-    ("look-font", "look", "st_look_font", ""), ("look-mono", "look", "st_look_mono", ""), ("look-still", "look", "st_look_still", ""),
+    ("look-font", "look", "st_look_font", ""), ("look-mono", "look", "st_look_mono", ""), ("look-diff", "look", "st_look_diff", "st_look_diff_hint"), ("look-still", "look", "st_look_still", ""),
     ("look-awake", "look", "st_look_awake", "st_look_awake_hint"), ("look-buzz", "look", "st_look_buzz", "st_look_buzz_hint"),
-    ("agents", "agents", "agv_title", ""), ("projects", "projects", "cp_title", "cp_list_hint"), ("project-add", "projects", "cp_add", "cp_github_hint"),
+    ("agents", "agents", "agv_title", ""), ("projects", "projects", "cp_title", "cp_list_hint"), ("project-add", "projects", "cp_add", "cp_github_hint"), ("github", "git", "ghs_title", "ghs_hint"),
     ("voice-models", "voice", "voc_models", "voc_models_hint"), ("mcp-add", "mcp", "mcp_add", "mcp_note"), ("mcp-found", "mcp", "mcp_found", "mcp_found_hint"),
     ("own-notices", "notices", "own_push", "own_push_hint"), ("notify", "notices", "ntf_title", "ntf_quiet_hours"),
     ("sessions", "access", "so_title", "dv_hint"), ("reach", "access", "dv_reach", ""), ("api-tokens", "access", "apitok_title", "apitok_hint"),
@@ -50,7 +50,7 @@ _ROWS = (
     ("day", "diagnostics", "st_day", ""), ("programs", "diagnostics", "st_programs", "st_programs_top"), ("log", "diagnostics", "st_log", "st_log_find"),
     ("background-errors", "diagnostics", "bg_errors_title", ""), ("flaky-tests", "diagnostics", "flaky_title", ""),
 )
-_OWN = {"voice": "voice", "chats": "chats", "computer": "storage", "keys": "keys", "outside": "access"}
+_OWN = {"voice": "voice", "git": "git", "chats": "chats", "computer": "storage", "keys": "keys", "outside": "access"}
 _TAGS = re.compile(r"<[^>]+>")
 
 
@@ -99,7 +99,8 @@ async def render(request: Request, ctx: AppContext, *, section: str = "", status
         request, "settings.html", "settings", status_code=status_code, open_section=section,
         st_sections=[(key, t[name], mark) for key, name, mark in SECTIONS],
         plain_draft=plain_draft, preferences_draft=preferences_draft,
-        own=own, own_kinds=own_settings.SETTINGS,
+        own=own, own_kinds=own_settings.SETTINGS, moments=snooze.chosen(own["chat_snooze"]),
+        moment_words={k[5:]: v for k, v in t.items() if k.startswith("ls_m_")} | {"failed": t["chat_place_failed"]},
         agents_view=await asyncio.to_thread(agent_tools.for_page, ctx),
         notifier=ctx.notifier, notify_result=notify_result,
         restart_result=restart_result, env_file=ctx.settings.env_file,
@@ -202,6 +203,45 @@ async def shortcuts(request: Request, ctx: AppContext = CTX):
     except (KeyError, ValueError, AttributeError, TypeError) as exc:
         raise HTTPException(400, ctx.t["stj_key_no"]) from exc
     return _json({"keys": ctx.shortcuts.page(), "lost": [ctx.t["keys_" + one] for one in lost]})
+
+
+# HX-89: what a scope of GitHub lets a login do, in words (`ghs_can_<it>`); the ones left out are named as they are.
+_SCOPES = {"repo": "repo", "public_repo": "public", "workflow": "workflow", "read:org": "org", "write:org": "org", "admin:org": "org", "delete_repo": "delete", "gist": "gist"}
+
+
+def github_view(ctx: AppContext, found: dict[str, Any], gh: bool) -> dict[str, Any]:
+    """The login of GitHub for the page: who, what it can do as far as GitHub says, and what to run when it is not enough."""
+    t, by_hand = ctx.t, ctx.settings.token_source == "GITHUB_TOKEN"
+    sign, where = "gh auth login", t["ghs_env"].format(file=ctx.settings.env_file or ".env")
+    if why := found["why"]:
+        text = {"token": t["ghs_none"], "login": t["ghs_refused"], "unreached": t["ghs_unreached"]}[why]
+        help_ = "" if why == "unreached" else where if by_hand else t["ghs_run" if gh else "ghs_install"]
+        return {"ok": False, "text": text, "about": "", "can": [], "note": help_, "command": "" if why == "unreached" or by_hand else sign}
+    scopes, note, command = found["scopes"], "", ""
+    if scopes is None:
+        note = t["ghs_fine"]
+    elif not {"repo", "public_repo"} & set(scopes) or "workflow" not in scopes:
+        lacks = "workflow" if {"repo", "public_repo"} & set(scopes) else "repo"
+        note, command = t["ghs_lacks_" + lacks] + " " + (where if by_hand else t["ghs_run"]), "" if by_hand else f"gh auth refresh -h github.com -s {lacks}"
+    can = list(dict.fromkeys(t["ghs_can_" + _SCOPES[s]] if s in _SCOPES else s for s in scopes or []))
+    about = t["ghs_from_env" if by_hand else "ghs_from_gh"] + (" " + t["ghs_expires"].format(date=found["expires"]) if found["expires"] else "")
+    return {"ok": True, "text": t["ghs_in"].format(who=found["who"]), "about": about, "can": can, "note": note, "command": command}
+
+
+@router.get("/api/settings/github")
+async def github_login(ctx: AppContext = CTX):
+    return _json(github_view(ctx, await ctx.pulls.login(), await asyncio.to_thread(config.gh_installed)))
+
+
+@router.post("/api/settings/github")
+async def github_again(request: Request, ctx: AppContext = CTX):
+    """"Check again": after a `gh auth login`, Huo uses the new login at once."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    before = ctx.settings.github_token
+    await asyncio.to_thread(ctx.settings.look_again)
+    if ctx.settings.github_token != before:
+        ctx.pulls.forget_all()
+    return _json(github_view(ctx, await ctx.pulls.login(), await asyncio.to_thread(config.gh_installed)))
 
 
 @router.post("/settings/compact")

@@ -457,6 +457,14 @@ function settings(key) {
     }
     if (git.childElementCount > 1) parts.push(git);
   }
+  // HX-89: how the texts Huo writes for git are here; what is left as usual follows Settings.
+  if (p.local || p.github) {
+    const texts = p.texts || {}, rules = make("textarea"), usual = select([["", t("usual")], ["on", t("yes")], ["off", t("no")]], texts.conventional || "", () => write());
+    const write = () => quiet(keep({texts: {rules: rules.value, conventional: usual.value}}));
+    Object.assign(rules, {rows: 3, maxLength: 600, value: texts.rules || "", placeholder: t("rules_ph")});
+    rules.addEventListener("change", write);
+    parts.push(make("section", "cp-part", make("h3", "", t("texts")), make("p", "cp-note", t("texts_hint")), field(t("rules"), rules), field(t("conventional"), usual)));
+  }
   const prefix = input(p.prefix, {maxLength: 40, placeholder: "huo/"});
   prefix.addEventListener("change", () => quiet(keep({prefix: prefix.value})));
   const words = input(p.words, {maxLength: 400, placeholder: t("words_place")});

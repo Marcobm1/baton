@@ -1298,6 +1298,39 @@ The rows of [recount.md](t3code-parity/recount.md) are in brackets.
 - **Not tried:** a real phone and its camera, real microphones, Safari and Firefox, macOS and Linux, and real agents with any of it.
 - Tests: `tests/test_hx92_*.py`. `test_chat_browser.py` changed: a goal that used up its turns no longer goes away by itself.
 
+## HX-89 | Git and pull requests: written before, stopped, read at ease
+
+[workbench.md](workbench.md) (the Git button, reading many changes) and [pull-requests.md](pull-requests.md) say what each thing does.
+
+- **Stopping a push** (`git_actions.Stop`, `_live`). Git on the network is now heard while it runs, in its own group of processes, so its hooks and `git-remote-https` end
+  with it. The question of a hook is known by git's own trace (`GIT_TRACE2_EVENT`) plus a line that stands four seconds without an end, never by its name.
+- **Whose word counts.** His rules are the only instructions of the texts. The template, the subjects and the lines of the changes go in as data, and the template comes from
+  the base commit: an agent cannot change what his next pull request says by writing one in the folder.
+- **Only what is committed** goes in the text of a pull request: before, what was in the folder without a commit was told as if it were in it.
+- **The boxes** are sent as a list with how each is; when it and the page do not agree in number the page draws them and nothing more (`tickable()`).
+- **Found on the way:** a button that is disabled while it works loses the focus, and the next key goes to the page. The boxes use a mark instead.
+- **Left out:** signing in to GitHub from Huo with a code (c44): `gh auth login` does it and keeps the token where the system says; Settings shows with which account
+  and what to run. Several accounts (c45) and other hosts (c42): he has one, on GitHub. Pull request tools for the agents (c65): they have `gh`, and what they can do
+  with it is already held by the permissions of the conversation; tools of Huo's would be a second way in to keep safe.
+- **Not tried:** a real push stopped on GitHub, the workflows of a real fork, a real model with his rules.
+- Tests: `tests/test_hx89_git.py`, `tests/test_hx89_pages.py`.
+
+## HX-91 | The list in his hands
+
+[chat-list.md](chat-list.md#in-his-hands-hx-91) says what each thing does.
+
+- **Done is not Archived.** Archived leaves the list; Done stays at its foot and comes back by itself when he writes. Both are dates in `chat_threads`, never both at once.
+- **What ends one by itself** is the pull request of the branch where its last turn with changes left its work, not the branch the folder is on now: his folder may be on
+  another since. It is noted once for each pull request, so one he takes back out of Done is not put there again.
+- **Moving one** takes its session away (each CLI keeps it by folder): the agent starts again with what was said and a line that says where it was. Only the server writes that line.
+- **The weight** asks only about the programs Huo opened. Asking about all 580 of a Windows took ten seconds.
+- **While he drags nothing moves**: the places to drop on appear under the list. Above it, every row went down 46 px as the drag began and it fell on the wrong one.
+- **Left out:** ordering by hand the active ones (they go by their latest, which is what says what is new); agents that arrange the groups (his list, his order); dragging
+  to a time to put one off; choosing the links of the sidebar (b14: there are few, and all in use); bringing in the CLIs' old sessions in bulk (b66: the last fifteen are already offered).
+- **What it does not see:** a pull request whose branch no turn of the conversation was on, as when the agent went back to `main` before the turn ended. He can press Done.
+- **Not tried:** a real pull request merged on GitHub while its conversation is in the list.
+- Tests: `tests/test_hx91_list.py`, `tests/test_hx91_pages.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

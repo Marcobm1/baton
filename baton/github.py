@@ -30,6 +30,7 @@ from . import pr_patch
 from .github_rate import RateGuard, clock_time, is_rate_limited
 from .fix_round import log_tail
 from .flaky import failed_tests
+from .merge_message import without_credits
 from .project_detail import sections
 from .status_compact import compact
 from .config import Settings
@@ -867,6 +868,10 @@ class Hub:
     def open_pr(self, repo: str, branch: str, base: str, title: str, body: str,
                 draft: bool = True) -> str:
         """Open a pull request, a draft if asked (and the plan allows it)."""
+        return self.open_pull(repo, branch, base, title, body, draft)["url"]
+
+    def open_pull(self, repo: str, branch: str, base: str, title: str, body: str, draft: bool = False) -> dict[str, Any]:
+        """The same, saying whether it is a draft: {"url", "draft"}."""
         headers = self._sync_headers()
         r = httpx.post(f"{API}/repos/{repo}/pulls", headers=headers, timeout=30,
                        json={"title": title, "head": branch, "base": base, "body": body,
@@ -877,7 +882,8 @@ class Hub:
                            json={"title": title, "head": branch, "base": base, "body": body})
         if r.status_code != 201:
             raise GitHubError(f"GitHub did not open the pull request ({r.status_code}).")
-        return r.json()["html_url"]
+        made = r.json()
+        return {"url": made["html_url"], "draft": bool(made.get("draft"))}
 
     def open_draft_pr(self, repo: str, branch: str, base: str, title: str, body: str) -> str:
         return self.open_pr(repo, branch, base, title, body, draft=True)
@@ -1010,11 +1016,13 @@ class Hub:
             raise GitHubError(f"GitHub did not describe {repo} ({r.status_code}).", r.status_code)
         return str(r.json().get("default_branch") or "main")
 
-    def merge(self, repo: str, number: int, sha: str, method: str = "merge") -> str:
+    def merge(self, repo: str, number: int, sha: str, method: str = "merge", *, credits: bool = True) -> str:
         """Merge the pull request only if its head is still `sha` (nobody pushed since), with a merge commit
-        unless he chose "squash" or "rebase" (HX-66). Returns the merge commit ("" if GitHub did not say)."""
+        unless he chose "squash" or "rebase" (HX-66). Returns the merge commit ("" if GitHub did not say).
+        Without `credits` its message goes without the lines agents sign with (HX-89); "rebase" writes none."""
+        message = {} if credits or method == "rebase" else self._own_message(repo, number, method)
         r = httpx.put(f"{API}/repos/{repo}/pulls/{number}/merge", headers=self._sync_headers(),
-                      json={"sha": sha, "merge_method": method}, timeout=30)
+                      json={"sha": sha, "merge_method": method, **message}, timeout=30)
         if r.status_code != 200:
             try:
                 why = r.json().get("message", "")
@@ -1026,6 +1034,21 @@ class Hub:
             return str(r.json().get("sha") or "")
         except ValueError:
             return ""
+
+    def _own_message(self, repo: str, number: int, method: str) -> dict[str, str]:
+        """The message GitHub would write, when something has to leave it: {"commit_message"}, or nothing. A message
+        that cannot be read stops the merge: afterwards it could not be changed."""
+        owner, name = repo.split("/")
+        r = httpx.post(f"{API}/graphql", headers=self._sync_headers(), timeout=30, json={
+            "query": "query($owner: String!, $name: String!, $number: Int!, $how: PullRequestMergeMethod!) { repository(owner: $owner, name: $name) {"
+                     " pullRequest(number: $number) { viewerMergeBodyText(mergeType: $how) } } }",
+            "variables": {"owner": owner, "name": name, "number": number, "how": method.upper()}})
+        try:
+            text = r.json()["data"]["repository"]["pullRequest"]["viewerMergeBodyText"]
+        except (ValueError, KeyError, TypeError) as exc:
+            raise GitHubError("GitHub did not say the message of the merge, so nothing was merged.", 502) from exc
+        clean = without_credits(str(text))
+        return {} if clean == text else {"commit_message": clean}
 
     # ----------------------------------------------------- map guard (GN-174)
     def merge_changes(self, repo: str, sha: str) -> tuple[str, list[str]]:

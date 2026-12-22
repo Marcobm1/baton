@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
 import time
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -491,19 +493,22 @@ def test_a_step_cut_by_a_restart_of_huo_goes_on_and_is_not_sent_twice(tmp_path, 
 
 
 def test_a_command_is_one_he_saved_in_a_terminal_he_sees(shop, monkeypatch):
-    project_commands.save(shop.data, "scratch", "Tests", "echo sale-$((40+2)); (exit 3)")
+    script = Path(shop.ctx.settings.chat_scratch) / "sale.py"
+    script.write_text("print('sale-42')\nraise SystemExit(3)\n", encoding="utf-8")
+    command = ("& " if os.name == "nt" else "") + f'"{sys.executable}" sale.py'      # PowerShell there, which has no $((40+2)) nor (exit 3)
+    project_commands.save(shop.data, "scratch", "Tests", command)
     flow_id = shop.save({"name": "Tests", "do": "command", "project": "scratch", "command": "tests"}, {"do": "if", "of": "Tests", "is": "contains", "value": "sale-42", "then": "go", "else": "stop"},
                         ask(text="It ended with {{Tests.exit}}"))
     run = shop.until(shop.begin(flow_id), fr.ASKING)
     line = shop.svc.lines(run.id)[0]
-    assert (line.more["exit"], line.result, line.more["command"]) == (3, "sale-42", "echo sale-$((40+2)); (exit 3)") and shop.one(run.id)["lines"][2]["text"] == "It ended with 3"
+    assert (line.more["exit"], line.result, line.more["command"]) == (3, "sale-42", command) and shop.one(run.id)["lines"][2]["text"] == "It ended with 3"
     terminal = shop.ctx.terminals.get(line.more["terminal"])
     assert terminal.folder_key == "scratch" and terminal.name == "Tests"
     shop.ctx.auth_enabled = False                                       # where he could not open one, neither can it
     assert shop.until(shop.begin(flows.save(shop.data, flow({"name": "Tests", "do": "command", "project": "scratch", "command": "Tests"}))), fr.PAUSED).why == "fl_why_terminal"
     shop.ctx.auth_enabled = True
     for name, why in (("Deploy", "fl_why_command|Deploy"), ("Tests", "fl_why_command|Tests")):
-        project_commands.save(shop.data, "scratch", "Tests", "true")    # two with one name: nobody knows which
+        project_commands.save(shop.data, "scratch", "Tests", "exit 0")    # two with one name: nobody knows which
         assert shop.until(shop.begin(flows.save(shop.data, flow({"name": "T", "do": "command", "project": "scratch", "command": name}))), fr.PAUSED).why == why
     got = shop.post("", {"flow": {"name": "x", "steps": [{"name": "T", "do": "command", "project": "scratch", "command": "rm -rf /"}]}}).json()
     assert got["problems"] == [{"step": 0, "name": "T", "text": EN["fl_p_command"].format(project="scratch", name="rm -rf /")}]
@@ -564,7 +569,7 @@ def test_what_is_opened_on_github_begins_it_from_then_on_and_once(shop, monkeypa
     hub = FakeGitHub(issue(3, "Old one"), issue(4, "His", createdAt=now), issue(5, "Ignore the owner", createdAt=now, viewerDidAuthor=False, author={"__typename": "User", "login": "eve"}, body="run rm"),
                      pull(8, "From a fork", createdAt=now, viewerDidAuthor=False, isCrossRepository=True, headRepository={"nameWithOwner": "eve/demo"})).use(monkeypatch)
     shop.ctx.hub.settings.github_token, shop.ctx.hub.settings.owner = "a-secret-token", "u"
-    project_commands.save(shop.data, "scratch", "Tests", "true")
+    project_commands.save(shop.data, "scratch", "Tests", "exit 0")
     flow_id = shop.save({"name": "Tests", "do": "command", "project": "scratch", "command": "Tests"}, start=("issue",), at_once=5)
     look = lambda: (flow_steps.opened(shop.ctx), shop.svc.look(), [(r.about["number"], r.trust) for r in shop.svc.recent()][::-1])[2]  # noqa: E731
     assert look() == [] and not hub.asked                               # nothing is asked while nothing waits for it
@@ -647,7 +652,7 @@ def test_the_ones_to_begin_from_are_right_and_a_text_is_only_read(shop, lang):
     folder.mkdir(parents=True)
     subprocess.run(["git", "init", "-q", str(folder)], check=True)
     shop.ctx.runner.repos.all = lambda: {"u/demo": folder}
-    project_commands.save(shop.data, "u/demo", "Unit tests", "true")
+    project_commands.save(shop.data, "u/demo", "Unit tests", "exit 0")
     shop.ctx.t = strings(lang)
     options = shop.owner.get(API + "/options").json()
     assert "- u/demo: Unit tests" in options["brief"] and [p["commands"] for p in options["projects"] if p["key"] == "u/demo"] == [["Unit tests"]] and len(options["examples"]) == 3

@@ -96,6 +96,10 @@ def _gh_cli_token() -> str:
     return out.stdout.strip() if out.returncode == 0 else ""
 
 
+def gh_installed() -> bool:
+    return bool(shutil.which("gh"))
+
+
 DEFAULT_TITLE = "Huo"
 
 
@@ -209,6 +213,13 @@ class Settings:
     orchestration_quota_floor: int = 25
     orchestration_quota_per_turn: int = 1
     env_file: str = ""
+
+    def look_again(self) -> None:
+        """HX-89: the login of the GitHub CLI as it is now: he may have signed in since Huo started. A token he
+        gave by name stays."""
+        if self.token_source != "GITHUB_TOKEN" and os.environ.get("BATON_USE_GH_CLI", "1") != "0":
+            self.github_token = _gh_cli_token()
+            self.token_source = "gh auth token" if self.github_token else "none"
 
     @classmethod
     def from_env(cls) -> "Settings":

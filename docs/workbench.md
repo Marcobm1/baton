@@ -118,6 +118,17 @@ button that says what comes next, with the rest in its menu.
 - The steps run on the PC, so a closed page does not stop them, one action at a time in a folder.
   If the push fails after the commit, the commit stays and the button offers the push.
 
+- **The pull request is read first** (HX-89): its title, its description and whether it is a draft. What he leaves
+  empty Huo writes when it is made; *Write it now* does it before, over the empty ones only.
+- **Its texts follow his rules.** Settings > Git and GitHub has a text for all projects and *Conventional Commits*;
+  each project can say its own, or no. The repository's pull request template gives the headings: it is read from the commit
+  the pull request goes to, not from the folder, where an agent writes. It is data: a rule in it is not one of his.
+- **What runs can be stopped**, from any of his pages: the push and all it started, or the wait for a model. A
+  commit being written is let end (half of one leaves the repository locked). After a stopped push Huo asks GitHub
+  whether it arrived, and says which of the steps were done.
+- **A hook that asks something** ends at once with its name and *Open the terminal*, where the command is written for him to press
+  Enter. Before, the push waited for an answer nobody could give and failed after minutes.
+
 T3 Code commits everything at the first press; Huo asks, because several of his repositories are
 public and the button is one tap away on a phone.
 
@@ -131,6 +142,20 @@ the same name, never forced, through the computer's hook (agent-guard). No other
 Code: `baton/git_actions.py`, `baton/commit_writer.py`, `GET` and `POST /api/workbench/git`,
 `static/workbench-git.js`. Tests: `tests/test_hx21_git_actions.py`. Not tried yet: his GitHub
 login on Windows and a real model writing the message.
+
+## Reading many changes (HX-89)
+
+In Changes and in the files of a pull request:
+
+- **The tree** beside the lines (over them on a phone): folders with one thing inside are one line, each file with its lines, and
+  a press goes to it. Arrows move, left and right close and open a folder.
+- **Find** with Ctrl+F while the panel has the focus: in the lines of every file, closed ones too, without minding capitals or accents.
+  Enter and Shift+Enter go on and back. Outside the panel Ctrl+F is the browser's.
+- **Only code** puts aside tests, docs, locks and what is generated (`pr_patch.beside_code`, the rule tasks already had), and says how many.
+- **Blue and amber** instead of green and red: Settings > Look, for each device.
+- **Changes opens by itself** when a turn that changed files ends: off, and only where it fits beside the chat.
+
+Code: `static/workbench-diff.js`, used by `workbench.js` and `pulls.js`. Tests: `tests/test_hx89_pages.py`.
 
 ## Branches, commits and turns (HX-65)
 

@@ -2,7 +2,7 @@
 // The page (/pulls, /issues) and a tab of the chat's panel mount the same view. What people wrote on
 // GitHub is Markdown for the chat's own renderer, which escapes it, or is set as text.
 const here = new URL(import.meta.url);
-const {make, iconButton, failure, fileCard, stats} = await import(new URL("workbench.js" + here.search, here).href);
+const {make, iconButton, failure, fileCard, stats, readingOf} = await import(new URL("workbench.js" + here.search, here).href);
 const W = await fetch("/api/pulls/words" + here.search, {credentials: "same-origin"}).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
 const lang = document.documentElement.lang || "en";
 export const t = (key, words = {}) => (W[key] ?? key).replace(/\{(\w+)\}/g, (all, name) => name in words ? words[name] : all);
@@ -560,7 +560,7 @@ export function mount(root, {csrf, page = false, folder = () => "", follow = nul
     const body = make("div", "pl-body");
     if (one.kind === "pr") body.append(gate());
     const text = make("section", "pl-text");
-    text.append(one.text ? prose(one.text) : make("p", "muted", t("no_text")));
+    text.append(one.text ? tickable(prose(one.text)) : make("p", "muted", t("no_text")));
     if (one.can.edit) { const pen = iconButton("edit", t("edit"), edit); pen.classList.add("pl-pen"); text.append(pen); }
     body.append(text);
     const facts = make("dl", "pl-facts"), fact = (name, ...nodes) => { const row = make("div"), dd = make("dd"); dd.append(...nodes); row.append(make("dt", "", name), dd); facts.append(row); };
@@ -571,6 +571,36 @@ export function mount(root, {csrf, page = false, folder = () => "", follow = nul
     if (facts.childElementCount) body.append(facts);
     body.append(talk());
     return body;
+  }
+  // HX-89: the boxes of a description are ticked where they are read. The server says how each is, when they
+  // are the same here and on GitHub; when what is drawn does not agree, they stay as drawings.
+  function tickable(body) {
+    const lines = [...body.querySelectorAll("li.md-check")];
+    if (!lines.length || lines.length !== one.boxes.length) return body;
+    let busy = false;                       // not `disabled`: that would take the focus from the box he pressed
+    lines.forEach((line, n) => {
+      const mark = line.querySelector(".icon"), on = one.boxes[n], node = make("button", "pl-box");
+      node.type = "button";
+      node.dataset.keep = "box-" + n;
+      node.setAttribute("role", "checkbox");
+      node.setAttribute("aria-checked", String(on));
+      node.setAttribute("aria-label", line.firstChild === mark ? [...line.childNodes].filter(part => part !== mark && !/^[UO]L$/.test(part.nodeName)).map(part => part.textContent).join("").trim() : line.textContent.trim());
+      mark.replaceWith(node);
+      node.append(mark);
+      node.addEventListener("click", async () => {
+        if (busy) return;
+        busy = true;
+        node.replaceChildren(icon(on ? "box" : "box-on"));
+        try { await act("tick", {n, on: !on, mark: one.source.mark}); }
+        catch (error) { tell(error.message, "bad"); read({fresh: true}); paint(); }
+      });
+    });
+    return body;
+  }
+  // The workflows of a fork: somebody else's code, on GitHub's computers. He is told so first.
+  function approve() {
+    question({title: t("approve_title", {n: one.number}), text: t("approve_text", {fork: one.fork}), yes: t("approve_yes"),
+      run: () => act("approve", {sha: one.sha}, said => said.runs ? many("approve_done", said.runs) : t("approve_none"))});
   }
   function gate() {
     const box = make("section", "pl-gate"), checks = one.checks, count = state => checks.items.filter(c => c.state === state).length;
@@ -598,6 +628,7 @@ export function mount(root, {csrf, page = false, folder = () => "", follow = nul
     const verdict = {approved: ["circle-check", "is-ok"], changes_requested: ["circle-x", "is-bad"], review_required: ["eye", "is-warn"]}[one.decision];
     if (verdict && !["changes", "review"].includes(one.merge.why)) line(verdict[0], verdict[1], t("d_" + one.decision));
     if (one.fork) line("warn", "is-warn", t("from_fork", {repo: one.fork}));
+    if (one.can.approve) line("circle-dashed", "is-warn", t("fork_waits", {names: one.waiting.join(", ")}), button(t("approve"), "btn ghost small", approve));
     if (one.merge.can) line("circle-check", "is-ok", t("can_merge", {base: one.base}));
     else {
       const why = one.merge.why, row = line(why === "unknown" ? "circle-dashed" : why === "draft" ? "pr-draft" : "warn", why === "conflicts" ? "is-bad" : why === "unknown" || why === "draft" ? "" : "is-warn", t("mg_" + why, {base: one.base}));
@@ -606,7 +637,10 @@ export function mount(root, {csrf, page = false, folder = () => "", follow = nul
     }
     return box;
   }
-  let checksOpen = null, files = null;
+  let checksOpen = null, files = null, readFiles = null, codeCards = new Map();
+  // The tree of its files and the search in their lines (HX-89), kept while the page is drawn again.
+  const reads = readingOf(() => codeCards, {read: path => lines(path), root: () => main, scroller: () => main.querySelector(".wb-read") || main});
+  main.addEventListener("keydown", event => { if (tab === "code") reads.keys(event); });
   function check(item) {
     const node = make("li"), took = item.from && item.to ? Math.max(0, Math.round((new Date(item.to) - new Date(item.from)) / 1000)) : 0, name = make("span", "pl-check-name", item.name);
     if (item.group) name.prepend(make("span", "muted", item.group + " / "));
@@ -726,22 +760,25 @@ export function mount(root, {csrf, page = false, folder = () => "", follow = nul
   const keepNotes = notes => keep(NOTES + current, notes.length ? {sha: one.sha, notes} : null);
   const seenOf = () => { const all = kept(SEEN + current, {}); return all.sha === one.sha && Array.isArray(all.files) ? new Set(all.files) : new Set(); };
   function code() {
-    const body = make("div", "pl-body pl-code"), bar = make("div", "pl-code-bar"), list = make("div"), said = make("span", "muted small"), notes = notesOf(), seen = seenOf(), cards = new Map();
+    const body = make("div", "pl-body pl-code"), bar = make("div", "pl-code-bar"), list = make("div"), said = make("span", "muted small"), notes = notesOf(), seen = seenOf(), cards = codeCards = new Map();
+    const both = make("div", "wb-read is-flow"), beside = make("div", "wb-beside");
     const review = button(t("review") + (notes.notes.length ? " " + notes.notes.length : ""), "btn small", finish, "eye");
     review.dataset.keep = "review";
-    bar.append(said, make("span", "wb-gap"), ...(one.can.comment && one.state !== "merged" ? [review] : []));
-    body.append(bar);
+    bar.append(said, make("span", "wb-gap"), ...reads.buttons, ...(one.can.comment && one.state !== "merged" ? [review] : []));
+    body.append(bar, reads.bar);
     if (notes.notes.length && notes.sha !== one.sha) {
       const old = make("p", "pl-news", many("notes_old", notes.notes.length));
       old.append(button(t("notes_keep"), "btn ghost small", () => { keepNotes(notes.notes); paint(); }), button(t("notes_drop"), "btn ghost small", () => { keepNotes([]); paint(); }));
       body.append(old);
     }
-    body.append(list);
+    beside.append(reads.tree, list);
+    both.append(beside);
+    body.append(both);
     const counted = () => { said.textContent = files ? t("seen_count", {n: seen.size, m: files.files.length}) : ""; };
     function drawFiles() {
       counted();
       list.replaceChildren(...files.files.map(file => {
-        const card = fileCard(file, {open: openFiles, read: path => lines(path), drawn: under, keep: held => cards.set(file.path, held)}), held = cards.get(file.path);
+        const card = fileCard(file, {open: openFiles, read: path => lines(path), drawn: (box, path) => { under(box, path); reads.drawn(); }, keep: held => cards.set(file.path, held)}), held = cards.get(file.path);
         const eye = make("button", "pl-seen", t("seen"));
         eye.type = "button";
         eye.prepend(icon("check"));
@@ -760,6 +797,8 @@ export function mount(root, {csrf, page = false, folder = () => "", follow = nul
       }));
       if (files.more) list.append(make("p", "wb-note", t("files_more")));
       if (!files.files.length) list.append(make("p", "wb-note", t("files_none")));
+      reads.files(files.files, files !== readFiles);
+      readFiles = files;
     }
     if (files) drawFiles();
     else {
@@ -833,6 +872,13 @@ export function mount(root, {csrf, page = false, folder = () => "", follow = nul
     open(ref);
   });
   main.addEventListener("keydown", event => { if (event.key === "Escape" && !event.defaultPrevented && !event.target.matches("input, textarea, select") && page) { event.preventDefault(); shut(); } });
+
+  if (page) document.addEventListener("keydown", event => {
+    if (!one || event.defaultPrevented || !window.HuoKey?.is(event, "pull_link") || document.querySelector("dialog[open]")) return;
+    event.preventDefault();
+    window.BatonNotify.copyAndTell(one.url);
+  });
+  else window.HuoPullSeen = () => one?.url || "";
 
   filters();
   load().then(someRepos);

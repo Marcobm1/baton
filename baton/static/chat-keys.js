@@ -68,7 +68,7 @@
     "new": press("[data-sidebar-new], [data-new]"), up: go(-1), down: go(1),
     find: there(function () { return Boolean(window.HuoFind); }, function () { window.HuoFind.open(); }),
     list: press("[data-sidebar-toggle]"),
-    pin: mine("pin"), archive: mine("archive"), rename: mine("rename"), link: mine("link"),
+    pin: mine("pin"), done: mine("done"), archive: mine("archive"), rename: mine("rename"), link: mine("link"),
     undo: there(function () { return Boolean(undoable()); }, function () { undoable().click(); }),       // chat-common.js
     keep: there(function () { return Boolean(window.HuoMore); }, function () { window.HuoMore.keep(); }),
     model: press('[data-cc-chip="model"]'), more: effort(1), less: effort(-1),
@@ -84,6 +84,7 @@
       window.HuoPanel.open("find", { focus: true, q: chosen.length < 80 && chosen.indexOf("\n") < 0 ? chosen : "" });
     } },
     side: Object.assign(press("[data-panel-toggle]"), { there: true }), terminal: Object.assign(press("[data-terminal-toggle]"), { there: true }),
+    pull_link: { can: function () { return Boolean(window.HuoPullLink); }, run: function () { window.HuoPullLink(); } },
     full: inPanel("full"), tab_close: inPanel("tab_close"), tab_back: inPanel("tab_back"),
     editor: { can: function () { return Boolean(window.HuoEditor); }, run: function () { window.HuoEditor.open(); } },
     keys: { can: function () { return true; }, run: open }

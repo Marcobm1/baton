@@ -19,6 +19,7 @@ from ..chat_revive import CannotRevive, revive
 from ..github import GitHubError
 from ..pulls import PullError, as_document
 from ..secret_scrub import scrub
+from .chat_list import close_of
 from .deps import CTX, AppContext
 from .pulls import ONE, private, refusal, sent
 from .workers import _loop_call
@@ -108,6 +109,8 @@ async def _hand(ctx: AppContext, row: dict[str, Any], one: dict[str, Any], now: 
         await asyncio.to_thread(pull_watch.stop, data, row["thread_id"])
     if events:
         await _say(ctx, row, one["title"], events, asked)
+    if over and not asked:                  # HX-91; the one he asks about, he has open
+        await close_of(ctx, row["thread_id"], row["repo"], {"number": row["number"], "ended": one["merged"] or one["closed"]})
     if not seen["owed"]:
         return
     outcome = await _tell(ctx, row, one)

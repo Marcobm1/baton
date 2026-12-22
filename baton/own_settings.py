@@ -22,6 +22,7 @@ class Setting:
     most: int = 0
     group: str = "chats"
     long: int = 0                         # or words of his, this long at most
+    lines: int = 0                        # in a box of these many lines, which keeps them
 
     def read(self, raw: str) -> Any:
         """The value behind what is kept or sent, or ValueError."""
@@ -33,6 +34,8 @@ class Setting:
             if raw not in self.options:
                 raise ValueError(raw)
             return raw
+        if self.lines:
+            return "\n".join(" ".join(line.split()) for line in raw.replace("\0", "").splitlines()).strip()[:self.long]
         if self.long:
             return " ".join(raw.split())[:self.long]
         number = int(raw)
@@ -56,12 +59,20 @@ SETTINGS: dict[str, Setting] = {
     "chat_compact_idle": Setting(False),  # and a long one before its cache goes cold
     "chat_handover": Setting("10000", ("5000", "10000", "20000", "40000")),       # HX-92: tokens of what was said that go to another agent
     "chat_tidy": Setting("never", ("never", "7", "14", "30", "90")),     # archive what nobody touched in days
+    "chat_done_pull": Setting(True),      # HX-91: a conversation is done when its pull request is merged or closed
+    "chat_strain": Setting(True),         # and a warning over the list while this computer has too much on it (`strain.py`)
+    "chat_snooze": Setting("", long=400, lines=8, group="snooze"),        # when to put one off until, a line each (`snooze.py`)
     "usage_keep": Setting("365", ("90", "180", "365", "730", "always"), group="computer"),    # HX-73: days of the history of tokens
     "language": Setting("", ("en", "es"), group="page"),     # HX-75: "" is the one of .env (BATON_LANG)
     # HX-78: other agents and scripts of this computer use the conversations; how free the ones they start are, and how many an hour.
     "outside": Setting(False, group="outside"),
     "outside_mode": Setting("each", ("each", "same", "full"), group="outside"),
     "outside_hour": Setting(6, least=1, most=30, group="outside"),
+    # HX-89: the texts Huo writes for git (`commit_writer.py`), the message of a merge (`merge_message.py`) and the panel.
+    "git_rules": Setting("", long=600, lines=3, group="git"),
+    "git_conventional": Setting(False, group="git"),
+    "merge_credits": Setting(False, group="git"),      # lines of credit of agents leave the message of a merge of his
+    "chat_changes": Setting(False, group="git"),       # Changes opens by itself when a turn that changed files ends
     # HX-64: dictation (`voice.py`): the language he speaks, his own words, the model and where it runs.
     "voice_on": Setting(True, group="voice"),
     "voice_language": Setting("auto", ("auto", "es", "en", "fr", "de", "it", "pt", "ja", "zh", "ko", "nl", "ru", "ar"), group="voice"),

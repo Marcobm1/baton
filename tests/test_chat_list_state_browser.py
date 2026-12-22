@@ -60,11 +60,11 @@ def _check_list(page, expect, layout, agent, shot):
     expect(items).to_have_count(4)
 
     groups = page.locator(".thread-group")
-    assert [g.get_attribute("data-group") for g in groups.all()] == ["needs", "today", "earlier"]
+    assert [g.get_attribute("data-group") for g in groups.all()] == ["needs", "working", "earlier"]
     for g in groups.all():
         assert g.inner_text().strip()
-    # What waits for him or failed comes first (HX-14); the others are in their day.
-    assert page.locator(".thread-group[data-group=today] ~ .thread-item").first.get_attribute("data-thread-id") == "t1"
+    # What waits for him or failed comes first (HX-14), then what is working (HX-91); the others are in their day.
+    assert page.locator(".thread-group[data-group=working] ~ .thread-item").first.get_attribute("data-thread-id") == "t1"
 
     assert [i.get_attribute("data-state") for i in items.all()] == ["approval", "failed", "running", None]
     for n, state in ((1, "running"), (2, "approval"), (3, "failed")):

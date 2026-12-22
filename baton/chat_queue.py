@@ -154,6 +154,10 @@ class PromptQueue:
         """Whether a message given to the running turn is still to be read."""
         return False
 
+    def _new_turn(self) -> None:
+        """Another turn begins (call with `cond` held, where `busy` is set for it): a stop of the one before is not of this
+        one. Here and not when its thread starts: his Stop can come before it, while the picture of the files is taken."""
+
     def _start_with(self, item: dict) -> bool:
         """With no turn running, take this one out for a new turn (call with `cond` held)."""
         if self.busy:
@@ -161,6 +165,7 @@ class PromptQueue:
         self.queue.remove(item)
         self.queue_held = False
         self.busy = True
+        self._new_turn()
         return True
 
     def queue_steer(self, item_id: str) -> bool:
@@ -271,6 +276,8 @@ class PromptQueue:
                 self._compact_begin()       # HX-76: `busy` stays set, so the page follows it
             elif item is None and not checking:
                 self.busy = False
+            if compacts or item is not None:
+                self._new_turn()
             self.cond.notify_all()
         if self.queue or (item is not None and item is not from_goal):
             self._queue_changed()

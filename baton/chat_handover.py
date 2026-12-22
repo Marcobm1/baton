@@ -211,6 +211,37 @@ def left_copy(messages: list[dict[str, Any]], folder: str, room: int = 0, whole:
     return _block(head, body, whole)
 
 
+MOVED = "moved"                 # the line of a conversation he moved to another folder (HX-91): JSON, {"from", "to"}
+
+
+def moved_from(messages: list[dict[str, Any]]) -> str:
+    """HX-91: the folder it worked in, when he has moved it (once or more) and nobody has written since; "" otherwise."""
+    was = ""
+    for message in reversed(messages):
+        if message.get("role") in ("user", "assistant"):
+            break
+        if message.get("meta") == MOVED:
+            try:
+                was = str(json.loads(message["content"])["from"])
+            except (ValueError, KeyError, TypeError):       # silent: a line of another version
+                continue
+    return was
+
+
+def other_folder(messages: list[dict[str, Any]], before: str, folder: str, room: int = 0, whole: Whole | None = None) -> str:
+    """The block for a chat he moved to another folder (HX-91): its files stay where they were."""
+    body = _body(messages, LABELS, room)
+    if not body.text:
+        return ""
+    was, now = (" ".join(str(name or "").split())[:200] for name in (before, folder))
+    head = (
+        f"The owner has moved this conversation to another folder: you were in {was} and now you are in {now}. Its files are others, and "
+        "what you did in the first folder stays there. Nothing from the earlier session carries over except what is written below: the "
+        "owner's messages and your answers, oldest first."
+    )
+    return _block(head, body, whole)
+
+
 def handoff(messages: list[dict[str, Any]], source: str, folder: str, room: int = 0, whole: Whole | None = None) -> str:
     """The block for the first message of a chat that carries another agent's chat on (GN-166).
 

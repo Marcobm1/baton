@@ -95,7 +95,7 @@ def _agents(ctx: Any) -> dict[int, dict[str, str]]:
         if proc is not None:
             tid = str(getattr(chat, "_thread_id", "") or "")
             thread = ctx.chat_history.get_thread(tid) if tid else None
-            found[proc.pid] = {"kind": "chat", "name": (thread or {}).get("title") or chat.folder_label,
+            found[proc.pid] = {"kind": "chat", "id": chat.id, "name": (thread or {}).get("title") or chat.folder_label,
                                "href": f"/chat?agent={chat.agent}&thread={tid}" if tid else ""}
     return found
 
@@ -143,6 +143,18 @@ def _sum(family: list[psutil.Process]) -> tuple[float, int]:
         except psutil.Error:
             continue                            # it ended meanwhile
     return busy, memory
+
+
+def heaviest(ctx: Any, most: int = 5) -> list[dict[str, Any]]:
+    """HX-91: the tasks and chats that hold most memory. Only these are asked about: every program of a Windows takes seconds."""
+    found = []
+    for pid, owner in _agents(ctx).items():
+        try:
+            memory = _sum(_family(psutil.Process(pid)))[1]
+        except psutil.Error:
+            continue                            # it ended meanwhile
+        found.append({**owner, "memory": memory})
+    return sorted(found, key=lambda one: -one["memory"])[:most]
 
 
 def programs(ctx: Any) -> dict[str, Any]:

@@ -221,6 +221,7 @@ class ContextState:
             if not self.can_compact():
                 raise CompactError("ctx_err_compact")
             self.busy = True
+            self._new_turn()   # type: ignore[attr-defined]
             self._compact_begin()
         self._compact_go()
 

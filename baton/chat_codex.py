@@ -401,18 +401,24 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
             if self.busy:
                 raise ChatError("ag_err_busy")
             self.busy = True
+            self._new_turn()
             self.last_active = time.time()
             if not self._title:
                 self._title = " ".join((note or text).split())[:100]
         self.emit("user", text=text, note=note or text, **flags)
         threading.Thread(target=self._turn, args=(text,), daemon=True).start()
 
+    def _new_turn(self) -> None:
+        self._cancelled = False
+
     def _turn(self, text: str) -> None:
         self._turn_done.clear()
         self._saw_delta = False
-        self._cancelled = False
         self._turn_id = ""
         try:
+            if self._cancelled:             # his Stop came while the picture of the files was taken
+                self.emit("done", reason="cancelled")
+                return
             cwd, _sandbox_mode, approval = self._policy()
             params: dict[str, Any] = {
                 "threadId": self.session_id,
@@ -434,6 +440,8 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
             res = self.client.request("turn/start", params, START_TIMEOUT)
             turn = res.get("turn") if isinstance(res.get("turn"), dict) else {}
             self._turn_id = str(turn.get("id") or res.get("turnId") or "")
+            if self._cancelled:             # and before the turn had a name to stop it by
+                self.cancel()
             if not self._turn_done.wait(self.turn_timeout):
                 if self.alive:
                     self.cancel()
@@ -457,7 +465,6 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
         `turn/started`, a `contextCompaction` item, `turn/completed`."""
         self._turn_done.clear()
         self._saw_delta = False
-        self._cancelled = False
         self._turn_id = ""
         try:
             self.client.request("thread/compact/start", {"threadId": self.session_id}, START_TIMEOUT)
@@ -566,6 +573,8 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
             turn = params.get("turn") if isinstance(params.get("turn"), dict) else {}
             if not self._turn_id:
                 self._turn_id = str(turn.get("id") or "")
+                if self._cancelled:         # stopped before it had a name
+                    self.cancel()
         elif method == "thread/tokenUsage/updated":
             # {tokenUsage: {last: {totalTokens, ...}, total, modelContextWindow}}: `last` is
             # the latest request, which is what the context holds now.

@@ -13,7 +13,7 @@
   const make = (tag, cls, text) => { const node = document.createElement(tag); node.className = cls; if (text) node.textContent = text; return node; };
   function drop() { bar?.remove(); bar = null; }
   function can() {
-    const last = [...log.querySelectorAll(":scope > .msg, :scope > .fresh-line")].at(-1);
+    const last = [...log.querySelectorAll(":scope > .msg, :scope > .fresh-line:not(.is-other)")].at(-1);
     return Boolean(form && last?.matches(".msg"));
   }
   function arm() {
@@ -33,11 +33,11 @@
     }
     box.focus();
   }
-  function mark() {
-    const line = make("div", "fresh-line");
+  function mark(text) {                 // `text`: another thing that happened there, that starts nothing over
+    const line = make("div", text ? "fresh-line is-other" : "fresh-line");
     line.setAttribute("role", "separator");
-    line.setAttribute("aria-label", t("line"));
-    line.append(make("span", "", t("line")));
+    line.setAttribute("aria-label", text || t("line"));
+    line.append(make("span", "", text || t("line")));
     log.append(line);
     return line;
   }

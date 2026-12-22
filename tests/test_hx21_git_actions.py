@@ -260,7 +260,7 @@ def test_the_routes_need_his_click_and_open_the_pull_request(env, scratch, monke
     assert client.post("/api/workbench/git", json=body).status_code == 403
     monkeypatch.setattr(git_actions, "_remote_repo", lambda url: "o/r")
     monkeypatch.setattr(hub, "default_branch", lambda repo: "main")
-    monkeypatch.setattr(hub, "open_pr", lambda *a, **kw: opened.append((a, kw)) or "https://github.com/o/r/pull/7")
+    monkeypatch.setattr(hub, "open_pull", lambda *a, **kw: opened.append((a, kw)) or {"url": "https://github.com/o/r/pull/7", "draft": kw["draft"]})
 
     async def pulls(repo):
         return [{"number": 7, "head": "feature/update-app-py", "fork": False}] if opened else []

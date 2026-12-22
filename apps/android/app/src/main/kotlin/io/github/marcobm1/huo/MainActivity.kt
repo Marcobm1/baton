@@ -129,7 +129,7 @@ class MainActivity : ComponentActivity(), Screen {
     override fun onConfigurationChanged(new: Configuration) {
         super.onConfigurationChanged(new)
         page?.zoom()
-        if (away != null) silent(null)
+        if (away != null) notThere()
         paint()
     }
 
@@ -186,7 +186,7 @@ class MainActivity : ComponentActivity(), Screen {
     }
 
     /** He said yes to another address: it is kept only when Huo answers there. */
-    private fun move(asks: DeepLink) = Work.aside("asking the new address") {
+    private fun move(asks: DeepLink): Unit = Work.aside("asking the new address") {
         val how = Health.check(asks.address)
         Work.screen {
             if (isDestroyed) return@screen
@@ -332,12 +332,16 @@ class MainActivity : ComponentActivity(), Screen {
 
     private var why = Health.SILENT
 
-    override fun silent(why: Health?) {
-        if (isDestroyed) return
-        if (why != null) this.why = why
+    override fun silent(why: Health) {
+        this.why = why
+        if (!isDestroyed) notThere()
+    }
+
+    /** Covers the page. Again, when the phone turns to night: this is not a page that changes its colours by itself. */
+    private fun notThere() {
         away?.let(root::removeView)
         val shown = LayoutInflater.from(this).inflate(R.layout.away, root, false)
-        shown.findViewById<TextView>(R.id.why).setText(this.why.words)
+        shown.findViewById<TextView>(R.id.why).setText(why.words)
         shown.findViewById<TextView>(R.id.where).text = store.address?.origin
         shown.findViewById<View>(R.id.again).setOnClickListener { tryAgain.run() }
         shown.findViewById<View>(R.id.options).setOnClickListener { startActivity(Intent(this, OptionsActivity::class.java)) }

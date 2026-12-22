@@ -18,9 +18,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-22: HX-90: a copy is seen while it is prepared, rules (all off) clean the copies without losing what is only there, and a saved command has icon, key and address
 - 2026-12-22: HX-92: a goal waits and goes on, a new agent gets the first request and where the rest is, :skill and @model:agent inside a sentence, three models compared, and files from outside the project to read
 - 2026-12-22: HX-91: the list has Done (by itself when its pull request ends), groups, order by hand, several projects, another project for one, his moments to put off, and says when the PC is loaded
-- 2026-12-22: HX-89: a pull request is read before there is one, texts follow his rules and the repository's template, a push can be stopped, and many changes have a tree, a search and only code
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -74,6 +74,8 @@ links:
   [Checks](docs/task-notes.md#le-10)
 - [ ] [LE-25] (Marco) Live check: ask the helper while reading a real part (after: LE-24)
   [Checks](docs/task-notes.md#le-25)
+- [ ] [LE-27] (Marco) Live check: give Readings the next thing he reads (after: LE-26)
+  [Checks](docs/task-notes.md#le-27)
 - [ ] [LE-11] Let a check name its glossary terms (after: LE-09)
   [Checks](docs/task-notes.md#le-11)
   Recommended: claude-code, sonnet, medium
@@ -139,9 +141,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-22 (claude-code): HX-90: copy_rules.py, copy_setup.py, copy_place.py, old_files.py, routes/cleaning.py, static/chat-setup.js; tests/test_hx90_*.py
 - 2026-12-22 (claude-code): HX-92: chat_goal.py (keep), chat_handover.py, chat_skills.py, elsewhere.py, static/chat-words.js, dictation's microphone and words; tests/test_hx92_*.py
 - 2026-12-22 (claude-code): HX-91: chat_list.py, snooze.py, strain.py, routes/chat_list.py, static/chat-list.js, static/settings-moments.js, docs/chat-list.md; tests/test_hx91_list.py, tests/test_hx91_pages.py
+- 2026-12-22 (claude-code): LE-26: `learn_source.py`, `learn_log.py`, `routes/learn_log.py`, `learn-log.js`, three tables, `BATON_LEARN_READ_MODEL` and `_EFFORT`, optional `reads_for` in `course.yml`
 - 2026-12-22 (claude-code): HX-89: git_actions.py (Stop), commit_writer.py, pulls.py, static/workbench-diff.js, settings Git and GitHub; tests/test_hx89_git.py, tests/test_hx89_pages.py
 - 2026-12-22 (claude-code): HX-80: flows.py, flow_runs.py, routes/flow_steps.py, routes/flows.py, the page and its editor, kind flow and timing opened in Scheduled, docs/workflows.md, tests/test_hx80_flows.py
-- 2026-12-22 (claude-code): HX-79: recurring.py, recurring_when.py, hooks.py, routes/recurring.py, routes/recurring_chat.py, routes/hooks.py, recurring.html, recurring.js, chat-later.js; tests/test_hx79_scheduled.py
-- 2026-12-22 (claude-code): HX-68: baton/projects.py, project_sources.py, routes/chat_projects.py, static/projects.js; docs/chat-projects.md

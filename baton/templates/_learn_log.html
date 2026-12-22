@@ -1,0 +1,31 @@
+{#- LE-26: the pieces both readings pages use: the model and effort, a PDF or a text instead of an
+    address, and the numbered quotes of a text. -#}
+{% macro pickers(p, fid) -%}
+<div class="learn-log-pick">
+  <label for="{{ fid }}-model">{{ t.learn_log_model }}</label>
+  <select id="{{ fid }}-model" name="model">{% for value, label in p.models %}<option value="{{ value }}"{% if value == p.model %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  <label for="{{ fid }}-effort">{{ t.learn_log_effort }}</label>
+  <select id="{{ fid }}-effort" name="effort">{% for value in p.efforts %}<option value="{{ value }}"{% if value == p.effort %} selected{% endif %}>{{ t['learn_log_effort_' ~ value] }}</option>{% endfor %}</select>
+</div>
+{%- endmacro %}
+
+{% macro own_text(fid, open=false) -%}
+<details class="learn-log-own"{% if open %} open{% endif %}>
+  <summary>{{ t.learn_log_own }}</summary>
+  <label for="{{ fid }}-pdf">{{ t.learn_log_pdf }}</label>
+  <input id="{{ fid }}-pdf" type="file" name="pdf" accept="application/pdf,.pdf">
+  <label for="{{ fid }}-text">{{ t.learn_log_text }}</label>
+  <textarea id="{{ fid }}-text" name="text" rows="4"></textarea>
+</details>
+{%- endmacro %}
+
+{% macro quotes(evidence, prefix) -%}
+<ol class="learn-log-quotes">
+  {% for item in evidence %}
+  <li id="{{ prefix }}-{{ loop.index }}"{% if not item.found %} class="is-missing"{% endif %}>
+    {%- if item.found and item.url %}<a href="{{ item.url }}" target="_blank" rel="noopener noreferrer">{{ item.quote }}</a>
+    {%- else %}{{ item.quote }}{% endif %}
+    {%- if not item.found %} <b>{{ t.learn_log_quote_missing }}</b>{% endif %}</li>
+  {% endfor %}
+</ol>
+{%- endmacro %}

@@ -541,10 +541,13 @@ to these IDs; agents do not need to read it.
 - [x] [HX-85] 2026-12-22 Share files and pictures from another app to a chat or a task
 - [x] [LE-24] 2026-12-22 A helper on each part: explains with the text, hints at what is pending (after: LE-14, LE-08)
   ([what it knows and what is checked](learning.md#the-helper-le-24-2026-12-22)).
+- [x] [LE-26] 2026-12-22 Readings: a paper or a post is explained, checked against its text and kept in a log (after: LE-24)
+  ([what it does and what is checked](learning.md#readings-le-26-2026-12-22)).
 - [x] [HX-64] 2026-12-22 Dictation, with the voice turned into text on this computer
 - [x] [HX-84] 2026-12-22 A window or the screen in the message, with /capture
 - [x] [HX-87] 2026-12-22 OpenCode opens without the plugins and servers of the folder
 - [x] [HX-88] 2026-12-22 What he does with an answer, and how each message is
 - [x] [HX-89] 2026-12-22 Git and pull requests: written before, stopped, read at ease
+- [x] [HX-90] 2026-12-22 Copies: seen while they are prepared, and rules that clean them without losing anything
 - [x] [HX-91] 2026-12-22 The list in his hands: done, groups, order, projects, moments and the weight
 - [x] [HX-92] 2026-12-22 The message box: goals that wait, a whole handover, skills and models by name, files from outside

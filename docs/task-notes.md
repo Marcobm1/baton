@@ -46,6 +46,18 @@ The helper on a part (LE-24) with the real Claude Code, on a part he is really r
 
 If it does not help, `BATON_LEARN_HELP_MODEL=` in `.env` turns it off.
 
+## LE-27
+
+Readings (LE-26) with the real Claude Code:
+
+1. Give the next thing he was going to read. Is the critique as useful as in the chat it replaces?
+2. Press two or three of the small numbers: the original should open at that sentence.
+3. Read the original, answer one of the three questions in the box, and see whether it says what is missing.
+4. Give a page that wants a login, and then its PDF or its text.
+5. The same from the phone.
+
+If it is too long, too short or too soft, say so: it is the text of `RULES` in `learn_log.py`.
+
 ## LE-10
 
 With Huo running and `BATON_LEARNING_DIR` set: answer the NumPy exercise and its reading check, once honestly and once

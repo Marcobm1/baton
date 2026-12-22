@@ -1,8 +1,8 @@
 {#- LE-12: Learn's own header and navigation (docs/learn-redesign.md, "Learn: its own place").
     Included by base.html on every /learn page instead of Huo's sidebar, top bar and tab bar.
-    The four sections sit in the header on a wide screen and are a bottom bar on a phone
+    The five sections sit in the header on a wide screen and are a bottom bar on a phone
     (learn.css); one link goes back to Huo. A page names its section with
-    {% set learn_section = 'home' | 'subjects' | 'review' | 'library' %}.
+    {% set learn_section = 'home' | 'subjects' | 'review' | 'readings' | 'library' %}.
     LE-14: a part sets {% set learn_reading = true %} and gets the reading bar instead: on a
     phone a back arrow, "topic · part n of m" and "Aa"; on a PC "Aprender", where he is,
     "Aa", focus mode and "Back to Huo". The 3 px line under it is the share of the part
@@ -16,6 +16,7 @@
 {%- elif name == 'home' %}<path d="M4 10.8 12 4.5l8 6.3"/><path d="M6 9.4v10.1h4.5v-5.2h3v5.2H18V9.4"/>
 {%- elif name == 'subjects' %}<path d="m12 4 8.5 4.5L12 13 3.5 8.5z"/><path d="m3.5 12.5 8.5 4.5 8.5-4.5"/><path d="m3.5 16.3 8.5 4.5 8.5-4.5"/>
 {%- elif name == 'review' %}<path d="M19.5 12a7.5 7.5 0 0 1-12.9 5.2"/><path d="M4.5 12a7.5 7.5 0 0 1 12.9-5.2"/><path d="M17.8 3.4v3.7h-3.7"/><path d="M6.2 20.6v-3.7h3.7"/>
+{%- elif name == 'readings' %}<path d="M6.5 3.8h7.6l3.9 3.9v12.5H6.5z"/><path d="M13.8 3.8v4.2H18"/><path d="M9.3 12h6M9.3 15.6h6"/>
 {%- elif name == 'back' %}<path d="M15 5l-7 7 7 7"/>
 {%- elif name == 'search' %}<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>
 {%- elif name == 'close' %}<path d="M6 6l12 12M18 6 6 18"/>
@@ -39,8 +40,9 @@
     <nav class="learn-nav" aria-label="{{ t.learn_sections }}">
       {% set lib_href = '/learn/library' if (course is defined and course and course.library.has_highlights()) else '/learn/library/glossary' %}
       {% for key, href, label in [('home', '/learn', t.learn_home), ('subjects', '/learn#subjects', t.learn_subjects),
-                                  ('review', '/learn/review', t.learn_review), ('library', lib_href, t.learn_library)] %}
-      <a href="{{ href }}" data-learn-section="{{ key }}"{% if key == section %} aria-current="{{ 'page' if key in ('home', 'review') else 'true' }}"{% endif %}>{{ learn_icon(key) }}<span>{{ label }}</span></a>
+                                  ('review', '/learn/review', t.learn_review), ('readings', '/learn/readings', t.learn_readings),
+                                  ('library', lib_href, t.learn_library)] %}
+      <a href="{{ href }}" data-learn-section="{{ key }}"{% if key == section %} aria-current="{{ 'page' if key in ('home', 'review', 'readings') else 'true' }}"{% endif %}>{{ learn_icon(key) }}<span>{{ label }}</span></a>
       {% endfor %}
     </nav>
     {% endif %}

@@ -224,7 +224,7 @@ def test_the_panel_shows_a_change_and_a_comment_goes_to_the_message(chromium, si
         if width < 1100:
             toggle.click()
         page.get_by_role("button", name="Open another tab").click()
-        page.locator(".wb-start-row", has_text="Files").click()
+        page.get_by_role("button", name="Files", exact=True).click()
         page.locator(".wb-search").fill("app")
         page.locator(".wb-entry", has_text="app.py").click()
         expect(page.get_by_role("tab", name="app.py")).to_have_attribute("aria-selected", "true")

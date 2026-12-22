@@ -32,8 +32,8 @@ Huo keeps its own name, logo, colours and words. What is copied is what it does.
 | HX-68 | Projects from the page: add, clone, create, publish; own agent, model, mode and copy; pin, icon; keep them current | |
 | HX-69 | One list of MCP servers for every agent | |
 | HX-70 | Web view: point at an element, forward, console, sizes, light and dark, recent; an agent can drive it | |
-| HX-71 | Terminal: search, split, keys, shell | |
-| HX-72 | Search inside the files of a project | |
+| HX-71 | Terminal: search, split, keys, shell | done |
+| HX-72 | Search inside the files of a project | done |
 | HX-73 | Usage by period with its own history, what it would cost by API, cache savings, filters | done |
 | HX-74 | Agents: version, update, check again, on or off; favourite, hidden and own models; default and fallback; speed | |
 | HX-75 | One settings page with search: language, type and widths, logs, processes, charts, storage | |

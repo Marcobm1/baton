@@ -866,6 +866,35 @@ Read [usage.md](usage.md). The logs are read behind, only what is new, into `usa
 - **Left out:** mapping one model to another (his own price does it), the premium for fast modes (Huo has none), several computers, asking leave to read each agent's logs, and the dialog of one model (its name filters the page by it).
 - Tests: `tests/test_hx73_usage.py`.
 
+## HX-72 | Search inside the files of a project
+
+Read ["Search in files" in workbench.md](workbench.md#search-in-files-hx-72). A tab of the panel (Ctrl+Shift+F, "/search", Files, Ctrl+K with the words) with
+match case, whole word, expression, and where to look; results by file, a press opens the line, @ adds it to the message.
+
+- `text_search.py` asks `git grep` in a repository and `text_grep.py` anywhere else, or where git has no PCRE. Both print the same records, with git's own
+  colour around each match, so the marks are the engine's and an expression of his is never run in Huo's process. 15 s, 500 lines, 100 a file, 2 at once.
+- `request.is_disconnected()` never answers yes behind the app's `@app.middleware("http")`: a route that is not a stream waits for `receive()` (`_left`).
+- A file opened at a line past where it is cut now asks for the whole of it.
+- T3 Code searches in a dialog over the page; here it is a tab, because the panel is where files open and the list is wanted again. It keeps an index of
+  the project in memory (fff) and falls back on git: Huo only asks git. Not brought: `.ignore` files, and an invalid expression searched as plain text.
+- Tests: `tests/test_hx72_search_in_files.py`.
+
+## HX-71 | Terminal: search, split, keys, shell
+
+Read ["The terminal" in workbench.md](workbench.md#the-terminal-hx-23-hx-71). Several together (side by side or stacked, up to four, an edge to drag, kept on the device), find,
+clear, a name, the size of the letters, a question before several lines run, the shell, and Alt, Paste, Home, End and pages in the phone's row.
+
+- `workbench-screen.js` is one terminal and `workbench-terminal.js` the tabs, the groups and the drawer. A group is `{ids, dir, sizes}` in `huo-terminal-groups`,
+  by folder; under 600 px each terminal has the whole space and the groups wait.
+- One stream for all the terminals of a page: `GET /api/terminals/events?of=<id>:<from>,…` replaced `/{id}/events`. The cursor names each one's place.
+- The search is `@xterm/addon-search` 0.16.0, of the same release as xterm.js 6.0.0; its marks need `allowProposedApi`.
+- Shells: `terminals.shells()`; the page sends an id and gets 404 for anything else. Choosing one makes it the one of "+". Saved commands keep the usual one.
+- Not T3 Code's keys: Ctrl+Alt+[ writes "[" on his keyboard and Ctrl+D ends a session. A browser keeps Ctrl+N and Ctrl+W for itself.
+- Left out: what was printed does not outlive a restart of Huo (its shell does not either); links opened by a command going to the web view is Linux only in
+  T3 Code; the family of the letters goes with the settings page (HX-75).
+- Not tried on Windows: Git Bash in ConPTY, and "Clear" in cmd (`cls`, only when nothing runs in it).
+- Tests: `tests/test_hx71_terminal_split.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

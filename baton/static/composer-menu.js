@@ -31,6 +31,7 @@
     ["work", "trabajo tareas workers debate equipo tasks", "tasks", () => window.HuoPanel && {click: () => window.HuoPanel.open("work")}],
     ["context", "contexto notas perfil profile notes", "layers", () => window.HuoPanel && {click: () => window.HuoPanel.open("context")}],
     ["files", "archivos", "file", () => window.HuoPanel && {click: () => window.HuoPanel.open("files")}],
+    ["search", "buscar texto text grep find contenido contents", "text-search", () => window.HuoPanel && {click: () => window.HuoPanel.open("find", {focus: true})}],
     ["web", "localhost navegador browser preview", "globe", () => window.HuoPanel && {click: () => window.HuoPanel.open("web")}],
     ["keep", "guardar luego stash later", "bookmark", () => window.HuoMore && {click: () => window.HuoMore.keep()}],
     ["kept", "guardados luego stash later", "bookmark", () => window.HuoMore && {click: () => window.HuoMore.kept()}],

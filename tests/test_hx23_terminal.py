@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
 import os
@@ -27,9 +28,10 @@ ENTER = "\r"
 @pytest.fixture(autouse=True)
 def _plain_shell(monkeypatch):
     """Huo runs these on his computer before an update: not with his PowerShell profile."""
-    real = terminals.shell
+    real = terminals.shells
     if os.name == "nt":
-        monkeypatch.setattr(terminals, "shell", lambda: [*real(), *([] if "cmd" in real()[0].lower() else ["-NoProfile"])])
+        monkeypatch.setattr(terminals, "shells", lambda: [
+            dataclasses.replace(s, argv=(*s.argv, "-NoProfile")) if s.id in ("pwsh", "powershell") else s for s in real()])
 
 
 def _until(what, seconds=60):
@@ -209,16 +211,17 @@ def test_the_routes_are_for_his_session_and_stream_from_where_the_page_was(tmp_p
         assert client.post(path + "/size", json={"cols": 70, "rows": 20}, headers=headers).status_code == 200
         terminal.write("exit" + ENTER)
         _until(lambda: terminal.ended and terminal.code is not None)
-        body = client.get(path + "/events", params={"after": 3}).text          # it ended, so the stream does too
+        listen = lambda at: client.get("/api/terminals/events", params={"of": f"{info['id']}:{at}"})  # noqa: E731
+        body = listen(3).text                                                  # it ended, so the stream does too
         events = [e for e in body.split("\n\n") if e]
         first = json.loads(events[0].split("data: ")[1])
         assert first["old"] and not first["reset"] and "hi-42" in first["text"]
-        assert events[0].startswith(f"id: {terminal.end}\n") and events[-1].startswith("event: end")
-        far = client.get(path + "/events", params={"after": 10**9}).text
+        assert events[0].startswith(f"id: {info['id']}:{terminal.end}\n") and events[-1].startswith("event: end")
+        far = listen(10**9).text
         assert json.loads(far.split("data: ")[1].split("\n")[0])["reset"]
         assert client.get("/api/terminals", params={"folder": "scratch"}).json()["terminals"][0]["ended"]
         assert client.post(path + "/close", json={}, headers=headers).status_code == 200
-        assert client.get(path + "/events").status_code == 404
+        assert listen(0).text == f'event: end\ndata: {{"id": "{info["id"]}", "code": null}}\n\n'
 
 
 def test_an_update_of_huo_waits_while_he_types(tmp_path, monkeypatch):
@@ -233,14 +236,14 @@ def test_xterm_is_the_published_file_and_the_texts_match():
     static = Path(web.__file__).parent / "static"
     doc = (static.parents[1] / "docs/dependencies.md").read_text(encoding="utf-8")
     files = sorted(p for p in static.glob("xterm-*") if p.suffix != ".txt")
-    assert len(files) == 4
+    assert len(files) == 5
     for file in files:
         # Git may give the files Windows' line ends; what was published has not.
         digest = hashlib.sha256(file.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
         assert f"`{file.name}`" in doc and digest in doc, file.name
     for lang in ("en", "es"):
         texts = i18n.strings(lang)
-        for key in ("off", "shell", "missing", "input", "ended", "full", "many", "gone"):
+        for key in ("off", "shell", "missing", "input", "ended", "full", "many", "gone", "no_shell"):
             assert texts["wb_err_term_" + key]
 
 

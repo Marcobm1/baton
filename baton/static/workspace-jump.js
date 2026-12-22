@@ -281,6 +281,9 @@
     }
     const local = rank([...pages, ...doing], q, recent);
     const history = {title: labels.history + " · " + q, href: "/tasks?q=" + encodeURIComponent(q) + "#history"};
+    // HX-72: beside a chat, the same words inside the files of its folder.
+    const words = raw.replace(/^@\s*/, ""), inside = !window.HuoPanel ? [] : [{title: labels.inside + " · " + words, detail: labels.here,
+      run: () => { dialog.close(); window.HuoPanel.open("find", {focus: true, q: words}); }}];
     show(local, labels.wait, q);
     timer = setTimeout(async () => {
       request = new AbortController();
@@ -299,9 +302,9 @@
           title:x.title || x.agent, detail:labels.chat + " · " + (x.found ? x.found.text : x.agent),
           href:"/chat?" + new URLSearchParams({agent:x.agent,thread:x.id}) + (x.found ? "#find=" + encodeURIComponent(x.found.text.slice(x.found.at, x.found.at + x.found.len)) : "")
         }));
-        show(unique([...local, ...projects, ...tasks, ...threads, history]), "", q);
+        show(unique([...local, ...projects, ...tasks, ...threads, ...inside, history]), "", q);
       } catch {
-        if (mine === revision) show([...local, history], labels.error, q);
+        if (mine === revision) show([...local, ...inside, history], labels.error, q);
       } finally {
         clearTimeout(timeout);
       }

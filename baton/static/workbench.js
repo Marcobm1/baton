@@ -666,7 +666,8 @@ surface("files", {title: t("files"), icon: "folder", mount(body) {
   search.type = "search";
   search.placeholder = t("search");
   search.setAttribute("aria-label", t("search"));
-  bar.append(search, iconButton("reload", t("refresh"), () => load()));
+  bar.append(search, iconButton("text-search", t("find"), () => { panel.asked = {focus: true, q: search.value.trim()}; panel.pick("find"); }),
+    iconButton("reload", t("refresh"), () => load()));
   body.append(bar, list);
   let timer = 0, turn = 0, filled = false;
   const opened = new Set();
@@ -738,6 +739,26 @@ surface("files", {title: t("files"), icon: "folder", mount(body) {
       } else if (!filled) load();
     },
     refresh(moved) { if (moved) { opened.clear(); search.value = ""; } if (filled) load(); },
+  };
+}});
+
+// ----------------------------------------------------------- Inside the files
+// HX-72: the text of all of them. Its file loads the first time.
+surface("find", {title: t("find"), icon: "text-search", mount(body) {
+  let view = null, shown = false;
+  import(new URL("workbench-find.js" + here.search, here).href).then(({mount}) => {
+    view = mount(body, {make, iconButton, failure, ask, addToMessage, languageOf: views.languageOf, t, folder: panel.folder, visit(path, line) {
+      panel.asked = {line};
+      panel.pick("file:" + path);
+      panel.strip.querySelector("[aria-selected=true]")?.focus();       // the arrows go back to the list
+    }});
+    if (shown) view.show(panel.take());
+  }).catch(error => body.append(failure(t("failed"))) || console.warn("Search failed to load:", error?.name));
+  return {
+    show() { shown = true; view?.show(panel.take()); },
+    hide() { shown = false; },
+    refresh(moved) { view?.refresh(moved); },
+    close() { view?.close(); },
   };
 }});
 
@@ -875,6 +896,7 @@ function fileView(body, path) {
     asked = line;
     if (got?.as) draw();
     const row = list.querySelectorAll(".wb-row")[line - 1];
+    if (!row && got?.more && !whole) { whole = true; await load(); return reveal(line); }      // HX-72: past where it was cut
     if (!row) return;
     list.querySelectorAll(".is-said").forEach(one => one.classList.remove("is-said"));
     row.classList.add("is-said");

@@ -508,6 +508,8 @@ to these IDs; agents do not need to read it.
 - [x] [HX-57] 2026-12-22 A model names each conversation
 - [x] [HX-58] 2026-12-22 The list of conversations does what T3 Code's does
 - [x] [HX-59] 2026-12-22 Huo's own notices, on each device
+- [x] [HX-72] 2026-12-22 Search inside the files of a project
+- [x] [HX-71] 2026-12-22 Terminal: search, split, keys, shell
 - [x] [HX-73] 2026-12-22 Usage by period, with its own history and what it would cost by API
 - [x] [HX-60] 2026-12-22 Writing: kept for later, into the turn, another at once, suggested, and a key noticed
 - [x] [HX-61] 2026-12-22 Subagents, each apart

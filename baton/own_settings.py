@@ -47,6 +47,8 @@ SETTINGS: dict[str, Setting] = {
     "chat_suggest": Setting(False),       # a model suggests his next message (it uses quota)
     "chat_tidy": Setting("never", ("never", "7", "14", "30", "90")),     # archive what nobody touched in days
     "usage_keep": Setting("365", ("90", "180", "365", "730", "always"), group="computer"),    # HX-73: days of the history of tokens
+    # HX-71: what "+" opens in the terminal; chosen in its menu, which lists the ones this computer has.
+    "terminal_shell": Setting("first", ("first", "pwsh", "powershell", "cmd", "gitbash", "bash", "zsh", "fish", "sh", "own"), group="terminal"),
 }
 
 

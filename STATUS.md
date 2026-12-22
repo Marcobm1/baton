@@ -17,9 +17,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-22: HX-47: in Tasks, each one in two lines, and a queued one says when it starts in words
 - 2026-12-22: GN-235: Huo tells you when something new in a repository would make git run a program, and you remove it or keep it
 - 2026-12-22: HX-46: on a PC, a mark at the edge of a long chat for each message you sent, to jump to it
-- 2026-12-22: HX-45: in the chat, select to quote or ask aside, type anywhere, ↑ for what you sent before, and read aloud
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -141,9 +141,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-22 (claude-code): HX-47: `pages-frame.css` (`#tasks-live`), `next_step.soon`
 - 2026-12-22 (claude-code): GN-234 and GN-235: reading a folder where a confined agent works no longer runs what it wrote in the git config, and what is new there is shown, alerted and stops new tasks until he answers; HX-39 to HX-46 merged with the corrections of an independent review
 - 2026-12-22 (claude-code): HX-46: `static/chat-marks.js`
 - 2026-12-22 (claude-code): HX-45: `static/chat-hands.js`
 - 2026-12-22 (claude-code): HX-44: `project_commands.on_copy`, `routes/copies.py`
 - 2026-12-22 (claude-code): HX-43: `style.css` (`.queue-moves`), `task.html`
-- 2026-12-22 (claude-code): HX-42: `static/diagram.js`, `/diagram-frame`, Mermaid 13.0.0

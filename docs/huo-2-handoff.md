@@ -651,6 +651,16 @@ the arrows inside. Without room beside the text (a narrow window, the details ca
 
 Test: `tests/test_hx46_marks_browser.py`.
 
+## HX-47 | A task in two lines
+
+In /tasks each task was three lines with its state in the middle of the text. Now it is as a conversation
+in the chat's list: the state in a column of its own, the title and when it was, and under them one quiet
+line with what it says, the repository, the agent, the model and the time. A long message takes a line for
+itself and is cut. The markup is the same (`tasks.html`); the change is in `pages-frame.css`.
+A queued task says "starts tomorrow at 06:28" and not the whole date (`next_step.soon`, filter `soon`).
+
+Tests: `tests/test_task_rows_browser.py`, `tests/test_next_step.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

@@ -33,7 +33,7 @@ from jinja2 import BytecodeCache
 from markdown_it import MarkdownIt
 from townhall.workflow import ResourceKind
 
-from . import (__version__, agent_guard, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_quota, chat_resend, chat_workers, error_pages, git_lines, pwa, quotas,
+from . import (__version__, agent_guard, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_quota, chat_resend, chat_workers, error_pages, git_lines, next_step, pwa, quotas,
                restart_continue, stored_text, task_card, task_plan, task_questions, usage, worker_requests)
 from .agent_chat import AgentChats
 from .alerts import AlertEngine, local_gpu_busy
@@ -504,6 +504,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     folder_names = {"folder:" + work_folder_slug(name): name for name, _ in settings.work_folders}
     templates.env.filters["repo_label"] = lambda repo: folder_names.get(
         repo, repo.removeprefix("folder:") if isinstance(repo, str) else repo)
+    templates.env.filters["soon"] = lambda ts: next_step.soon(ts, t)
     templates.env.filters["when"] = lambda ts: time.strftime("%Y-%m-%d %H:%M", time.localtime(ts)) if ts else "—"
     # Load every template now and never re-read them. Python code and strings
     # stay in memory until a restart; templates re-read from disk after a

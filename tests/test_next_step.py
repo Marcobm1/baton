@@ -5,6 +5,7 @@ from __future__ import annotations
 import html as html_lib
 import json
 import re
+import time
 
 import pytest
 from fastapi.testclient import TestClient
@@ -278,3 +279,13 @@ def test_fix_checks_and_resolve_conflicts_are_prefilled(tmp_path, monkeypatch):
     form = html_lib.unescape(client.get("/tasks/new?followup=t1&step=conflicts").text)
     assert t["next_conflicts_ask"].format(base="main") in form
     assert client.get("/tasks/new?followup=t1&step=deploy").status_code == 422
+
+
+def test_when_a_task_will_start_is_said_in_words():
+    en, es = strings("en", "Huo"), strings("es", "Huo")
+    at = lambda day, hour=6: time.mktime((2026, 12, day, hour, 28, 0, 0, 0, -1))      # noqa: E731  (the 22nd is a Tuesday)
+    now = at(22, 1)
+    assert [next_step.soon(at(day), en, now) for day in (22, 23, 24, 28, 29)] == [
+        "at 06:28", "tomorrow at 06:28", "on Thursday at 06:28", "on Monday at 06:28", "on 2026-12-29 at 06:28"]
+    assert next_step.soon(at(23), es, now) == "mañana a las 06:28" and next_step.soon(at(26), es, now) == "el sábado a las 06:28"
+    assert next_step.soon(at(21), en, now) == "on 2026-12-21 at 06:28"

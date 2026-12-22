@@ -63,6 +63,10 @@ def test_task_rows_fit_and_tick(chromium, tmp_path, monkeypatch, width, theme, l
             box = line2.bounding_box()
             line_height = line2.evaluate("e => parseFloat(getComputedStyle(e).lineHeight) || 20")
             assert box["height"] <= line_height * 1.6, (i, box)
+        # HX-47: on a PC, a task is two lines: what does not fit beside its state takes one more.
+        rows, column = [c.bounding_box() for c in cards.all()], {round(g.bounding_box()["x"]) for g in cards.locator(".task-title").all()}
+        if not mobile:
+            assert min(r["height"] for r in rows) < 72 and max(r["height"] for r in rows) < 96 and len(column) == 2, (rows, column)   # the queue's has a handle
         # The queue keeps only the drag handle (GN-143) and it works.
         rows = page.locator("[data-queue-id]")
         expect(rows).to_have_count(2)

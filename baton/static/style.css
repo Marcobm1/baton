@@ -197,7 +197,7 @@ h3.group::after { content: ""; flex: 1; height: 1px; background: var(--line); }
   border-color: color-mix(in srgb, var(--bad) 32%, var(--line)); background: color-mix(in srgb, var(--bad) 9%, var(--panel)); }
 .pill.st-cancelled, .st-cancelled .pill.st, .pill.st-no-changes, .st-no-changes .pill.st { color: var(--muted); }
 .queue-info .pill.prio-high { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 32%, var(--line)); }
-.queue-info .pill.prio-low { opacity: .8; }
+.queue-info .pill.prio-low { opacity: .8; } .queue-info .pill.prio-normal { display: none; }   /* the usual one says nothing (HX-43) */
 .stale { color: var(--warn); cursor: help; }
 /* Blocked by unfinished dependencies (depends_on in STATUS.md) */
 .card.blocked, .detail.blocked { border-color: color-mix(in srgb, var(--bad) 45%, var(--line));
@@ -1272,9 +1272,10 @@ button.pl-n:hover, button.pl-n:focus-visible { color: var(--ink); background: va
 @media (max-width: 640px) {
   .queue-grip { min-width: 44px; min-height: 44px; display: inline-grid; place-items: center; }
   /* A queued card keeps its whole width for the text: the grip goes under it. */
-  .task-card[data-queue-id] { display: grid; grid-template-columns: minmax(0, 1fr); gap: .3rem; }
+  /* HX-43: the grip beside the task, not in a line of its own. */
+  .task-card[data-queue-id] { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: .3rem; }
   .task-card[data-queue-id] .task-body { grid-row: 1; }
-  .task-card[data-queue-id] .queue-moves { grid-row: 2; }
+  .task-card[data-queue-id] .queue-moves { grid-row: 1; grid-column: 2; align-self: center; }
   .live-retry { min-height: 44px; display: inline-flex; align-items: center; padding: 0 .35rem; margin: 0; }
 }
 .queue-help { margin: .4rem 0 0; }
@@ -1654,3 +1655,6 @@ dialog, .snooze-menu, .tab-more-sheet { overscroll-behavior: contain; }
 .race-card > form { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .8rem; }
 .race-box { margin: .6rem 0; } .race-box select { width: 100%; } .race-box label { margin: .5rem 0; }
 @media (max-width: 899px) { .race-card .btn, .race-card a { min-height: 44px; } .race-card a { display: inline-flex; align-items: center; } }
+
+/* HX-43: the folds that end a task's page: the same box, a gap between them. */
+article > details.card { margin: .5rem 0 0; }

@@ -68,6 +68,11 @@ def test_task_rows_fit_and_tick(chromium, tmp_path, monkeypatch, width, theme, l
         expect(rows).to_have_count(2)
         expect(rows.first.locator(".queue-grip")).to_be_visible()
         assert page.locator(".queue-check, [data-move]").count() == 0
+        # HX-43: the handle stands beside the task, and the usual priority is not written.
+        row, grip = rows.first.bounding_box(), rows.first.locator(".queue-grip").bounding_box()
+        assert row["y"] <= grip["y"] and grip["y"] + grip["height"] <= row["y"] + row["height"] + 1 and row["height"] < 135, (row, grip)
+        assert (grip["x"] > row["x"] + row["width"] / 2) == mobile
+        expect(page.locator(".pill.prio-normal").first).to_be_hidden()
         rows.last.locator(".queue-grip").drag_to(rows.first, target_position={"x": 20, "y": 2})
         expect(rows.first).to_have_attribute("data-queue-id", "q2")
         # The quiet running row is amber.

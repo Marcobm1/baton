@@ -17,9 +17,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-22: HX-43: on a phone the queue takes half the room, and only a high or low priority is written
 - 2026-12-22: HX-42: the diagrams that agents write (Mermaid) are drawn in the chat and in debates
 - 2026-12-22: HX-41: the chat's ⋯ menu in groups with icons, and notices that no longer cover the message box
-- 2026-12-22: HX-40: on the PC, the chat's folder or a file opens in VS Code (or Cursor, Zed...) with one press or Ctrl+O
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -141,9 +141,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-22 (claude-code): HX-43: `style.css` (`.queue-moves`), `task.html`
 - 2026-12-22 (claude-code): HX-42: `static/diagram.js`, `/diagram-frame`, Mermaid 13.0.0
 - 2026-12-22 (claude-code): HX-41: menu markup in `chat.html`, styles in `chat-frame.css`
 - 2026-12-22 (claude-code): HX-40: `same_computer.py`, `static/chat-editor.js`
 - 2026-12-22 (claude-code): HX-39: `chat_copies.py`, `static/chat-copy.js`; #471: a cold browser has a minute to answer
 - 2026-12-22 (claude-code): HX-38: `project_commands.py`, `static/chat-run.js`
-- 2026-12-22 (claude-code): HX-37: `static/chat-keys.js`, `--scrim`

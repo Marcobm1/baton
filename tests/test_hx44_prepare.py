@@ -100,7 +100,7 @@ def test_he_marks_it_and_sees_it_run(chromium, tmp_path, monkeypatch, repo, widt
             page.locator(".run-form [type=submit]").click()
             expect(page.locator(".run-mark")).to_have_attribute("aria-label", "Runs when a copy is made")
             page.keyboard.press("Escape")
-            page.evaluate("() => { document.querySelector('[data-copy-choice] input[value=copy]').checked = true; return HuoCopy.ready('hello', () => {}); }")
+            page.evaluate("() => { document.querySelector('[data-copy-choice] input[value=copy]').checked = true; return HuoCopy.ready('hello', () => {}, () => true); }")
             notice = page.locator(".notify")
             expect(notice).to_contain_text("Preparing the copy: Install")
             notice.get_by_role("button", name="See").click()

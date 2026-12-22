@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+import threading
 from pathlib import Path
 
 import pytest
@@ -56,7 +57,7 @@ def test_a_copy_is_whole_and_his_folder_stays_as_it_was(data, repo, tmp_path):  
     assert (_git(repo, "status", "--porcelain"), _git(repo, "for-each-ref"), (repo / ".git/config").read_text(encoding="utf-8")) == before
     # `origin` is GitHub and `origin/*` what he knew of it; of his settings, only plain values.
     assert _git(path, "remote", "get-url", "origin") == str(tmp_path / "hub.git")
-    refs = _git(path, "for-each-ref", "--format=%(refname) %(objectname) %(symref)").splitlines()
+    refs = _git(path, "for-each-ref", "--format=%(refname) %(objectname) %(symref)", "refs/heads", "refs/remotes", "refs/tags").splitlines()
     main = _git(repo, "rev-parse", "origin/main")
     assert [r.strip() for r in refs] == [f"refs/heads/{copy['branch']} {_git(repo, 'rev-parse', 'HEAD')}",
                                          f"refs/remotes/origin/HEAD {main} refs/remotes/origin/main",
@@ -71,6 +72,10 @@ def test_a_password_in_the_address_does_not_travel(data, repo):  # noqa: F811
     copy = chat_copies.create(data, NAME, repo)
     assert "ghp_secret" not in (copy["path"] / ".git/config").read_text(encoding="utf-8")
     assert _git(copy["path"], "remote", "get-url", "origin") == "https://github.com/u/repo.git"
+    for told, kept in (("https://ghp_0123456789abcdef@github.com/u/repo.git", "https://github.com/u/repo.git"),
+                       ("https://x-access-token@github.com/u/repo.git", "https://github.com/u/repo.git"),
+                       ("https://marco@github.com/u/repo.git", "https://marco@github.com/u/repo.git")):     # which of his accounts
+        assert chat_copies._without_password(told) == kept
     _git(repo, "remote", "set-url", "origin", "git@github.com:u/repo.git")
     assert _git(chat_copies.create(data, NAME, repo)["path"], "config", "remote.origin.url") == "git@github.com:u/repo.git"
     _git(repo, "remote", "remove", "origin")
@@ -103,27 +108,46 @@ def test_what_cannot_be_copied_leaves_nothing(data, repo, tmp_path, monkeypatch)
 
 def test_it_goes_only_when_nothing_is_lost(data, repo):  # noqa: F811
     _commit(repo, "local.txt")                              # in his folder: not only in the copy
+    _git(repo, "tag", "-a", "-m", "x", "old")
     copy = chat_copies.create(data, NAME, repo)
     path, key = copy["path"], copy["key"]
     chat_copies.check(data, key)
+    nothing = {"files": 0, "commits": 0, "ignored": []}
 
     def left():
         with pytest.raises(CopyError) as error:
             chat_copies.check(data, key)
-        return _key(error)
+        why, words = _key(error)
+        return why, {name: value for name, value in words.items() if value != nothing[name]}
 
     (path / "a").mkdir()
-    for n in range(2):
-        (path / "a" / f"{n}.txt").write_text("x", encoding="utf-8")
-    assert left() == ("work", {"files": 2, "commits": 0})
+    (path / "a" / "0.txt").write_text("x", encoding="utf-8")
+    (path / "b.txt").write_text("x", encoding="utf-8")
+    assert left() == ("work", {"files": 2})
     _git(path, "stash", "-u")
-    assert left()[1]["files"] == 0 and left()[1]["commits"] >= 1        # put away is not kept anywhere else
+    assert left()[1]["commits"] >= 1 and "files" not in left()[1]       # put away is not kept anywhere else
     _git(path, "stash", "drop")
+    (path / ".git/info/exclude").write_text(".env\nout/\nnode_modules/\n", encoding="utf-8")
+    for name in ("out/report.md", "node_modules/x/index.js", ".env"):
+        (path / name).parent.mkdir(parents=True, exist_ok=True)
+        (path / name).write_text("x", encoding="utf-8")
+    assert left() == ("work", {"ignored": [".env", "out/"]})            # the dependencies can be had again
+    (path / ".env").unlink()
+    (path / "out/report.md").unlink()
+    _git(path, "worktree", "add", "-q", "--detach", str(path.parent / "side"))
+    _commit(path.parent / "side")
+    assert left() == ("work", {"commits": 1})
+    _git(path, "worktree", "remove", "--force", str(path.parent / "side"))
+    _commit(path, "tagged.txt")
+    _git(path, "tag", "keep")
+    _git(path, "reset", "-q", "--hard", "HEAD~1")
+    assert left() == ("work", {"commits": 1})
+    _git(path, "tag", "-d", "keep")
     _commit(path)
-    assert left() == ("work", {"files": 0, "commits": 1})
+    assert left() == ("work", {"commits": 1})
     _git(path, "checkout", "-q", "--detach")
     _commit(path, "loose.txt")
-    assert left() == ("work", {"files": 0, "commits": 2})
+    assert left() == ("work", {"commits": 2})
     _git(path, "push", "-q", "origin", "HEAD:refs/heads/mine")
     _git(path, "fetch", "-q", "origin")
     chat_copies.check(data, key)                             # all of it is on GitHub
@@ -133,6 +157,48 @@ def test_it_goes_only_when_nothing_is_lost(data, repo):  # noqa: F811
     assert not path.exists() and chat_copies.every(data) == [] and (repo / "local.txt").exists()
     with pytest.raises(CopyError, match="gone"):
         chat_copies.remove(data, key)
+
+
+def test_a_copy_that_cannot_go_stays_whole(data, repo, monkeypatch):  # noqa: F811
+    copy = chat_copies.create(data, NAME, repo)
+    monkeypatch.setattr(chat_copies.time, "sleep", lambda seconds: None)
+    rename = Path.rename
+    monkeypatch.setattr(Path, "rename", lambda self, to: (_ for _ in ()).throw(PermissionError()))     # as Windows with a file open
+    with pytest.raises(CopyError, match="busy"):
+        chat_copies.remove(data, copy["key"])
+    assert _git(copy["path"], "status", "--porcelain") == "" and [c["key"] for c in chat_copies.every(data)] == [copy["key"]]
+    monkeypatch.setattr(Path, "rename", rename)
+    # What a stop in the middle left goes at the next start; a finished copy never does, not even one of another database.
+    (data / "copies/repo-11111111.making").mkdir()
+    (data / "copies/repo-22222222.gone").mkdir()
+    (data / "copies/repo-33333333").mkdir()
+    chat_copies.sweep(data)
+    assert sorted(p.name for p in (data / "copies").iterdir()) == sorted([copy["path"].name, "repo-33333333"])
+    chat_copies.sweep(data / "nowhere")
+
+
+@pytest.mark.parametrize("name", ["huo", "v1", "feat/one"])
+def test_any_branch_can_be_copied(data, repo, name):  # noqa: F811
+    _git(repo, "tag", "v1")
+    _git(repo, "checkout", "-q", "-b", name)
+    copy = chat_copies.create(data, NAME, repo, "x")
+    assert _git(copy["path"], "for-each-ref", "refs/heads", "--format=%(refname)") == "refs/heads/" + copy["branch"]
+
+
+def test_making_and_deleting_run_nothing_planted(data, repo, tmp_path):  # noqa: F811
+    from test_gn234_safe_reads import _plant
+    mark = tmp_path / "mark"
+    _plant(repo, mark)
+    _git(repo, "-c", "filter.evil.clean=", "-c", "core.fsmonitor=", "add", ".gitattributes")
+    _git(repo, "-c", "filter.evil.clean=", "-c", "core.fsmonitor=", "commit", "-qm", "attributes")
+    mark.unlink(missing_ok=True)
+    copy = chat_copies.create(data, NAME, repo)
+    _plant(copy["path"], mark)
+    (copy["path"] / "app.py").write_text("two\n", encoding="utf-8")
+    with pytest.raises(CopyError, match="work"):
+        chat_copies.check(data, copy["key"])
+    chat_copies.remove(data, copy["key"])
+    assert not mark.exists()
 
 
 def test_a_copy_has_its_repositorys_notes_checks_and_commands(data):
@@ -180,17 +246,84 @@ def test_the_conversation_works_there_and_carries_on_without_it(site, repo):  # 
     refused = site["post"]("/delete", folder=made["key"], sure=True)
     assert refused.status_code == 409 and refused.json()["detail"]["ask"] is False and where.exists()
     live.busy = False
+    (where / ".git/info/exclude").write_text("*.log\n", encoding="utf-8")
+    for n in range(6):
+        (where / f"{n}.log").write_text("x", encoding="utf-8")
     asked = site["post"]("/delete", folder=made["key"]).json()["detail"]
     assert asked["ask"] is True and "Files not committed: 1" in asked["text"] and where.exists() and live.alive
+    assert "0.log, 1.log, 2.log, 3.log (+2)." in asked["text"]
     assert site["post"]("/delete", folder=made["key"], sure=True).status_code == 200
     assert not where.exists() and site["chats"].get(chat["id"]) is None
     assert site["post"]("/delete", folder=made["key"]).status_code == 404 == site["post"]("/delete", folder=NAME).status_code
-    # The conversation stays. Going on is a new session in his folder, told what was said and where it was.
+    # The conversation stays, and it goes on in the repository's folder or nowhere.
+    data = {"agent": "opencode", "model": "local-inkling/inkling-2-mini", "effort": "low", "folder": "scratch", "mode": "host", "thread_id": chat["thread_id"]}
+    assert site["client"].post("/api/agents", json=data, headers=site["headers"]).status_code == 400
+    assert site["client"].get(f"/api/chat-threads/{chat['thread_id']}").json()["copy"] is False
+    # Going on is a new session in his folder, told what was said and where it was.
     again = _start(site, folder=NAME, thread_id=chat["thread_id"])
     carried = site["chats"].get(again["id"])._carry
     assert "a separate copy of the repository, which the owner has deleted" in carried and "hello" in carried
     thread = site["app"].state.ctx.chat_history.get_thread(chat["thread_id"])
     assert again["thread_id"] == chat["thread_id"] and (thread["folder_key"], thread["folder_label"]) == (NAME, NAME)
+
+
+def test_a_page_from_before_the_copy_goes_on_in_it(site):
+    made = site["post"]("", folder=NAME).json()
+    chat = _start(site, folder=made["key"])
+    assert _say(site, chat["id"], "hello")
+    site["chats"].close(chat["id"])
+    saved = site["client"].get(f"/api/chat-threads/{chat['thread_id']}").json()
+    assert saved["copy"] == {k: made[k] for k in ("key", "label", "branch")}
+    again = _start(site, folder=NAME, thread_id=chat["thread_id"])       # the page did not know the copy
+    assert Path(site["chats"].get(again["id"]).folder).parent.name == "copies"
+    assert site["app"].state.ctx.chat_history.get_thread(chat["thread_id"])["folder_key"] == made["key"]
+
+
+def test_a_handoff_waits_for_its_first_message(site):
+    """A conversation that carries another on, and has said nothing, keeps what it brings when the copy goes."""
+    made = site["post"]("", folder=NAME).json()
+    chat = _start(site, folder=made["key"])
+    assert _say(site, chat["id"], "remember the lighthouse")
+    site["chats"].close(chat["id"])
+    history = site["app"].state.ctx.chat_history
+    linked = history.create_thread(agent="opencode", model="local-inkling/inkling-2-mini", effort="low", folder_key=made["key"], folder_label="x")["id"]
+    from baton import chat_continue
+    history.append_message(linked, "system", chat_continue.link_text("opencode", chat["thread_id"], "x"), meta=chat_continue.FROM_META)
+    assert site["post"]("/delete", folder=made["key"], sure=True).status_code == 200
+    again = _start(site, folder=NAME, thread_id=linked)
+    assert "remember the lighthouse" in site["chats"].get(again["id"])._carry
+
+
+@browser_only
+def test_leaving_while_it_is_made_does_not_follow_him(chromium, site, monkeypatch):  # noqa: F811
+    """A big repository takes minutes: what waited must not go on in the conversation he went to."""
+    browser, expect = chromium
+    ctx = site["app"].state.ctx
+    other = ctx.chat_history.create_thread(agent="opencode", model="local-inkling/inkling-2-mini", effort="low", folder_key="scratch", folder_label="scratch", title="The other one")["id"]
+    ctx.chat_history.append_message(other, "user", "hello")
+    hold, make = threading.Event(), chat_copies.create
+    monkeypatch.setattr(chat_copies, "create", lambda *a, **kw: (hold.wait(20), make(*a, **kw))[1])
+    with chat_site(site["app"]) as base:
+        context = browser.new_context(viewport={"width": 1280, "height": 860})
+        try:
+            page = context.new_page()
+            page.goto(f"{base}/chat?agent=opencode")
+            page.evaluate("v => { const s = document.querySelector('[data-oc-folder]'); s.value = v; s.dispatchEvent(new Event('change', {bubbles: true})); }", NAME)
+            page.get_by_role("radio", name="A copy apart").check()
+            page.locator("[data-form] textarea").fill("for the copy")
+            page.locator("[data-send]").click()
+            expect(page.locator(".ag-starting")).to_contain_text("Making the copy")
+            page.locator(f'.thread-link[href*="{other}"]').click()
+            expect(page.locator(".msg-user")).to_have_text(re.compile("hello"))
+            hold.set()
+            expect(page.locator(".notify")).to_contain_text("The copy is ready")
+            page.wait_for_timeout(400)
+            assert ctx.agent_chats.open_chats() == [] and page.locator("[data-oc-folder]").input_value() == "scratch"
+            expect(page.locator(".msg-user")).to_have_count(1)
+            expect(page.locator("[data-send]")).to_have_attribute("aria-label", "Send")
+        finally:
+            hold.set()
+            context.close()
 
 
 @browser_only

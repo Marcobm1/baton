@@ -359,6 +359,30 @@ its Bash tool, and `docker exec` in the same container gave the same results.
   `tests/test_gn200_full_egress.py` and, for Confirm, by GN-197), Codex, Gemini and
   OpenCode with a local model.
 
+## What Huo reads in an agent's folder (GN-234, 2026-12-22)
+
+A chat's container sees the folder of its conversation with its `.git`, so an agent, or a page that
+misled it, can write there. Git runs what a repository's config names: a filter, a file monitor, a
+text converter. Those lines do nothing in the container, but Huo's side panel asks git for the
+changes on the computer itself, and there a filter would run as the owner. Until GN-234 one did:
+`changes()` and `patch()` switched off the programs with a fixed name, and a filter has any name.
+
+Now everything that reads the files (`diff`, `status`, and `add` for the picture of a turn) goes
+through `workbench.apart()`: the same objects, index and files, with a git directory of Huo's own that
+lives for that command and whose config has only plain values (line ends, file modes) and Git LFS. There
+is no moment between looking at the config and using it. A missing object is an error and is not
+fetched, and a submodule's folder is not entered.
+
+What remains, because it is git's own: a command in that folder outside Huo (his terminal, his editor)
+reads the repository's config, and so do Huo's writes after his click, which `planted()` refuses when
+it finds such a line. A chat in a copy of its own (HX-39) keeps his folder out of the agent's reach.
+
+The picture of a turn uses a copy of the index, and the copy now keeps the index's time. Git looks inside
+a file whose size and second did not change only when the index is not newer than it: with a newer copy, an
+edit of the same length in the second git wrote its index was missing from the picture, and from going back.
+
+Tests: `tests/test_gn234_safe_reads.py`.
+
 ## Verification
 
 `tests/test_gn191_agent_guard.py` replays the attack against local bare

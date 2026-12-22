@@ -415,7 +415,8 @@
   document.addEventListener("huo:ask-aside", function (ev) {        // HX-45: about what he selected
     openAside();
     if (!aside) return;
-    aside.input.value = quoted(ev.detail.text) + "\n\n";
+    var asked = aside.input.value.trimEnd();         // a question he was writing stays
+    aside.input.value = (asked ? asked + "\n\n" : "") + quoted(ev.detail.text) + "\n\n";
     aside.input.focus();
     aside.input.setSelectionRange(aside.input.value.length, aside.input.value.length);
   });
@@ -1165,6 +1166,7 @@
       listen();
       if (content || imgs.length || docs.length) enqueue(content, imgs, docs);
     } catch (e) {
+      if (e.left) return;
       var s = log.querySelector(".ag-starting"); if (s) s.remove();
       note("warn", T.error + " " + e.message);
       if (e.status === 404) { forget(); lock(null); }
@@ -1470,7 +1472,12 @@
   });
 
   // ------------------------------------------------------------- history
+  // The conversation on the screen. What waited for an answer while he went to another one must
+  // not go on in it: `left()` is thrown, and says nothing.
+  var view = 0;
+  function left() { return Object.assign(new Error("left"), { left: true }); }
   function clearView() {
+    view++;
     if (source) { source.close(); source = null; }
     closeAside();          // GN-164: a side question belongs to the chat it was asked from
     liveFork = null;
@@ -1554,11 +1561,12 @@
     if (th.effort && effortSel.querySelector('option[value="' + CSS.escape(th.effort) + '"]')) {
       effortSel.value = th.effort;
     }
+    if (th.copy && window.HuoCopy) window.HuoCopy.known(th.copy);      // HX-39
     if (th.folder_key && folderSel.querySelector('option[value="' + CSS.escape(th.folder_key) + '"]')) {
       folderSel.value = th.folder_key;
     }
     // HX-39: the copy it had is gone. It goes on in his folder, with a new session.
-    var copyGone = !!window.HuoCopy && folderSel.value !== th.folder_key && window.HuoCopy.repo(th.folder_key) !== th.folder_key;
+    var copyGone = !!window.HuoCopy && th.copy === false;
     if (copyGone && folderSel.querySelector('option[value="' + CSS.escape(window.HuoCopy.repo(th.folder_key)) + '"]')) {
       folderSel.value = window.HuoCopy.repo(th.folder_key);
     }
@@ -1979,20 +1987,26 @@
   // The conversation's agent, started (or resumed for this thread) if there is none.
   async function ensureChat() {
     if (chat) return chat;
-    var mode = root.querySelector("[data-mode]:checked");
+    var mode = root.querySelector("[data-mode]:checked"), mine = view;
     note("muted small ag-starting", T.starting);
     if (!threadId && window.HuoCopy) {         // HX-39: in a copy of its own, made now
       var starting = log.querySelector(".ag-starting");
-      await window.HuoCopy.ready(text.value, function (words) { starting.textContent = words; });
+      await window.HuoCopy.ready(text.value, function (words) { starting.textContent = words; }, function () { return mine === view; });
+      if (mine !== view) throw left();
       starting.textContent = T.starting;
     }
-    chat = await api("/api/agents", {
+    var made = await api("/api/agents", {
       agent: agent, model: modelSel.value, effort: effortSel.value,
       folder: folderSel.value, mode: mode ? mode.value : "confirm",
       open_web: !!(mode && (mode.value === "confirm" || mode.value === "full") && webOn()),
       resume: resumeSel ? resumeSel.value : "",
       thread_id: threadId || ""
     });
+    if (mine !== view) {
+      api("/api/agents/" + encodeURIComponent(made.id) + "/close").catch(function () {});
+      throw left();
+    }
+    chat = made;
     var s = log.querySelector(".ag-starting"); if (s) s.remove();
     if (chat.thread_id) {
       if (chat.thread_id !== threadId) workers.setThread(chat.thread_id);
@@ -2017,6 +2031,7 @@
       sidebar.refresh(threadId);
       if (!wasBusy) listen();
     } catch (e) {
+      if (e.left) return;
       var s = log.querySelector(".ag-starting"); if (s) s.remove();
       if (!wasBusy) setBusy(false);
       if (e.status === 404) { forget(); lock(null); }
@@ -2055,6 +2070,7 @@
       sidebar.refresh(threadId);
       listen();
     } catch (e) {
+      if (e.left) return;                      // he is in another conversation: the message waits as a draft in this one
       var s2 = log.querySelector(".ag-starting"); if (s2) s2.remove();
       note("warn", T.error + " " + e.message);
       if (e.status === 404) { forget(); lock(null); }

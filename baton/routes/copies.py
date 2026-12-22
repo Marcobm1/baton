@@ -31,6 +31,13 @@ async def _body(request: Request, ctx: AppContext) -> dict[str, Any]:
     return body
 
 
+def _lost(ctx: AppContext, left: dict[str, Any]) -> str:
+    names = left["ignored"]
+    shown = ", ".join(names[:chat_copies.SHOWN]) + (f" (+{len(names) - chat_copies.SHOWN})" if len(names) > chat_copies.SHOWN else "")
+    return " ".join([*([ctx.t["wb_err_copy_work"].format(**left)] if left["files"] or left["commits"] else []),
+                     *([ctx.t["wb_err_copy_ignored"].format(names=shown)] if names else [])])
+
+
 def _error(ctx: AppContext, exc: chat_copies.CopyError) -> HTTPException:
     return HTTPException(exc.status, {"text": ctx.t["wb_err_copy_" + exc.key].format(**exc.words), "ask": False})
 
@@ -43,7 +50,7 @@ async def _ask(ctx: AppContext, key: str, terminal: bool) -> None:
     except chat_copies.CopyError as exc:
         if exc.key not in ("work", "unread"):
             raise
-        why.append(ctx.t["wb_err_copy_" + exc.key].format(**exc.words))
+        why.append(_lost(ctx, exc.words) if exc.key == "work" else ctx.t["wb_err_copy_unread"])
     if why:
         raise HTTPException(409, {"text": " ".join(why), "ask": True})
 

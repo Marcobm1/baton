@@ -279,7 +279,6 @@ details.wb-git-more > summary::before, details.wb-git-more > summary::after { co
 .gv-link { font-size: var(--fs-sm); } .gv-piece > .gv-link { display: inline-block; margin: 0 0 .6rem 1.7rem; }
 .gv-piece { border-top: 1px solid var(--line); } .gv-piece:last-child { border-bottom: 1px solid var(--line); }
 .gv-piece > summary { display: flex; align-items: center; gap: .6rem; min-height: 48px; padding: .45rem .1rem; list-style: none; cursor: pointer; } .gv-piece > summary::-webkit-details-marker { display: none; }
-.gv-piece > summary > .icon { flex: none; width: 14px; height: 14px; color: var(--muted); transition: transform .15s; } .gv-piece[open] > summary > .icon { transform: rotate(90deg); }
 .gv-piece.is-off .wk-title { color: var(--muted); }
 .gv-switch { display: grid; place-items: center; flex: none; width: 44px; height: 44px; cursor: pointer; } .gv-switch input { width: 18px; height: 18px; accent-color: var(--accent); }
 .gv-text { margin: 0 0 .8rem 1.7rem; max-height: 20rem; overflow: auto; padding: .7rem .8rem; border-radius: var(--radius-md); background: var(--code-block); color: var(--ink); font: 400 var(--fs-sm)/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }

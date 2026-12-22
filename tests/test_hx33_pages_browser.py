@@ -43,6 +43,8 @@ def test_every_page_has_the_frame(chromium, server, width):  # noqa: F811
         if width > 1200:
             page.locator("[data-sidebar-toggle]").click()
             assert page.locator(".sidebar").bounding_box()["width"] == 56
+            boxes = [page.locator(sel).bounding_box() for sel in (".sidebar .mark", ".side-toggle", ".sidebar .jump-trigger")]
+            assert all(low["y"] + low["height"] <= high["y"] + 1 for low, high in zip(boxes, boxes[1:], strict=False)), boxes
         assert not faults
     finally:
         context.close()

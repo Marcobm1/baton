@@ -473,7 +473,7 @@ surface("work", {title: t("work"), icon: "tasks", mount(body) {
 
 // ---------------------------------------------------------------- Context
 // HX-06: what Huo puts before the first message of this conversation. Its file loads the first time.
-surface("context", {title: t("context"), icon: "box", mount(body) {
+surface("context", {title: t("context"), icon: "layers", mount(body) {
   let view = null, shown = false;
   const here = new URL(import.meta.url);
   import(new URL("workbench-context.js" + here.search, here).href).then(({mount}) => {

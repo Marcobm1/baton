@@ -100,3 +100,6 @@
 /* A page without a head of its own does not start against the edge. */
 @media (min-width: 900px) { .paper-night main > :is(.th-head, .stale, .notice, .next-for-you):first-child { margin-top: 1rem; } }
 .paper-night main .orch-replan .btn { border-color: var(--line); background: none; color: var(--ink) !important; } .paper-night main .orch-replan .btn:hover { background: var(--row-hover); }
+/* Folded, the mark, the button and the search each keep their own place. */
+.paper-night[data-sidebar="collapsed"] .sidebar .side-top { height: auto; gap: .4rem; padding: .85rem 0 .3rem; }
+.paper-night[data-sidebar="collapsed"] .sidebar .jump-trigger { width: 38px; padding: 0; justify-content: center; }

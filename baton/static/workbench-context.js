@@ -21,7 +21,7 @@ export function mount(body, {make, failure, ask, t, folder, visit}) {
     words.append(make("span", "wk-title", name));
     const low = [one.where, one.why ? t("g_why_" + one.why) : tokens(one.chars)].filter(Boolean).join(" · ");
     words.append(make("span", "wk-muted", low));
-    head.append(window.HuoIcon.el("right"), words);
+    head.append(words);
     if (next && ["everywhere", "here"].includes(one.id) && ["", "skipped"].includes(one.why)) {
       const label = make("label", "gv-switch"), check = make("input");
       check.type = "checkbox";

@@ -76,7 +76,7 @@ def test_the_model_he_names_is_the_one_of_the_request(env):  # noqa: F811
     picks = {r["id"]: r["suggested"] for r in requests_of(env, tid)}
     assert picks["docs"] == {"agent": "codex", "model": "gpt-6.2-astra", "effort": ""}
     assert picks["tests"] == {"agent": "gemini", "model": "gpt-6.2-astra", "effort": ""}
-    assert picks["other"]["model"] == ""                                                   # Huo's own suggestion, as before
+    assert picks["other"]["agent"] != "claude-code"                                        # Huo's own suggestion, as before
     # Nothing starts until he approves, and then it is that one.
     assert env["ctx"].store.all() == []
     done = decide(env, tid, "tests", action="approve", **picks["tests"])

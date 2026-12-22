@@ -1172,7 +1172,7 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
             self.last_active = time.time()
             # Record before answering Claude (GN-77): otherwise its `result` can
             # reach `_finish_turn()` before `permission_done` is in `events`.
-            self.emit("permission_done", id=permission_id, outcome=why)
+            self.emit("permission_done", id=permission_id, outcome=why, **({"note": note} if note and why == "denied" else {}))
             self.helpers_answered()
         if perm.timer:
             perm.timer.cancel()

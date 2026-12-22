@@ -359,6 +359,7 @@ class Permission:
     created: float = field(default_factory=time.time)   # when it was asked (GN-83: waiting time)
     ask: Ask = ASK                                      # HX-62: what it is, for what he allowed in this conversation
     offers: list[dict] = field(default_factory=list)    # and what its card offers to stop asking
+    child: str = ""                                     # HX-92: the subagent of Codex that asked
 
 
 @dataclass

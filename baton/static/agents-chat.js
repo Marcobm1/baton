@@ -2195,7 +2195,7 @@
         if (always) body.always = always;
         if (note) body.note = note;
         return api("/api/agents/" + encodeURIComponent(chat.id) + "/permission", body);
-      }, { canNote: agent === "claude-code" });   // only Claude takes a reason with a denial (GN-167)
+      }, { canNote: agent === "claude-code" || agent === "codex" });   // the others take no reason with a denial (GN-167, HX-92)
       setStatus(T.perm_title + (matchMedia("(pointer: coarse)").matches ? "" : " · " + (T.perm_keys || "1 / 2")));
       if (window.HuoNotices) window.HuoNotices.away("asks");
     } else if (ev.type === "question") {
@@ -2207,7 +2207,7 @@
       });
       setStatus(T.q_title || T.perm_title);
     } else if (ev.type === "permission_done") {
-      toolsView.settlePerm(ev.id, ev.outcome, "", ev.answers);
+      toolsView.settlePerm(ev.id, ev.outcome, ev.note || "", ev.answers);
       refused = refused || (ev.outcome !== "allowed" && ev.outcome !== "replied");
     } else if (ev.type === "plan") {
       planView.set(ev.entries); return;

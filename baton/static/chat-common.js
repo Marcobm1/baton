@@ -3713,11 +3713,13 @@ SOFTWARE.
       var row = box.querySelector(".ag-perm-actions");
       if (row) row.remove();
       if (box._always) box._always.remove();
+      if (box._note) box._note.remove();
       box.classList.add("ag-perm-" + outcome);
       var label = {
         allowed: T.allowed, denied: T.denied, timeout: T.timeout,
         cancelled: T.cancelled, expired: T.expired, answered: T.answered
       }[outcome] || ((T.error || "Error:") + " " + (detail || ""));
+      if (outcome === "denied" && detail) label += ": " + detail;            // HX-92: what he said with it
       if (!box.querySelector(".ag-outcome")) box.appendChild(el("p", "ag-outcome", label));
     }
 
@@ -3792,7 +3794,7 @@ SOFTWARE.
       }
       if (metaParts.length) row.appendChild(el("span", "muted small", metaParts.join(" · ")));
       box.appendChild(row);
-      if (noteBox) box.appendChild(noteBox);
+      if (noteBox) box.appendChild(box._note = noteBox);
       if (always.length) {
         var again = el("div", "ag-perm-always");
         again.setAttribute("role", "group");

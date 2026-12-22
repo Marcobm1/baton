@@ -110,6 +110,31 @@ def test_what_an_agent_writes_in_it_runs_nothing(chromium, server):  # noqa: F81
         context.close()
 
 
+FRAME = """addEventListener('message', event => {
+  const {id, text} = event.data;
+  if (!text.includes('never')) parent.postMessage({id, svg: '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"></svg>', width: 9, height: 9}, '*');
+});
+parent.postMessage({ready: true}, '*');"""
+
+
+@browser_only
+def test_one_that_never_ends_does_not_stop_the_others(chromium, server):  # noqa: F811
+    browser, expect = chromium
+    context, page = _open(browser, *server, "\n\n".join(f"```mermaid\ngraph TD; {name}-->B\n```" for name in ("one", "never", "two", "three")))
+    try:
+        page.route("**/static/diagram-frame.js*", lambda route: route.fulfill(body=FRAME, content_type="text/javascript"))
+        page.clock.install()
+        page.reload()
+        expect(page.locator(".diagram img")).to_have_count(1)
+        page.clock.run_for(15500)
+        expect(page.locator(".diagram img")).to_have_count(3)
+        blocks = page.locator(".code-block[data-diagram]")
+        assert [b.locator(".diagram").count() for b in blocks.all()] == [1, 0, 1, 1]
+        expect(blocks.nth(1).locator("pre")).to_be_visible()
+    finally:
+        context.close()
+
+
 @browser_only
 def test_an_answer_without_one_brings_nothing(chromium, server):  # noqa: F811
     browser, expect = chromium

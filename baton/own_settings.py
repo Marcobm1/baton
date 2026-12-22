@@ -44,6 +44,8 @@ class Setting:
 SETTINGS: dict[str, Setting] = {
     "chat_names": Setting(True),          # a model names each new conversation
     "chat_tidy": Setting("never", ("never", "7", "14", "30", "90")),     # archive what nobody touched in days
+    # HX-71: what "+" opens in the terminal; chosen in its menu, which lists the ones this computer has.
+    "terminal_shell": Setting("first", ("first", "pwsh", "powershell", "cmd", "gitbash", "bash", "zsh", "fish", "sh", "own"), group="terminal"),
 }
 
 

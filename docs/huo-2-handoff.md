@@ -833,6 +833,22 @@ match case, whole word, expression, and where to look; results by file, a press 
   the project in memory (fff) and falls back on git: Huo only asks git. Not brought: `.ignore` files, and an invalid expression searched as plain text.
 - Tests: `tests/test_hx72_search_in_files.py`.
 
+## HX-71 | Terminal: search, split, keys, shell
+
+Read ["The terminal" in workbench.md](workbench.md#the-terminal-hx-23-hx-71). Several together (side by side or stacked, up to four, an edge to drag, kept on the device), find,
+clear, a name, the size of the letters, a question before several lines run, the shell, and Alt, Paste, Home, End and pages in the phone's row.
+
+- `workbench-screen.js` is one terminal and `workbench-terminal.js` the tabs, the groups and the drawer. A group is `{ids, dir, sizes}` in `huo-terminal-groups`,
+  by folder; under 600 px each terminal has the whole space and the groups wait.
+- One stream for all the terminals of a page: `GET /api/terminals/events?of=<id>:<from>,…` replaced `/{id}/events`. The cursor names each one's place.
+- The search is `@xterm/addon-search` 0.16.0, of the same release as xterm.js 6.0.0; its marks need `allowProposedApi`.
+- Shells: `terminals.shells()`; the page sends an id and gets 404 for anything else. Choosing one makes it the one of "+". Saved commands keep the usual one.
+- Not T3 Code's keys: Ctrl+Alt+[ writes "[" on his keyboard and Ctrl+D ends a session. A browser keeps Ctrl+N and Ctrl+W for itself.
+- Left out: what was printed does not outlive a restart of Huo (its shell does not either); links opened by a command going to the web view is Linux only in
+  T3 Code; the family of the letters goes with the settings page (HX-75).
+- Not tried on Windows: Git Bash in ConPTY, and "Clear" in cmd (`cls`, only when nothing runs in it).
+- Tests: `tests/test_hx71_terminal_split.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

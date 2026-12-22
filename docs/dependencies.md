@@ -83,8 +83,8 @@ own name (`tests/test_copy_cleanup.py` compares them).
 
 The chat's terminal is drawn by [xterm.js](https://github.com/xtermjs/xterm.js) (MIT, the text is
 in `baton/static/xterm-LICENSE.txt`), the one VS Code uses. T3 Code draws its own with another
-engine; writing one is not worth it. Four files of the published npm packages, unchanged, loaded
-only when a terminal opens (345 KB, no CDN). `tests/test_hx23_terminal.py` checks the hashes.
+engine; writing one is not worth it. Five files of the published npm packages, unchanged, loaded
+only when a terminal opens (390 KB, no CDN). `tests/test_hx23_terminal.py` checks the hashes.
 
 | File | npm package | File in the package | sha256 |
 |---|---|---|---|
@@ -92,8 +92,10 @@ only when a terminal opens (345 KB, no CDN). `tests/test_hx23_terminal.py` check
 | `xterm-6.0.0.css` | `@xterm/xterm@6.0.0` | `css/xterm.css` | `854a7c0fb70e8b1a083c16797ab827299fb18744f5ad34f227b48337e33293c6` |
 | `xterm-addon-fit-0.11.0.mjs` | `@xterm/addon-fit@0.11.0` | `lib/addon-fit.mjs` | `2d87e1bddc73be9111de8beee5370c3bb7aac9c94e18e6f245f02ca741ef1769` |
 | `xterm-addon-web-links-0.12.0.mjs` | `@xterm/addon-web-links@0.12.0` | `lib/addon-web-links.mjs` | `cce9cc1905c4d369dfa70ef0ed1eea12700754818a6c480d1fd94895dddd1a25` |
+| `xterm-addon-search-0.16.0.mjs` (HX-71) | `@xterm/addon-search@0.16.0` | `lib/addon-search.mjs` | `3ea90162233f867b938cd29b8ad98f589643436bbb5445bd11b825dc99ff0c04` |
 
-To update: `npm pack` the new versions, copy the same files under their new names, change them in
+The four packages are of one release (2025-12-22): an add-on goes with its xterm.js. To update:
+`npm pack` the new versions, copy the same files under their new names, change them in
 `workbench-terminal.js` and here.
 
 ## Mermaid for the diagrams of an answer (HX-42, 2026-12-22)

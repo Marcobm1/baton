@@ -16,12 +16,14 @@ import codecs
 import logging
 import os
 import queue
+import re
 import secrets
 import shutil
 import subprocess
 import threading
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -37,6 +39,7 @@ MAX_KEPT = 1_000_000         # characters replayed to a page that comes back
 MAX_WRITE = 65_536           # characters of one write
 MAX_QUEUED = 64              # writes waiting for a program that does not read
 COLS, ROWS = (20, 500), (4, 300)
+MAX_TITLE = 60               # characters of the name he gives one
 IN_USE = 600.0               # seconds after the last key in which an update of Huo waits
 
 
@@ -48,26 +51,67 @@ class TerminalError(Exception):
         self.key, self.status = key, status
 
 
-def shell() -> list[str]:
-    """His shell: PowerShell 7, Windows PowerShell or cmd; $SHELL elsewhere."""
+@dataclass(frozen=True)
+class Shell:
+    """HX-71: one he can choose. The page only ever says its `id`; the program comes from here."""
+
+    id: str
+    name: str
+    argv: tuple[str, ...]
+
+
+def shells() -> list[Shell]:
+    """The shells of this computer that Huo opens, the usual one first."""
     if os.name == "nt":
-        for name in ("pwsh.exe", "powershell.exe"):
-            found = shutil.which(name)
-            if found:
-                return [found, "-NoLogo"]
-        return [os.environ.get("ComSpec") or "cmd.exe"]
-    for name in (os.environ.get("SHELL", ""), "bash", "sh"):
-        found = shutil.which(name) if name else None
-        if found:
-            return [found, "-i"]
-    raise TerminalError("term_shell", 502)
+        return _windows_shells()
+    found: dict[str, Shell] = {}
+    for asked in (os.environ.get("SHELL", ""), "bash", "zsh", "fish", "sh"):
+        path = shutil.which(asked) if asked else None
+        if path:
+            name = Path(path).name
+            id_ = name if name in ("bash", "zsh", "fish", "sh") else "own"
+            found.setdefault(id_, Shell(id_, name, (path, "-i")))
+    return list(found.values())
+
+
+def _windows_shells() -> list[Shell]:
+    """Each where its installer puts it. The PATH only says where he moved PowerShell 7 or Git to."""
+    system, programs = os.environ.get("SystemRoot") or r"C:\Windows", [os.environ.get(n) or "" for n in ("ProgramFiles", "ProgramFiles(x86)")]
+    programs.append(os.path.join(os.environ.get("LOCALAPPDATA") or "", "Programs"))
+    git = shutil.which("git.exe")
+    homes = [os.path.join(p, "Git") for p in programs] + ([str(p) for p in list(Path(git).parents)[1:3]] if git else [])
+
+    def here(*places: str | None) -> str:
+        return next((p for p in places if p and os.path.isabs(p) and os.path.isfile(p)), "")
+
+    found = [
+        ("pwsh", "PowerShell", here(*(os.path.join(p, "PowerShell", "7", "pwsh.exe") for p in programs)) or shutil.which("pwsh.exe"), ("-NoLogo",)),
+        ("powershell", "Windows PowerShell", here(os.path.join(system, "System32", "WindowsPowerShell", "v1.0", "powershell.exe")), ("-NoLogo",)),
+        ("cmd", "cmd", here(os.path.join(system, "System32", "cmd.exe")), ()),
+        ("gitbash", "Git Bash", here(*(os.path.join(p, "bin", "bash.exe") for p in homes)), ("--login", "-i")),
+    ]
+    return [Shell(id_, name, (path, *args)) for id_, name, path, args in found if path]
+
+
+def shell(kind: str = "") -> Shell:
+    """The one asked for by its id, or the usual one: PowerShell 7, Windows PowerShell or cmd; $SHELL elsewhere."""
+    found = shells()
+    if not found:
+        raise TerminalError("term_shell", 502)
+    if not kind:
+        return found[0]
+    for one in found:
+        if one.id == kind:
+            return one
+    raise TerminalError("term_no_shell", 404)
 
 
 def environment() -> dict[str, str]:
     env = agent_env()
     for name in ("VIRTUAL_ENV", "PYTHONHOME", "NO_COLOR", "TERM_PROGRAM"):
         env.pop(name, None)                      # Huo's own, not his
-    return {**env, "TERM": "xterm-256color", "COLORTERM": "truecolor", "TERM_PROGRAM": "huo"}
+    # CHERE_INVOKING: Git Bash starts in the folder it is opened in, not in his home.
+    return {**env, "TERM": "xterm-256color", "COLORTERM": "truecolor", "TERM_PROGRAM": "huo", "CHERE_INVOKING": "1"}
 
 
 class PosixPty:
@@ -209,21 +253,22 @@ class Terminal:
     """One shell, its last output and who waits for more. Positions count characters since it opened."""
 
     def __init__(self, key: str, folder: Path, number: int, cols: int, rows: int,
-                 opener: Callable[..., Any] = open_pty, name: str = "", command_id: str = ""):
-        argv = shell()
+                 opener: Callable[..., Any] = open_pty, name: str = "", command_id: str = "", kind: str = "", bell: Bell | None = None):
+        which = shell(kind)
         self.id, self.folder_key, self.number = secrets.token_urlsafe(12), key, number
-        self.name, self.command_id = name or Path(argv[0]).stem, command_id      # HX-38: opened for one of his commands
+        self.name, self.command_id = name or which.name, command_id      # HX-38: opened for one of his commands
+        self.shell, self.title = which.id, ""                            # HX-71: the name he gives it
         self.created = time.time()
         self.typed_at = 0.0
         self.code: int | None = None
         self.ended = False
         self._chunks: list[str] = []
         self._start = self.end = 0
-        self._more, self.bell = threading.Condition(), Bell()
+        self._more, self.bell = threading.Condition(), bell or Bell()
         self._sizing, self._freed = threading.Lock(), False
         self._writes: queue.Queue[str | None] = queue.Queue(MAX_QUEUED)
         try:
-            self.pty = opener(argv, folder, environment(), _fit(cols, COLS), _fit(rows, ROWS))
+            self.pty = opener(list(which.argv), folder, environment(), _fit(cols, COLS), _fit(rows, ROWS))
         except OSError as exc:
             log.warning("Terminals: the shell did not start (%s)", type(exc).__name__)
             raise TerminalError("term_shell", 502) from exc
@@ -296,6 +341,26 @@ class Terminal:
         except queue.Full as exc:
             raise TerminalError("term_full") from exc
 
+    def rename(self, title: Any) -> None:
+        if not isinstance(title, str):
+            raise TerminalError("term_input", 400)
+        self.title = re.sub(r"[\x00-\x1f\x7f]", "", title).strip()[:MAX_TITLE]
+
+    def clear(self) -> None:
+        """What it printed is let go of, and the shell draws its prompt again at the top: a page that
+        comes back starts from there. cmd has no key for that, only a command, and only at its prompt."""
+        keys = "\x0c"
+        if self.shell == "cmd":
+            try:
+                keys = "" if psutil.Process(self.pty.pid).children() else "\x1bcls\r"
+            except psutil.Error:
+                keys = ""
+        with self._more:
+            self._chunks.clear()
+            self._start = self.end
+        if keys:
+            self.write(keys)
+
     def resize(self, cols: Any, rows: Any) -> None:
         size = _fit(cols, COLS), _fit(rows, ROWS)
         with self._sizing:
@@ -313,6 +378,7 @@ class Terminal:
 
     def to_dict(self) -> dict[str, Any]:
         return {"id": self.id, "folder": self.folder_key, "name": self.name, "number": self.number, "command": self.command_id,
+                "title": self.title, "shell": self.shell,
                 "ended": self.ended, "code": self.code, "created": self.created}
 
 
@@ -321,8 +387,10 @@ class Terminals:
         self._all: dict[str, Terminal] = {}
         self._lock = threading.Lock()
         self._open = opener
+        self.bell = Bell()                       # one for all: a page listens to several at once (HX-71)
 
-    def open(self, key: str, folder: Path, cols: Any = 100, rows: Any = 30, *, name: str = "", command_id: str = "") -> Terminal:
+    def open(self, key: str, folder: Path, cols: Any = 100, rows: Any = 30, *, name: str = "", command_id: str = "",
+             kind: str = "") -> Terminal:
         with self._lock:
             if sum(not t.ended for t in self._all.values()) >= MAX_TERMINALS:
                 raise TerminalError("term_many")
@@ -330,7 +398,7 @@ class Terminals:
                 del self._all[old.id]            # what they printed is not kept for ever
             used = {t.number for t in self._all.values() if t.folder_key == key}
             number = next(n for n in range(1, len(used) + 2) if n not in used)
-            terminal = Terminal(key, folder, number, cols, rows, self._open, name, command_id)
+            terminal = Terminal(key, folder, number, cols, rows, self._open, name, command_id, kind, self.bell)
             self._all[terminal.id] = terminal
             return terminal
 

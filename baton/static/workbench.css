@@ -40,6 +40,7 @@
 .wb-tab.is-active { background: var(--panel-2); color: var(--ink); }
 .wb-tab-name { display: inline-flex; align-items: center; gap: .4rem; min-width: 0; min-height: 2rem; padding: 0 .2rem 0 .6rem; border: 0;
   background: none; color: inherit; font: 550 var(--fs-sm)/1.2 var(--sans); cursor: pointer; }
+.wb-tab-name:hover { background: none; filter: none; }
 .wb-tab-name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wb-tab-name .icon { flex: none; width: 1rem; height: 1rem; }
 .wb-tab .wb-icon { width: 1.5rem; height: 1.5rem; opacity: 0; }
@@ -183,9 +184,25 @@ details.wb-git-more > summary::before, details.wb-git-more > summary::after { co
 .wb-drawer-grip:hover, .wb-drawer-grip:focus-visible { background: linear-gradient(var(--accent), var(--accent)) center / 100% 2px no-repeat; }
 .wb-term-bar { min-height: 2.5rem; }
 .wb-term-bar .is-over { opacity: .6; }
-.wb-term-stage { flex: 1; min-height: 0; position: relative; display: flex; }
-.wb-term { flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
-.wb-term[hidden] { display: none; }
+.wb-term-stage { flex: 1; min-width: 0; min-height: 0; position: relative; display: flex; }
+.wb-term-stage.is-column { flex-direction: column; }
+.wb-pane { flex: 1 1 0; min-width: 0; min-height: 0; position: relative; display: flex; }
+.wb-pane[hidden] { display: none; }
+.wb-term { flex: 1; min-width: 0; min-height: 0; overflow: hidden; isolation: isolate; }
+/* HX-71: several share the space, with an edge to drag; the one that has the keys says so. */
+.is-shared > .wb-pane::before { content: ""; position: absolute; inset: 0 0 auto; z-index: 2; height: 2px; background: transparent; } .is-shared > .wb-pane.is-now::before { background: var(--accent); }
+.wb-term-grip { flex: none; position: relative; z-index: 3; width: 1px; background: var(--line); cursor: col-resize; touch-action: none; }
+.wb-term-grip::after { content: ""; position: absolute; inset: 0 -4px; } .is-column > .wb-term-grip::after { inset: -4px 0; }
+.is-column > .wb-term-grip { width: auto; height: 1px; cursor: row-resize; } .wb-term-grip:is(:hover, :focus-visible, :active) { background: var(--accent); }
+.wb-tab-group { flex: none; display: flex; gap: 1px; padding: 0 1px; border-radius: var(--radius-sm); box-shadow: inset 0 0 0 1px var(--line); }
+.wb-tab-input { width: 9rem; min-height: 0; height: 1.8rem; padding: 0 .5rem; border: 1px solid var(--accent); border-radius: var(--radius-sm); background: var(--bg); color: var(--ink); font: 550 var(--fs-sm)/1.2 var(--sans); }
+.wb-term-bar .wb-icon:disabled { opacity: .4; }
+.wb-term-find { z-index: 7; }
+.wb-pane .wb-term-find input { flex: 1; min-width: 0; min-height: 0; height: 30px; padding: 0 .5rem; border: 0; background: none; box-shadow: none; outline: none; color: var(--ink); font: 400 var(--fs-base)/1.4 var(--sans); }
+.wb-term-find .wb-icon { width: 30px; height: 30px; }
+.wb-term-over.wb-term-asks { z-index: 8; display: block; padding: .6rem .7rem; color: var(--ink); }
+.wb-term-asks pre { max-height: 7rem; margin: .45rem 0 .55rem; padding: .45rem .6rem; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--code-block); color: var(--ink); font: 400 var(--fs-sm)/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (pointer: coarse) { .wb-pane .wb-term-find input { height: 44px; font-size: 16px; } .wb-term-find .wb-icon { width: 44px; height: 44px; } .wb-tab-input { height: 44px; font-size: 16px; } }
 /* The margin goes here: its size in columns is worked out from this box, not from the one around it. */
 .wb-term .xterm { height: 100%; box-sizing: border-box; padding: .4rem 0 .3rem .7rem; }
 .wb-term .xterm .xterm-viewport, .wb-term .xterm .xterm-scrollable-element { background: transparent !important; }
@@ -196,7 +213,7 @@ details.wb-git-more > summary::before, details.wb-git-more > summary::after { co
 .wb-term-empty { margin: auto; }
 .wb-keys { flex: none; display: flex; gap: .3rem; padding: .35rem .5rem; overflow-x: auto; scrollbar-width: none; border-top: 1px solid var(--line);
   padding-bottom: max(.35rem, env(safe-area-inset-bottom)); }
-.wb-key { flex: 1 0 auto; min-width: 42px; min-height: 42px; padding: 0 .55rem; border: 1px solid var(--line); border-radius: var(--radius-sm);
+.wb-key { flex: 1 0 auto; justify-content: center; text-align: center; min-width: 42px; min-height: 42px; padding: 0 .55rem; border: 1px solid var(--line); border-radius: var(--radius-sm);
   background: var(--panel); color: var(--ink); font: 600 var(--fs-sm)/1 var(--mono); }
 .wb-key:hover { background: var(--panel); }
 .wb-key:active { background: var(--panel-2); }

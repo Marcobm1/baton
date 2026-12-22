@@ -10,7 +10,7 @@ colours stay: they are Huo's own, chosen by him.
 | HX-20 | A side panel with tabs: the folder's changes and its files | Right panel, Diff and Files | Done |
 | HX-22 | Go back to before a message: the conversation, and the files if he wants | "Edit from here" | Done |
 | HX-21 | Commit, push, pull and pull request from the panel | Git actions | Done |
-| HX-23 | Terminals in the folder | Terminal drawer | Done |
+| HX-23, HX-71 | Terminals in the folder | Terminal drawer | Done |
 | HX-24 | A page of the PC (a dev server) seen from the phone | Preview, a streamed browser | Done |
 | HX-72 | Search inside the files | Search project contents | Done |
 | HX-25 | "/" for commands and "@" for files in the message | Composer menus | Done |
@@ -130,34 +130,49 @@ Code: `baton/git_actions.py`, `baton/commit_writer.py`, `GET` and `POST /api/wor
 `static/workbench-git.js`. Tests: `tests/test_hx21_git_actions.py`. Not tried yet: his GitHub
 login on Windows and a real model writing the message.
 
-## The terminal (HX-23)
+## The terminal (HX-23, HX-71)
 
-A real shell of the PC in the conversation's folder: PowerShell 7, else Windows PowerShell, else
-cmd. Ctrl+J or the button at the top opens it under the conversation from 1100 px on, with a height
-he drags; on the phone it is a tab of the panel, with a row of keys a phone has not (Esc, Tab,
-Ctrl, arrows, ^C). Several per folder, up to 8 in all.
+A real shell of the PC in the conversation's folder. Ctrl+J or the button at the top opens it under the
+conversation from 1100 px on, with a height he drags; on the phone it is a tab of the panel, with a row
+of keys a phone has not (Esc, Tab, Ctrl, Alt, arrows, ^C, paste…). Several per folder, up to 8 in all.
 
 - **It lives in Huo, not in the page.** Closing the page, locking the phone or losing the network
   leaves it running; coming back draws what it printed meanwhile (the last million characters).
   "End" stops the shell and all it started, a dev server too. So does an update of Huo, which
   waits while he has typed in the last ten minutes.
-- Selecting text offers to add it to the message. Ctrl+C copies with a selection and stops the
-  program without one. Links open in another tab.
+- **Several together** (from 600 px on): side by side or one above the other, up to four, with an edge
+  to drag or move with the arrows. A tab's menu puts one beside another or takes it out. Which go
+  together and how much each takes is kept on the device.
+- **Find** (Ctrl+F) marks what it printed, the newest first. **Clear** also lets go of what Huo kept.
+- **Paste.** A shell that does not take a paste as one text (PowerShell, cmd) runs each line as it
+  arrives, so several lines ask first, and one line copied with its end waits for his Enter. Ctrl+C
+  copies with a selection and stops the program without one. Selecting offers to add it to the message.
+- **The shell** is the first of PowerShell 7, Windows PowerShell and cmd, or the one he opens from
+  "New terminal with", which is then the one of "+" (`own_settings`, `terminal_shell`). His saved
+  commands keep the usual one: they were written for it.
+- A terminal can have a name (double click or F2 on its tab). The size of the letters is Ctrl and +, −
+  or 0, on each device.
 - The colours are Paper's and Night's, with at least 4.5:1 of contrast whatever a program asks.
 
 **How.** The output comes as server-sent events and the keys go as ordinary requests, one at a time
 and in order, instead of T3 Code's WebSocket: every request passes the same session and form-token
-checks as the rest of Huo, and a reconnection resumes from a position as the chat does.
+checks as the rest of Huo, and a reconnection resumes from a position as the chat does. One stream
+brings all the terminals of a page (`/api/terminals/events?of=<id>:<from>,…`): a browser opens six
+connections to Huo, and four terminals with a stream each would leave none for the rest.
 
 **Safety.** A terminal is as powerful as sitting at the PC, so it needs an access key
 (`BATON_ACCESS_KEY`); without one it is not offered. `BATON_TERMINAL=0` turns it off. "Sign out
 every other device" also ends what they were looking at. The shell does not get Huo's own keys. No
-read-only token reaches it.
+read-only token reaches it. The page asks for a shell by a short name; which program that is comes
+from a list in `terminals.py` with the places installers use, never from the page.
 
-Differences with T3 Code: no split view inside the drawer, no saved "Run" scripts of a project.
+Differences with T3 Code: its keys for the next terminal are Ctrl+Alt+[ and ], which write [ and ] on a
+Spanish keyboard, and Ctrl+D splits, which ends a session in bash; here they are Ctrl+Shift with the
+arrows and with D or E.
 
-Code: `baton/terminals.py`, `baton/routes/terminals.py`, `static/workbench-terminal.js`. Tests:
-`tests/test_hx23_terminal.py`, with a real shell on Linux and on Windows.
+Code: `baton/terminals.py`, `baton/routes/terminals.py`, `static/workbench-terminal.js` (tabs and
+groups), `static/workbench-screen.js` (one terminal). Tests: `tests/test_hx23_terminal.py`, with a real
+shell on Linux and on Windows, and `tests/test_hx71_terminal_split.py`.
 
 ## "/" and "@" in the message (HX-25)
 

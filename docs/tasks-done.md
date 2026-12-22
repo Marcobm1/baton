@@ -509,3 +509,4 @@ to these IDs; agents do not need to read it.
 - [x] [HX-58] 2026-12-22 The list of conversations does what T3 Code's does
 - [x] [HX-59] 2026-12-22 Huo's own notices, on each device
 - [x] [HX-72] 2026-12-22 Search inside the files of a project
+- [x] [HX-71] 2026-12-22 Terminal: search, split, keys, shell

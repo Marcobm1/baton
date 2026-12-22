@@ -3887,7 +3887,6 @@ STRINGS = {
         "chat_name_none": "Ningún modelo ha contestado con un nombre. Prueba más tarde.",
         "set_chats": "Conversaciones", "own_saved": "Guardado.",
         "own_chat_names": "Poner nombre a las conversaciones nuevas",
-        "own_chat_names_hint": "Un modelo pequeño lee el primer mensaje y la primera respuesta y escribe un nombre corto. Usa tu lista de modelos para textos cortos; el que escribas tú no se toca.",
         "chat_sn_hour": "Dentro de una hora", "chat_sn_tonight": "Esta noche", "chat_sn_tomorrow": "Mañana",
         "chat_sn_monday": "El lunes", "chat_sn_done": "Pospuesta hasta el {when}.",
         "chat_sn_pick": "Elegir la hora…", "chat_sn_title": "Posponer hasta…", "chat_sn_ok": "Posponer",

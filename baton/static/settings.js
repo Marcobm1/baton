@@ -165,9 +165,116 @@
           }));
         } catch (error) { line.textContent = T.stj_failed + " " + error.message; }
       });
+      cleaning();
     },
     diagnostics() { programs(); log(); }
   };
+
+  // HX-90: the copies that go by themselves, where the new ones live, and the old logs and files.
+  function cleaning() {
+    const box = $("[data-cleaning]"), said = $("[data-clean-said]"), look = $("[data-clean-look]");
+    const old = $("[data-old-files]"), oldLine = $("[data-old-line]"), oldDo = $("[data-old-do]");
+    const place = $("[data-copies-place]"), field = $("[data-place-now]"), usual = $("[data-place-usual]"), told = $("[data-place-said]");
+    const when = at => new Date(at * 1000).toLocaleString(document.documentElement.lang, {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
+    // The second press does it; any other thing he does takes it back.
+    function twice(button, run) {
+      const name = button.textContent;
+      let sure = false;
+      const back = () => { sure = false; button.textContent = name; button.classList.remove("danger"); };
+      button.addEventListener("blur", back);
+      button.addEventListener("click", async () => {
+        if (!sure) { sure = true; button.textContent = T.clj_sure; button.classList.add("danger"); return; }
+        back();
+        button.disabled = true;
+        try { await run(); } finally { button.disabled = false; }
+      });
+    }
+    function list(title, rows) {
+      const part = make("div", "cl-list"), ul = make("ul");
+      part.append(make("h5", "", title), ul);
+      ul.append(...rows.map(one => {
+        const item = make("li"), name = make("span", "", one.name);
+        if (one.branch) name.append(" ", make("code", "", one.branch));
+        item.append(name, make("small", "", one.why + (one.size ? " · " + size(one.size) : "")));
+        return item;
+      }));
+      return part;
+    }
+    function report(title, got, would) {
+      const part = make("section", "cl-report"), rest = [];
+      part.append(make("p", "cl-title", title));
+      if (got.gone.length) part.append(list(would ? T.clj_would : T.clj_gone, got.gone));
+      else rest.push(would ? T.clj_look_none : T.clj_none_gone);
+      if (got.kept.length) part.append(list(would ? T.clj_would_stay : T.clj_kept, got.kept));
+      if (got.rest) rest.push(say(T.clj_rest, {n: got.rest}));
+      if (rest.length) part.append(make("p", "muted small", rest.join(" · ")));
+      return part;
+    }
+    let state = null;
+    function draw() {
+      box.hidden = place.hidden = old.hidden = false;
+      look.disabled = !state.on || !state.n;
+      const last = [["copies", T.clj_part_copies], ["tasks", T.clj_part_tasks]].filter(([key]) => state[key])
+        .map(([key, name]) => report(name + " · " + say(T.clj_last, {when: when(state[key].at)}), state[key]));
+      said.replaceChildren(...(last.length ? last : [make("p", "muted small", state.on ? state.n ? T.clj_last_none : T.clj_no_copies : T.clj_no_rule)]));
+      if (document.activeElement !== field) field.value = state.place || state.usual;
+      usual.hidden = !state.place;
+      const {logs, files, days} = state.old, all = logs.bytes + files.bytes, some = logs.n + files.n;
+      oldLine.textContent = some ? say(T.clj_old, {days, logs: size(logs.bytes), files: size(files.bytes)}) : say(T.clj_old_none, {days});
+      const button = make("button", "btn ghost small", say(T.clj_old_do, {size: size(all)}));
+      button.type = "button";
+      button.dataset.oldDo = "";
+      button.hidden = !some;
+      twice(button, async () => {
+        try {
+          const done = await api("cleaning/old", {what: ["logs", "files"]});
+          state.old = done.old;
+          draw();
+          window.BatonNotify.toast([say(T.clj_old_done, {size: size(done.bytes)}), done.left ? say(T.clj_old_left, {n: done.left}) : ""].filter(Boolean).join(" "), {kind: "ok"});
+        } catch (error) { window.BatonNotify.toast(error.message, {kind: "bad"}); }
+      });
+      old.querySelector("[data-old-do]").replaceWith(button);
+    }
+    look.addEventListener("click", async () => {
+      look.disabled = true;
+      said.replaceChildren(make("p", "muted small", T.clj_looking));
+      try {
+        const got = await api("cleaning/look"), part = report(T.clj_part_copies, got, true);
+        if (got.gone.length) {
+          const go = make("button", "btn ghost small", T.clj_do);
+          go.type = "button";
+          twice(go, async () => {
+            try {
+              const done = await api("cleaning/run", {});
+              window.BatonNotify.toast(say(T.clj_done, {n: done.gone.length}), {kind: "ok"});
+              await read();
+            } catch (error) { window.BatonNotify.toast(error.message, {kind: "bad"}); }
+          });
+          part.append(go);
+        }
+        said.replaceChildren(part);
+      } catch (error) { said.replaceChildren(make("p", "set-warn", T.stj_failed + " " + error.message)); }
+      look.disabled = false;
+    });
+    async function put(where) {
+      told.hidden = false;
+      try {
+        await api("cleaning/place", {place: where});
+        told.className = "mach-ok";
+        told.textContent = T.clj_place_saved;
+        field.removeAttribute("aria-invalid");
+        await read(true);
+      } catch (error) { told.className = "set-warn"; told.textContent = error.message; field.setAttribute("aria-invalid", "true"); field.focus(); }
+    }
+    place.querySelector("form").addEventListener("submit", event => { event.preventDefault(); put(field.value); });
+    usual.addEventListener("click", () => put(""));
+    async function read(field_too) {
+      state = await api("cleaning");
+      if (field_too) field.value = state.place || state.usual;
+      draw();
+    }
+    read().catch(error => { box.hidden = false; said.replaceChildren(make("p", "set-warn", T.stj_failed + " " + error.message)); });
+  }
 
   // HX-81: press "Change" and then the keys. Esc leaves it as it was.
   function shortcuts() {

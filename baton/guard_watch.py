@@ -35,7 +35,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable
 
-from . import agent_guard
+from . import agent_guard, chat_copies
 from .alerts import AlertEngine
 from .config import DEFAULT_TITLE
 from .docker_watch import hide_home
@@ -66,7 +66,7 @@ def run_audit(roots: list[Path], home: Path | None) -> list[dict]:
 def default_roots(settings: Any) -> list[Path]:
     """Where `baton guard audit` looks: the local root, Baton's worktrees and the chats' copies."""
     roots = [Path(settings.local_root)] if getattr(settings, "local_root", "") else []
-    return roots + [Path(settings.data_dir) / name for name in ("worktrees", "copies")]
+    return roots + [Path(settings.data_dir) / name for name in ("worktrees", "copies")] + chat_copies.elsewhere(Path(settings.data_dir))
 
 
 def is_alertable(event: dict) -> bool:

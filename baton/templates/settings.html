@@ -529,6 +529,26 @@
         {% if compacted %}<p class="{{ 'mach-ok' if compacted.ok else 'set-warn' }}" role="status">{{ compacted.msg }}</p>{% endif %}</div>
       <div class="set-control"><button type="submit" class="btn ghost small">{{ t.st_compact_do }}</button></div>
     </form>
+    {{ own_row('logs_keep') }}
+    <section class="set-row" id="old-files" aria-labelledby="old-files-name" data-old-files hidden>
+      <div class="set-text"><h4 id="old-files-name">{{ t.cl_old }}</h4><p data-old-line role="status">{{ t.st_measuring }}</p></div>
+      <div class="set-control"><button type="button" class="btn ghost small" data-old-do hidden></button></div>
+    </section>
+    </div>
+    <h4 class="st-keys-group">{{ t.cl_copies }}</h4>
+    <div class="set-card">
+    {% for key in ('clean_merged', 'clean_closed', 'clean_own', 'clean_quiet') %}{{ own_row(key) }}{% endfor %}
+    <section class="set-row is-wide cl-run" id="copies-clean" aria-labelledby="copies-clean-name" data-cleaning hidden>
+      <div class="st-row-head"><h4 id="copies-clean-name">{{ t.cl_run }}</h4><button type="button" class="btn ghost small" data-clean-look>{{ t.cl_look }}</button></div>
+      <p class="muted small">{{ t.cl_run_hint }}</p>
+      <div data-clean-said role="status" aria-live="polite"></div>
+    </section>
+    <section class="set-row is-wide" id="copies-place" aria-labelledby="copies-place-name" data-copies-place hidden>
+      <h4 id="copies-place-name">{{ t.cl_place }}</h4><p class="muted small">{{ t.cl_place_hint }}</p>
+      <form class="cl-place"><input type="text" maxlength="300" autocomplete="off" spellcheck="false" aria-label="{{ t.cl_place_name }}" aria-describedby="copies-place-said" data-place-now>
+        <button type="submit" class="btn ghost small">{{ t.cl_place_do }}</button><button type="button" class="btn ghost small" data-place-usual hidden>{{ t.cl_place_usual }}</button></form>
+      <p id="copies-place-said" role="status" data-place-said hidden></p>
+    </section>
     </div>
   {% endcall %}
 

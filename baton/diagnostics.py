@@ -17,7 +17,7 @@ from typing import Any
 
 import psutil
 
-from . import db
+from . import chat_copies, db
 from .secret_scrub import scrub
 
 _log = logging.getLogger(__name__)
@@ -247,6 +247,12 @@ _PARTS = {"database": ("baton.sqlite3", "baton.sqlite3-wal", "baton.sqlite3-shm"
           "files": ("chat-uploads", "chat-files", "chat-stash"), "tasks": ("tasks", "artifacts")}
 
 
+def _copies_elsewhere(data_dir: Path) -> list[Path]:
+    """HX-90: the copies he keeps in another folder count too."""
+    away = chat_copies.elsewhere(data_dir)
+    return [c["path"] for c in chat_copies.every(data_dir) if c["path"].parent in away] if away else []
+
+
 def storage(data_dir: Path) -> list[dict[str, Any]]:
     """[{key, bytes, whole}] of what Huo keeps, the largest first."""
     data_dir, until = Path(data_dir), time.monotonic() + WALK
@@ -261,6 +267,10 @@ def storage(data_dir: Path) -> list[dict[str, Any]]:
         one = sizes.setdefault(names.get(path.name, "other"), [0, True])
         one[0] += size
         one[1] = one[1] and whole
+    for path in _copies_elsewhere(data_dir):
+        size, whole = _weigh(path, until)
+        one = sizes.setdefault("copies", [0, True])
+        one[0], one[1] = one[0] + size, one[1] and whole
     return [{"key": key, "bytes": size, "whole": whole} for key, (size, whole) in sorted(sizes.items(), key=lambda x: -x[1][0]) if size]
 
 

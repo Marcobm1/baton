@@ -35,7 +35,7 @@ from jinja2 import BytecodeCache
 from markdown_it import MarkdownIt
 from townhall.workflow import ResourceKind
 
-from . import (__version__, agent_guard, agent_prefs, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_kept, chat_quota, chat_resend, chat_visuals, chat_workers, error_pages, hooks, keys, maths, next_step, outside, own_settings, project_sources, projects, pwa, quotas,
+from . import (__version__, agent_guard, agent_prefs, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_kept, chat_quota, chat_resend, chat_visuals, chat_workers, error_pages, hooks, keys, maths, next_step, old_files, outside, own_settings, project_sources, projects, pwa, quotas,
                restart_continue, stored_text, task_card, task_plan, task_questions, usage, worker_requests)
 from .agent_chat import AgentChats
 from .agent_updates import AgentUpdates
@@ -81,6 +81,7 @@ from .voice import Voice
 from .routes import pull_watch as pull_watch_routes
 from .routes import recurring_chat as recurring_chat_routes
 from .routes import agent_tools as agent_tools_routes
+from .routes import cleaning as cleaning_routes
 from .routes import learn_session as learn_session_routes, chat_projects as chat_projects_routes
 from .routes import race as race_routes
 from .routes import shift_left as shift_left_routes
@@ -723,6 +724,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     recurring.chats = recurring_chat_routes.Chats(ctx)       # HX-79: the messages it sends to conversations
     flows.doer, flows.on_waits = flow_steps_routes.Doer(ctx), notifier.notify_flow
     recurring.on_paused = notifier.notify_paused
+    ctx.cleaner = cleaning_routes.cleaner(ctx)               # HX-90
     # HX-68: clones from the page, and the projects that keep up with GitHub by themselves.
     ctx.clones = project_sources.Clones(lambda clone: chat_projects_routes.cloned(ctx, clone))
     ctx.following = project_sources.Following(lambda folder: chat_projects_routes.brought(ctx, folder))
@@ -799,6 +801,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         steps.run("Docker engine", docker_watch.tick)
         steps.run("agent-guard", guard_watch.tick)
         steps.run("worktree cleanup", worktree_cleanup.tick)
+        steps.run("copies cleanup", lambda: ctx.cleaner.tick(apart=True))
+        steps.run("old logs", lambda: old_files.tick(settings.data_dir, cleaning_routes.unfinished(ctx)))
         steps.run("old chats", _tidy_chats)
         steps.run("Learn reminder", ctx.learn_reminder.tick)
         if time.monotonic() - pruned["at"] > 86400:

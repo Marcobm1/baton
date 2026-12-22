@@ -518,7 +518,9 @@ def _guard_roots(args) -> list[Path]:
         return [Path(r) for r in args.root]
     s = _settings()
     roots = [Path(s.local_root)] if s.local_root else []
-    return roots + [s.data_dir / name for name in ("worktrees", "copies")]
+    from .chat_copies import elsewhere
+
+    return roots + [s.data_dir / name for name in ("worktrees", "copies")] + elsewhere(s.data_dir)
 
 
 def cmd_guard(args) -> int:

@@ -459,7 +459,9 @@ function settings(key) {
   }
   const prefix = input(p.prefix, {maxLength: 40, placeholder: "huo/"});
   prefix.addEventListener("change", () => quiet(keep({prefix: prefix.value})));
-  const lists = make("section", "cp-part", p.kind ? null : field(t("prefix"), prefix), toggle(t("first"), "", p.pinned, on => keep({pinned: on})),
+  const words = input(p.words, {maxLength: 400, placeholder: t("words_place")});
+  words.addEventListener("change", () => quiet(keep({words: words.value})));
+  const lists = make("section", "cp-part", p.kind ? null : field(t("prefix"), prefix), data.voice ? field(t("words"), words, make("span", "", t("words_hint"))) : null, toggle(t("first"), "", p.pinned, on => keep({pinned: on})),
     make("div", "cp-offer", make("div", "", make("p", "", t(p.hidden ? "out_group" : "out")), make("p", "cp-note", t("out_hint"))),
       press("btn ghost small", () => out(key, !p.hidden, wrong), t(p.hidden ? "put_back" : "out"))));
   show(t("settings_of", {name: called(p)}), [make("div", "cp-who", mark, make("div", "", name, make("code", "cp-path", p.path))), wrong, starts, ...parts, lists], {focus: title, aside: said});

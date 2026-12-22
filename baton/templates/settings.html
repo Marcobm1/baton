@@ -173,6 +173,9 @@
       <script type="application/json">{{ {'state': voice, 'words': voice_words}|tojson }}</script>
     </div>
     <div class="set-card">
+    {# HX-92: voice-mic.js lists the microphones; the choice stays in this browser. #}
+    <div class="set-row" id="voice-mic" data-voice-mic hidden><div class="set-text"><h4 id="voice-mic-name">{{ t.voc_mic }}</h4><p id="voice-mic-hint">{{ t.voc_mic_hint }}</p><p class="voice-mic-now" role="status" hidden></p></div>
+      <div class="set-control"><select aria-labelledby="voice-mic-name" aria-describedby="voice-mic-hint"></select><button type="button" class="btn ghost small" aria-pressed="false">{{ t.voc_mic_try }}</button></div></div>
     {% for key, kind in own_kinds.items() if kind.group == 'voice' %}{{ own_row(key) }}{% endfor %}
     </div>
   {% endcall %}
@@ -665,6 +668,7 @@
 <script id="st-strings" type="application/json">{{ words|tojson }}</script>
 <script src="/static/machines.js?v={{ css_v }}" defer></script>
 <script src="/static/settings.js?v={{ css_v }}" defer></script>
+<script src="/static/voice-mic.js?v={{ css_v }}" defer></script>
 <script src="/static/voice-models.js?v={{ css_v }}" defer></script>
 <script src="/static/devices.js?v={{ css_v }}" defer></script>
 {% endblock %}

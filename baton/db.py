@@ -647,7 +647,8 @@ _SCHEMA_SQL = (
         prefix TEXT NOT NULL DEFAULT '',
         hidden INTEGER NOT NULL DEFAULT 0,
         follow INTEGER NOT NULL DEFAULT 0,
-        added_at REAL NOT NULL DEFAULT 0
+        added_at REAL NOT NULL DEFAULT 0,
+        words TEXT NOT NULL DEFAULT ''
     )""",
     # HX-05: a team he saved for the mandate form (`teams.py`); it grants nothing.
     """CREATE TABLE IF NOT EXISTS saved_teams (
@@ -1011,6 +1012,9 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     if "on_copy" not in {row[1] for row in conn.execute("PRAGMA table_info(project_commands)")}:
         # HX-44: the command also runs by itself in each new copy of its repository.
         conn.execute("ALTER TABLE project_commands ADD COLUMN on_copy INTEGER NOT NULL DEFAULT 0")
+    if "words" not in {row[1] for row in conn.execute("PRAGMA table_info(own_projects)")}:
+        # HX-92: the names dictation spells as he does in this project (`projects.said`).
+        conn.execute("ALTER TABLE own_projects ADD COLUMN words TEXT NOT NULL DEFAULT ''")
     if "race_id" not in cols:
         # AO-15: the race it runs in (`race.py`); "" for other tasks.
         conn.execute("ALTER TABLE tasks ADD COLUMN race_id TEXT NOT NULL DEFAULT ''")

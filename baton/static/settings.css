@@ -96,4 +96,6 @@
 [data-voice-models] ul { margin: 0; padding: 0; list-style: none; } .voice-model { display: flex; align-items: center; justify-content: space-between; gap: .6rem 1.2rem; padding: .7rem 1.1rem; border-top: 1px solid var(--line); }
 .voice-model > div:first-child { display: grid; gap: .15rem; flex: 1; min-width: 0; } .voice-model b { font-size: var(--fs-md); font-weight: 500; } .voice-model small { color: var(--muted); font-size: var(--fs-sm); line-height: 1.5; } .voice-model progress { width: 100%; max-width: 22rem; }
 .voice-acts { display: flex; flex-wrap: wrap; gap: .4rem; } .voice-why:empty { display: none; } .voice-why { margin: 0; padding: .6rem 1.1rem; border-top: 1px solid var(--line); color: var(--bad); }
+.set-row[data-voice-mic] .set-control { flex: 0 1 20rem; } [data-voice-mic] select { flex: 1; width: 0; min-width: 0; text-overflow: ellipsis; } .voice-mic-now { display: flex; align-items: center; gap: .6rem; min-width: 0; } .voice-mic-now[hidden] { display: none; } .voice-mic-now .voice-bars { flex: none; }
+@media (max-width: 899px) { .set-row[data-voice-mic] { flex-wrap: wrap; } .set-row[data-voice-mic] .set-control { flex: 1 1 100%; } }
 @media (max-width: 600px) { .voice-model { flex-wrap: wrap; } .voice-acts { flex: 1 1 100%; } .voice-acts .btn { flex: 1; justify-content: center; min-height: 44px; } }

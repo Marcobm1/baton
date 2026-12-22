@@ -144,9 +144,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-22 (claude-code): The list keeps the keyboard's place when it is drawn again; the Learn reminder's test no longer fails from 23:00 to 7:30; chat-common.js, tests/test_hx81_keys_browser.py
 - 2026-12-22 (claude-code): HX-93: agent_health.py, doctor.py, service.py, processes.py, tongue.py, devices.py (only looks), docs/command-line.md; tests/test_hx93_*.py
 - 2026-12-22 (claude-code): HX-90: copy_rules.py, copy_setup.py, copy_place.py, old_files.py, routes/cleaning.py, static/chat-setup.js; tests/test_hx90_*.py
 - 2026-12-22 (claude-code): HX-92: chat_goal.py (keep), chat_handover.py, chat_skills.py, elsewhere.py, static/chat-words.js, dictation's microphone and words; tests/test_hx92_*.py
 - 2026-12-22 (claude-code): HX-91: chat_list.py, snooze.py, strain.py, routes/chat_list.py, static/chat-list.js, static/settings-moments.js, docs/chat-list.md; tests/test_hx91_list.py, tests/test_hx91_pages.py
 - 2026-12-22 (claude-code): LE-26: `learn_source.py`, `learn_log.py`, `routes/learn_log.py`, `learn-log.js`, three tables, `BATON_LEARN_READ_MODEL` and `_EFFORT`, optional `reads_for` in `course.yml`
-- 2026-12-22 (claude-code): HX-89: git_actions.py (Stop), commit_writer.py, pulls.py, static/workbench-diff.js, settings Git and GitHub; tests/test_hx89_git.py, tests/test_hx89_pages.py

@@ -1411,6 +1411,8 @@ The rows of [recount.md](t3code-parity/recount.md) are in brackets.
 - Tests: `tests/test_hx93_*.py`.
 - Found while merging: a message sent while the conversation was still opening could stay without its answer until the page was loaded again. The stream of a page that opens ends
   at once if nothing runs, and that end crossed his message. `listen()` looks once more now (`agents-chat.js`, `more`; `test_hx82_phone.py`). It was there before HX-93.
+- Found right after: his computer refused this version at night. `test_learn_reminder` read the real time and failed in quiet hours, and `test_hx81_keys_browser` failed now and then because
+  the list, drawn again with something new, lost the row he was on with the keyboard. It keeps it now (`render` in `chat-common.js`).
 
 ## Update protocol
 

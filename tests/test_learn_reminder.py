@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import httpx
@@ -82,8 +83,12 @@ def test_nothing_to_do_is_silence_for_the_whole_day(tmp_path):
     assert not reminder.tick() and state.asked == 1 and telegram.sent == []
 
 
-def test_it_waits_until_quiet_hours_end(tmp_path):
+def test_it_waits_until_quiet_hours_end(tmp_path, monkeypatch):
     reminder, telegram, clock, _ = make(tmp_path, learn_at="07:00", quiet_enabled=True)     # quiet until 07:30
+    # Sending looks at the hours again, with the time it is: here that of the test, or this fails every night.
+    is_quiet = NotificationPreferences.is_quiet
+    monkeypatch.setattr(NotificationPreferences, "is_quiet",
+                        lambda self, now=None: is_quiet(self, now or datetime.fromtimestamp(clock(), timezone.utc)))
     clock.set(1, 7, 0)
     assert not reminder.tick()
     clock.set(1, 7, 30)

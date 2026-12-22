@@ -1324,13 +1324,19 @@ SOFTWARE.
         lastThreads = threads || [];
         return;
       }
+      // Not under his finger: the list waits for the menu of one of its rows to close.
+      held = window.HuoMenu && window.HuoMenu.of(listEl) ? threads || [] : null;
+      if (held) return;
       draw(threads);
       drawnAs = now;
       listEl.scrollTop = scroll;
       markToggle();
     }
+    var held = null;
+    document.addEventListener("huo:menu-closed", function () {
+      if (held && !listEl.querySelector(".rename-input")) render(held);
+    });
     function draw(threads) {
-      if (window.HuoMenu) window.HuoMenu.close(listEl);
       listEl.innerHTML = "";
       lastThreads = threads || [];
       threads = lastThreads.filter(function (th) { return !hiddenThreads[th.id] && (!only || projectKey(th) === only); });
@@ -1517,7 +1523,7 @@ SOFTWARE.
             { text: T.bulk_select || "Select", icon: "select", run: function () { pick(th.id); } },
             false,
             { text: labels.rename || "Rename", icon: "edit", run: rename },
-            th.msg_count ? { text: T.name_again || "Another name", icon: "spark", run: function () { nameAgain(th.id, link); } } : null,
+            th.msg_count || th.title ? { text: T.name_again || "Another name", icon: "spark", run: function () { nameAgain(th.id, link); } } : null,
             false,
             th.folder_key ? { text: T.new_here || "New conversation here", icon: "compose", run: function () { location.href = newIn(th.folder_key); } } : null,
             { text: T.new_window || "Open in its own window", icon: "window", run: function () { window.open(link.href, "_blank", "popup,width=780,height=900"); } },
@@ -1656,14 +1662,18 @@ SOFTWARE.
       });
     }
 
+    var asked = 0, drawn = 0;
     function refresh(nextActiveId) {
       if (typeof nextActiveId === "string") { activeId = nextActiveId; tellViewing(); }
       var q = searchEl ? searchEl.value.trim() : "";
       var url = "/api/chat-threads?limit=" + shown + (q ? "&q=" + encodeURIComponent(q) : showArchived() ? "&archived=true" : "");
+      var mine = ++asked;
       return fetch(url, { cache: "no-store" })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (d) {
-          if (!d || !Array.isArray(d.threads)) return;
+          // Two at once can come back the other way round: an older list never covers a newer one.
+          if (!d || !Array.isArray(d.threads) || mine < drawn) return;
+          drawn = mine;
           total = Number(d.total) || 0;
           away = d.snoozed || [];
           pinnedProjects = d.pinned_projects || [];
@@ -2535,25 +2545,29 @@ SOFTWARE.
   document.addEventListener("keydown", function (ev) {
     if (!pendingPerms.length) return;
     if (ev.ctrlKey || ev.altKey || ev.metaKey) return;
-    if (ev.key !== "1" && ev.key !== "2") return;
+    if (!/^[1-5]$/.test(ev.key)) return;
     var active = document.activeElement;
     if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA" || active.tagName === "SELECT" || active.isContentEditable)) {
       return;
     }
     var top = pendingPerms[pendingPerms.length - 1];
     if (!top) return;
-    var target = ev.key === "1" ? top.allowBtn : top.denyBtn;
+    var target = [top.allowBtn, top.denyBtn].concat(top.more || [])[ev.key - 1];
     if (target && !target.disabled) {
       ev.preventDefault();
       target.click();
     }
   });
-  function registerPendingPerm(id, allowBtn, denyBtn) {
+  function registerPendingPerm(id, allowBtn, denyBtn, more) {
     unregisterPendingPerm(id);
-    pendingPerms.push({ id: id, allowBtn: allowBtn, denyBtn: denyBtn });
+    pendingPerms.push({ id: id, allowBtn: allowBtn, denyBtn: denyBtn, more: more });
   }
   function unregisterPendingPerm(id) {
     pendingPerms = pendingPerms.filter(function (item) { return item.id !== id; });
+  }
+  // HX-62: what he allows in a conversation, in words.
+  function ruleText(T, rule) {
+    return (T["always_" + rule.kind] || "{value}").replace("{value}", function () { return rule.value; });
   }
   function setPermButton(btn, keyLabel, text) {
     btn.innerHTML = "";
@@ -2732,7 +2746,28 @@ SOFTWARE.
             var box = root.querySelector("[data-text]");
             if (box && !box.disabled) box.focus();
           });
-          listWrap.appendChild(row);
+          if (!extra.star) { listWrap.appendChild(row); return true; }
+          // HX-74: his favourites. The star is beside the choice, not inside it.
+          var line = mk("div", "cc-pop-row"), on = extra.star.has(val);
+          var star = mk("button", "cc-pop-star");
+          star.type = "button";
+          star.appendChild(icon("star"));
+          star.dataset.star = val;
+          star.setAttribute("aria-pressed", String(on));
+          star.setAttribute("aria-label", extra.star.name.replace("{model}", text));
+          star.title = star.getAttribute("aria-label");
+          star.addEventListener("click", function () {
+            star.disabled = true;
+            extra.star.set(val, !on).then(function () {
+              if (openId !== cfg.id) return;
+              open(cfg.id);
+              var same = popover.querySelector('[data-star="' + CSS.escape(val) + '"]');
+              if (same) same.focus();
+            }).catch(function () { star.disabled = false; });      // silent: it stays as it was, to press again
+          });
+          line.appendChild(row);
+          line.appendChild(star);
+          listWrap.appendChild(line);
           return true;
         }
 
@@ -2761,7 +2796,7 @@ SOFTWARE.
 
     // HX-13: a second, short choice of the same popover (the effort, under the models).
     function renderAlso(also) {
-      var foot = mk("div", "cc-pop-foot");
+      var foot = mk("div", "cc-pop-foot" + (also.inline ? " is-inline" : ""));
       foot.setAttribute("role", "group");
       foot.setAttribute("aria-label", also.title);
       foot.appendChild(mk("span", "cc-pop-title", also.title));
@@ -2780,8 +2815,10 @@ SOFTWARE.
         });
         row.appendChild(b);
       });
+      if (also.hint && also.hint()) foot.appendChild(mk("p", "cc-pop-note muted small", also.hint()));
       popover.appendChild(foot);
     }
+    function alsoOf(cfg) { return [].concat(cfg.also || []).filter(function (one) { return !one.isHidden(); }); }
 
     function focusInsidePopover() {
       if (!popover) return;
@@ -2807,6 +2844,13 @@ SOFTWARE.
       titleEl.id = "cc-pop-title";
       head.appendChild(titleEl);
       if (cfg.shortcut) head.appendChild(mk("kbd", "cc-pop-kbd", cfg.shortcut));
+      if (cfg.settings) {
+        var gear = head.appendChild(mk("a", "cc-pop-gear"));
+        gear.href = cfg.settings.href;
+        gear.title = cfg.settings.name;
+        gear.setAttribute("aria-label", cfg.settings.name);
+        gear.appendChild(icon("sliders"));
+      }
       popover.appendChild(head);
       popover.setAttribute("aria-labelledby", "cc-pop-title");
       var body = mk("div", "cc-pop-body");
@@ -2816,7 +2860,9 @@ SOFTWARE.
       } else if (cfg.select) {
         renderSelectList(body, cfg, cfg.select, cfg.selectExtra ? cfg.selectExtra() : null);
       }
-      if (cfg.also && !cfg.also.isHidden()) renderAlso(cfg.also);
+      alsoOf(cfg).forEach(renderAlso);
+      popover.classList.toggle("is-tall", alsoOf(cfg).length > 0);
+      if (cfg.opened) cfg.opened(body);
       popover.hidden = false;
       positionPopover(btn);
       focusInsidePopover();
@@ -2843,7 +2889,7 @@ SOFTWARE.
         btn.innerHTML = "";
         if (cfg.prefix) btn.appendChild(mk("span", "cc-chip-prefix", cfg.prefix));
         btn.appendChild(mk("span", "cc-chip-label", text));
-        var more = cfg.also && !cfg.also.isHidden() ? cfg.also.label() : "";
+        var more = alsoOf(cfg).map(function (one) { return one.label(); }).filter(Boolean).join(" · ");
         if (more) btn.appendChild(mk("span", "cc-chip-also", "· " + more));
         var caret = btn.appendChild(mk("span", "cc-chip-caret"));
         if (!locked) caret.appendChild(icon("down"));
@@ -2939,7 +2985,9 @@ SOFTWARE.
     });
 
     sync();
-    return { sync: sync, close: close, open: open };
+    return { sync: sync, close: close, open: open,
+      // HX-74: draw an open one again, because what it lists has changed.
+      redraw: function (id) { if (openId === id) open(id); } };
   }
 
   // Unified DOM & message/tool renderer shared by local models and ACP agents (UI-5).
@@ -3322,7 +3370,7 @@ SOFTWARE.
     var T = opts.T || {};
     var showToolName = !!opts.showToolName;
     var onInsert = opts.onInsert || null;
-    var toolMap = {}, permMap = {}, activeGroup = null;
+    var toolMap = {}, permMap = {}, activeGroup = null, going = {};
     var turn = opts.turn || createTurnFold(T);
 
     function updateGroupSummary(grp) {
@@ -3373,6 +3421,7 @@ SOFTWARE.
       var kindKey = String(ev.kind || "other").toLowerCase();
       sum.appendChild(el("span", "ag-kind", (T.kinds && T.kinds[kindKey]) || ev.kind || "tool"));
       sum.appendChild(el("span", "ag-title", ev.title || ev.name || ev.id));
+      if (ev.unasked) sum.appendChild(el("span", "ag-unasked", T.unasked));      // HX-62
       sum.appendChild(el("span", "ag-status ag-" + st, T["st_" + st] || st));
       card.appendChild(sum);
       if (!opts.lazy) return fillToolCard(card, ev);
@@ -3415,6 +3464,7 @@ SOFTWARE.
     }
 
     function onTool(ev, toolList) {
+      if (ev.status === "pending" || ev.status === "in_progress") going[ev.id] = Object.assign({}, going[ev.id], ev); else delete going[ev.id];
       if (ev.name === "step_for_you") return onStepTool(ev, toolList);
       if (isHelper(ev)) return onHelper(ev, toolList);
       var cat = readToolCategory(ev);
@@ -3493,6 +3543,7 @@ SOFTWARE.
       if (box._question) return box._question.settle(outcome, detail, answers);
       var row = box.querySelector(".ag-perm-actions");
       if (row) row.remove();
+      if (box._always) box._always.remove();
       box.classList.add("ag-perm-" + outcome);
       var label = {
         allowed: T.allowed, denied: T.denied, timeout: T.timeout,
@@ -3540,20 +3591,28 @@ SOFTWARE.
         noteSend.addEventListener("click", function () { no.click(); });
         no.noteValue = function () { return noteInput.value.trim(); };
       }
-      [[yes, true], [no, false]].forEach(function (pair) {
+      // HX-62: allow it and do not ask it again here; each button says exactly what.
+      var always = (ev.always || []).map(function (rule, i) {
+        var b = el("button", "btn small ghost ag-perm-rule");
+        b.type = "button";
+        setPermButton(b, String(i + 3), ruleText(T, rule));
+        b.title = rule.kind === "program" ? T.always_program_hint : b.textContent.slice(1);
+        b._rule = rule.id;
+        return b;
+      });
+      [[yes, true], [no, false]].concat(always.map(function (b) { return [b, true]; })).forEach(function (pair) {
         pair[0].addEventListener("click", function () {
           var note = pair[1] || !no.noteValue ? "" : no.noteValue();
-          yes.disabled = no.disabled = true;
-          if (noteBtn) noteBtn.disabled = true;
+          [yes, no, noteBtn].concat(always).forEach(function (b) { if (b) b.disabled = true; });
           unregisterPendingPerm(ev.id);
-          Promise.resolve(sendAnswer(pair[1], note)).catch(function (err) {
+          Promise.resolve(sendAnswer(pair[1], note, pair[0]._rule)).catch(function (err) {
             // Checked again on the server (GN-83): 409 answered elsewhere, 404 no longer pending.
             var status = err && err.status;
             settlePerm(ev.id, status === 409 ? "answered" : status === 404 ? "expired" : "error", err && err.message);
           });
         });
       });
-      registerPendingPerm(ev.id, yes, no);
+      registerPendingPerm(ev.id, yes, no, always);
       row.appendChild(yes);
       row.appendChild(no);
       if (noteBtn) row.appendChild(noteBtn);
@@ -3565,6 +3624,15 @@ SOFTWARE.
       if (metaParts.length) row.appendChild(el("span", "muted small", metaParts.join(" · ")));
       box.appendChild(row);
       if (noteBox) box.appendChild(noteBox);
+      if (always.length) {
+        var again = el("div", "ag-perm-always");
+        again.setAttribute("role", "group");
+        again.setAttribute("aria-label", T.always_title);
+        again.appendChild(el("span", "muted small", T.always_title));
+        always.forEach(function (b) { again.appendChild(b); });
+        box.appendChild(again);
+        box._always = again;
+      }
       container.appendChild(box);
       return box;
     }
@@ -3598,7 +3666,26 @@ SOFTWARE.
 
       function answered(i) {
         var p = picks[i];
-        return p.choices.length > 0 || !!p.other.trim();
+        return !(p.own && p.own._files.busy()) && (p.choices.length > 0 || !!p.other.trim() || held(p) > 0);
+      }
+      function held(p) { var at = p.own && p.own._files; return at ? at.list().length + at.docs().length + at.files().length : 0; }
+      // HX-62: his own words, with pictures and files as in the message box.
+      function ownAnswer(p) {
+        var own = el("div", "ag-q-own");
+        own._changed = function () {};
+        var words = own._words = el("textarea", "ag-q-other");
+        words.rows = 2; words.maxLength = 1000;
+        words.value = p.other;
+        words.setAttribute("aria-label", T.q_other_label || "Your own answer");
+        var bar = el("div", "attach-bar"), pick = el("button", "btn small ghost"), input = el("input");
+        bar.hidden = input.hidden = input.multiple = true;
+        input.type = "file"; pick.type = "button";
+        pick.append(icon("clip"), T.q_attach || "Attach");
+        bar.dataset.attachBar = pick.dataset.attachBtn = input.dataset.attachInput = "";
+        own.append(words, bar, pick, input);
+        own._files = createAttachments(own, words, { csrf: opts.csrf, T: T, anyFile: true, maxImages: 10, onChange: function () { own._changed(); } });
+        words.addEventListener("input", function () { own._changed(); });
+        return own;
       }
       function lastStep() { return at === qs.length - 1; }
       function sync() {
@@ -3633,7 +3720,7 @@ SOFTWARE.
               return;
             }
             // One choice: it replaces the owner's own words, and a tap moves on (not on the last).
-            p.choices = [o.label]; p.other = ""; p.otherOpen = false;
+            p.choices = [o.label]; p.other = ""; p.otherOpen = false; p.own = null;
             if (!lastStep()) { at++; draw(); } else draw();
           });
           list.appendChild(b);
@@ -3643,26 +3730,25 @@ SOFTWARE.
         otherBtn.type = "button";
         otherBtn.setAttribute("aria-expanded", p.otherOpen ? "true" : "false");
         body.appendChild(otherBtn);
-        var other = el("textarea", "ag-q-other");
-        other.rows = 2; other.maxLength = 1000;
-        other.value = p.other;
-        other.hidden = !p.otherOpen;
-        other.setAttribute("aria-label", T.q_other_label || "Your own answer");
-        body.appendChild(other);
+        // Kept with its question while he goes back and forth: its files may still be going up.
+        if (!p.own) p.own = ownAnswer(p);
+        var own = p.own, other = own._words;
+        own.hidden = !p.otherOpen;
+        body.appendChild(own);
         otherBtn.addEventListener("click", function () {
           p.otherOpen = !p.otherOpen;
-          other.hidden = !p.otherOpen;
+          own.hidden = !p.otherOpen;
           otherBtn.setAttribute("aria-expanded", p.otherOpen ? "true" : "false");
           if (p.otherOpen) other.focus();
         });
-        other.addEventListener("input", function () {
+        own._changed = function () {
           p.other = other.value;
-          if (!q.multi && p.other.trim() && p.choices.length) {
+          if (!q.multi && (p.other.trim() || held(p)) && p.choices.length) {
             p.choices = [];
             list.querySelectorAll(".ag-q-opt").forEach(function (b) { b.setAttribute("aria-pressed", "false"); });
           }
           sync();
-        });
+        };
         sync();
       }
       function fail(err) {
@@ -3678,7 +3764,10 @@ SOFTWARE.
         if (!answered(at)) return;
         if (!lastStep()) { at++; draw(); return; }
         sending = true; sync();
-        var replies = picks.map(function (p) { return { choices: p.choices.slice(), other: p.other.trim() }; });
+        var replies = picks.map(function (p) {
+          var at = p.own && p.own._files;
+          return { choices: p.choices.slice(), other: p.other.trim(), images: at ? at.list() : [], documents: at ? at.docs() : [], files: at ? at.files() : [] };
+        });
         Promise.resolve(sendReply({ answers: replies })).catch(fail);
       });
       skip.addEventListener("click", function () {
@@ -3698,7 +3787,7 @@ SOFTWARE.
           qs.forEach(function (q) {
             dl.appendChild(el("dt", "", q.question));
             var a = answers && answers[q.question];
-            if (a) dl.appendChild(el("dd", "", a));
+            if (a) dl.appendChild(el("dd", "", a.replace(/\[Attached file: [^\]]*?([^\\/\]]+)\]/g, "$1")));      // the name is enough for him
           });
           body.appendChild(dl);
           var cls = outcome === "replied" ? "allowed" : outcome === "skipped" ? "denied" : outcome;
@@ -3735,7 +3824,13 @@ SOFTWARE.
       turn = createTurnFold(T);
     }
 
+    // HX-76: the agent closed in the middle: what was running is not any more.
+    function cut() {
+      Object.keys(going).forEach(function (id) { onTool(Object.assign({}, going[id], { status: "failed" })); });
+    }
+
     function clear() {
+      going = {};
       Object.keys(permMap).forEach(unregisterPendingPerm);
       toolMap = {};
       permMap = {};
@@ -3746,6 +3841,7 @@ SOFTWARE.
 
     return {
       finishTurn: finishTurn,
+      cut: cut,
       turnStart: function () { return turn.startTs(); },
       onTool: onTool,
       onPermission: onPermission,
@@ -3959,6 +4055,8 @@ SOFTWARE.
     return d.toDateString() === new Date().toDateString()
       ? time : d.toLocaleDateString([], { weekday: "short" }) + " " + time;
   }
+  // HX-74: the agent he chose for when one runs out comes first and may name its model.
+  function withModel(other) { return other.label + (other.model ? " · " + (other.model_label || other.model) : ""); }
   function createLimitCard(opts) {
     var T = opts.T || {};
     var box = el("div", "limit-card");
@@ -3972,7 +4070,7 @@ SOFTWARE.
     status.setAttribute("role", "status");
     status.hidden = true;
     [title, when, cli, actions, status].forEach(function (n) { box.appendChild(n); });
-    var info = null, ticker = 0, retired = false, lastPoll = 0;
+    var info = null, ticker = 0, retired = false, lastPoll = 0, asked = 0;
 
     function say(text, bad) {
       status.textContent = text || "";
@@ -4017,16 +4115,16 @@ SOFTWARE.
         if (opts.continueIn) {
           // GN-166: a new chat with that agent in the same folder, which takes this
           // conversation with its first message; the last message waits there as a draft.
-          button((T.limit_continue || "").replace("{agent}", other.label), "ghost limit-switch", function () {
-            return opts.continueIn(other.agent, opts.lastText && opts.lastText());
+          button((T.limit_continue || "").replace("{agent}", withModel(other)), "ghost limit-switch", function () {
+            return opts.continueIn(other.agent, opts.lastText && opts.lastText(), other.model);
           });
           var b = actions.lastChild;
           b.dataset.agent = other.agent;
           if (left) b.title = left;
           return;
         }
-        var a = el("a", "btn small ghost limit-switch", (T.limit_switch || "").replace("{agent}", other.label));
-        a.href = "/chat?agent=" + encodeURIComponent(other.agent);
+        var a = el("a", "btn small ghost limit-switch", (T.limit_switch || "").replace("{agent}", withModel(other)));
+        a.href = "/chat?agent=" + encodeURIComponent(other.agent) + (other.model ? "&model=" + encodeURIComponent(other.model) : "");
         a.dataset.agent = other.agent;
         if (left) a.title = left;
         a.addEventListener("click", function () {
@@ -4055,6 +4153,8 @@ SOFTWARE.
       return opts.fetchInfo().then(function (data) {
         info = data;
         draw();
+        // HX-76: he has it on that it goes on by itself, and Huo is about to say when.
+        if (info.auto && !info.scheduled && info.resets_at && info.can_resend && asked++ < 3) setTimeout(function () { if (!retired) load(); }, 1500);
         if (!ticker) ticker = setInterval(tick, 5000);
       }).catch(function (e) { when.textContent = ""; say((T.error || "Error:") + " " + ((e && e.message) || ""), true); });
     }
@@ -4378,14 +4478,14 @@ SOFTWARE.
         var b = el("button", "btn small ghost continue-target");
         b.type = "button";
         b.dataset.agent = t.agent;
-        b.appendChild(el("span", "continue-name", t.label));
+        b.appendChild(el("span", "continue-name", withModel(t)));
         b.appendChild(el("span", "small muted continue-left", t.left != null
           ? (T.limit_left || "").replace("{pct}", Math.round(t.left)) : T.cont_no_reading || ""));
         b.addEventListener("click", function () {
           if (reviewed) { box.remove(); opts.review(t.agent); return; }
           list.querySelectorAll("button").forEach(function (x) { x.disabled = true; });
           say("");
-          opts.go(t.agent).catch(function (e) {
+          opts.go(t.agent, t.model).catch(function (e) {
             list.querySelectorAll("button").forEach(function (x) { x.disabled = false; });
             say((T.error || "Error:") + " " + ((e && e.message) || ""), true);
           });
@@ -4409,7 +4509,7 @@ SOFTWARE.
   }
 
   window.BatonChat = {
-    esc: esc, el: el, md: md, drawMd: drawMd, fmtDuration: fmtDuration, createScroller: createScroller, formatTokens: formatTokens,
+    ruleText: ruleText, esc: esc, el: el, md: md, drawMd: drawMd, fmtDuration: fmtDuration, createScroller: createScroller, formatTokens: formatTokens,
     splitSteps: splitSteps, createStepCard: createStepCard, renderStepCards: renderStepCards, settleStep: settleStep, createLimitCard: createLimitCard,
     createContinueCard: createContinueCard, askCancelWorkers: askCancelWorkers, splitWorkerRequests: splitWorkerRequests,
     initSidebar: initSidebar, initHeader: initHeader,

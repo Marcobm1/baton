@@ -48,6 +48,7 @@ from .agent_chat import (
     _clip,
 )
 from . import worker_requests
+from .chat_rules import ASK, Ask, Asks
 from .chat_settings import SETTINGS_TIMEOUT, SettingsChange, SettingsError
 from .chat_commands import OfferedCommands
 from .chat_goal import GoalState
@@ -57,6 +58,7 @@ from .chat_plan import PlanState
 from .chat_queue import PromptQueue
 from .ping import find_codex
 from .sandbox import stop_container
+from .task_models import FAST_TIERS
 
 _log = logging.getLogger(__name__)
 
@@ -130,7 +132,7 @@ def _codex_locations(obj: dict[str, Any]) -> list[str]:
 
 
 @dataclass
-class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange, OfferedCommands, Helpers):
+class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange, OfferedCommands, Helpers, Asks):
     """One interactive Codex conversation over `codex app-server` JSON-RPC 2.0."""
 
     id: str
@@ -171,6 +173,7 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
         self._cancelled = False
         self._title = ""
         self._default_effort = ""   # the effort Codex started with (its config)
+        self._tier = ""             # HX-74: sent only once he has chosen a speed
         self._turn_effort = ""      # sent when the owner went back to "default" (GN-46)
         self._queue_init()
         self._plan_init()
@@ -178,6 +181,8 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
         self._goal_init()
         self._helpers_init()
         self._child_tools: dict[str, dict[str, dict]] = {}
+        self._changes: dict[str, tuple[str, ...]] = {}      # HX-62: the files of each change it asked for
+        self._reviewed = False                              # its own reviewer answered in some turn of this session
 
     # ------------------------------------------------------------ events
     def emit(self, event_type: str, /, **data) -> None:
@@ -223,6 +228,15 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
             full = self.mode == "full" and not self.read_only
             return cwd, "danger-full-access", ("never" if full else "untrusted")
         return cwd, "read-only", "untrusted"
+
+    def _reviewer(self) -> dict[str, Any]:
+        """HX-62: who answers in this turn and, in Codex, in the next ones: so going back is said too."""
+        if self.level == "auto" and "auto" in self.levels():
+            self._reviewed = True
+            return {"approvalPolicy": "on-request", "approvalsReviewer": "auto_review", "sandboxPolicy": {"type": "workspaceWrite"}}
+        if not (self._reviewed or self.resumed):
+            return {}
+        return {"approvalsReviewer": "user", **({} if self.isolated else {"sandboxPolicy": {"type": "readOnly"}})}
 
     # ------------------------------------------------------------- start
     def start(self, command: list[str], env: dict[str, str]) -> None:
@@ -313,6 +327,21 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
             self._turn_effort = back
         return {"model": model, "effort": effort}
 
+    def _apply_speed(self, fast: bool) -> None:
+        # `turn/start` carries it, for that turn and the next ones; "default" is the usual speed.
+        tier = self._fast_tier(self.model) if fast else "default"
+        if not tier:
+            raise SettingsError("agm_err_fast")
+        self._tier = tier
+
+    def _fast_tier(self, model: str) -> str:
+        """The faster service Codex lists for `model` (`model/list`), or ""."""
+        for entry in self.client.request("model/list", {}, SETTINGS_TIMEOUT).get("data") or []:
+            if isinstance(entry, dict) and model in (entry.get("id"), entry.get("model")):
+                tiers = [t.get("id") for t in entry.get("serviceTiers") or [] if isinstance(t, dict)] or entry.get("additionalSpeedTiers") or []
+                return next((t for t in FAST_TIERS if t in tiers), "")
+        return ""
+
     def _model_default(self, model: str) -> str:
         """The default reasoning effort Codex lists for `model` (`model/list`)."""
         res = self.client.request("model/list", {}, SETTINGS_TIMEOUT)
@@ -358,6 +387,9 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
                 params["effort"] = self.effort
             elif self._turn_effort:
                 params["effort"] = self._turn_effort
+            if self._tier:
+                params["serviceTier"] = self._tier
+            params.update(self._reviewer())
             res = self.client.request("turn/start", params, START_TIMEOUT)
             turn = res.get("turn") if isinstance(res.get("turn"), dict) else {}
             self._turn_id = str(turn.get("id") or res.get("turnId") or "")
@@ -568,6 +600,7 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
             total = usage.get("total") if isinstance(usage.get("total"), dict) else {}
             self.helper_moves(child, tokens=total.get("totalTokens") if isinstance(total.get("totalTokens"), int) else 0)
         elif method in ("item/started", "item/completed"):
+            self._note_changes(item)
             snap = self._codex_step(item, method, self._child_tools.setdefault(child, {}))
             if snap:
                 self.helper_step(child, "tool", **snap)
@@ -629,9 +662,34 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
             if isinstance(args.get("steps"), list):
                 self.set_plan(args["steps"])
             return
+        self._note_changes(item)
         snap = self._codex_step(item, method, self.tools)
         if snap:
             self.emit("tool", **snap)
+
+    def _note_changes(self, item: dict) -> None:
+        """The approval of a change names no file: they come before, with the change itself. One that
+        deletes a file, or that is told in another way, has no list and always asks."""
+        if item.get("type") != "fileChange" or not isinstance(item.get("changes"), list):
+            return
+        paths: list[str] = []
+        for one in item["changes"]:
+            kind = one.get("kind") if isinstance(one, dict) else None
+            kind = kind if isinstance(kind, dict) else {"type": kind}
+            moved = kind.get("move_path")
+            if kind.get("type") not in ("add", "update") or not isinstance(one.get("path"), str) or not isinstance(moved, str | None):
+                self._changes.pop(str(item.get("id") or ""), None)
+                return
+            paths += [one["path"], *([moved] if moved else [])]
+        self._changes[str(item.get("id") or "")] = tuple(paths)
+
+    def _ask_of(self, params: dict, command: str, is_file: bool) -> Ask:
+        """HX-62: what Codex asks, when it is only that: not more network, nor writing in another folder."""
+        if is_file:
+            return ASK if params.get("grantRoot") else Ask("edit", paths=self._changes.get(str(params.get("itemId") or ""), ()))
+        if not command or params.get("networkApprovalContext") or params.get("additionalPermissions") or params.get("approvalId"):
+            return ASK
+        return Ask("command", command, cwd=str(params.get("cwd") or ""))
 
     @staticmethod
     def _codex_step(item: dict, method: str, tools: dict[str, dict]) -> dict | None:
@@ -678,10 +736,19 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
         is_file = "fileChange" in method or "Patch" in method
         kind = "edit" if is_file else "execute"
         title = (command or reason or (locs[0] if locs else "") or method)[:300]
+        ask = self._ask_of(params, command, is_file) if "permissions" not in method else ASK
+        if self.goes_on(ask):
+            known = (self._child_tools.get(child, {}) if child else self.tools).get(tid)
+            if known is not None:
+                known["unasked"] = True
+            self.client.respond(rid, {"decision": "accept"})
+            if known is not None:
+                self.helper_step(child, "tool", **known) if child else self.emit("tool", **known)
+            return
 
         perm = Permission(
             id=secrets.token_urlsafe(16), rpc_id=rid, allow="accept", deny="decline",
-            expires=time.time() + self.permission_timeout,
+            expires=time.time() + self.permission_timeout, ask=ask, offers=self.offers(ask),
         )
         perm.timer = threading.Timer(self.permission_timeout, self.answer, args=(perm.id, False, "timeout"))
         perm.timer.daemon = True
@@ -699,6 +766,7 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
                 locations=locs,
                 diffs=[],
                 can_allow=True,
+                always=perm.offers,
                 expires=perm.expires,
                 **({"helper": self.helpers[child]["title"] or self.helpers[child]["kind"]} if child in self.helpers else {}),
             )

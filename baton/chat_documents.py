@@ -19,6 +19,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from .sandbox import CONTAINER_UPLOADS
+
 MAX_DOCS = 5                         # per message
 MAX_FILE_BYTES = 8 * 1024 * 1024     # a PDF as uploaded
 MAX_TEXT_BYTES = 1024 * 1024         # a text or code file as uploaded
@@ -196,6 +198,23 @@ def save_for_agent(upload_dir: Path, documents: list[Document]) -> list[Path]:
         target.write_text(doc.text, encoding="utf-8")
         saved.append(target)
     return saved
+
+
+def seen_path(chat: Any, path: Path) -> str:
+    """HX-86: where the agent of `chat` finds a file he attached: in its container it is another path."""
+    return f"{CONTAINER_UPLOADS}/{path.parent.name}/{path.name}" if path.parent.name in getattr(chat, "uploads_seen", ()) else str(path)
+
+
+def own_upload(chat: Any, path: Any) -> bool:
+    """True when `path`, as the agent of `chat` says it, is a file he attached to this conversation."""
+    mine, seen = getattr(chat, "upload_dir", None), getattr(chat, "uploads_seen", ())
+    if not seen or mine is None:
+        return is_own_upload(mine, path)
+    parts = path.split("/") if isinstance(path, str) else []
+    if len(parts) != 4 or f"/{parts[1]}" != CONTAINER_UPLOADS or parts[0] or parts[2] not in seen or parts[3] in ("", ".", ".."):
+        return False
+    folder = Path(mine).parent / parts[2]
+    return is_own_upload(folder, str(folder / parts[3]))
 
 
 def is_own_upload(upload_dir: Path | None, path: Any) -> bool:

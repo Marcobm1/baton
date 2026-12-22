@@ -11,9 +11,11 @@ from typing import Any
 import httpx
 from fastapi import APIRouter, HTTPException, Request
 
-from .. import chat_files, chat_notify, chat_resend, pull_watch
+from .. import chat_files, chat_notify, pull_watch
 from ..agent_chat import CHAT_AGENTS
-from ..chat_documents import Document, save_for_agent
+from ..chat_documents import Document, save_for_agent, seen_path
+from ..chat_kept import writing
+from ..chat_revive import CannotRevive, revive
 from ..github import GitHubError
 from ..pulls import PullError, as_document
 from ..secret_scrub import scrub
@@ -53,9 +55,12 @@ async def _tell(ctx: AppContext, row: dict[str, Any], one: dict[str, Any]) -> st
         return "wait"
     if chat is None:
         thread = await asyncio.to_thread(ctx.chat_history.get_thread, tid)
-        chat = await asyncio.to_thread(chat_resend.resume, ctx, thread) if thread else None
-        if chat is None:
+        if thread is None:
             return "closed"
+        try:
+            chat = await asyncio.to_thread(revive, ctx, thread)
+        except CannotRevive as exc:
+            return "wait" if exc.soon else "closed"
     said = await to_fix(ctx, pull_watch.of_the_house(one))
     if not await asyncio.to_thread(pull_watch.claim, ctx.settings.data_dir, row):
         return "sent"                       # he turned it off meanwhile
@@ -63,10 +68,14 @@ async def _tell(ctx: AppContext, row: dict[str, Any], one: dict[str, Any]) -> st
     doc = Document(name=said["doc"]["name"], kind="text", text=text, size=len(text.encode("utf-8")))
     paths = await asyncio.to_thread(save_for_agent, Path(ctx.settings.data_dir) / "chat-uploads" / chat.id, [doc])
     files, note = [chat_files.entry(p) for p in paths], f"{ctx.t['pw_by_huo']}\n\n{said['text']}"
-    refs = "\n".join(f"[Attached document: {p}]" for p in paths)
-    outcome = await asyncio.to_thread(lambda: chat.submit(f"{said['text']}\n\n{refs}", note=note, attachments=len(files), flags={"files": files}))
-    if outcome == "started":
-        await asyncio.to_thread(lambda: ctx.chat_history.append_message(tid, "user", note, files=files))
+    refs = "\n".join(f"[Attached document: {seen_path(chat, p)}]" for p in paths)
+
+    def send() -> None:
+        with writing(chat):
+            if chat.submit(f"{said['text']}\n\n{refs}", note=note, attachments=len(files), flags={"files": files}) == "started":
+                ctx.chat_history.append_message(tid, "user", note, files=files)
+
+    await asyncio.to_thread(send)
     return "sent"
 
 

@@ -18,8 +18,10 @@ And each one compacts by itself, keeping the same session:
   among its commands. Otherwise that text would be an ordinary message.
 
 So the session behind a Baton thread is never replaced: it stays resumable,
-and a compaction that fails leaves everything as it was. Baton only starts one
-when the owner clicks; nothing here runs by itself.
+and a compaction that fails leaves everything as it was. Baton starts one when
+the owner clicks, and by itself only if he asked for it on /machines (HX-76):
+from a share of the window on, right after a turn and with nothing waiting
+(`compact_at`), or just before the cache of a long one goes cold (`chat_kept.py`).
 
 TL-20, the cold cache: Claude keeps the start of a conversation in its prompt
 cache for a while after each request (1 hour when the usage block reports
@@ -32,9 +34,12 @@ other agents get no chip rather than a guess.
 
 from __future__ import annotations
 
+import logging
 import threading
 import time
-from typing import Any
+from typing import Any, Callable
+
+_log = logging.getLogger(__name__)
 
 OFFER_AT = 0.8      # the page offers to compact from this share of the window on
 COMPACT_COMMAND = "/compact"
@@ -119,6 +124,8 @@ class ContextState:
         self._compact_before = 0
         self._compact_done = False
         self.cache_ttl = 0          # TL-20: seconds, 0 = this agent does not say
+        self.compact_at: Callable[[], int] = lambda: 0      # HX-76: % of the window; 0 = only when he asks
+        self._compact_useless = False                       # one that freed nothing: not again by itself
         self.answered_at = 0.0
 
     def set_context(self, used: Any, limit: Any = 0) -> None:
@@ -155,8 +162,33 @@ class ContextState:
         """Whether this agent has a way to compact. Each chat class answers for its agent."""
         return False
 
+    def _compact_due(self) -> bool:
+        """HX-76: whether a turn that ends with nothing waiting compacts before he writes again. Called
+        with `cond` held. Never after a compaction: one that freed nothing would go on for ever."""
+        if self._compact_useless:
+            return False
+        used, limit = self.context["used"], self.context["limit"]
+        if not limit or self.compacting or not self.alive or not self.can_compact():   # type: ignore[attr-defined]
+            return False
+        for event in reversed(self.events):   # type: ignore[attr-defined]
+            if event.get("type") in ("error", "compact") or event.get("type") == "done" and event.get("reason") == "cancelled":
+                return False
+            if event.get("type") == "user" and not event.get("steered"):
+                break
+        try:
+            at = self.compact_at()
+        except Exception as exc:
+            _log.warning("Could not read when a conversation compacts by itself (%s)", type(exc).__name__)
+            return False
+        return bool(at) and used * 100 >= limit * at
+
+    def _compact_begin(self) -> None:
+        self.compacting = True
+        self._compact_before = self.context["used"]
+        self._compact_done = False
+
     def compact(self) -> None:
-        """Start a compaction as a turn of its own. Only ever called for the owner's click."""
+        """Start a compaction as a turn of its own, when no turn runs."""
         with self.cond:   # type: ignore[attr-defined]
             if not self.alive:   # type: ignore[attr-defined]
                 raise CompactError("ag_err_closed")
@@ -165,9 +197,10 @@ class ContextState:
             if not self.can_compact():
                 raise CompactError("ctx_err_compact")
             self.busy = True
-            self.compacting = True
-            self._compact_before = self.context["used"]
-            self._compact_done = False
+            self._compact_begin()
+        self._compact_go()
+
+    def _compact_go(self) -> None:
         self.emit("compact")   # type: ignore[attr-defined]
         threading.Thread(target=self._compact_turn, daemon=True).start()
 
@@ -190,7 +223,9 @@ class ContextState:
             return
         self.compacting = False
         if self._compact_done or cancelled or not self.alive:   # type: ignore[attr-defined]
+            self._compact_useless = self._compact_useless and not self._compact_done
             return
+        self._compact_useless = True
         with self.cond:   # type: ignore[attr-defined]
             said = False   # an error since the compaction began already tells the owner why
             for event in reversed(self.events):   # type: ignore[attr-defined]

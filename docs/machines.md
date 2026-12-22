@@ -331,3 +331,32 @@ changes a Docker folder, never starts or stops Docker, and sends no secret.
 **Tests (`tests/test_docker_watch.py`):** a fake engine probe and a fake log cover
 up, down, crashed, recovered, one alert per outage and the Spanish texts. The
 suite's `conftest.py` makes the real probe answer "no Docker here".
+
+## Agents (HX-74)
+
+`/machines#agents` has a row for each agent with a CLI: its version, whether there is a newer one, its models and whether it is offered.
+
+**Versions.** `baton/agent_updates.py` runs `<cli> --version` when the file changes and asks npm's registry for the last one, with no
+account, at most every 6 hours (30 minutes after no answer) and never while a page waits. OpenCode 2 is `@opencode/cli`; `opencode-ai`
+is the old one, so each generation is compared with its own package. For `agy` there is no public place to ask.
+
+**Update** runs one order written in `plan()`, after how the CLI was installed. The page only names the agent.
+
+| How it was installed | What runs |
+| --- | --- |
+| Its own installer | `claude update`, `codex update`, `opencode upgrade --method curl`, `agy update` |
+| npm, global | `npm install -g --prefix <its folder> <package>@latest`, by `node npm-cli.js` on Windows |
+| winget | Claude Code: nothing, the command is shown (`claude update` ends well there and changes nothing). `agy`: `agy update` |
+| The VS Code extension, or unknown | Nothing; the page says who updates it |
+
+- Only when he presses it. One at a time, with none of its tasks, turns or a debate under way; he can leave it waiting, and its queue
+  waits with it. Its quiet chats on this computer are closed first and go on with their next message. Chats in a container have a
+  program of their own, which this does not update.
+- **npm writes over the files, and Windows does not let go of a program that runs**: the update would stop half-way with the CLI
+  broken. Before npm, Huo looks for a process of that installation (`held_open`: names and places, never arguments). If somebody
+  else has it open it says who and stops there. It never closes a program that is not its own, and does not wait for it.
+- 15 minutes at most. The end of what it said stays an hour on the page, without keys. Huo does not restart meanwhile.
+- Afterwards the version and the models are read again, and an open list of models in the chat changes by itself.
+
+**On or off, models and what is first** are in `baton/agent_prefs.py` (one value in `meta`). Pickers ask `ctx.offered(agent, *in_use)`;
+checks ask `ctx.catalog_fn(agent)`, which has them all, so a hidden model still works where it is used.

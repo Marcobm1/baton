@@ -58,7 +58,7 @@ ASIDE_AGENTS = NATIVE_AGENTS
 FORK_SUFFIX = " (fork)"
 READ_ONLY_REASON = "This is a read-only side question: Baton declines every action that needs permission."
 # Saved lines that belong to the source chat only: its links, its limit card, Baton's own lines.
-_LEFT_OUT = frozenset({*METAS, *chat_continue.METAS, "usage-limit"})
+_LEFT_OUT = frozenset({*METAS, *chat_continue.METAS, "usage-limit", "went-on", "cut"})
 
 
 class ForkError(RuntimeError):

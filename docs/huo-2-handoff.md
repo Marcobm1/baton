@@ -895,6 +895,53 @@ clear, a name, the size of the letters, a question before several lines run, the
 - Not tried on Windows: Git Bash in ConPTY, and "Clear" in cmd (`cls`, only when nothing runs in it).
 - Tests: `tests/test_hx71_terminal_split.py`.
 
+## HX-86 | What he attaches reaches an agent in its container
+
+Confirm and All permissions run in Docker with only the folder mounted, but a message said "[Attached image: C:\…\chat-uploads\…]", a path that does not exist in there. The agent could not open anything he attached. Nobody had seen it because "On this computer" worked.
+
+- **Mounted:** the folder of this start of the agent (made before the container, empty) and those of the files of its earlier messages, at most 20, each at `/uploads/<chat>`, read-only (`sandbox._uploads_args`). Never the whole `chat-uploads`: other conversations stay out.
+- **Named:** `chat_documents.seen_path(chat, path)` is the only way to write a file's path for an agent. Use it for anything new that hands a file over. `own_upload(chat, path)` is the same the other way: reading it back asks nothing.
+- **An empty folder** goes when the conversation's agent closes.
+- Not tried with a real Docker here: the arguments are tested, and the paths with the fake agent.
+
+## HX-62 | What a conversation asks him
+
+Read [confirm-on-host.md](confirm-on-host.md), its last section, before touching this: it is a safeguard.
+
+- **One place:** `chat_rules.Asks`, a mixin of the three live chats. An agent's request becomes an `Ask` (`_ask_of` in each chat); `goes_on(ask)` says whether it waits for him, `offers(ask)` what its card can offer. A kind of request nobody described is `ASK`, which always asks.
+- **`ordinary_file`** decides what "editing" covers. A new agent must hand over **all** the files of a change, or none.
+- **`PROGRAMS`** is a list on purpose: a program that is not there can only be allowed as that exact command. A compound command never matches.
+- **`auto`:** `set_permission_mode` for Claude (if its answer names another mode, nothing changes and it says so); for Codex it goes in each `turn/start`, and going back is sent too because Codex keeps it. In the container Codex has no sandbox of its own, so there is nothing its reviewer would see: not offered.
+- **Kept** in `chat_threads.asks` with the place it was allowed in; new conversations start with `chat_asks` (Computers).
+- **On the page:** `static/chat-asks.js` (the menu), `ruleText` and the third row of the card in `chat-common.js`; keys 3 to 5; Shift+Tab goes round.
+- **Answers with files:** saved like a message's (`_save_attached`) and named with `seen_path`.
+- Left out: "always allow in this project" (it is per conversation), and showing Codex's reviewer's reasons.
+- Not tried with the real Claude Code and Codex from here; the messages come from the types of its SDK (0.3.355) and T3 Code's schema.
+
+## HX-74 | Agents: version, update, on or off, models, what is first, speed
+
+The chat did not offer Opus 5.6 because Claude Code had gone a month without an update and nothing said so. Read
+[machines.md](machines.md#agents-hx-74) for how each one is updated.
+
+- **Told where it matters:** the list of models of the chat has a line when its agent has a newer version, with Update; it goes away for
+  that version. When the update ends, an open list has the new models without a reload (`renewModels` in `agents-chat.js`).
+- **Update:** fixed orders in `agent_updates.plan`, one at a time, only when he presses it. `Runner.agent_held` keeps that agent's queue
+  waiting and `AgentChats.updating` refuses a new chat on this computer meanwhile. Before npm, `held_open` looks for a program of that
+  installation: on his PC something else keeps Codex's `codex.exe` open, and npm would leave it half installed. It names it and stops.
+- **On or off:** `agents_available` says "turned off", so every picker and new task follows. A conversation it already has goes on.
+- **Models:** favourites are a group of their own at the top; a hidden one still shows where it is in use; one of his own takes the
+  same shape as the lists. Pickers use `ctx.offered`, checks `ctx.catalog_fn`.
+- **What is first:** a model for new chats, one for new tasks, and one for when the quota runs out. That one goes first on the limit card
+  and takes the place of the other two while their agent has none, saying so. Nothing under way changes agent.
+- **Speed:** Claude's `fastMode` (`apply_flag_settings`) and Codex's `serviceTier` (`turn/start`), only for models whose CLI lists it, for
+  one conversation, off until he says, and off again when it is reopened.
+
+Left out: updates by themselves (he said no); `winget upgrade` from the page (it accepts terms in his name and could not be tried);
+the order of models by hand; speed in tasks. The CLI inside the containers' image is another one and is not updated here.
+Not seen on Windows yet: npm by `npm-cli.js`, `held_open` on real processes, `agy update` where winget put it, both speeds live.
+
+Tests: `tests/test_hx74_agents.py`.
+
 ## HX-66 | Pull requests and issues of every repository
 
 Read [pull-requests.md](pull-requests.md): what it does, the rules it keeps, what it asks of GitHub and the permissions of a token.

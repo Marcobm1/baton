@@ -77,6 +77,34 @@ class SettingsChange:
         finally:
             self._settings_done()
 
+    fast = False            # HX-74: answers sooner and costs more; never on by itself
+
+    def _apply_speed(self, fast: bool) -> None:
+        """Make the agent answer at this speed from its next turn on."""
+        raise NotImplementedError
+
+    def change_speed(self, fast: bool) -> None:
+        """HX-74: Claude's fast mode, or Codex's faster service, between turns."""
+        if fast == self.fast:
+            return
+        with self.cond:
+            if not self.alive:
+                raise SettingsError("ag_err_closed")
+            if self.busy or self.queue:
+                raise SettingsError("ag_settings_busy")
+            self.busy = True
+        try:
+            try:
+                self._apply_speed(fast)
+            except SettingsError:
+                raise
+            except Exception as exc:
+                raise SettingsError("ag_settings_failed", str(exc)[:500]) from exc
+            self.fast = fast
+            self.emit("notice", key="agm_fast_now" if fast else "agm_normal_now")
+        finally:
+            self._settings_done()
+
     def _settings_done(self) -> None:
         """Idle again, or start a message written while the change was made."""
         item = None

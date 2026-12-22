@@ -149,6 +149,11 @@ class PromptQueue:
                 return False
         if not self.steer(item["text"]):
             return False
+        # HX-62: writing into a turn that waits for his permission is his answer: not that, this.
+        with self.cond:
+            asks = [pid for pid in getattr(self, "pending", {}) if pid not in getattr(self, "_questions", {})]
+        for pid in asks:
+            self.answer(pid, False)
         with self.cond:
             if item in self.queue:
                 self.queue.remove(item)
@@ -237,7 +242,11 @@ class PromptQueue:
                 from_goal = None
             if item is None:
                 item = from_goal
-            if item is None and not checking:
+            due = getattr(self, "_compact_due", None)
+            compacts = item is None and not checking and not self.queue and due is not None and due()
+            if compacts:
+                self._compact_begin()       # HX-76: `busy` stays set, so the page follows it
+            elif item is None and not checking:
                 self.busy = False
             self.cond.notify_all()
         if self.queue or (item is not None and item is not from_goal):
@@ -246,6 +255,8 @@ class PromptQueue:
             threading.Thread(target=self._goal_check_then_finish, name="goal-check", daemon=True).start()
         elif item is not None:
             self._deliver(item)
+        elif compacts:
+            self._compact_go()
 
     def _deliver(self, item: dict) -> None:
         """Start a turn with a queued item. `busy` is already set."""

@@ -101,7 +101,7 @@ html.js [data-save] { display: none; }
 .mach-drawer { scroll-margin-top: 5rem; } .mach-drawer > summary { display: flex; align-items: center; gap: .6rem 1rem; min-height: 48px; padding: .6rem 1.1rem; font: 500 var(--fs-base)/1.5 var(--sans); cursor: pointer; } .mach-drawer > summary:hover { background: var(--row-hover); }
 .mach-drawer > summary > :nth-child(2) { margin-left: auto; font-weight: 400; text-align: right; } .mach-drawer > :not(summary) { margin: 0; padding: .2rem 1.1rem 1.1rem; }
 @media (max-width: 899px) {
-  .set-row { padding: .85rem .9rem; } .set-row:not(.is-wide):has(.worktree-days, .set-control > .btn:not([data-save]), .set-state) { flex-wrap: wrap; } .set-row p.set-state { align-items: flex-start; max-width: none; text-align: left; }
+  .set-row { padding: .85rem .9rem; } .set-row:not(.is-wide):has(.worktree-days, .set-control > .btn:not([data-save]), .set-state, .set-control > select) { flex-wrap: wrap; } .set-control:has(> select) { flex: 1 1 100%; } .set-control > select { flex: 1; max-width: 20rem; } .set-row p.set-state { align-items: flex-start; max-width: none; text-align: left; }
   .set-row .btn, .set-switch, .worktree-days input { min-height: 44px; } .set-switch { min-width: 44px; } .set-control:has(.worktree-days) { flex: 1 1 100%; justify-content: space-between; } .worktree-days { min-height: 44px; } .worktree-days input { font-size: 16px; } .mach-drawer > summary { padding-inline: .9rem; }
 }
 /* HX-59: this device's own notices. */

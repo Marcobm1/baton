@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ t.machines_nav }} · {{ title }}{% endblock %}
 {% block refresh %}{% endblock %}
-{% block styles %}<link rel="stylesheet" href="/static/machines.css?v={{ css_v }}">{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/machines.css?v={{ css_v }}"><link rel="stylesheet" href="/static/agent-tools.css?v={{ css_v }}">{% endblock %}
 {% block main %}
 {% import "_macros.html" as m with context %}
 <section data-machines>
@@ -184,6 +184,7 @@
   </form>
   {%- endmacro %}
   <div class="set-groups">
+    {% include "_agents.html" %}
     <section class="set-group" aria-labelledby="set-computer"><h3 id="set-computer">{{ t.set_computer }}</h3>
     <div class="set-card">
     <section class="set-row" id="worktrees" aria-labelledby="worktrees-title">

@@ -1332,6 +1332,7 @@ class Notifier:
             "goal_claimed": ("Objetivo dicho, no verificado", "Goal claimed, not verified"),
             "limit": ("Límite de uso", "Usage limit"),
             "pull": ("Pull request", "Pull request"),       # HX-67: the one it follows
+            "cut": ("Cortado por un reinicio, te espera", "Cut by a restart, waits for you"),
         }
         return names.get(kind, names["turn"])[0 if self.lang == "es" else 1]
 
@@ -1342,7 +1343,7 @@ class Notifier:
             return
         prefs = self.preferences
         kind = str(info.get("kind") or "turn")
-        bad = kind in ("goal_blocked", "goal_claimed", "limit")
+        bad = kind in ("goal_blocked", "goal_claimed", "limit", "cut")
         if not prefs.chats or not prefs.allows_task("failed" if bad else "done", str(info.get("repo") or "")):
             return
         own = self._own_chat(info, self._chat_label(kind), " ".join(plain_words(str(info.get("text") or "")).split())[:240]) | {"again": True}

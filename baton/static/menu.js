@@ -33,6 +33,7 @@
     if (!from) return;
     var back = from;
     from = null;
+    setTimeout(function () { if (!from) document.dispatchEvent(new Event("huo:menu-closed")); });      // after what was chosen has run
     back.setAttribute("aria-expanded", "false");
     if (back.isConnected && (document.activeElement === document.body || box.contains(document.activeElement))) back.focus({ preventScroll: true });
   }
@@ -72,7 +73,5 @@
     var first = box.querySelector("button");
     if (first) first.focus({ preventScroll: true });
   }
-  window.HuoMenu = { open: open, isOpen: function () { return !!box && box.matches(":popover-open"); }, 
-    // Only one opened from a button in `within`, for a part of the page that draws itself again.
-    close: function (within) { if (box && box.matches(":popover-open") && (!within || within.contains(from))) box.hidePopover(); } };
+  window.HuoMenu = { open: open, of: function (place) { return !!from && place.contains(from); }, isOpen: function () { return !!box && box.matches(":popover-open"); }, close: function () { if (box && box.matches(":popover-open")) box.hidePopover(); } };
 })();

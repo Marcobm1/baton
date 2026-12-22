@@ -137,5 +137,5 @@ links:
 - 2026-12-22 (claude-code): HX-66: baton/pulls.py, routes/pulls.py, static/pulls.js, a tab of the chat's panel; docs/pull-requests.md
 - 2026-12-22 (claude-code): HX-71: workbench-screen.js, workbench-terminal.js, terminals.py, one stream for all, addon-search 0.16.0
 - 2026-12-22 (claude-code): HX-72: text_search.py, text_grep.py, GET /api/workbench/find, workbench-find.js, Ctrl+Shift+F
-- 2026-12-22 (claude-code): HX-59: `web_push.py`, `routes/push.py`, `static/notices.js`, `docs/own-notices.md`; new package `cryptography`
-- 2026-12-22 (claude-code): HX-58: `chat-common.js`, `menu.js`, new `chat-recent.js`, `snoozed_until` in `chat_history.py`
+- 2026-12-22 (claude-code): HX-74: agent_updates.py, agent_prefs.py, routes/agent_tools.py, agent-tools.js; the chat's list of models tells of a new version
+- 2026-12-22 (claude-code): HX-60: `chat_stash.py`, `composer-more.js`, `queue_steer`, `Namer.suggest`, `prompt_links.hidden_marks`

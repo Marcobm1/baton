@@ -100,6 +100,11 @@ a local model is left out, like on the task page.
 the routes against the fake ACP agent: `hit the limit <unix time>`), and the opt-in
 `tests/test_usage_limit_browser.py` (`BATON_VISUAL_SMOKE=1`, desktop and 360 px phone).
 
+## By itself (HX-76, 2026-12-22)
+
+With "Go on by themselves after a usage limit" on in Machines, nobody has to press "Send at 14:00": see
+[chat-goes-on.md](chat-goes-on.md).
+
 ## Tasks: quota on New task and "Run again at" (GN-161, 2026-12-08)
 
 - **New task** reads `quotas.all_windows` and writes under each available agent

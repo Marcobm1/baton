@@ -252,6 +252,23 @@ def _refresh(agent: str) -> None:
             _refreshing.discard(agent)
 
 
+def renew(agent: str) -> None:
+    """HX-74: read the list again now, because its CLI has just changed. The old one stays when the
+    new one cannot be read."""
+    with _refresh_lock:
+        _refreshing.add(agent)
+    _refresh(agent)
+
+
+FAST_TIERS = ("priority", "fast")      # Codex's service tiers that only answer sooner
+
+
+def _codex_fast(model: dict) -> bool:
+    """Whether Codex lists a faster service for it. A list that does not say so offers none."""
+    tiers = [t.get("id") for t in model.get("service_tiers") or [] if isinstance(t, dict)]
+    return any(t in FAST_TIERS for t in tiers or model.get("additional_speed_tiers") or [])
+
+
 def _read_catalog(agent: str) -> dict:
     now = time.monotonic()
     models = {}
@@ -283,7 +300,7 @@ def _read_catalog(agent: str) -> dict:
                                 encoding="utf-8", errors="replace", timeout=15,
                                 env=agent_env(), check=True, **_NO_WINDOW)
         if agent == "codex":
-            rows = [(m["slug"], m["display_name"], [v["effort"] for v in m["supported_reasoning_levels"]])
+            rows = [(m["slug"], m["display_name"], [v["effort"] for v in m["supported_reasoning_levels"]], _codex_fast(m))
                     for m in json.loads(result.stdout)["models"] if m.get("visibility") == "list"]
         else:
             rows = []
@@ -291,12 +308,13 @@ def _read_catalog(agent: str) -> dict:
                 message = json.loads(line)
                 response = message.get("response", {})
                 if message.get("type") == "control_response" and response.get("request_id") == "baton":
-                    rows = [(m["value"], m["displayName"], m.get("supportedEffortLevels") or [])
+                    rows = [(m["value"], m["displayName"], m.get("supportedEffortLevels") or [], m.get("supportsFastMode") is True)
                             for m in response["response"]["models"] if m["value"] != "default"]
                     break
-        for value, label, efforts in rows:
+        for value, label, efforts, fast in rows:
             if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/-]*", value):
-                models[value] = {"label": label, "efforts": [e for e in efforts if re.fullmatch("[a-z]+", e)]}
+                models[value] = {"label": label, "efforts": [e for e in efforts if re.fullmatch("[a-z]+", e)],
+                                 **({"fast": True} if fast else {})}       # HX-74: it can answer faster, for more
     except (OSError, subprocess.SubprocessError, KeyError, TypeError, ValueError):
         pass
     _cache[agent] = (now + (600 if models else 30), models)

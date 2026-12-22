@@ -15,6 +15,7 @@ and is answered with `allow` plus the answers in `updatedInput`:
                                            "answers": {"<question text>": "Apple, Pear"}}}
 
 Several choices are joined with ", " (what Claude Code's own answer reads back).
+A picture or a file he adds to his own words (HX-62) goes as its path, which the agent reads itself.
 A question is never answered by itself: Allow (the approval button, Telegram's
 "Allow once") is not an answer, and no answer in time is a denial.
 
@@ -113,6 +114,11 @@ def build_answers(questions: list[dict], replies: Any) -> dict[str, str]:
             raise AnswerError("unknown option")
         other = _text(reply.get("other"), MAX_OTHER)
         if not q["multi"] and len(picked) + (1 if other else 0) > 1:
+            raise AnswerError("one answer only")
+        # `attached` is written by the server, never by the page: where the agent finds each file.
+        attached = " ".join(f"[Attached file: {p}]" for p in reply.get("attached") or [])
+        other = " ".join(filter(None, (other, attached)))
+        if not q["multi"] and picked and other:
             raise AnswerError("one answer only")
         parts = picked + ([other] if other else [])
         if not parts:

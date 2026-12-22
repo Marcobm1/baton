@@ -70,9 +70,9 @@ def _choices(ctx: AppContext, repo: str) -> list[dict[str, Any]]:
         item: dict[str, Any] = {"agent": agent, "label": AGENTS.get(agent, agent), "models": []}
         if agent in ("claude-code", "codex", "gemini"):
             item["models"] = [{"id": m, "label": v.get("label") or m, "efforts": list(v.get("efforts") or [])}
-                              for m, v in ctx.catalog_fn(agent).items()]
+                              for m, v in ctx.offered(agent).items()]
         elif agent == "opencode":
-            item["models"] = [{"id": m, "label": m, "efforts": []} for m in ctx.opencode_models_fn()]
+            item["models"] = [{"id": m, "label": m, "efforts": []} for m in ctx.offered_opencode()]
             if not item["models"]:
                 continue
         out.append(item)

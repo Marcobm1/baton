@@ -248,6 +248,11 @@ def main() -> None:
                         },
                     },
                 })
+            elif req.get("subtype") == "set_permission_mode":
+                # HX-62: "auto" is the classifier's; with this model there is none, and it says the mode it kept.
+                if not (req.get("mode") == "auto" and "opus-4-6" in str(applied["model"])):
+                    pmode = req["mode"]
+                send({"type": "control_response", "response": {"subtype": "success", "request_id": rid, "response": {"mode": pmode}}})
             elif req.get("subtype") in ("set_model", "apply_flag_settings", "get_settings"):
                 sub, reply = req["subtype"], {}
                 if sub == "set_model" and req.get("model") == "nope-model":
@@ -385,7 +390,8 @@ def main() -> None:
             send({"type": "assistant", "message": {"content": [
                 {"type": "tool_use", "id": tid, "name": "PowerShell", "input": inp},
             ]}})
-            allowed = True if skip_perms else ask_permission("PowerShell", inp, f"Run {command}", tid)[0]
+            # In "auto" its reviewer lets the ordinary ones go on.
+            allowed = True if skip_perms or pmode == "auto" and "rm" not in command else ask_permission("PowerShell", inp, f"Run {command}", tid)[0]
             if allowed:
                 send({"type": "user", "message": {"content": [
                     {"type": "tool_result", "tool_use_id": tid, "content": f"ran: {command}"},

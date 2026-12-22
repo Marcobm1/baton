@@ -106,10 +106,11 @@ async def recurring_page(request: Request, edit: str = "", error: str = "", save
     repos = sorted({p.repo for p in projects if ctx.runner.repos.get(p.repo)})
     available = await asyncio.to_thread(ctx.runner.agents_available)
     agents = [a for a in ("claude-code", "codex", "gemini") if not available.get(a, "missing")]
+    keep = [editing.model] if editing else []            # HX-74: the one it runs with, hidden or not
     oc_list, *choices = await asyncio.gather(
-        asyncio.to_thread(ctx.opencode_models_fn) if not available.get("opencode", "missing")
+        asyncio.to_thread(ctx.offered_opencode, *keep) if not available.get("opencode", "missing")
         else asyncio.sleep(0, result=[]),
-        *(asyncio.to_thread(ctx.catalog_fn, a) for a in agents),
+        *(asyncio.to_thread(ctx.offered, a, *keep) for a in agents),
     )
     catalogs = dict(zip(agents, choices, strict=True))
     efforts = sorted({e for cat in catalogs.values() for m in cat.values() for e in m.get("efforts", [])},

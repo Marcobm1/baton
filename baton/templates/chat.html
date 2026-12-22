@@ -8,15 +8,15 @@
 <link rel="stylesheet" href="/static/replay.css?v={{ css_v }}">
 <link rel="stylesheet" href="/static/chat.css?v={{ css_v }}">
 <link rel="stylesheet" href="/static/answer.css?v={{ css_v }}">
-<link rel="stylesheet" href="/static/chat-frame.css?v={{ css_v }}">{% endblock %}
+<link rel="stylesheet" href="/static/chat-frame.css?v={{ css_v }}">
+<link rel="stylesheet" href="/static/agent-tools.css?v={{ css_v }}">{% endblock %}
 {% macro agent_select() %}
       <label><span class="label">{{ t.ag_agent }}</span>
+        {% set off = agents_off() %}
         <select data-agent-switch>
-          <option value="local" {% if agent == 'local' %}selected{% endif %}>{{ t.ag_local }}</option>
-          <option value="opencode" {% if agent == 'opencode' %}selected{% endif %}>{{ t.ag_opencode }}</option>
-          <option value="gemini" {% if agent == 'gemini' %}selected{% endif %}>{{ t.ag_gemini }}</option>
-          <option value="claude-code" {% if agent == 'claude-code' %}selected{% endif %}>{{ t.ag_claude }}</option>
-          <option value="codex" {% if agent == 'codex' %}selected{% endif %}>{{ t.ag_codex }}</option>
+          {% for key, name in [('local', t.ag_local), ('opencode', t.ag_opencode), ('gemini', t.ag_gemini), ('claude-code', t.ag_claude), ('codex', t.ag_codex)] if key == agent or key not in off %}
+          <option value="{{ key }}" {% if agent == key %}selected{% endif %}>{{ name }}</option>
+          {% endfor %}
         </select></label>
 {% endmacro %}
 {% block main %}
@@ -129,6 +129,7 @@
                 <label class="chat-menu-item chat-menu-check">{{ icon('pin') }}<span>{{ t.chat_keep_top }}</span><input type="checkbox" data-keep-top checked></label>
               </div>
               <div class="chat-menu-group" role="group" aria-label="{{ t.chat_delete }}">
+                {% if is_agent %}{{ item('refresh', t.kept_restart_agent, 'data-agent-restart hidden') }}{% endif %}
                 {% if is_agent and can_chat %}{{ item('foldergit', t.wb_copy_delete ~ '…', 'data-copy-delete-item hidden', 'danger') }}{% endif %}
                 {{ item('trash', t.chat_menu_delete, 'data-thread-delete disabled', 'danger') }}
               </div>
@@ -144,8 +145,8 @@
         <div class="ag-catalog" role="group" aria-label="{{ t.ag_model_catalog }}" data-catalog hidden></div>
         <select data-oc-model{% if oc.efforts %} data-efforts="{{ oc.efforts|tojson|forceescape }}"{% endif %}>
           {% for g in oc.groups %}
-          <optgroup label="{{ g.label }}" data-catalog-key="{{ 'go' if g.included else 'payg' if g.payg else 'other' }}" data-catalog-label="{{ g.label if g.included or g.payg else t.ag_other_providers }}">
-            {% for m in g.models %}<option value="{{ m }}" {% if g.payg %}data-payg{% endif %}>{{ oc.model_labels.get(m, m) }}</option>{% endfor %}
+          <optgroup label="{{ g.label }}" data-catalog-key="{{ g.tab }}" data-catalog-label="{{ g.tab_label }}">
+            {% for m in g.models %}{% set home = g.homes[m] if g.fav else '' %}<option value="{{ m }}" {% if g.payg or home == 'payg' %}data-payg{% endif %}{% if g.fav %} data-home="{{ home }}"{% endif %}>{{ oc.model_labels.get(m, m) }}</option>{% endfor %}
           </optgroup>
           {% endfor %}
         </select>
@@ -223,7 +224,7 @@
           {# HX-08: the agent cannot be used now, and what was said with it can still be read. #}
           <div class="saved-only" data-saved-thread data-steps="{{ t.saved_steps }}">
             <div class="saved-why">
-              <p class="small">{% if not is_agent %}{{ t.m_no_config.format(path=view.config.path) }}{% elif not oc.available %}{{ t['ag_unavailable' ~ suffix] }}{% elif not oc.folders %}{{ t.ag_no_folders }}{% else %}{{ t['ag_no_models' ~ suffix] }}{% endif %} {{ t.saved_only }}</p>
+              <p class="small">{% if not is_agent %}{{ t.m_no_config.format(path=view.config.path) }}{% elif oc.off %}{{ t.agv_chat_off.format(agent=agents[agent]) }}{% elif not oc.available %}{{ t['ag_unavailable' ~ suffix] }}{% elif not oc.folders %}{{ t.ag_no_folders }}{% else %}{{ t['ag_no_models' ~ suffix] }}{% endif %} {{ t.saved_only }}</p>
               {% if is_agent %}<div class="row-actions">
                 {% for alt in alt_agents if alt.id != 'local' %}<button type="button" class="btn ghost small" data-saved-continue="{{ alt.id }}">{{ t.saved_continue|format(alt.label) }}</button>
                 {% endfor %}
@@ -237,7 +238,8 @@
               <span class="empty-icon" aria-hidden="true">{{ icon('chat') }}</span>
               <h3 class="empty-title">{{ t.empty_chat_setup_title }}</h3>
               {% if is_agent %}
-                {% if not oc.available %}<p class="warn">{{ t['ag_unavailable' ~ suffix] }}</p>
+                {% if oc.off %}<p class="empty-body">{{ t.agv_chat_off.format(agent=agents[agent]) }} <a href="/machines#agent-{{ agent }}">{{ t.agv_turn_on }}</a></p>
+                {% elif not oc.available %}<p class="warn">{{ t['ag_unavailable' ~ suffix] }}</p>
                 {% elif agent != 'opencode' and not oc.groups %}<p class="warn">{{ t['ag_no_models' ~ suffix] }}</p>
                 {% elif not oc.folders %}<p class="warn">{{ t.ag_no_folders }}</p>
                 {% endif %}
@@ -267,6 +269,7 @@
           {% else %}
           <div class="chat-banners">
             {% if is_agent %}
+            {% if starts and starts.note %}<p class="start-note small" role="status">{{ starts.note }}</p>{% endif %}
             <p class="ag-full-warn small" role="alert" data-full-warn hidden>{{ t.ag_full_warn }}</p>
             <p class="warn small" data-payg-warn hidden>{{ t.oc_payg_warning }}</p>
             {% if can_chat %}
@@ -413,7 +416,7 @@
     <script id="chat-strings" type="application/json">{{ chat_js|tojson }}</script>
     {{ m.viewer() }}
     <script src="/static/review-loader.js?v={{ css_v }}" defer></script>
-    <script id="chat-bootstrap" type="application/json">{{ {'threads': threads, 'active_thread': active_thread, 'selected_folder': selected_folder, 'linked_prompt': linked_prompt, 'linked_hidden': linked_hidden, 'linked_model': linked_model, 'linked_docs': linked_docs or [], 'goal_checks': goal_checks or {}}|tojson }}</script>
+    <script id="chat-bootstrap" type="application/json">{{ {'threads': threads, 'active_thread': active_thread, 'selected_folder': selected_folder, 'linked_prompt': linked_prompt, 'linked_hidden': linked_hidden, 'linked_model': linked_model, 'starts': starts, 'favourites': oc.fav or [], 'fast': oc.fast or [], 'linked_docs': linked_docs or [], 'goal_checks': goal_checks or {}}|tojson }}</script>
     <script src="/static/code-colour.js?v={{ css_v }}" defer></script>
     <script src="/static/chat-common.js?v={{ css_v }}" defer></script>
     <script src="/static/diagram.js?v={{ css_v }}" defer></script>
@@ -442,6 +445,9 @@
     {% if is_agent %}<script src="/static/chat-workers.js?v={{ css_v }}" defer></script>{% else %}<script src="/static/chat-loop.js?v={{ css_v }}" defer></script>{% endif %}
     {% if can_chat %}<script id="more-strings" type="application/json">{{ more_strings|tojson }}</script>
     <script src="/static/composer-more.js?v={{ css_v }}" defer></script>{% endif %}
+    {% if is_agent and can_chat %}<script id="agent-strings" type="application/json" data-csrf="{{ csrf }}">{{ agent_strings|tojson }}</script>
+    <script src="/static/agent-tools.js?v={{ css_v }}" defer></script>{% endif %}
+    {% if is_agent %}<script src="/static/chat-asks.js?v={{ css_v }}" defer></script><script src="/static/chat-kept.js?v={{ css_v }}" defer></script>{% endif %}
     <script src="/static/{{ 'agents-chat.js' if is_agent else 'chat.js' }}?v={{ css_v }}" defer></script>
   </div>
   {% if is_agent and can_chat %}

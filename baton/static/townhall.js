@@ -553,16 +553,13 @@
   try { L = JSON.parse((liveI18nEl && liveI18nEl.textContent) || "{}"); } catch (_e) {}
 
   var es = null;
-  var transcript = document.getElementById("th-transcript");
-  var seen = new Set();
-  if (transcript) transcript.querySelectorAll("[data-turn]").forEach(function (item) {
-    seen.add(JSON.stringify(JSON.parse(item.dataset.turn)));
-  });
+  var transcript = document.getElementById("th-transcript"), talk = window.HuoDebate;
   var jump = document.getElementById("th-unread");
   var unread = 0;
   var hasLines = false;
   var queued = [];
 
+  // Read what is there before the page changes under him: a selection, or being further up.
   function reading() {
     var selection = window.getSelection();
     return (selection && !selection.isCollapsed) ||
@@ -570,59 +567,42 @@
       (transcript && transcript.getBoundingClientRect().top < 0);
   }
 
+  var newest = null;
+  function below() { return Boolean(newest) && newest.getBoundingClientRect().top > window.innerHeight - 40; }
   function acknowledge() {
     unread = 0;
     if (jump) jump.hidden = true;
   }
   if (jump) jump.addEventListener("click", function () {
     if (finished) { window.location.reload(); return; }
-    box.scrollTop = box.scrollHeight;
+    if (newest) newest.scrollIntoView({ behavior: scrollBehavior(), block: "start" });
     acknowledge();
   });
-  box.addEventListener("scroll", function () {
-    if (!finished && !reading()) acknowledge();
-  });
-
-  function appendTurn(p) {
-    var key = JSON.stringify([p.phase, p.round_num, p.participant_id, p.model]);
-    if (!transcript || seen.has(key)) return;
-    seen.add(key);
-    var empty = document.getElementById("th-empty-transcript");
-    if (empty) empty.remove();
-    var details = document.createElement("details");
-    details.className = "th-turn";
-    details.open = true;
-    details.dataset.turn = key;
-    var heading = document.createElement("summary");
-    heading.textContent = "[" + p.phase + " · #" + p.round_num + "] " + p.participant_name + " (" + p.model + ")";
-    var content = document.createElement("pre");
-    content.className = "th-turn-body";
-    content.textContent = p.error ? "Error: " + p.error : p.content;
-    details.append(heading, content);
-    transcript.appendChild(details);
-  }
+  window.addEventListener("scroll", function () {
+    if (!finished && unread && !below()) acknowledge();
+  }, { passive: true });
 
   function flush() {
     if (document.hidden || !queued.length) return;
-    var hold = reading();
-    var lines = [];
+    var hold = box.scrollHeight - box.clientHeight - box.scrollTop > 12;
+    var lines = [], came = 0;
     queued.forEach(function (item) {
-      if (typeof item === "string") lines.push(item);
-      else appendTurn(item);
+      if (typeof item === "string") { lines.push(item); return; }
+      var turn = talk && talk.add(item);
+      if (turn) { newest = turn; came++; }
     });
     queued = [];
+    // The page never moves by itself: it says how many came below what he sees.
+    if (came && jump && !finished && below()) {
+      unread += came;
+      jump.textContent = L.unread + " (" + unread + ")";
+      jump.hidden = false;
+    }
     if (!lines.length) return;
     if (!hasLines) box.replaceChildren();
     box.appendChild(document.createTextNode((hasLines ? "\n" : "") + lines.join("\n")));
     hasLines = true;
-    if (!hold) {
-      box.scrollTop = box.scrollHeight;
-      if (!finished) acknowledge();
-    } else if (jump && !finished) {
-      unread += lines.length;
-      jump.textContent = L.unread + " (" + unread + ")";
-      jump.hidden = false;
-    }
+    if (!hold) box.scrollTop = box.scrollHeight;
   }
   document.addEventListener("visibilitychange", flush);
   var lastSeq = 0;
@@ -633,27 +613,20 @@
 
   function setStatus(text, cls) {
     if (!statusEl) return;
+    statusEl.hidden = false;
     statusEl.textContent = text;
     statusEl.className = "th-pill " + (cls || "is-running");
   }
 
   function renderActiveStatus() {
     if (finished || reconnecting) return;
-    var ids = Object.keys(activeTurns);
-    if (!ids.length) {
-      setStatus(L.connected || "Connected · waiting for next step", "is-running");
-      return;
-    }
     var now = Date.now();
-    var minStart = now;
-    var names = ids.map(function (id) {
-      var t = activeTurns[id];
-      if (t.startedAt < minStart) minStart = t.startedAt;
-      return t.name;
+    var list = Object.keys(activeTurns).map(function (id) {
+      return { id: id, name: activeTurns[id].name, seconds: Math.max(0, Math.floor((now - activeTurns[id].startedAt) / 1000)) };
     });
-    var secs = Math.max(0, Math.floor((now - minStart) / 1000));
-    var prefix = L.thinking || "Thinking";
-    setStatus(prefix + " (" + secs + "s): " + names.join(", "), "is-running");
+    if (talk) talk.thinking(list);
+    setStatus(L.connected || "Connected · waiting for next step", "is-running");
+    if (statusEl) statusEl.hidden = Boolean(talk && list.length);      // who is thinking already says it
   }
 
   var tickTimer = window.setInterval(renderActiveStatus, 1000);
@@ -696,6 +669,7 @@
     finished = true;
     if (tickTimer) { window.clearInterval(tickTimer); tickTimer = null; }
     if (es) { es.close(); es = null; }
+    if (talk) talk.thinking([]);
     if (jump && (document.hidden || reading() || unread)) {
       jump.textContent = L.result;
       jump.hidden = false;
@@ -765,7 +739,7 @@
       var pid = p.participant_id || p.participant_name || "?";
       activeTurns[pid] = {
         name: p.participant_name || pid,
-        startedAt: Date.now(),
+        startedAt: Math.min(Date.now(), ev.timestamp ? ev.timestamp * 1000 : Date.now()),    // also after a reload
       };
       renderActiveStatus();
     } else if (ev.type === "turn_completed") {

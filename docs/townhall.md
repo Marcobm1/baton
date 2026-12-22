@@ -19,6 +19,23 @@ Huo mounts the standalone open-source [`ai-townhall`](https://github.com/Marcobm
    - **Telegram / Webhook notices:** `Notifier.notify_townhall()` sends a summary when a council finishes or fails (including scheduled runs).
 6. **Recurring schedules:** Weekly or interval-based debates (with custom 2–4 participant lineup, moderator, optional consensus guest, and `HH:MM-HH:MM` active window) are stored in `townhall.sqlite3` and checked every minute by Huo's background loop (`_quota_tick`). A due schedule starts the same way as **Run now** (see "Sessions in memory and scheduled runs" below).
 
+## A debate reads as a conversation (TC-13, 2026-12-22)
+
+The page of a debate, finished or still going, shows each turn as the chat shows an answer: who
+speaks (with a tone of their own), model and seconds, and the text as Markdown, with code, tables
+and lists drawn by the chat's renderer (`chat-common.js`) in the chat's styles (`answer.css`, taken
+out of `chat.css` and `chat-frame.css`, so there is one set). A line opens each part: first
+answers, each round of replies, open floor, synthesis.
+
+- **Filter by speaker** and **Brief** (a few lines of each, one at a time read whole).
+- **Copy** gives the turn as it was written.
+- **While it goes on**, whoever is thinking is the last line, with the seconds since they began. The
+  page never moves by itself: answers that arrive below what he sees are counted in a button.
+- The engine's own events are in **Technical log**, closed.
+- Without scripts all of it is there, as plain text, and nothing written by a model is ever HTML.
+
+`static/debate.js`; tests in `tests/test_tc13_debate_browser.py`.
+
 ## Orchestration (HU-03)
 
 The **Orchestration** card on `/townhall` turns an objective into work by colleagues on Huo's queue: lead confirmation, mandate approval, live DAG, evidence, handoffs, override and Stop. See [orchestration-interface.md](orchestration-interface.md).

@@ -14,6 +14,7 @@ def _page(chromium):
     page = browser.new_page(viewport={"width": 800, "height": 900})
     page.set_content('<div class="msg-body" id="out"></div>')
     page.add_style_tag(path=str(STATIC / "chat.css"))
+    page.add_style_tag(path=str(STATIC / "answer.css"))
     page.add_script_tag(path=str(STATIC / "chat-common.js"))
     page.evaluate("src => document.getElementById('out').innerHTML = BatonChat.md(src)", "")
     return page, expect

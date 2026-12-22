@@ -35,7 +35,7 @@ from jinja2 import BytecodeCache
 from markdown_it import MarkdownIt
 from townhall.workflow import ResourceKind
 
-from . import (__version__, agent_guard, agent_prefs, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_kept, chat_quota, chat_resend, chat_visuals, chat_workers, error_pages, keys, maths, next_step, outside, own_settings, project_sources, projects, pwa, quotas,
+from . import (__version__, agent_guard, agent_prefs, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_kept, chat_quota, chat_resend, chat_visuals, chat_workers, error_pages, hooks, keys, maths, next_step, outside, own_settings, project_sources, projects, pwa, quotas,
                restart_continue, stored_text, task_card, task_plan, task_questions, usage, worker_requests)
 from .agent_chat import AgentChats
 from .agent_updates import AgentUpdates
@@ -67,6 +67,7 @@ from .chat_notes import Notes
 from .shift_left import ShiftLeftLog
 from .user_tools import UserTools
 from .machines import MachineStore
+from .mcp_servers import McpServers
 from .models import LocalModels
 from .notify import LOCAL_URL, Notifier
 from .plain_report import PlainReports
@@ -74,7 +75,9 @@ from .pulls import Pulls
 from .ping import Scheduler, find_agy, find_claude, find_codex, refresh as refresh_quota_reading
 from .reach import Reach
 from .routes import AppContext, register_routes
+from .voice import Voice
 from .routes import pull_watch as pull_watch_routes
+from .routes import recurring_chat as recurring_chat_routes
 from .routes import agent_tools as agent_tools_routes
 from .routes import learn_session as learn_session_routes, chat_projects as chat_projects_routes
 from .routes import race as race_routes
@@ -710,10 +713,18 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         find_codex_fn=finders["codex"],
         refresh_quota_fn=lambda name: refresh_quota_reading(name, settings.data_dir, settings.ping_model),
     )
+    recurring.chats = recurring_chat_routes.Chats(ctx)       # HX-79: the messages it sends to conversations
+    recurring.on_paused = notifier.notify_paused
     # HX-68: clones from the page, and the projects that keep up with GitHub by themselves.
     ctx.clones = project_sources.Clones(lambda clone: chat_projects_routes.cloned(ctx, clone))
     ctx.following = project_sources.Following(lambda folder: chat_projects_routes.brought(ctx, folder))
     runner.add_update_guard(ctx.clones.running)
+    ctx.voice = Voice(settings.data_dir, models.gpus)
+    runner.add_update_guard(lambda: bool(ctx.voice.models.now))        # HX-64: a model half got
+    # HX-69: his MCP servers. What a task left of them when the computer stopped goes now.
+    ctx.mcp = McpServers(settings.data_dir, settings.env_file)
+    ctx.mcp.sweep()
+    agent_chats.servers, runner.servers_for = ctx.mcp.give, ctx.mcp.for_task
     # HX-76: what each chat is in the middle of, to go on with it after a restart.
     keeper = ctx.chat_keeper = agent_chats.keeper = chat_kept.Keeper(ctx)
     agent_chats.compact_at = lambda: int({"never": "0"}.get(own := own_settings.get(settings.data_dir, "chat_compact"), own))
@@ -755,7 +766,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         days = own_settings.get(settings.data_dir, "chat_tidy")
         if days != "never":
             busy = {str(getattr(c, "_thread_id", "")) for c in agent_chats.open_chats() if c.busy or c.pending}
-            chat_history.tidy(int(days), busy)
+            chat_history.tidy(int(days), busy | recurring.threads())
 
     pruned = {"at": -86400.0}
 
@@ -790,6 +801,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         steps.run("Town Hall schedules", townhall_svc.tick_schedules)
         steps.run("chat sends at reset", lambda: chat_resend.run_due(ctx))
         steps.run("followed pull requests", lambda: pull_watch_routes.tick(ctx))       # HX-67
+        steps.run("dictation", ctx.voice.tidy)                                           # HX-64
         steps.run("projects that follow GitHub", lambda: chat_projects_routes.tick(ctx))
         steps.run("Town Hall orchestration", orchestration.tick)
         # OpenCode Go's usage endpoint and agy's /usage are free to ask: keep
@@ -873,6 +885,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
             await asyncio.to_thread(telegram_approvals.stop)
         await asyncio.to_thread(keep_awake.stop)     # lets the PC sleep again
         await asyncio.to_thread(ctx.clones.close_all)    # a clone half made goes
+        await asyncio.to_thread(ctx.voice.close)
         await asyncio.to_thread(terminals.close_all)     # nor a dev server of a terminal
         await asyncio.to_thread(web_views.close_all)     # nor the browser behind the web view
         await asyncio.to_thread(keeper.closing)          # HX-76: what each was in the middle of, before they end
@@ -950,6 +963,9 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         path = request.url.path
         # Machine heartbeats authenticate strictly with their own per-machine Bearer token.
         if path == "/api/machines/heartbeat" and request.method == "POST":
+            return await call_next(request)
+        # HX-79: the address of a recurring template asks for the secret of that one (routes/hooks.py).
+        if request.method == "POST" and hooks.ADDRESS.fullmatch(path):
             return await call_next(request)
         # GN-205: anything else that carries a Bearer token is judged by the API tokens
         # alone: GET on the status endpoints, or the conversations for another agent (HX-78),

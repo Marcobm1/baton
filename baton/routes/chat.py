@@ -31,7 +31,7 @@ from ..learn_pages import part_for_chat
 from .. import agent_prefs, next_step, prompt_links, chat_approvals, chat_rules, chat_compare, chat_context, chat_continue, chat_files, chat_fork, chat_fresh, chat_given, chat_handover, chat_helpers, chat_limit, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_stash, chat_steps, chat_workers, db, goal_check, outside, own_settings, projects, pull_watch, quotas, worker_requests
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..agents import AGENTS, repo_key
-from ..chat_history import BY, MAX_LISTED, VALID_AGENTS
+from ..chat_history import BY, HOOK, MAX_LISTED, TIMER, VALID_AGENTS, sent_meta
 from ..chat_kept import AFTER_RESTART, CUT, WENT_ON, Said, unsaved, waiting as kept_waiting, writing
 from ..chat_limit import LimitError
 from ..chat_plan import normalize as normalize_plan
@@ -50,6 +50,7 @@ from .deps import CTX, AppContext
 from . import workers as workers_routes
 from .model_lists import groups
 from .pulls import brought, usual_agent
+from .voice import button as voice_button
 from .workbench import here
 
 router = APIRouter()
@@ -101,7 +102,7 @@ def _keep_asks(ctx: AppContext, chat) -> None:
         # HX-78: one that asks everything is written down too when that is not what a new one does, or when
         # another agent started it: opened again, it would take what he chose for new ones.
         data = ctx.settings.data_dir
-        always = own_settings.get(data, "chat_asks") != "each" or bool(outside.started_by(data, tid))
+        always = own_settings.get(data, "chat_asks") != "each" or bool(outside.started_by(data, tid)) or ctx.chat_history.has_meta(tid, outside.STARTED)
         chat_rules.keep(lambda text: ctx.chat_history.set_asks(tid, text), chat, always=always)
 
 
@@ -179,6 +180,8 @@ def _sync_agent_thread(ctx: AppContext, chat, *, force_partial: bool = False) ->
                         meta = f"step-{ev['step']}:{ev.get('step_id') or ''}"
                     if ev.get("by"):                    # HX-78
                         meta = outside.by_meta(str(ev["by"]))
+                    if ev.get("sched"):                 # HX-79
+                        meta = sent_meta(ev["sched"])
                     ctx.chat_history.append_message(
                         tid, "user", str(ev.get("note") or ev.get("text") or ""), meta=meta, files=ev.get("files"))
                 # Other user turns are already saved on POST /prompt; advance marker.
@@ -479,7 +482,7 @@ async def chat_page(
                 if start else None),
         selected_folder=folder, dressed=projects.dressed(kept), pinned_projects=await asyncio.to_thread(projects.pinned, ctx.settings.data_dir),
         chosen_here=bool(start) and not request.query_params.get("agent") and not active_thread, linked_prompt=linked_prompt, linked_hidden=linked_hidden, linked_model=model[:200] if is_agent else "", linked_docs=linked_docs, local_folders=local_folders, alt_agents=alt_agents, chat_js=chat_js, find_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("find_")},
-        own_enter=own["chat_enter"], more_strings=more, shared_strings={k[4:]: v for k, v in ctx.t.items() if k.startswith("shr_")}, keys_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("keys_")},
+        voice=await asyncio.to_thread(voice_button, ctx), own_enter=own["chat_enter"], more_strings=more, shared_strings={k[4:]: v for k, v in ctx.t.items() if k.startswith("shr_")}, keys_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("keys_")},
         wb_strings={k: v for k, v in ctx.t.items() if k.startswith("wb_")}, pull_strings={k[3:]: v for k, v in ctx.t.items() if k.startswith("pw_")},
         approval=approval, container_confirm=container_confirm, goal_checks=goal_checks,
         terminal_ready=ctx.terminal_ready, editor_ready=is_agent and await asyncio.to_thread(here, request),
@@ -518,6 +521,8 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         "search_empty": t["chat_search_empty"], "clear_search": t["chat_clear_search"],
         "untitled": t["chat_untitled"], "new_chat": t["chat_new"],
         "by_start": t["chat_by_start"], "by_msg": t["chat_by_msg"],                     # HX-78
+        **{k: t["chat_" + k] for k in ("by_timer", "by_hook", "repeat_menu")}, "later": {k[11:]: v for k, v in t.items() if k.startswith("chat_later_")},        # HX-79
+        "ans": {k[4:]: v for k, v in t.items() if k.startswith("ans_")}, "ag_cut_next": t["ans_cut_next"],                # HX-88
         "rename": t["chat_rename"], "del": t["chat_delete"],
         "projects": t["cp_title"], "project_add": t["cp_add"], "project_settings": t["cp_settings_one"],       # HX-68
         # GN-115: delete with Undo, rename in place, Quote, fold long messages, send/queue/stop.
@@ -584,6 +589,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
             "done_reason": t["ag_done_reason"], "closed": t["ag_closed"],
             "ag_effort_missing": t["ag_effort_missing"], "ag_resumed": t["ag_resumed"],
             "web_agent_on": t["wb_web_agent_on"], "web_agent_off": t["wb_web_agent_off"],
+            **{key: text for key, text in t.items() if key.startswith("mcp_n_")},       # HX-69
             "full_off": t["ag_full_off"], "full_help": t["ag_full_help"],
             "full_off_agent": t["ag_full_off_agent"], "full_help_agent": t["ag_full_help_agent"],
             "full_local_only": t["ag_full_local_only"], "full_abliterated": t["ag_full_abliterated"],
@@ -756,7 +762,7 @@ async def chat_threads_messages(request: Request, thread_id: str, ctx: AppContex
     ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
     body = await _json_body(request)
     if isinstance(body.get("replace"), list):
-        if any(isinstance(m, dict) and (m.get("meta") in _SERVER_METAS or str(m.get("meta") or "").startswith(BY)) for m in body["replace"]):
+        if any(isinstance(m, dict) and (m.get("meta") in _SERVER_METAS or str(m.get("meta") or "").startswith((BY, TIMER, HOOK))) for m in body["replace"]):
             raise HTTPException(400, "The links between chats are written by the server.")
         updated = await asyncio.to_thread(
             ctx.chat_history.replace_messages,
@@ -786,7 +792,7 @@ async def chat_threads_messages(request: Request, thread_id: str, ctx: AppContex
         # Only the server writes a worker's lines (CH-07): one written here would
         # stand in for the real result, which is then never saved.
         raise HTTPException(400, "A worker's lines are written by the server.")
-    if meta in _SERVER_METAS or meta.startswith(BY):
+    if meta in _SERVER_METAS or meta.startswith((BY, TIMER, HOOK)):
         # The links between a chat and the one that carries it on (GN-166), and the handoff he
         # reviewed (HX-09): one written here could point a new chat's first message at any
         # other conversation, or stand in for a text he never saw.
@@ -1461,6 +1467,8 @@ async def chat_context_view(agent: Literal["claude-code", "codex", "gemini", "op
                             headers={"Cache-Control": "no-store"})
     chosen = chat_given.Choice(include, tuple(s for s in chat_given.SKIPPABLE if s in skip.split(",")), profile)
     pieces = await asyncio.to_thread(chat_given.notes_pieces, ctx.notes, place["key"], place["label"], chosen)
+    said = await asyncio.to_thread(chat_given.folder_piece, Path(place["path"]), agent)
+    pieces += [said] if said else []
     before = await _before(ctx, existing, place, as_text=bool(waiting)) if existing and not chat_fresh.waiting(existing) else None
     if before and before[0]:
         pieces.append(chat_given.Piece(chat_given.BEFORE, before[0], True, "", before[2], before[1]))
@@ -1615,9 +1623,10 @@ async def _prompt(ctx: AppContext, chat: Any, body: dict) -> JSONResponse:
     return JSONResponse({**_chat_payload(chat), "queued": outcome in ("queued", "steered"), "steered": outcome == "steered"}, status_code=202)
 
 
-async def say(ctx: AppContext, chat: Any, body: dict, *, by: str = "") -> str:
+async def say(ctx: AppContext, chat: Any, body: dict, *, by: str = "", sched: dict | None = None, given: str = "") -> str:
     """Send a message and save it: "started", "queued" or "steered". `by`: another agent's name (HX-78). Its agent
-    is told so, and it is no command of its own, even if it looks like one."""
+    is told so, and it is no command of its own, even if it looks like one. `sched` (HX-79): the recurring template
+    that sends it; `given`: what its agent gets when it is not what is shown (a call's data, in its frame)."""
     text = body.get("text")
     raw_images, documents, uploads = await asyncio.to_thread(_attached, ctx, body)
     if (not isinstance(text, str) or (not text.strip() and not raw_images and not documents and not uploads)
@@ -1643,21 +1652,25 @@ async def say(ctx: AppContext, chat: Any, body: dict, *, by: str = "") -> str:
     refs = [f"[Attached {kind}: {seen_path(chat, p)}]" for kind, paths in (("image", attached_paths), ("document", doc_paths), ("file", file_paths))
             for p in paths]
     files = [chat_files.entry(p) for p in (*attached_paths, *doc_paths, *file_paths)]
-    given_text = outside.framed(by, clean) if by else clean
+    given_text = given or (outside.framed(by, clean) if by else clean)
     prompt_text = f"{given_text}\n\n" + "\n".join(refs) if refs else given_text
     prompt_text = prompt_text.strip()
     # HX-25: an agent's own command works only at the very start of the message, so what goes
     # before his first one (notes, an earlier conversation) waits for the next.
-    command = not cap and not by and chat.is_command(clean) if hasattr(chat, "is_command") else False
+    command = not cap and not by and not given and chat.is_command(clean) if hasattr(chat, "is_command") else False
     first = not getattr(chat, "_notes_sent", True) and not command
-    given = chat_given.choice(body.get("notes"))
+    choice = chat_given.choice(body.get("notes"))
     pieces: list[chat_given.Piece] = []
     if first:
         # Only what the owner saved himself is in the block; the page shows his message without it.
         key, label = getattr(chat, "_notes_folder", ("", ""))
-        block = await asyncio.to_thread(ctx.notes.block, key, label, skip=given.skip, profile=given.profile) if given.notes else ""
+        block = await asyncio.to_thread(ctx.notes.block, key, label, skip=choice.skip, profile=choice.profile) if choice.notes else ""
         prompt_text = f"{block}\n\n{prompt_text}" if block else prompt_text
-        pieces = await asyncio.to_thread(chat_given.notes_pieces, ctx.notes, key, label, given)
+        pieces = await asyncio.to_thread(chat_given.notes_pieces, ctx.notes, key, label, choice)
+        said = await asyncio.to_thread(chat_given.folder_piece, Path(chat.folder), chat.agent)
+        if said:
+            pieces.append(said)
+            prompt_text = f"{said.text}\n\n{prompt_text}"
     carry = "" if command else getattr(chat, "_carry", "")
     if first and carry:
         pieces.append(chat_given.Piece(chat_given.BEFORE, carry, True, "", getattr(chat, "_carry_from", ""),
@@ -1684,7 +1697,7 @@ async def say(ctx: AppContext, chat: Any, body: dict, *, by: str = "") -> str:
             else:
                 # Starts a turn, or waits in the conversation's queue while one is running.
                 waiting = secrets.token_hex(6)
-                flags = {**({"files": files} if files else {}), **({"by": by} if by else {})}
+                flags = {k: v for k, v in (("files", files), ("by", by), ("sched", sched)) if v}
                 outcome = chat.submit(prompt_text, note=saved_note, attachments=len(files), flags=flags or None, item_id=waiting)
                 # HX-60: into the running turn, when he asked for it and the agent takes it without being cut.
                 if outcome == "queued" and body.get("steer") is True and await asyncio.to_thread(chat.queue_steer, waiting):
@@ -1702,7 +1715,7 @@ async def say(ctx: AppContext, chat: Any, body: dict, *, by: str = "") -> str:
         if tid and outcome == "started":
             await asyncio.to_thread(_sync_agent_thread, ctx, chat)         # what came before it, first
             await asyncio.to_thread(
-                ctx.chat_history.append_message, tid, "user", saved_note, meta="goal" if cap else outside.by_meta(by) if by else "", files=files)
+                ctx.chat_history.append_message, tid, "user", saved_note, meta="goal" if cap else outside.by_meta(by) if by else sent_meta(sched) if sched else "", files=files)
     return outcome
 
 

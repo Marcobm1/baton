@@ -195,7 +195,7 @@
     var by = {};
     try { by = JSON.parse(content || "{}") || {}; } catch (e) { return; }
     var line = el("p", "muted small cont-link by-start");
-    line.append(window.HuoIcon.el("bot"), el("span", "", T.by_start.replace("{who}", by.who || "?")));
+    line.append(window.HuoIcon.el(by.item ? "clock" : "bot"), by.item ? schedLink(T.by_start, { id: by.item, name: by.who }) : el("span", "", T.by_start.replace("{who}", by.who || "?")));
     if (by.thread) {
       var a = el("a", "", (by.title || T.untitled) + " →");
       a.href = "/chat?agent=" + encodeURIComponent(by.agent || "") + "&thread=" + encodeURIComponent(by.thread);
@@ -1027,14 +1027,24 @@
     var names = files.map(function (f) { return "[" + f.name.replace(/\.pdf\.txt$/, ".pdf") + "]"; });
     return value.split("\n").filter(function (line) { return names.indexOf(line) < 0 && !/^\[\d+ image\(s\)\]$/.test(line); }).join("\n").trim();
   }
-  function userMessage(saved, goal, n, max, step, files, by) {
+  // HX-79: what a recurring template sent, by its time or because its address was called, with the way to it.
+  function schedLink(words, sched) {
+    var a = el("a", "", words.replace("{who}", sched.name || "?"));
+    a.href = "/tasks/recurring#tpl-" + encodeURIComponent(sched.id);
+    return a;
+  }
+  function savedSched(meta) {
+    var found = /^(timer|hook):([a-f0-9]{8}):(.*)$/.exec(meta || "");
+    return found ? { hook: found[1] === "hook", id: found[2], name: found[3] } : null;
+  }
+  function userMessage(saved, goal, n, max, step, files, by, sched) {
     var textShown = withoutNames(saved, files);
-    var auto = goal === "continue" || !!step || !!by;
+    var auto = goal === "continue" || !!step || !!by || !!sched;
     if (!auto) lastOwnText = textShown;       // what "Switch to" carries to another agent (GN-116)
-    var box = add(el("article", "msg msg-user" + (by ? " msg-auto msg-by" : auto ? " msg-auto" : "")));
-    if (by) {                                 // HX-78: another agent's, not his: nothing to edit or go back to
+    var box = add(el("article", "msg msg-user" + (by || sched ? " msg-auto msg-by" : auto ? " msg-auto" : "")));
+    if (by || sched) {                        // HX-78: another agent's, not his: nothing to edit or go back to
       var who = el("div", "msg-tag");
-      who.append(window.HuoIcon.el("bot"), T.by_msg.replace("{who}", by));
+      who.append(window.HuoIcon.el(by ? "bot" : sched.hook ? "globe" : "clock"), by ? T.by_msg.replace("{who}", by) : schedLink(sched.hook ? T.by_hook : T.by_timer, sched));
       box.appendChild(who);
     }
     if (goal === "start") box.appendChild(el("div", "msg-tag", T.goal));
@@ -1044,7 +1054,7 @@
     var bodyEl = el("div", "msg-body", shown);
     if (files && files.length) attachments.renderSent(box, files);
     if (shown || !(files && files.length)) box.appendChild(bodyEl);
-    if (!auto || by) BC.foldLong(bodyEl, by ? shown : BC.foldNotes(bodyEl, shown), T);
+    if (!auto || by || sched) BC.foldLong(bodyEl, auto ? shown : BC.foldNotes(bodyEl, shown), T);
     if (!auto) {
       var meta = box.appendChild(el("p", "msg-meta msg-user-meta"));
       BC.attachCopyButton(meta, function () { return textShown; }, T);
@@ -1060,6 +1070,12 @@
       });
       meta.appendChild(seen);
       sentHere.push({ box: box, saved: saved, files: files });
+      if (window.HuoPromptLink && textShown) {                   // HX-88
+        var share = BC.answerAction("link", T.ans.prompt_link);
+        share.setAttribute("data-msg-link", "");
+        share.addEventListener("click", function () { window.BatonNotify.copyAndTell(window.HuoPromptLink(textShown)); });
+        meta.appendChild(share);
+      }
       var two = BC.answerAction("columns", T.cmp_btn);
       two.setAttribute("data-msg-compare", "");
       two.addEventListener("click", function () {
@@ -1420,6 +1436,8 @@
       autosize(); syncSend(); text.focus();
     }
   }) : { look: function () {}, renderSaved: function () { return false; } };
+  // HX-79: what is on its way to this conversation, and sending what he wrote later.
+  if (BC.createLater) BC.createLater({ box: $("[data-coming]"), text: text, csrf: csrf, thread: function () { return threadId; }, T: T });
   var planView = BC.createPlanView($("[data-plan]"), T, {
     itemAction: function (entry, li) {
       li.appendChild(workers.button(function () { return entry.content; }, "plan-worker", false));
@@ -1452,7 +1470,7 @@
     items.forEach(function (item) {
       var row = el("div", "cc-queue-item");
       var shown = item.step ? (item.step === "done" ? T.step_msg_done : T.step_msg_skipped).replace("{what}", item.text) : item.text;
-      var body = el("div", "cc-queue-text", (item.by ? T.by_msg.replace("{who}", item.by) + ": " : "") + shown);
+      var body = el("div", "cc-queue-text", (item.by ? T.by_msg.replace("{who}", item.by) + ": " : item.sched ? (item.sched.hook ? T.by_hook : T.by_timer).replace("{who}", item.sched.name) + ": " : "") + shown);
       if (item.attachments) body.appendChild(el("span", "cc-queue-more", " " + T.queue_images.replace("%s", item.attachments)));
       row.appendChild(body);
       var actions = el("div", "cc-queue-actions");
@@ -1474,7 +1492,7 @@
       });
       // Editing takes the message back to the composer. Its images cannot come back, so no Edit
       // then; nor for the answer to a step, which is not something he wrote.
-      if (!item.attachments && !item.step && !item.by) button(T.queue_edit, "", function () {
+      if (!item.attachments && !item.step && !item.by && !item.sched) button(T.queue_edit, "", function () {
         return queueApi(item.id, "remove").then(function (res) {
           renderQueue(res.queue);
           text.value = res.text + (text.value.trim() ? "\n" + text.value : "");
@@ -1860,7 +1878,7 @@
         else if (stepped) {
           BC.settleStep(log, stepped[2], stepped[1], T);
           userMessage(m.content || "", "", 0, 0, stepped[1]);
-        } else userMessage(m.content || "", m.meta === "goal" ? "start" : "", 0, 0, "", m.files, (/^by:(.+)$/.exec(m.meta || "") || [])[1]).dataset.messageId = m.id;
+        } else userMessage(m.content || "", m.meta === "goal" ? "start" : "", 0, 0, "", m.files, (/^by:(.+)$/.exec(m.meta || "") || [])[1], savedSched(m.meta)).dataset.messageId = m.id;
       } else if (m.role === "system") {
         // A worker launched here, or its result (CH-07).
         if (workers.renderSaved(m) || pulls.renderSaved(m)) return;
@@ -2069,10 +2087,36 @@
   function finishCurrent() {
     if (current) { current.final = true; paint(current); }
   }
+  // HX-88: what he slips into a turn waits until the agent reads it, and the page says so.
+  var cutForNext = false;
+  function readOne() {
+    var state = log.querySelector(".msg-unread");
+    if (state) state.remove();
+    return !!state;
+  }
+  // His message is in the conversation at once, before its agent has started. The real one takes its place.
+  var sendingBox = null, sendingFrom = null;
+  function sending(words) {
+    clearTimeout(sendingFrom);
+    if (sendingBox) { sendingBox.remove(); sendingBox = null; }
+    root.classList.toggle("is-sending", !!words);
+    if (!words) return;
+    var mine = view;
+    sendingFrom = setTimeout(function () {                     // most go in less than this, and it would only blink
+      if (mine !== view || !root.classList.contains("is-sending")) return;
+      sendingBox = el("article", "msg msg-user is-sending");
+      sendingBox.append(el("div", "msg-body", words), el("span", "msg-state", T.ans.sending));
+      add(sendingBox);
+      scroller.sent(sendingBox);
+    }, 250);
+  }
   var compactNote = null;
   function handle(ev) {
     after = ev.seq + 1;
+    if (ev.type === "taken") { readOne(); return; }
+    if (ev.type === "cutting") { cutForNext = true; return; }
     if (ev.type === "user") {
+      sending();
       dropLiveFork();
       stopCurrentThink(); finishCurrent(); current = null; toolsView.resetGroup(); refused = false;
       toolsView.finishTurn(0);   // a turn that never reported "done" still folds
@@ -2087,7 +2131,8 @@
       retireLimit(ev.resent ? "sent" : "");
       // A queued message shows what was typed (`note`); `text` may add attachment paths.
       if (ev.step) BC.settleStep(log, ev.step_id, ev.step, T);   // answered, here or on another device
-      var sentBox = userMessage(ev.note || ev.text, ev.goal, ev.n, ev.max, ev.step, ev.files, ev.by);
+      var sentBox = userMessage(ev.note || ev.text, ev.goal, ev.n, ev.max, ev.step, ev.files, ev.by, ev.sched);
+      if (ev.unread) sentBox.insertBefore(el("span", "msg-state msg-unread", T.ans.unread), sentBox.querySelector(".msg-meta"));
       // TL-11: his message at the top, the answer read from its first line.
       if (busy) showNow(true, Date.now());
       setStatus(T.thinking); scroller.sent(sentBox); return;
@@ -2154,7 +2199,7 @@
     } else if (ev.type === "asks") {
       asks.set(ev); return;
     } else if (ev.type === "notice") {
-      note("muted small", (T[ev.key] || ev.key).replace("{effort}", ev.effort || "").replace("{session}", ev.session || "").replace("{reason}", ev.reason || "?"));
+      note("muted small", (T[ev.key] || ev.key).replace(/\{(\w+)\}/g, (all, name) => ev[name] || (name === "reason" ? "?" : "")));
     } else if (ev.type === "resend") {
       if (limitCard) { limitCard.settle(ev.state); if (ev.state !== "scheduled" && ev.state !== "cancelled") limitCard = null; }
       return;
@@ -2171,6 +2216,7 @@
       }
     } else if (ev.type === "done") {
       stopCurrentThink();
+      while (readOne()) { /* the turn is over: what it had not read goes in the next */ }
       finishCurrent();
       folderMoved(200);
       // TL-20: this answer refreshed the prompt cache; it lives `cache_ttl` from now.
@@ -2189,8 +2235,9 @@
       var began = toolsView.turnStart();
       toolsView.finishTurn(began && ev.ts ? ev.ts * 1000 - began : 0);
       if (ev.reason !== "end_turn" && ev.reason !== "completed" && !(ev.reason === "cancelled" && refused)) {
-        note("muted small", ev.reason === "cancelled" ? T.stopped : T.done_reason.replace("{reason}", ev.reason));
+        note("muted small", ev.reason === "cancelled" ? (cutForNext ? T.ans.cut_next : T.stopped) : T.done_reason.replace("{reason}", ev.reason));
       }
+      cutForNext = false;
       setStatus("");
       sidebar.refresh(threadId);
     } else if (ev.type === "worker_request") {
@@ -2362,6 +2409,7 @@
     if (!over && offerCompact(content, imgs, docs, files)) return;
     closeChoice();
     setBusy(true);
+    sending(text.value.trim() || " ");
     try {
       if (over) await startOver();
       await ensureChat();
@@ -2389,6 +2437,7 @@
       listen();
       if (next) startAnother();
     } catch (e) {
+      sending();
       if (e.left) return;                      // he is in another conversation: the message waits as a draft in this one
       var s2 = log.querySelector(".ag-starting"); if (s2) s2.remove();
       if (waits(e, how)) { setBusy(false); return; }

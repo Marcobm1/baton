@@ -31,7 +31,7 @@ _PATTERNS: tuple[re.Pattern[str], ...] = (
     # Tailscale auth and API keys.
     re.compile(_B + r"tskey-[A-Za-z0-9-]{10,}"),
     # Huo's own tokens for other programs (`api_tokens.py`).
-    re.compile(_B + r"baton_(?:ro|ch)_[A-Za-z0-9_-]{20,}"),
+    re.compile(_B + r"baton_(?:ro|ch|wh)_[A-Za-z0-9_-]{20,}"),
     # JSON Web Tokens: header.payload.signature, both first parts base64url JSON.
     re.compile(_B + r"eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}"),
 )
@@ -50,6 +50,11 @@ _ASSIGN = re.compile(
     + r"([A-Za-z0-9_.-]*(?:key|token|secret|passwo?r?d)[A-Za-z0-9_.-]*\s*=\s*)"
     + r"(\"[^\"]*\"|'[^']*'|&quot;.*?&quot;|&#x27;.*?&#x27;|[^\s&<>\"';,]+)"
 )
+
+
+def known(text: str) -> bool:
+    """Whether `text` has a key of a shape that is recognised by itself, whatever it is called."""
+    return any(pattern.search(text) for pattern in _PATTERNS)
 
 
 def _assign(match: re.Match[str]) -> str:

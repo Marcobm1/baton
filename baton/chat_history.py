@@ -39,12 +39,20 @@ _SECRET_HINT = re.compile(r"\.env\b", re.IGNORECASE)
 
 
 BY = "by:"                    # HX-78: the meta of a message that another agent wrote, with its name
+TIMER, HOOK = "timer:", "hook:"        # HX-79: of one a recurring template sent, by its time or because it was called: "<id>:<name>"
+
+
+def sent_meta(sched: dict[str, Any]) -> str:
+    return f"{HOOK if sched.get('hook') else TIMER}{sched['id']}:{sched['name']}"
 
 
 def written_by(message: dict[str, Any]) -> str:
-    """The name of the agent that wrote this message in his place, or "" when it is his own or an answer."""
+    """The name of the agent that wrote this message in his place, or "" when it is his own or an answer. What he
+    left to be sent at a time is his; what a call to an address brought is not."""
     meta = str(message.get("meta") or "")
-    return meta[len(BY):] if message.get("role") == "user" and meta.startswith(BY) else ""
+    if message.get("role") != "user":
+        return ""
+    return meta[len(BY):] if meta.startswith(BY) else f"webhook {meta.split(':', 2)[-1]}" if meta.startswith(HOOK) else ""
 
 
 def plain_words(text: str) -> str:
@@ -357,7 +365,8 @@ class ChatHistory:
         with db.connect(self.data_dir) as conn:
             return conn.execute(
                 "SELECT 1 FROM chat_threads t WHERE t.id = ? AND t.stopped_at > COALESCE((SELECT MAX(m.created_at) FROM chat_messages m"
-                " WHERE m.thread_id = t.id AND m.role = 'user' AND substr(m.meta, 1, ?) != ?), 0)", (thread_id, len(BY), BY)).fetchone() is not None
+                " WHERE m.thread_id = t.id AND m.role = 'user' AND NOT (m.meta GLOB 'by:*' OR m.meta GLOB 'timer:*' OR m.meta GLOB 'hook:*')), 0)",
+                (thread_id,)).fetchone() is not None
 
     def create_thread(
         self,

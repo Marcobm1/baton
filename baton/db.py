@@ -340,8 +340,10 @@ _SCHEMA_SQL = (
         PRIMARY KEY(machine_id, kind)
     )""",
     # TL-16: recurring task templates (recurring.py), written by the owner on Tasks > Recurring.
-    # weekdays: digits 0 (Monday) to 6; at: HH:MM in his time zone. Slots at or before
-    # armed_at never run (saved or switched on after them); last_* is the newest slot handled.
+    # weekdays: digits 0 (Monday) to 6; at: HH:MM in his time zone, several with a space between.
+    # Slots at or before armed_at never run (saved or switched on after them); last_* is the newest
+    # slot handled. HX-79: kind says what it does (a task, or a message to a conversation), timing
+    # when (days, every, once, hook); hook_hash is the SHA-256 of its secret, never the secret.
     """CREATE TABLE IF NOT EXISTS recurring_templates (
         id TEXT PRIMARY KEY,
         title TEXT NOT NULL,
@@ -360,7 +362,19 @@ _SCHEMA_SQL = (
         last_task TEXT NOT NULL DEFAULT '',
         last_note TEXT NOT NULL DEFAULT '',
         only_if TEXT NOT NULL DEFAULT '',
-        weekly_cap INTEGER NOT NULL DEFAULT 7
+        weekly_cap INTEGER NOT NULL DEFAULT 7,
+        kind TEXT NOT NULL DEFAULT 'task',
+        timing TEXT NOT NULL DEFAULT 'days',
+        every INTEGER NOT NULL DEFAULT 0,
+        hours TEXT NOT NULL DEFAULT '',
+        once_at REAL NOT NULL DEFAULT 0,
+        thread_id TEXT NOT NULL DEFAULT '',
+        folder TEXT NOT NULL DEFAULT '',
+        asks TEXT NOT NULL DEFAULT 'each',
+        conditions TEXT NOT NULL DEFAULT '',
+        fails INTEGER NOT NULL DEFAULT 0,
+        hook_hash TEXT NOT NULL DEFAULT '',
+        hook_at REAL NOT NULL DEFAULT 0
     )""",
     # TL-17: one line per handled slot or Run now press of a recurring template: what
     # happened (queued, busy, missed, capped, skipped, refused) and why. The weekly cap
@@ -373,9 +387,24 @@ _SCHEMA_SQL = (
         kind TEXT NOT NULL,
         reason TEXT NOT NULL DEFAULT '',
         task_id TEXT NOT NULL DEFAULT '',
-        manual INTEGER NOT NULL DEFAULT 0
+        manual INTEGER NOT NULL DEFAULT 0,
+        thread_id TEXT NOT NULL DEFAULT '',
+        ended TEXT NOT NULL DEFAULT '',
+        times INTEGER NOT NULL DEFAULT 1
     )""",
     "CREATE INDEX IF NOT EXISTS idx_recurring_runs ON recurring_runs(template_id, at)",
+    # HX-79: the calls to a template's own address: what was done with each and why, never what came in it.
+    """CREATE TABLE IF NOT EXISTS recurring_calls (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        template_id TEXT NOT NULL,
+        at REAL NOT NULL,
+        outcome TEXT NOT NULL,
+        reason TEXT NOT NULL DEFAULT '',
+        delivery TEXT NOT NULL DEFAULT '',
+        event TEXT NOT NULL DEFAULT '',
+        size INTEGER NOT NULL DEFAULT 0
+    )""",
+    "CREATE INDEX IF NOT EXISTS idx_recurring_calls ON recurring_calls(template_id, at)",
     """CREATE TABLE IF NOT EXISTS known_logins (
         machine_id TEXT NOT NULL,
         login_key TEXT NOT NULL,
@@ -952,6 +981,19 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     if rt_cols and "weekly_cap" not in rt_cols:
         # TL-17: the most tasks a recurring template queues in one week (Monday to Sunday).
         conn.execute("ALTER TABLE recurring_templates ADD COLUMN weekly_cap INTEGER NOT NULL DEFAULT 7")
+    # HX-79: a message to a conversation, other schedules, and an address of its own.
+    for name, kind in (("kind", "TEXT NOT NULL DEFAULT 'task'"), ("timing", "TEXT NOT NULL DEFAULT 'days'"), ("every", "INTEGER NOT NULL DEFAULT 0"),
+                       ("hours", "TEXT NOT NULL DEFAULT ''"), ("once_at", "REAL NOT NULL DEFAULT 0"), ("thread_id", "TEXT NOT NULL DEFAULT ''"),
+                       ("folder", "TEXT NOT NULL DEFAULT ''"), ("asks", "TEXT NOT NULL DEFAULT 'each'"), ("conditions", "TEXT NOT NULL DEFAULT ''"),
+                       ("fails", "INTEGER NOT NULL DEFAULT 0"), ("hook_hash", "TEXT NOT NULL DEFAULT ''"), ("hook_at", "REAL NOT NULL DEFAULT 0")):
+        if name not in rt_cols:
+            conn.execute(f"ALTER TABLE recurring_templates ADD COLUMN {name} {kind}")
+    run_cols = {row[1] for row in conn.execute("PRAGMA table_info(recurring_runs)")}
+    for name, kind in (("thread_id", "TEXT NOT NULL DEFAULT ''"), ("ended", "TEXT NOT NULL DEFAULT ''"), ("times", "INTEGER NOT NULL DEFAULT 1")):
+        if name not in run_cols:
+            conn.execute(f"ALTER TABLE recurring_runs ADD COLUMN {name} {kind}")
+            if name == "ended":
+                conn.execute("UPDATE recurring_runs SET ended = 'ok'")       # old ones say nothing about the next
     if "session" not in {row[1] for row in conn.execute("PRAGMA table_info(learn_answers)")}:
         # LE-20: the session a check was answered in (learn_session.py); NULL in its part or the quiz.
         conn.execute("ALTER TABLE learn_answers ADD COLUMN session INTEGER")

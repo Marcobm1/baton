@@ -7,12 +7,13 @@ goes, so the page can show it before and keep what went afterwards.
 
 Only what Huo adds is here. The agent's CLI has instructions of its own and reads files of the
 folder by itself; Huo does not see that and does not claim to. The files it usually reads are
-named when they exist, and nothing more is said about them.
+named when they exist, and nothing more is said about them. OpenCode is the exception: `folder_piece`.
 """
 
 from __future__ import annotations
 
 import json
+import logging
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -21,12 +22,16 @@ from typing import Any
 from . import db, plan_mcp, worker_requests
 from .chat_notes import GLOBAL, Notes, profile_scope
 
-EVERYWHERE, HERE, PROFILE, BEFORE, RULES = "everywhere", "here", "profile", "before", "rules"
+_log = logging.getLogger(__name__)
+
+EVERYWHERE, HERE, PROFILE, FOLDER, BEFORE, RULES = "everywhere", "here", "profile", "folder", "before", "rules"
 SKIPPABLE = (EVERYWHERE, HERE)
 MAX_KEPT = 60_000          # characters of one kept piece; what went is longer only for a long handover
 # The files each CLI looks for in the folder it works in.
-OWN_FILES = {"claude-code": ("CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md", "AGENTS.md"), "codex": ("AGENTS.md",),
-             "gemini": ("GEMINI.md", "AGENTS.md"), "opencode": ("AGENTS.md", "CLAUDE.md")}
+OWN_FILES = {"claude-code": ("CLAUDE.md", ".claude/CLAUDE.md"), "codex": ("AGENTS.md",),
+             "gemini": ("GEMINI.md", "AGENTS.md"), "opencode": ()}
+FOLDER_FILES = ("AGENTS.md", "CLAUDE.md")          # the first one there, as OpenCode does
+MAX_FOLDER = 40_000
 
 
 @dataclass(frozen=True)
@@ -76,6 +81,27 @@ def notes_pieces(notes: Notes, folder: str, label: str, chosen: Choice) -> list[
             pid in chosen.skip or not chosen.notes) else ""
         out.append(Piece(pid, "" if why == "review" else text, not why, why, where))
     return out
+
+
+def folder_piece(folder: Path, agent: str) -> Piece | None:
+    """HX-87: OpenCode is started without what the folder has for it, so its instructions go with his first message."""
+    if agent != "opencode":
+        return None
+    for name in FOLDER_FILES:
+        path = folder / name
+        try:
+            if not path.is_file() or not path.resolve().is_relative_to(folder.resolve()):
+                continue
+            with path.open(encoding="utf-8", errors="replace") as file:
+                text = file.read(MAX_FOLDER + 1).strip()
+        except OSError as exc:
+            _log.info("%s of a folder could not be read (%s)", name, type(exc).__name__)
+            continue
+        if text:
+            more = f"\n\n[… it goes on: read the rest in {name}]" if len(text) > MAX_FOLDER else ""
+            return Piece(FOLDER, f"The instructions of this folder, from its {name}:\n\n{text[:MAX_FOLDER]}{more}\n\n"
+                                 f"[End of {name}. A folder inside may have its own: read it before you work there.]", True, "", name)
+    return None
 
 
 def rules(agent: str, isolated: bool = False, hint: str = worker_requests.CHAT_HINT) -> str:

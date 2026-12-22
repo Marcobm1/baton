@@ -28,12 +28,14 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-from .agents import ALWAYS_DENIED, NO_GIT_CHANGES, _rule
+from . import claude_own
+from .agents import ALWAYS_DENIED, NO_GIT_CHANGES, OPENCODE_ENV, _rule, with_servers
 from .ping import _NO_WINDOW
 
 DEFAULT_SANDBOX_IMAGE = "baton-opencode-sandbox:latest"
 DEFAULT_AGENTS_SANDBOX_IMAGE = "baton-agents-sandbox:latest"
 CONTAINER_WORKSPACE = "/workspace"
+_OPENCODE_ENV = [a for k, v in OPENCODE_ENV.items() for a in ("-e", f"{k}={v}")]
 CONTAINER_UPLOADS = "/uploads"          # HX-86: what he attached to this conversation, read-only
 CHAT_AGENT_FULL = "baton-chat-full"
 
@@ -57,7 +59,7 @@ AGENT_SANDBOX_PROFILES: dict[str, AgentSandboxProfile] = {
     "claude-code": AgentSandboxProfile(
         volume="baton-sandbox-claude-auth",
         mount_dst="/home/agent/.claude",
-        env={"CLAUDE_CONFIG_DIR": "/home/agent/.claude", "DISABLE_AUTOUPDATER": "1"},
+        env={"CLAUDE_CONFIG_DIR": "/home/agent/.claude", "DISABLE_AUTOUPDATER": "1", **claude_own.ENV},
         login_cmd=("claude",),
         # Exit 0 when signed in, 1 and "Not logged in" otherwise (Claude Code 2.1).
         status_cmd=("claude", "auth", "status", "--text"),
@@ -515,10 +517,10 @@ def local_provider_config(local_models: list[dict[str, Any]], *,
 
 def sandbox_opencode_config(local_models: list[dict[str, Any]], *,
                             mode: str = "full",
-                            host: str = "host.docker.internal") -> dict[str, Any]:
-    """Inline OpenCode config injected into the isolated container."""
+                            host: str = "host.docker.internal", servers: Sequence[str] = ()) -> dict[str, Any]:
+    """Inline OpenCode config injected into the isolated container. `servers` (HX-69): his MCP servers it was given."""
     agent_name = CHAT_AGENT_FULL if mode == "full" else "baton-chat"
-    rules = FULL_RULES if mode == "full" else None
+    rules = with_servers(FULL_RULES, servers, "allow") if mode == "full" else None
     cfg: dict[str, Any] = {
         "$schema": "https://opencode.ai/config.json",
         "agents": {
@@ -607,7 +609,7 @@ def sandbox_docker_command(
         "-w", CONTAINER_WORKSPACE,
         *GIT_SAFE_WORKSPACE,
         *[a for k, v in (profile.env.items() if profile else ()) for a in ("-e", f"{k}={v}")],
-        "-e", f"OPENCODE_CONFIG_CONTENT={config_json}",
+        "-e", f"OPENCODE_CONFIG_CONTENT={config_json}", *_OPENCODE_ENV,
         image,
         *(cmd or ["opencode", "acp"]),
     ])
@@ -733,7 +735,7 @@ def sandbox_policy_docker_command(
         for k, v in profile.env.items():
             args.extend(["-e", f"{k}={v}"])
     if agent == "opencode" and opencode_config_json:
-        args.extend(["-e", f"OPENCODE_CONFIG_CONTENT={opencode_config_json}"])
+        args.extend(["-e", f"OPENCODE_CONFIG_CONTENT={opencode_config_json}", *_OPENCODE_ENV])
     for k, v in (extra_env or {}).items():
         upper = k.upper()
         if upper.startswith(_FORBIDDEN_SANDBOX_ENV_PREFIXES) or "TOKEN" in upper or "SECRET" in upper or "KEY" in upper:

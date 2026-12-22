@@ -5,18 +5,19 @@
   "use strict";
   const chosen = document.documentElement.dataset, hand = matchMedia("(pointer: coarse)").matches;
   const TOLD = {done: 18, asks: [24, 70, 24]};
-  let working = false, lock = null;
+  let working = false, speaking = false, lock = null;
   async function keep() {
-    const want = working && !document.hidden && chosen.typeAwake === "yes";
+    const want = !document.hidden && (speaking || working && chosen.typeAwake === "yes");
     if (!want) { lock?.release().catch(() => { /* silent: it was gone */ }); lock = null; return; }
     if (lock || !navigator.wakeLock) return;
     try {
       lock = await navigator.wakeLock.request("screen");
       lock.addEventListener("release", () => { lock = null; });
-      if (!working) keep();                   // it ended while this was being asked
+      if (!working && !speaking) keep();      // it ended while this was being asked
     } catch (error) { console.info("The screen could not be kept on:", error?.name); }
   }
   document.addEventListener("huo:busy", event => { working = Boolean(event.detail); keep(); });
+  document.addEventListener("huo:voice", event => { speaking = Boolean(event.detail); keep(); });      // HX-64: he dictates
   document.addEventListener("visibilitychange", keep);
   window.HuoPhone = {buzz(what) {
     if (!hand || chosen.typeBuzz === "no" || document.hidden) return;

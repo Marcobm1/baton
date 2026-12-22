@@ -1,6 +1,6 @@
 # Settings: one page for all of them
 
-`/settings` has every setting of Huo in ten sections, with a search box over them. Before
+`/settings` has every setting of Huo in sections, with a search box over them. Before
 2026-12-22 most were at the bottom of `/machines`, some only in `.env` and some nowhere; `/machines`
 keeps the alerts and the computers. A link to one of the old places still arrives.
 
@@ -11,6 +11,7 @@ keeps the alerts and the computers. A link to one of the old places still arrive
 | Agents | Versions, updates, models, what new chats and tasks start with ([machines.md](machines.md)) |
 | Conversations | The small choices of the chats |
 | Projects | The folders of the chats and what each one starts with ([chat-projects.md](chat-projects.md)) |
+| MCP servers | [Tools for every agent](mcp-servers.md), written once |
 | Notices | This device's own notices, and Telegram |
 | Access and security | Signed-in devices, API tokens, [other agents in the conversations](outside-agents.md), agent guard |
 | Storage | What Huo keeps on the disk, old folders of tasks, the history of tokens, unused space |

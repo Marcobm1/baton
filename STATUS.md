@@ -18,9 +18,9 @@ links:
 ---
 
 ## Done recently
-- 2026-12-22: HX-85: Pictures, files and words shared from another app of the phone or the PC open in the message of a new conversation, and go to another one or to a task.
-- 2026-12-22: HX-68: projects are added, cloned, created and put on GitHub (private by default) from the page; each has its own agent, model, permissions, copy, icon and pin, and can follow GitHub
-- 2026-12-22: HX-78: Claude Code, Codex or a script on this computer can list, read, start, answer, wait for and stop conversations, off until he turns it on ([docs](docs/outside-agents.md))
+- 2026-12-22: HX-88: Links of an answer with their menu, a part of it commented in his message, its Markdown, and each message says whether it is being sent or waits to be read
+- 2026-12-22: HX-87: OpenCode no longer runs the plugins and MCP servers that a folder brings; it still gets its AGENTS.md
+- 2026-12-22: HX-84: `/capture` puts a picture of a window, or of the whole screen, of the computer he is at in the message
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -139,9 +139,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
-- 2026-12-22 (claude-code): HX-85: HX-85: pwa.py (the worker takes the share), static/chat-shared.js, POST /api/shared-words, docs/offline-and-share.md; a prompt link is no longer lost
+- 2026-12-22 (claude-code): HX-88: `static/chat-answers.js`; `chat_queue.py`, `chat-common.js`, `agents-chat.js`; `tests/test_hx88_answers.py`
+- 2026-12-22 (claude-code): HX-87: `agents.OPENCODE_ENV`, `chat_given.folder_piece`; `tests/test_hx87_opencode_folder.py`
+- 2026-12-22 (claude-code): HX-84: `static/capture.js`, `composer-menu.js`; `tests/test_hx84_capture.py`
+- 2026-12-22 (claude-code): HX-79: recurring.py, recurring_when.py, hooks.py, routes/recurring.py, routes/recurring_chat.py, routes/hooks.py, recurring.html, recurring.js, chat-later.js; tests/test_hx79_scheduled.py
 - 2026-12-22 (claude-code): HX-68: baton/projects.py, project_sources.py, routes/chat_projects.py, static/projects.js; docs/chat-projects.md
 - 2026-12-22 (claude-code): HX-77: HX-77: signed-in devices one by one, a QR code to add a phone, and the address they use.
-- 2026-12-22 (claude-code): HX-81: HX-81: shortcuts that can be changed, new keys, F6 between areas, Enter can start a line.
-- 2026-12-22 (claude-code): HX-75: HX-75: one settings page with search; language at once; sizes and widths of each device; log, programs, disk and charts.
-- 2026-12-22 (claude-code): HX-65: `branches.py`, `static/branches.js`, `workbench-history.js`; `/api/workbench/branches`, `/commits`, `/turns`

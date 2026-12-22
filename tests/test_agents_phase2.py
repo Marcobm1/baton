@@ -90,7 +90,7 @@ def test_claude_and_codex_command_builders():
     assert "--permission-mode" in cmd and cmd[cmd.index("--permission-mode") + 1] == "manual"
     assert "--permission-prompt-tool" in cmd and cmd[cmd.index("--permission-prompt-tool") + 1] == "stdio"
     assert "--strict-mcp-config" in cmd
-    assert "--setting-sources" in cmd and cmd[cmd.index("--setting-sources") + 1] == "local"
+    assert cmd[cmd.index("--setting-sources") + 1] == "user" and cmd[cmd.index("--add-dir") + 1] == "."      # test_claude_own.py
     # GN-163: Claude may ask the owner questions with options, so AskUserQuestion stays on.
     assert "--disallowedTools" not in cmd and "AskUserQuestion" not in cmd
     assert "--model" in cmd and cmd[cmd.index("--model") + 1] == "claude-sonnet-4-6"

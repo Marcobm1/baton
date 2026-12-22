@@ -110,6 +110,7 @@
               <div class="chat-menu-group" role="group" aria-labelledby="chat-menu-next">
                 <h3 id="chat-menu-next">{{ t.cw_next }}</h3>
                 {% if is_agent %}{{ item('chat', t.chat_menu_other, 'data-continue-in hidden') }}{% endif %}
+                {% if is_agent %}<a class="chat-menu-item" role="menuitem" data-repeat hidden href="/tasks/recurring">{{ icon('recurring') }}<span>{{ t.chat_repeat_menu }}</span></a>{% endif %}
                 <a class="chat-menu-item" role="menuitem" data-to-task="/tasks/new" hidden href="/tasks/new">{{ icon('compose') }}<span>{{ t.cw_task }}</span></a>
                 {% if is_agent %}{{ item('models', t.worker_form_title, 'data-new-worker', 'worker-menu') }}{% endif %}
                 <a class="chat-menu-item" role="menuitem" data-to-task="/townhall#council" hidden href="/townhall#council">{{ icon('townhall') }}<span>{{ t.cw_debate }}</span></a>
@@ -346,7 +347,8 @@
           <div class="cc-plan" data-plan hidden></div>
           {% if is_agent %}<div class="cc-goal" data-goal hidden aria-live="polite"></div>
           <div class="cc-helpers" data-helpers hidden></div>
-          <div class="cc-helpers cc-pull" data-pull hidden></div>{% endif %}
+          <div class="cc-helpers cc-pull" data-pull hidden></div>
+          <div class="cc-later" data-coming role="group" aria-label="{{ t.chat_later_coming }}" hidden></div>{% endif %}
           <div class="cc-queue" data-queue hidden aria-live="polite"></div>
           <form class="chat-input composer" data-form>
             <input type="file" data-attach-input multiple hidden accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,text/*,.md,.py,.js,.ts,.tsx,.jsx,.json,.yml,.yaml,.toml,.csv,.log,.html,.css,.sql,.sh,.ps1,.c,.h,.cpp,.cs,.java,.go,.rs,.rb,.php,.xml,.ini,.cfg,.tex">
@@ -379,6 +381,7 @@
               {% endif %}
               <div class="composer-right">
                 {% if is_agent %}<span class="cc-count" data-char-count hidden aria-live="polite"></span>{% endif %}
+                {% if voice.on %}<button type="button" class="voice-btn" data-voice="[data-chat-root] [data-text]" hidden></button>{% endif %}
                 <button type="submit" class="btn cc-send" data-send aria-label="{{ t.chat_send }}" title="{{ t.chat_send }}"><span class="cc-send-icon" aria-hidden="true">{{ icon('send') }}</span><span class="cc-send-text">{{ t.chat_send }}</span></button>
               </div>
             </div>
@@ -435,6 +438,7 @@
     <script src="/static/chat-read.js?v={{ css_v }}" defer></script>
     <script src="/static/chat-save.js?v={{ css_v }}" defer></script>
     <script src="/static/chat-fresh.js?v={{ css_v }}" defer></script>
+    <script src="/static/chat-answers.js?v={{ css_v }}" defer></script>
     <script src="/static/chat-hands.js?v={{ css_v }}" defer></script>
     <script src="/static/phone.js?v={{ css_v }}" defer></script>
     <script src="/static/chat-swipe.js?v={{ css_v }}" defer></script>
@@ -456,15 +460,18 @@
     {% if is_agent and agent in ('claude-code', 'codex') %}<script src="/static/provider-status.js?v={{ css_v }}" defer></script>{% endif %}
     {% if is_agent %}<script src="/static/shift-left.js?v={{ css_v }}" defer></script>{% endif %}
     {% if is_agent and can_chat %}<script id="pull-strings" type="application/json">{{ pull_strings|tojson }}</script>
-    <script src="/static/chat-pulls.js?v={{ css_v }}" defer></script>{% endif %}
+    <script src="/static/chat-pulls.js?v={{ css_v }}" defer></script>
+    <script src="/static/chat-later.js?v={{ css_v }}" defer></script>{% endif %}
     {% if is_agent %}<script src="/static/chat-workers.js?v={{ css_v }}" defer></script>{% else %}<script src="/static/chat-loop.js?v={{ css_v }}" defer></script>{% endif %}
     {% if can_chat %}<script id="more-strings" type="application/json">{{ more_strings|tojson }}</script>
+    <script src="/static/capture.js?v={{ css_v }}" defer></script>
     <script src="/static/composer-more.js?v={{ css_v }}" defer></script>{% endif %}
     {% if 'shared' in request.query_params %}<script id="shared-strings" type="application/json">{{ shared_strings|tojson }}</script>{% endif %}
     {% if is_agent and can_chat %}<script id="agent-strings" type="application/json" data-csrf="{{ csrf }}">{{ agent_strings|tojson }}</script>
     <script src="/static/agent-tools.js?v={{ css_v }}" defer></script>{% endif %}
     {% if is_agent %}<script src="/static/chat-asks.js?v={{ css_v }}" defer></script><script src="/static/chat-kept.js?v={{ css_v }}" defer></script>{% endif %}
     <script src="/static/{{ 'agents-chat.js' if is_agent else 'chat.js' }}?v={{ css_v }}" defer></script>
+    {% if can_chat %}{% include "_voice.html" %}{% endif %}
     {% if 'shared' in request.query_params %}<script src="/static/chat-shared.js?v={{ css_v }}" defer></script>{% endif %}
   </div>
   {% if is_agent and can_chat %}

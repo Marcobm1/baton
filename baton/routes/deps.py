@@ -135,6 +135,8 @@ class AppContext:
     compares: Compares = field(default_factory=Compares)     # HX-06: two answers, before he chooses
     pulls: Any = None           # pulls.Pulls (HX-66): pull requests and issues of every repository
     clones: Any = None          # project_sources.Clones (HX-68)
+    voice: Any = None           # voice.Voice (HX-64)
+    mcp: Any = None             # mcp_servers.McpServers (HX-69): his MCP servers, for the agents of the chats and tasks
     following: Any = None       # project_sources.Following: the projects that keep up with GitHub by themselves
     # AO-08: the server's event loop, so a chat turn or Telegram's poller can run a route's coroutine.
     loop: Any = None

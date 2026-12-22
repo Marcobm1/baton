@@ -1,4 +1,101 @@
-# Recurring tasks (TL-16, 2026-12-20)
+# Scheduled: tasks and messages that run by themselves (TL-16, 2026-12-20; HX-79, 2026-12-22)
+
+Since HX-79 the page is called **Scheduled** (`/tasks/recurring`, the same address). Each template does one of two things,
+queue a task or send a message to a conversation, and says when. The first half of this page is HX-79; the rules of the
+two older parts, further down, still hold.
+
+## What it does, and when (HX-79)
+
+| | |
+|---|---|
+| **A task** | As before: a normal local task, with its own worktree and pull request. |
+| **A message to a conversation** | One he picks, which goes on each time, or a new one each time in a project, with its agent, model and how much it asks him. |
+| **At a time** | Weekdays, and one or several times of the day. |
+| **Every so often** | Every 15 minutes at least, on those weekdays, all day or between two hours. It counts from the first hour (or midnight), not from the last run, so the page can say when. |
+| **Once** | A date and time. "Send later" of a conversation makes one of these. |
+| **When it is called** | Somebody calls its own address. See [below](#called-from-outside). |
+
+The form keeps count of how many times a week that is, and proposes it as "Most per week" (up to 50 for a task, 700 for a
+message). Four examples fill the empty form.
+
+**From a conversation:** its menu has "Repeat a message…", which opens the form with that conversation and his last message.
+"Send later" is in the menu of the send button. A line over the message box says what is on its way, and a message that goes
+once can be taken back there: its text returns to the box.
+
+### The message
+
+It goes the way of one he writes (`open_chat()` and `say()` of `routes/chat.py`): it opens the conversation when its agent is
+closed, and waits in its queue when the agent is at work. It is saved with who sent it (`timer:<id>:<title>`), the page
+shows it with a clock and a link, and for any other agent it is still the owner's.
+
+| What is found | What happens |
+|---|---|
+| He stopped the conversation, or put it away, or messages of his wait in it | Nothing is sent, and the history says why. Writing in it again is what lifts a Stop. |
+| Its agent has no quota left, or the last run ended in a limit | Nothing until the reset. |
+| A goal, a usage limit or a restart is in the middle; two others are at work; Docker is still starting | It waits, up to two hours. |
+| Its last message is still waiting or being answered | Skipped: never two. |
+| The conversation was deleted | It is switched off and he is told. What was for once goes with it. |
+
+A conversation it starts asks him about everything unless he chose otherwise, always in its container: a work folder of his
+is not offered. What a clock started cannot start others through `baton mcp`.
+
+### What holds it
+
+- **Missed while the computer slept:** once at most, and only if it is not 10 minutes late. What he sends once still goes, up to a
+  day late: he wrote it, and there is no next one.
+- **Three failures in a row** (an answer that ends in an error, an agent that is not there, a task that fails) switch it off, with a
+  notice. What he did himself, like a Stop, is not a failure. The same line repeated is one line with a number.
+- The slot is marked before anything is sent: if Huo stops in the middle, one run is lost and none is made twice.
+- Conversations something writes in are not put away for being old (HX-58).
+
+### Called from outside
+
+Off until he presses "Make its secret". Then `POST /api/hooks/<id>` starts it, for a program that:
+
+- sends `Authorization: Bearer <secret>`, or
+- signs the body with it in `X-Hub-Signature-256`, as GitHub, Gitea and Forgejo do.
+
+```
+curl -X POST https://<this computer>/api/hooks/a1b2c3d4 -H "Authorization: Bearer $SECRET" -H "Content-Type: application/json" -d '{"message": "the backup failed"}'
+```
+
+**It works only from his own network**: Huo listens on this computer and on his Tailscale. A site on the internet, GitHub included, cannot reach it.
+
+- **The secret** is shown once and kept as its SHA-256; another one, or none, stops it at once. The access key of Huo lets by only that exact
+  address with POST (`web.require_auth`), and `routes/hooks.py` asks for the secret. An id that does not exist answers the same as a wrong secret.
+- **A limit of keeping only the hash:** to check a signature one needs what the sender signed with. The secret is longer than a block of
+  SHA-256, and for such a key HMAC uses its SHA-256 (RFC 2104), so the hash is enough. It is also enough to sign: whoever can read Huo's
+  database could call the address.
+- **What came goes in only where he wrote a placeholder**: `{{body}}`, `{{body.a.0.b}}` (JSON or a form), `{{header.x-github-event}}`. Headers that
+  carry keys are never put in. Each value goes to the agent inside a mark with a number nobody outside knows, with a line that says it is data
+  the owner has not read; `@`, `$` and `/word` in it are broken so that no agent takes them as an order. The message is saved as the call's, not as his.
+- **Conditions**, one per line: `body.action = opened, reopened`. All have to be true.
+- **How free:** a call writes in a conversation only if that one asks him at least as much as the template says, never in one that works on this
+  computer itself or with the open web. A task is always Claude Code's, `untrusted` like those of the [inbox](task-inbox.md): in its container,
+  and its pull request waits for him.
+- **How many:** 256 KB each; 60 requests a minute; 30 an hour that start something; three runs open at once; and the weekly cap. A delivery
+  that comes again with the same `X-GitHub-Delivery` (or `Idempotency-Key`, `webhook-id`…) within seven days does nothing.
+- **Calls**, in the row, says what was done with the last ten and why. What came in them is not kept.
+
+| Answer | |
+|---|---|
+| 202 `accepted` | It starts now; opening a conversation goes on after the answer. |
+| 200 `again`, `filtered` | Known already; a condition was not met. |
+| 401, 413, 429 | No secret or signature; too big; too many. |
+| 409, 503 | Off, or that conversation cannot take it; busy, try later. |
+
+### Left out, on purpose
+
+Joining several calls in one, a secret of the sender's own, other signatures than HMAC-SHA256, a fresh session in the same conversation, sending into
+the turn that runs, files in a message for later, and an agent that makes its own schedules. Workflows are HX-80.
+
+### In the code
+
+`recurring_when.py` (slots), `recurring.py` (the minute, the history, how runs ended), `hooks.py` (secret, placeholders, conditions, log),
+`routes/recurring_chat.py` (before, sending, after), `routes/hooks.py` (the address), `routes/recurring.py` (the page and "later"),
+`static/recurring.js` and `.css`, `static/chat-later.js`. Tests: `tests/test_hx79_scheduled.py`.
+
+# The first two parts: recurring tasks (TL-16)
 
 Marco approved recurring tasks on 2026-12-20 (G2 in [t3code-review-4.md](t3code-review-4.md#tl-16)).
 Part 1 (TL-16) is templates and the schedule; part 2 (TL-17, below) adds an "only if" check,
@@ -6,12 +103,9 @@ Run now, a weekly cap and the fold of no-change runs on Tasks.
 
 ## What he sees
 
-**Tasks › Recurring** (`/tasks/recurring`) lists his templates and has one form to add or edit
-one: title, details, repository (only those with a local clone), agent, model, effort, the
-weekdays, the time, and a switch. Each template shows its days and time, the next run, and one
-line about the last slot ("queued", "skipped: the previous run was still queued or running",
-"skipped: missed by more than 10 minutes", or "not queued: <reason>"). Switch off, Edit and
-Delete are plain forms (no script needed).
+**Tasks › Scheduled** (`/tasks/recurring`) lists his templates, one row each: what it does, when, the next run and one line about
+the last one. The form opens with "New", "Edit", an example or from a conversation. The switch, Edit and Delete are plain forms,
+so all but the live count of runs works without scripts.
 
 A task a template queued says **"Recurring: <template>"** on its row on Tasks and on its page;
 both link back to the template. Deleting a template leaves its tasks in the history ("deleted
@@ -22,7 +116,7 @@ template").
 `baton/recurring.py` (`RecurringTasks`). One step in the minute tick (`web.py`, after
 "map tasks"), `recurring tasks`:
 
-1. For each template that is on, find its **newest slot**: the last chosen weekday and time,
+1. For each template that is on, find its **newest slot** (`recurring_when.latest_slot`): the last chosen weekday and time,
    in his time zone (the one in Machines › Mobile notifications, `notify_preferences.quiet_zone`),
    at or before now.
 2. Nothing to do if that slot is not after `armed_at` (the template was saved or switched on
@@ -57,7 +151,8 @@ without a clone leaves a `refused` line instead of a task, once per slot.
 ## Storage
 
 The SQLite table `recurring_templates` (`db.py`) and the column `tasks.recurring`. Weekdays are
-digits `0` (Monday) to `6`; the time is `HH:MM`. At most 50 templates.
+digits `0` (Monday) to `6`; the time is `HH:MM`, or several with commas. At most 50 templates. HX-79 added the columns of the
+other schedules and of the messages, how each run ended, and the table `recurring_calls`. Rows from before keep working as they were.
 
 ## Part 2: conditions, Run now and the weekly cap (TL-17, 2026-12-20)
 
@@ -77,7 +172,7 @@ take up to an hour). While it runs the slot is marked `checking` and the templat
 busy: the next slot and Run now wait. A restart in the middle loses that slot (it stays
 "checking" on the page until the next one).
 
-**Most per week** (default 7, 1 to 50): the tasks the template queued since Monday 00:00 in his
+**Most per week** (default 7, 1 to 50 for a task): the tasks the template queued since Monday 00:00 in his
 zone, scheduled or by Run now. When it is reached, the next slot is a `capped` line and Run now
 is refused. A skipped or capped slot is not a run.
 

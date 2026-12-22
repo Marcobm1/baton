@@ -56,7 +56,7 @@ class PromptQueue:
             return {
                 "items": [{"id": q["id"], "text": q["note"], "attachments": q["attachments"],
                            "step": q.get("flags", {}).get("step", ""),
-                           **({"by": q["flags"]["by"]} if q.get("flags", {}).get("by") else {})} for q in self.queue],
+                           **{k: q["flags"][k] for k in ("by", "sched") if q.get("flags", {}).get(k)}} for q in self.queue],
                 "held": self.queue_held and bool(self.queue),
             }
 
@@ -128,7 +128,7 @@ class PromptQueue:
             with self.cond:
                 if item in self.queue:
                     self.queue.remove(item)
-            self.emit("user", text=item["text"], note=item["note"], queued=True, steered=True, **item.get("flags", {}))
+            self._say_steered(item)
             self._queue_changed()
             return "steered"
         with self.cond:
@@ -142,8 +142,17 @@ class PromptQueue:
             self._queue_changed()
             self._deliver(item)
             return "started"
+        self.emit("cutting")                  # HX-88: the page says that it was this message that ended the turn
         self._interrupt()
         return "interrupting"
+
+    def _say_steered(self, item: dict) -> None:
+        """HX-88: `unread` until the agent says that it took it ("taken"), when it is one that says so."""
+        self.emit("user", text=item["text"], note=item["note"], queued=True, steered=True, **({"unread": True} if self.has_unread() else {}), **item.get("flags", {}))
+
+    def has_unread(self) -> bool:
+        """Whether a message given to the running turn is still to be read."""
+        return False
 
     def _start_with(self, item: dict) -> bool:
         """With no turn running, take this one out for a new turn (call with `cond` held)."""
@@ -171,7 +180,7 @@ class PromptQueue:
         with self.cond:
             if item in self.queue:
                 self.queue.remove(item)
-        self.emit("user", text=item["text"], note=item["note"], queued=True, steered=True, **item.get("flags", {}))
+        self._say_steered(item)
         self._queue_changed()
         return True
 

@@ -280,7 +280,7 @@ def test_secrets_stay_out_of_the_agent_and_closing_ends_it(env):
 def test_refuses_to_start_without_batons_permission_rules(env, monkeypatch):
     # The fake (like OpenCode) only offers the baton-chat mode when Baton's
     # config defines it; without it Baton must not fall back to "build".
-    monkeypatch.setattr(agent_chat, "chat_config", lambda: {"agents": {}})
+    monkeypatch.setattr(agent_chat, "chat_config", lambda servers=(): {"agents": {}})
     r = create(env)
     assert r.status_code == 502 and ES["ag_err_start"] in r.json()["detail"]
     assert not env["chats"]._chats

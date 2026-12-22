@@ -502,7 +502,8 @@ with mandatory one-shot **Allow / Deny** confirmation on writes, commands, and
 what it asked for, what each tool gave back and the tokens.
 Messages written while the model works wait in a queue; with tools, **Send now**
 joins the running loop at its next round.
-See [docs/models.md](docs/models.md) and [docs/local-harness.md](docs/local-harness.md).
+See [docs/models.md](docs/models.md) and [docs/local-harness.md](docs/local-harness.md). llama.cpp also turns what you say
+into words, for the microphone of the message box: [docs/dictation.md](docs/dictation.md).
 
 ### Agents chat (OpenCode and Gemini)
 

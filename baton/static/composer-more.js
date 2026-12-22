@@ -157,6 +157,7 @@
     window.HuoMenu.open(from, t("ways"), [
       full() && busy && !local ? { text: T.steers ? t("way_queue") : t("way_steer"), icon: T.steers ? "plus" : "send", hint: "Ctrl+Enter", run: () => window.HuoMore.ask({ other: true }) } : false,
       full() && !local ? { text: t("way_next"), icon: "edit", hint: "Alt+Enter", run: () => window.HuoMore.ask({ next: true }) } : false,
+      words && !local && window.HuoLater?.can() ? { text: window.HuoLater.name, icon: "clock", items: window.HuoLater.items() } : false,        // HX-79
       full() ? { text: t("way_keep"), icon: "bookmark", hint: "Ctrl+S", run: keep } : false,
       kept.length ? { text: t("way_kept", { n: kept.length }), icon: "bookmark", run: toggle } : false,
       !busy && window.HuoFresh?.can() ? { text: t("way_fresh"), icon: "eraser", run: () => window.HuoFresh.arm() } : false,        // HX-83

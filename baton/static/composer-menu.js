@@ -36,6 +36,7 @@
     ["files", "archivos", "file", () => window.HuoPanel && {click: () => window.HuoPanel.open("files")}],
     ["search", "buscar texto text grep find contenido contents", "text-search", () => window.HuoPanel && {click: () => window.HuoPanel.open("find", {focus: true})}],
     ["web", "localhost navegador browser preview", "globe", () => window.HuoPanel && {click: () => window.HuoPanel.open("web")}],
+    ["capture", "capturar pantalla ventana screenshot screen window snapshot", "camera", () => window.HuoCapture && {click: () => window.HuoCapture.take()}],                    // HX-84
     ["keep", "guardar luego stash later", "bookmark", () => window.HuoMore && {click: () => window.HuoMore.keep()}],
     ["kept", "guardados luego stash later", "bookmark", () => window.HuoMore && {click: () => window.HuoMore.kept()}],
     ["terminal", "consola shell", "terminal", press("[data-terminal-toggle]")],

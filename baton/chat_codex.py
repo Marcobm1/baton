@@ -46,6 +46,7 @@ from .agent_chat import (
     Permission,
     _as_text,
     _clip,
+    _clip_output,
 )
 from . import worker_requests
 from .chat_rules import ASK, Ask, Asks
@@ -56,6 +57,7 @@ from .chat_helpers import Helpers
 from .chat_context import ContextState
 from .chat_plan import PlanState
 from .chat_queue import PromptQueue
+from .mcp_servers import NONE, Given
 from .ping import find_codex
 from .sandbox import stop_container
 from .task_models import FAST_TIERS
@@ -85,6 +87,11 @@ def _command_text(value: Any) -> str:
     if isinstance(value, list):
         return " ".join(str(x) for x in value)
     return ""
+
+
+def _server_tool(item: dict[str, Any]) -> str:
+    """The tool of an MCP server, by the name the model sees, which is Claude Code's too."""
+    return f"mcp__{item.get('server')}__{item.get('tool')}"[:300]
 
 
 def _codex_tool_kind(item_type: str) -> str:
@@ -159,6 +166,7 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
     turn_timeout: float = TURN_TIMEOUT
     fork: bool = False          # GN-164: `resume_id` is forked into a new thread
     read_only: bool = False     # GN-164: an aside; every approval is declined
+    servers: Given = NONE       # HX-69: his MCP servers for this conversation
 
     helper_rows = True          # HX-61
 
@@ -184,6 +192,8 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
         self._child_tools: dict[str, dict[str, dict]] = {}
         self._changes: dict[str, tuple[str, ...]] = {}      # HX-62: the files of each change it asked for
         self._reviewed = False                              # its own reviewer answered in some turn of this session
+        self._server_asks: set[str] = set()                 # HX-69: the cards about a tool of an MCP server
+        self._servers_told: set[str] = set()                # the ones that did not start, told once
 
     # ------------------------------------------------------------ events
     def emit(self, event_type: str, /, **data) -> None:
@@ -248,46 +258,23 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
         self.client.notify("initialized", {})
         # Codex's models have no plan tool of their own, so Baton adds one through MCP
         # (CH-03). Not inside the container: this computer's Python is not there.
-        extra: dict[str, Any] = {"developerInstructions": self.hint} if self.isolated else {
-            "config": {"mcp_servers": {plan_mcp.SERVER: {
-                "command": sys.executable, "args": [str(Path(plan_mcp.__file__).resolve())]}}},
-            # When to use the plan tool, and how to hand the owner a step (CH-06). Nothing else.
-            "developerInstructions": plan_mcp.HINT + "\n\n" + self.hint,
-        }
-        if self.resume_id and (self.fork or self.read_only):
-            # A new thread with the old one's turns (GN-164); the old one is left as it was.
-            # An aside's is ephemeral: Codex saves nothing of it.
-            res = req("thread/fork", {
-                "threadId": self.resume_id,
-                "cwd": cwd,
-                "sandbox": sandbox_mode,
-                "approvalPolicy": approval,
-                "excludeTurns": True,
-                "ephemeral": self.read_only,
-                **extra,
-            }, START_TIMEOUT)
-        elif self.resume_id:
-            res = req("thread/resume", {
-                "threadId": self.resume_id,
-                "cwd": cwd,
-                "sandbox": sandbox_mode,
-                "approvalPolicy": approval,
-                "excludeTurns": True,
-                **extra,
-            }, START_TIMEOUT)
-            self.resumed = True
+        plan = {} if self.isolated else {plan_mcp.SERVER: {"command": sys.executable, "args": [str(Path(plan_mcp.__file__).resolve())]}}
+        # When to use the plan tool, and how to hand the owner a step (CH-06). Nothing else.
+        extra: dict[str, Any] = {"developerInstructions": self.hint if self.isolated else plan_mcp.HINT + "\n\n" + self.hint}
+        usual = {**extra, **({"config": {"mcp_servers": plan}} if plan else {})}
+        self._leave_its_own()
+        if self.servers.servers:
+            mine = {s.name: s.codex(asks=not self.servers.unasked) for s in self.servers.servers}
+            try:
+                # The second one: how long the first request to the model waits for them (1 s by itself).
+                res = self._open({**extra, "config": {"mcp_servers": {**plan, **mine}, "mcp_optional_startup_grace_ms": 10_000}}, cwd, sandbox_mode, approval)
+            except AcpError as exc:
+                self.emit("notice", key="mcp_n_refused", what=self.servers.hide(exc))
+                self.servers = NONE
+                res = self._open(usual, cwd, sandbox_mode, approval)
         else:
-            params: dict[str, Any] = {
-                "cwd": cwd,
-                "sandbox": sandbox_mode,
-                "approvalPolicy": approval,
-                **extra,
-            }
-            if self.model:
-                params["model"] = self.model
-            if self.read_only:
-                params["ephemeral"] = True      # one side of a comparison (HX-06): Codex saves nothing of it
-            res = req("thread/start", params, START_TIMEOUT)
+            res = self._open(usual, cwd, sandbox_mode, approval)
+        self.resumed = bool(self.resume_id) and not (self.fork or self.read_only)
         # The effort Codex chose itself (its config): what "default" goes back to (GN-46).
         self._default_effort = str(res.get("reasoningEffort") or "") if not self.resumed else ""
         thread = res.get("thread") if isinstance(res.get("thread"), dict) else {}
@@ -305,6 +292,59 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
             self.emit("notice", key="ag_forked", session=self.resume_id[:12])
         if not self.read_only:
             threading.Thread(target=self._ask_skills, daemon=True).start()     # the chat does not wait for it
+
+    def _open(self, extra: dict[str, Any], cwd: str, sandbox_mode: str, approval: str) -> dict:
+        """A new thread, the one it goes on with, or a fork of it."""
+        req = self.client.request
+        if self.resume_id and (self.fork or self.read_only):
+            # A new thread with the old one's turns (GN-164); the old one is left as it was.
+            # An aside's is ephemeral: Codex saves nothing of it.
+            return req("thread/fork", {
+                "threadId": self.resume_id,
+                "cwd": cwd,
+                "sandbox": sandbox_mode,
+                "approvalPolicy": approval,
+                "excludeTurns": True,
+                "ephemeral": self.read_only,
+                **extra,
+            }, START_TIMEOUT)
+        if self.resume_id:
+            return req("thread/resume", {
+                "threadId": self.resume_id,
+                "cwd": cwd,
+                "sandbox": sandbox_mode,
+                "approvalPolicy": approval,
+                "excludeTurns": True,
+                **extra,
+            }, START_TIMEOUT)
+        params: dict[str, Any] = {
+            "cwd": cwd,
+            "sandbox": sandbox_mode,
+            "approvalPolicy": approval,
+            **extra,
+        }
+        if self.model:
+            params["model"] = self.model
+        if self.read_only:
+            params["ephemeral"] = True      # one side of a comparison (HX-06): Codex saves nothing of it
+        return req("thread/start", params, START_TIMEOUT)
+
+    def _leave_its_own(self) -> None:
+        """HX-69: Codex mixes what it is told with the config.toml of its own. A server of the same name and the
+        other kind would be half of each, and Codex would open nothing: then its own stays and he is told."""
+        if not self.servers.servers:
+            return
+        try:
+            got = self.client.request("config/read", {"includeLayers": False, "cwd": self.session_cwd or str(self.folder)}, SETTINGS_TIMEOUT)
+        except AcpError as exc:
+            _log.info("Codex did not say which MCP servers it has (%s)", type(exc).__name__)      # an older one: `start` goes on without his if they clash
+            return
+        own = (got.get("config") or {}).get("mcp_servers") if isinstance(got.get("config"), dict) else None
+        own = own if isinstance(own, dict) else {}
+        clash = {s.name for s in self.servers.servers if isinstance(own.get(s.name), dict) and own[s.name].get("url" if s.kind == "program" else "command")}
+        for name in sorted(clash):
+            self.emit("notice", key="mcp_n_own", name=name)
+        self.servers = self.servers.without(clash)
 
     def _ask_skills(self) -> None:
         """HX-25: the skills Codex finds for this folder (`skills/list`), for the "/" menu."""
@@ -503,6 +543,8 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
         if rid is not None:
             if method in _APPROVAL_METHODS:
                 self._approval(rid, method, params, child)
+            elif method == "mcpServer/elicitation/request":
+                self._server_approval(rid, params, child)
             else:
                 self.client.respond(rid, error={"code": -32601, "message": f"{method} is not offered by Baton"})
             return
@@ -530,6 +572,13 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
             usage = params.get("tokenUsage") if isinstance(params.get("tokenUsage"), dict) else {}
             last = usage.get("last") if isinstance(usage.get("last"), dict) else {}
             self.set_context(last.get("totalTokens"), usage.get("modelContextWindow"))
+        elif method == "mcpServer/startupStatus/updated":
+            name = str(params.get("name") or "")
+            if params.get("status") == "failed" and name in self.servers.names and name not in self._servers_told:
+                self._servers_told.add(name)
+                why = str(params.get("error") or "")
+                signin = bool(params.get("failureReason")) or "mcp login" in why or "401" in why
+                self.emit("notice", key="mcp_n_signin" if signin else "mcp_n_failed", name=name, what=self.servers.hide(why))
         elif method == "turn/plan/updated":
             # {plan: [{step, status: pending | inProgress | completed}], explanation}
             self.set_plan(params.get("plan"))
@@ -705,11 +754,17 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
             item.get("exitCode"),
         )
         locs = _codex_locations(item)
-        title = (cmd or (locs[0] if locs else "") or itype)[:300]
+        name, title, given = itype, (cmd or (locs[0] if locs else "") or itype)[:300], cmd
         out = str(item.get("aggregatedOutput") or item.get("output") or "")
+        if itype == "mcpToolCall":              # HX-69: "github: create_issue", what it was given and what it said
+            name, title = _server_tool(item), f"{item.get('server')}: {item.get('tool')}"[:300]
+            given = _as_text(item["arguments"]) if item.get("arguments") else ""
+            result, error = item.get("result"), item.get("error")
+            parts = result.get("content") if isinstance(result, dict) else None
+            out = "\n".join(str(p.get("text") or "") for p in parts or [] if isinstance(p, dict)) or (str(error.get("message") or "") if isinstance(error, dict) else "")
         t = tools.setdefault(tid, {
-            "id": tid, "name": itype[:300], "title": title, "kind": _codex_tool_kind(itype),
-            "status": status, "input": _clip(cmd, 5000) if cmd else "",
+            "id": tid, "name": name[:300], "title": title, "kind": _codex_tool_kind(itype),
+            "status": status, "input": _clip(given, 5000) if given else "",
             "output": "", "locations": locs, "diffs": [],
         })
         t["status"] = status
@@ -718,7 +773,7 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
         if locs:
             t["locations"] = locs
         if out:
-            t["output"] = _clip(out)
+            t["output"] = _clip_output(out)
         return dict(t)
 
     def _approval(self, rid: Any, method: str, params: dict, child: str = "") -> None:
@@ -773,6 +828,48 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
             )
             perm.timer.start()
 
+    def _server_approval(self, rid: Any, params: dict, child: str = "") -> None:
+        """HX-69: Codex asks before a tool of an MCP server with a form of that server, empty when it is only this.
+        Anything else a server asks for (a form of its own, a page to open) is not shown, so it is told no."""
+        meta = params.get("_meta") if isinstance(params.get("_meta"), dict) else {}
+        form = params.get("requestedSchema") if isinstance(params.get("requestedSchema"), dict) else {}
+        server, tool = str(params.get("serverName") or ""), str(meta.get("tool_name") or "")
+        if self.read_only or not self.alive:
+            self.client.respond(rid, {"action": "decline" if self.alive else "cancel"})
+            if self.alive:
+                self.emit("notice", key="aside_declined", tool=(tool or server)[:60])
+            return
+        if meta.get("codex_approval_kind") != "mcp_tool_call" or params.get("mode") == "url" or form.get("required"):
+            self.client.respond(rid, {"action": "cancel"})
+            self.emit("notice", key="mcp_n_asked", name=server[:60])
+            return
+        name = _server_tool({"server": server, "tool": tool})
+        steps = self._child_tools.get(child, {}) if child else self.tools
+        running = [t for t in steps.values() if t["status"] == "in_progress" and t["name"].startswith(name)]
+        step = running[-1] if running and (tool or len(running) == 1) else None
+        if step is not None and not tool:       # an older Codex names it only in the text of the question
+            name, tool = step["name"], step["name"][len(name):]
+        ask = Ask("tool", name) if server and tool else ASK
+        if self.goes_on(ask):
+            if step is not None:
+                step["unasked"] = True
+                self.helper_step(child, "tool", **step) if child else self.emit("tool", **step)
+            self.client.respond(rid, {"action": "accept", "content": {}})
+            return
+        perm = Permission(id=secrets.token_urlsafe(16), rpc_id=rid, allow="accept", deny="decline",
+                          expires=time.time() + self.permission_timeout, ask=ask, offers=self.offers(ask))
+        perm.timer = threading.Timer(self.permission_timeout, self.answer, args=(perm.id, False, "timeout"))
+        perm.timer.daemon = True
+        given = meta.get("tool_params")
+        with self.cond:
+            self.pending[perm.id] = perm
+            self._server_asks.add(perm.id)
+            self.emit("permission", id=perm.id, tool=step["id"] if step else "", title=(f"{server}: {tool}" if tool else str(params.get("message") or server))[:300],
+                      kind="other", command="", input=_clip(_as_text(given), 5000) if given else "", locations=[], diffs=[], can_allow=True,
+                      always=perm.offers, expires=perm.expires,
+                      **({"helper": self.helpers[child]["title"] or self.helpers[child]["kind"]} if child in self.helpers else {}))
+            perm.timer.start()
+
     def answer(self, permission_id: str, allow: bool, why: str = "", note: str = "") -> bool:
         with self.cond:
             perm = self.pending.pop(permission_id, None)
@@ -792,7 +889,10 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
             self.helpers_answered()
         if perm.timer:
             perm.timer.cancel()
-        if self.client:
+        if self.client and permission_id in self._server_asks:
+            self._server_asks.discard(permission_id)
+            self.client.respond(perm.rpc_id, {"action": decision, **({"content": {}} if decision == "accept" else {})})      # never `persist`
+        elif self.client:
             self.client.respond(perm.rpc_id, {"decision": decision})
         return True
 

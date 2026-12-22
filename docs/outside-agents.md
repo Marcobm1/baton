@@ -80,6 +80,6 @@ token or turn this off.
 ## Not here, and in T3 Code
 
 - **Remote clients** (ChatGPT, claude.ai) over HTTPS with OAuth: they need a public address, and Huo has none on purpose.
-- **Events** for bots (poll, stream, webhook): `wait` covers one conversation; webhooks are HX-79.
+- **Events** for bots (poll, stream, webhook): `wait` covers one conversation. A program that wants to start something calls the address of a [scheduled template](recurring-tasks.md#called-from-outside) (HX-79).
 - Archiving, renaming, changing the model, an answer with a fixed JSON shape, and answering a question of the agent:
   that one is the owner's.

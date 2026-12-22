@@ -66,6 +66,7 @@
   <label><span class="task-compose-label">{{ t.task_details }}</span>
     <textarea name="details" rows="6" maxlength="{{ details_limit }}" placeholder="{{ t.task_details }}">{{ draft_details }}</textarea>
   </label>
+  {% if voice.on %}<div class="voice-row"><button type="button" class="voice-btn" data-voice=".task-form [name=details]" hidden></button></div>{% endif %}
   </div>
 
   <details class="wide ws-tools" data-task-tools>
@@ -156,4 +157,5 @@
 <script type="application/json" id="task-catalogs">{{ catalogs|tojson }}</script>
 <script type="application/json" id="task-initial">{{ initial|tojson }}</script>
 <script src="/static/task-form.js?v={{ css_v }}" defer></script>
+{% include "_voice.html" %}
 {% endblock %}

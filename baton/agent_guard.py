@@ -357,7 +357,7 @@ _READ_ONLY = {"cat", "type", "get-content", "gc", "less", "more", "head", "tail"
 # forward slashes and in lower case, so `~/`, `$HOME/` and `C:\Users\x\` all hit.
 PROTECTED_FRAGMENTS = ("/.agent-guard", "/.claude/settings.json", "/.claude/settings.local.json",
                        "/.codex/config.toml", "/.codex/hooks.json", "/.codex/rules/", "/.gitconfig",
-                       "/.config/git/")
+                       "/.config/git/", "/.baton/mcp-servers.json")
 IOC_HOSTS = ("gitcopies.com",)
 # GN-199: `git config --get core.hooksPath` only reads; it must not be refused.
 _CONFIG_READS = {"--get", "--get-all", "--get-regexp", "--list", "-l", "--show-origin", "--show-scope"}

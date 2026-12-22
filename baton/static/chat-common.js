@@ -1044,15 +1044,6 @@ SOFTWARE.
     }
 
     // ---- Put off (HX-58): it leaves the list and comes back by itself, on every device ----
-    function clock(days, hour) { var d = new Date(); d.setDate(d.getDate() + days); d.setHours(hour, 0, 0, 0); return d; }
-    function snoozeTimes() {
-      var now = new Date(), out = [{ text: T.sn_hour, at: new Date(now.getTime() + 3600000) }];
-      if (now.getHours() < 19) out.push({ text: T.sn_tonight, at: clock(0, 20) });
-      out.push({ text: T.sn_tomorrow, at: clock(1, 9) });
-      var monday = (8 - now.getDay()) % 7 || 7;
-      if (monday > 1) out.push({ text: T.sn_monday, at: clock(monday, 9) });
-      return out;
-    }
     function when(at) {
       return new Date(at * 1000).toLocaleString(T.lang || undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
     }
@@ -1066,34 +1057,7 @@ SOFTWARE.
       });
     }
     function snoozeItems(list) {
-      return snoozeTimes().map(function (one) {
-        return { text: one.text, icon: "clock", hint: one.at.toLocaleTimeString(T.lang || undefined, { hour: "2-digit", minute: "2-digit" }), run: function () { snooze(list, one.at); } };
-      }).concat([null, { text: T.sn_pick || "Choose…", icon: "clock", run: function () { pickTime(list); } }]);
-    }
-    function pickTime(list) {
-      var dialog = document.createElement("dialog"), form = document.createElement("form"), field = document.createElement("input");
-      var head = document.createElement("h3"), foot = document.createElement("div"), stop = document.createElement("button"), ok = document.createElement("button");
-      var local = function (d) { return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
-      dialog.className = "worker-dialog sn-dialog";
-      head.textContent = T.sn_title || "Put off until…";
-      head.id = "sn-title";
-      dialog.setAttribute("aria-labelledby", head.id);
-      field.type = "datetime-local";
-      field.required = true;
-      field.min = local(new Date(Date.now() + 60000));
-      field.value = local(clock(1, 9));
-      field.setAttribute("aria-label", head.textContent);
-      foot.className = "worker-dialog-actions";
-      stop.type = "button"; stop.className = "btn ghost"; stop.textContent = T.sn_cancel || "Cancel";
-      ok.type = "submit"; ok.className = "btn"; ok.textContent = T.sn_ok || "Put off";
-      stop.addEventListener("click", function () { dialog.close(); });
-      form.addEventListener("submit", function (ev) { ev.preventDefault(); var at = new Date(field.value); dialog.close(); snooze(list, at); });
-      dialog.addEventListener("close", function () { dialog.remove(); });
-      foot.append(stop, ok);
-      form.append(head, field, foot);
-      dialog.appendChild(form);
-      document.body.appendChild(dialog);
-      dialog.showModal();
+      return soonItems(T, { title: T.sn_title || "Put off until…", ok: T.sn_ok || "Put off", cancel: T.sn_cancel || "Cancel" }, function (at) { snooze(list, at); });
     }
 
     // ---- Several at once (HX-58): Shift+click, or "Select" in a row's menu ----
@@ -1562,11 +1526,16 @@ SOFTWARE.
             th.msg_count || th.title ? { text: T.name_again || "Another name", icon: "spark", run: function () { nameAgain(th.id, link); } } : null,
             false,
             th.folder_key ? { text: T.new_here || "New conversation here", icon: "compose", run: function () { location.href = newIn(th.folder_key); } } : null,
+            th.agent !== "local" && th.msg_count ? { text: T.repeat_menu || "Repeat a message…", icon: "recurring", run: function () { location.href = repeatOf(th.id); } } : null,        // HX-79
             window.HuoProjects.is(th.folder_key) ? { text: T.project_settings || "Settings of the project", icon: "sliders", run: function () { window.HuoProjects.open("settings", { key: projectKey(th), from: more }); } } : null,
             { text: T.new_window || "Open in its own window", icon: "window", run: function () { window.open(link.href, "_blank", "popup,width=780,height=900"); } },
             { text: T.copy_menu || "Copy", icon: "copy", items: [
               { text: T.copy_link || "Its link", icon: "link", run: say(new URL(link.getAttribute("href"), location.href).href) },
               branch ? { text: (T.copy_branch || "Its branch") + ": " + branch, icon: "branch", run: say(branch) } : null,
+              th.folder_key ? { text: T.ans.copy_path, icon: "folder", run: function () {           // HX-88
+                fetch("/api/workbench/path?" + new URLSearchParams({ folder: th.folder_key }), { cache: "no-store" }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.detail || ""); return j.path; }); })
+                  .then(function (path) { window.BatonNotify.copyAndTell(path); }, function (e) { window.BatonNotify.toast(e.message || T.error, { kind: "bad" }); });
+              } } : null,
               { text: T.copy_all || "What was said, in Markdown", icon: "file", run: function () {
                 fetch("/api/chat-threads/" + encodeURIComponent(th.id) + "/document", { cache: "no-store" }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.detail || ""); return j.text; }); })
                   .then(function (text) { window.BatonNotify.copyAndTell(text); }, function (e) { window.BatonNotify.toast(e.message || T.error, { kind: "bad" }); });
@@ -1848,6 +1817,7 @@ SOFTWARE.
     var menuTrigger = menuEl ? menuEl.querySelector("summary") : null;
     var menuPop = menuEl ? menuEl.querySelector(".chat-menu-pop") : null;
     var toTaskLinks = Array.from(root.querySelectorAll("[data-to-task]"));
+    var repeatLink = root.querySelector("[data-repeat]");       // HX-79
     // GN-166 "Continue in…" and GN-164 "Ask aside…": only for a saved chat.
     var continueBtns = Array.from(root.querySelectorAll("[data-continue-in], [data-ask-aside]"));
     var renameBtn = root.querySelector("[data-thread-rename]");
@@ -1954,6 +1924,7 @@ SOFTWARE.
         if (state.threadId) a.href = to[0] + "?from_thread=" + encodeURIComponent(state.threadId) + (to[1] ? "#" + to[1] : "");
       });
       continueBtns.forEach(function (b) { b.hidden = !state.threadId; });
+      if (repeatLink) { repeatLink.hidden = !state.threadId; if (state.threadId) repeatLink.href = repeatOf(state.threadId); }
       if (renameBtn) renameBtn.disabled = !state.threadId;
       if (nameBtn) nameBtn.disabled = !state.threadId;
       if (deleteBtn) deleteBtn.disabled = !state.threadId;
@@ -2187,32 +2158,47 @@ SOFTWARE.
         img.alt = "";
         open.appendChild(img);
         chip.appendChild(open);
-      } else chip.appendChild(icon(one.kind === "web-log" ? "console" : "point"));
-      var said = el(one.text ? "button" : "span", "attach-note-words");
+      } else chip.appendChild(icon(one.icon || (one.kind === "web-log" ? "console" : "point")));
+      var said = el(one.text || one.go ? "button" : "span", "attach-note-words");
       said.appendChild(el("span", "attach-doc-name", one.text || one.title));
       said.appendChild(el("span", "attach-doc-meta", one.text ? one.title + " · " + one.about : one.about));
-      if (one.text) {
-        said.type = "button";
-        said.title = one.text;
-        said.addEventListener("click", function () {
-          var field = el("textarea", "attach-note-edit");
-          field.rows = 2;
-          field.value = one.text;
-          field.setAttribute("aria-label", one.title);
-          function done(keep) { if (!field.isConnected) return; if (keep && field.value.trim()) one.text = field.value.trim(); renderBar(); changed(); }
-          field.addEventListener("blur", function () { done(true); });
-          field.addEventListener("keydown", function (ev) {
-            if (ev.key !== "Escape" && (ev.key !== "Enter" || ev.shiftKey || ev.isComposing)) return;
-            ev.preventDefault();
-            ev.stopPropagation();
-            done(ev.key === "Enter");
-            textarea.focus();
-          });
-          said.replaceWith(field);
-          field.focus();
+      var pen = null;
+      function write() {
+        var field = el("textarea", "attach-note-edit");
+        field.rows = 2;
+        field.value = one.text;
+        field.setAttribute("aria-label", one.edit ? T.ans.cite_say : one.title);
+        if (one.edit) field.placeholder = T.ans.cite_say + "…";
+        function done(keep) { if (!field.isConnected) return; if (keep && (field.value.trim() || one.edit)) one.text = field.value.trim(); renderBar(); changed(); }
+        field.addEventListener("blur", function () { done(true); });
+        field.addEventListener("keydown", function (ev) {
+          if (ev.key !== "Escape" && (ev.key !== "Enter" || ev.shiftKey || ev.isComposing)) return;
+          ev.preventDefault();
+          ev.stopPropagation();
+          done(ev.key === "Enter");
+          textarea.focus();
         });
+        said.replaceWith(field);
+        if (pen) pen.hidden = true;
+        field.focus();
+      }
+      if (one.text || one.go) {
+        said.type = "button";
+        said.title = one.go ? one.about : one.text;
+        said.addEventListener("click", one.go || write);
       }
       chip.appendChild(said);
+      if (one.edit) {             // HX-88
+        pen = el("button", "attach-note-pen");
+        pen.type = "button";
+        pen.setAttribute("aria-label", T.ans.cite_say);
+        pen.title = T.ans.cite_say;
+        pen.appendChild(icon("edit"));
+        pen.addEventListener("click", write);
+        chip.appendChild(pen);
+        chip.classList.add("has-pen");
+        if (one.fresh !== false) { one.fresh = false; setTimeout(write); }        // what he says of it comes next
+      }
       var rm = el("button", "attach-rm");
       rm.type = "button";
       rm.setAttribute("aria-label", T.remove || "Remove");
@@ -3266,12 +3252,12 @@ SOFTWARE.
   var FOLD_CHARS = 900, FOLD_LINES = 12;
   // HX-70: in one of his messages, what was read from a page is one line that opens.
   function foldNotes(body, plain) {
-    var said = /```(web-note|web-log)\n([\s\S]*?)\n```/g, at = 0, rest = "", found, parts = document.createDocumentFragment();
+    var said = /```(web-note|web-log|cite)\n([\s\S]*?)\n```/g, at = 0, rest = "", found, parts = document.createDocumentFragment();
     while ((found = said.exec(plain))) {
       var before = plain.slice(at, found.index).trim(), lines = found[2].split("\n"), box = el("details", "msg-note"), head = el("summary");
       if (before) { parts.appendChild(el("span", "msg-note-said", before)); rest += before + "\n"; }
-      head.appendChild(icon(found[1] === "web-log" ? "console" : "point"));
-      var where = (lines[found[1] === "web-log" ? 0 : 2] || lines[0]).replace(/^[^:]*: /, "");
+      head.appendChild(icon({ "web-log": "console", cite: "quote" }[found[1]] || "point"));
+      var where = found[1] === "cite" ? lines.join(" ") : (lines[found[1] === "web-log" ? 0 : 2] || lines[0]).replace(/^[^:]*: /, "");
       head.appendChild(el("span", "", where));
       box.appendChild(head);
       box.appendChild(el("pre", "", found[2]));
@@ -4660,8 +4646,49 @@ SOFTWARE.
     return n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(/\.0$/, "") + "k" : String(n);
   }
 
+  function repeatOf(id) { return "/tasks/recurring?thread=" + encodeURIComponent(id) + "#recurring-form"; }
+
+  // ---- A moment to come: put a conversation off (HX-58), send a message later (HX-79) ----
+  function atHour(days, hour) { var d = new Date(); d.setDate(d.getDate() + days); d.setHours(hour, 0, 0, 0); return d; }
+  // The items of a menu, each with its hour, and one that asks for any other date. `run` gets a Date.
+  function soonItems(T, words, run) {
+    var now = new Date(), times = [{ text: T.sn_hour, at: new Date(now.getTime() + 3600000) }];
+    if (now.getHours() < 19) times.push({ text: T.sn_tonight, at: atHour(0, 20) });
+    times.push({ text: T.sn_tomorrow, at: atHour(1, 9) });
+    var monday = (8 - now.getDay()) % 7 || 7;
+    if (monday > 1) times.push({ text: T.sn_monday, at: atHour(monday, 9) });
+    return times.map(function (one) {
+      return { text: one.text, icon: "clock", hint: one.at.toLocaleTimeString(T.lang || undefined, { hour: "2-digit", minute: "2-digit" }), run: function () { run(one.at); } };
+    }).concat([null, { text: T.sn_pick || "Choose…", icon: "clock", run: function () { pickTime(words, run); } }]);
+  }
+  function pickTime(words, run) {
+    var dialog = document.createElement("dialog"), form = document.createElement("form"), field = document.createElement("input");
+    var head = document.createElement("h3"), foot = document.createElement("div"), stop = document.createElement("button"), ok = document.createElement("button");
+    var local = function (d) { return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
+    dialog.className = "worker-dialog sn-dialog";
+    head.textContent = words.title;
+    head.id = "sn-title";
+    dialog.setAttribute("aria-labelledby", head.id);
+    field.type = "datetime-local";
+    field.required = true;
+    field.min = local(new Date(Date.now() + 60000));
+    field.value = local(atHour(1, 9));
+    field.setAttribute("aria-label", head.textContent);
+    foot.className = "worker-dialog-actions";
+    stop.type = "button"; stop.className = "btn ghost"; stop.textContent = words.cancel;
+    ok.type = "submit"; ok.className = "btn"; ok.textContent = words.ok;
+    stop.addEventListener("click", function () { dialog.close(); });
+    form.addEventListener("submit", function (ev) { ev.preventDefault(); var at = new Date(field.value); dialog.close(); run(at); });
+    dialog.addEventListener("close", function () { dialog.remove(); });
+    foot.append(stop, ok);
+    form.append(head, field, foot);
+    dialog.appendChild(form);
+    document.body.appendChild(dialog);
+    dialog.showModal();
+  }
+
   window.BatonChat = {
-    ruleText: ruleText, esc: esc, el: el, md: md, drawMd: drawMd, fmtDuration: fmtDuration, createScroller: createScroller, formatTokens: formatTokens,
+    soonItems: soonItems, ruleText: ruleText, esc: esc, el: el, md: md, drawMd: drawMd, fmtDuration: fmtDuration, createScroller: createScroller, formatTokens: formatTokens,
     splitSteps: splitSteps, createStepCard: createStepCard, renderStepCards: renderStepCards, settleStep: settleStep, createLimitCard: createLimitCard,
     createContinueCard: createContinueCard, askCancelWorkers: askCancelWorkers, splitWorkerRequests: splitWorkerRequests,
     initSidebar: initSidebar, initHeader: initHeader,

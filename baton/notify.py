@@ -33,6 +33,7 @@ from .agents import AGENTS as AGENT_NAMES
 from .chat_history import plain_words
 from .config import DEFAULT_TITLE
 from .fix_round import TITLE_PREFIX, fix_failed
+from .i18n import strings
 from .notify_preferences import META_KEY, NotificationPreferences
 from .notify_report import BUDGET, DEFAULT_STYLE, STYLES, build_plain_html, fit_task_html
 from .shift_left import ShiftLeftLog
@@ -1163,6 +1164,14 @@ class Notifier:
             return
         title, body = self.format_flaky(entry)
         self.send_async(title, body, severity="warn")
+
+    def notify_paused(self, template: Any, reason: str) -> None:
+        """Hook for `RecurringTasks.on_paused` (HX-79): one was switched off because it could not go on."""
+        if not self.configured or not self.notify_tasks or not self.preferences.allows_task("failed", str(template.repo or "")):
+            return
+        t = strings(self.lang)
+        body = t["rt_paused_body"].format(title=template.title, reason=t.get(reason, reason))
+        self.send_async(f"⏸️ {self.app_name} · {t['rt_paused_title']}", f"{body}\n{self.public_url or LOCAL_URL}/tasks/recurring#tpl-{template.id}", severity="bad")
 
     def notify_interrupted(self, tasks: list[Any], continued: dict[str, Any] | None = None) -> None:
         """After a restart, the tasks `Runner.recover()` marked interrupted, in one message,

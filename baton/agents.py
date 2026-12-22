@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import threading
 import time
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Callable
 
@@ -65,6 +66,12 @@ def _rule(action: str, effect: str, resource: str = "*") -> dict:
     return {"action": action, "resource": resource, "effect": effect}
 
 
+def with_servers(rules: list[dict], servers: Sequence[str], effect: str = "ask") -> list[dict]:
+    """HX-69: OpenCode names the tools of an MCP server `<server>_<tool>`. The first rule denies everything,
+    and theirs goes right after it, so that every rule of Baton's still wins over them."""
+    return [*rules[:1], *(_rule(f"{name}_*", effect) for name in servers), *rules[1:]]
+
+
 # Tested 2026-11-23: OpenCode's own tools (opencode_worktree_remove…) still
 # ran under the deny-all, so they are named again explicitly, at the end.
 ALWAYS_DENIED = [_rule(a, "deny") for a in ("opencode_*", "skill", "subagent", "execute")]
@@ -75,6 +82,11 @@ READ_RULES = [_rule("*", "deny")] + [_rule(a, "allow") for a in ("read", "glob",
 # the task's folder; never commit, push, change branch or leave the folder.
 TASK_RULES = (READ_RULES + [_rule("edit", "allow"), _rule("shell", "allow")]
               + [_rule("shell", "deny", c) for c in NO_GIT_CHANGES] + ALWAYS_DENIED)
+
+# HX-87: a folder can come from anybody, and OpenCode runs the plugins and MCP servers of its `opencode.json` and `.opencode`
+# as soon as it opens there (seen on 2.6.6). So Huo starts it without them. Its AGENTS.md goes out with them: a task is told
+# to read it, and a conversation gets it with his first message (chat_given.folder_piece).
+OPENCODE_ENV = {"OPENCODE_DISABLE_PROJECT_CONFIG": "1"}
 
 OPENCODE_CONFIG = {
     "$schema": "https://opencode.ai/config.json",

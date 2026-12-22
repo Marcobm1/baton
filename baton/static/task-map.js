@@ -495,6 +495,7 @@
     state.running = live ? liveStatus.running : payload.running || {};
     state.queue_after = (live ? liveStatus.queue_after : payload.queue_after) || {};
     state.merged_items = payload.merged_items || [];
+    state.similar = payload.similar || [];
     state.problems = payload.problems || [];
     state.next_markdown = payload.next_markdown || "";
     confirmed = cloneData(state);
@@ -1347,7 +1348,7 @@
     barEl.innerHTML =
       '<span class="tm-seg tm-view">' + ["graph", "board"].map(function (view) {
         return '<button type="button" data-view="' + view + '" aria-pressed="' + (ui.view === view) + '">' + esc(S[view]) + '</button>';
-      }).join("") + '</span><div class="tm-chips"' + (ui.view === "board" ? " hidden" : "") + '>' + chips + "</div>" +
+      }).join("") + '</span><div class="tm-chips"' + (ui.view === "board" ? " hidden" : "") + '>' + chips + "</div>" + similarChip() +
       '<button type="button" class="tm-btn' + (groupsOpen || ui.hiddenGroups.size ? " on" : "") + '" id="tm-groups" aria-haspopup="dialog" aria-expanded="' + groupsOpen + '">' +
         esc(S.groups) + (ui.hiddenGroups.size ? " " + shownGroups + "/" + state.groups.length : "") + " " + ic("down") + "</button>" +
       (filtersOn() ? '<button type="button" class="tm-btn" id="tm-clear-filters">' + esc(S.clear_filters) + "</button>" : "") +
@@ -1374,6 +1375,8 @@
       (editable ? '<button type="button" class="tm-btn primary" id="tm-new">' + esc(S.new_task) + "</button>" : "");
 
     renderSync();
+    var alike = document.getElementById("tm-similar");
+    if (alike) alike.onclick = nextSimilar;
 
     var s = document.getElementById("tm-search");
     s.oninput = function () { ui.filter = s.value; render(); };
@@ -1823,6 +1826,58 @@
   }
 
   // --------------------------------------------------------- side panel
+  // HX-08: tasks that look like the same one (similar.py). A suggestion he can put away.
+  var similarAt = -1;
+  function similarPairs() {
+    return (state.similar || []).filter(function (pair) { return T(pair[0]) && T(pair[1]) && !(T(pair[0]).done && T(pair[1]).done); });
+  }
+  function similarChip() {
+    var n = similarPairs().length;
+    if (!n) return "";
+    return '<button type="button" class="tm-btn" id="tm-similar" title="' + esc(S.similar_open) + '">' +
+      esc(n === 1 ? S.similar_one : S.similar_n.replace("{n}", n)) + "</button>";
+  }
+  function nextSimilar() {
+    var all = similarPairs();
+    if (!all.length) return;
+    similarAt = (similarAt + 1) % all.length;
+    var pair = all[similarAt];
+    selectCard(T(pair[0]).done ? pair[1] : pair[0]);
+    render();
+    var again = document.getElementById("tm-similar");
+    if (again) again.focus();
+  }
+  function similarTo(id) {
+    return similarPairs().filter(function (pair) { return pair.indexOf(id) >= 0; })
+      .map(function (pair) { return T(pair[0] === id ? pair[1] : pair[0]); });
+  }
+  function similarBlock(t) {
+    var others = similarTo(t.id);
+    if (!others.length) return "";
+    return '<div class="tm-f tm-similar"><span>' + esc(S.similar) + '</span><div class="tm-deps">' + others.map(function (o) {
+      return '<span class="tm-dep"><button type="button" class="tm-similar-go" data-similar-go="' + esc(o.id) + '" title="' + esc(o.title) + '"><b class="tm-mono">' + esc(o.id) + "</b> " +
+        esc(o.title) + (o.done ? " · " + esc(S.similar_done) : "") + '</button><button type="button" class="tm-similar-apart" data-similar-apart="' + esc(o.id) + '">' + esc(S.similar_apart) + "</button></span>";
+    }).join("") + "</div></div>";
+  }
+  function bindSimilar(id) {
+    panelEl.querySelectorAll("[data-similar-go]").forEach(function (b) {
+      b.onclick = function () { selectCard(b.dataset.similarGo); render(); };
+    });
+    panelEl.querySelectorAll("[data-similar-apart]").forEach(function (b) {
+      b.onclick = function () {
+        var other = b.dataset.similarApart;
+        b.disabled = true;
+        fetch("/api/projects/" + encodePid(state.pid) + "/map/apart", {
+          method: "POST", headers: { "Content-Type": "application/json", "X-Baton-CSRF": csrf }, body: JSON.stringify({ a: id, b: other }),
+        }).then(function (res) {
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          state.similar = (state.similar || []).filter(function (pair) { return !(pair.indexOf(id) >= 0 && pair.indexOf(other) >= 0); });
+          render();
+        }).catch(function (e) { b.disabled = false; if (window.BatonNotify) window.BatonNotify.toast(e.message, { kind: "bad" }); });
+      };
+    });
+  }
+
   function renderPanel() {
     var t = ui.selected ? T(ui.selected) : null;
     if (!t) { panelEl.hidden = true; return; }
@@ -1844,6 +1899,7 @@
     panelEl.innerHTML =
       '<div class="tm-p-head"><span class="tm-c-id">' + esc(t.id) + '</span><span class="tm-badge st-' + st + '">' + esc(statusLabel(st)) + '</span><span class="tm-spacer"></span><button type="button" class="tm-ibtn" id="tm-p-close" aria-label="' + esc(S.close) + '">' + ic("x") + '</button></div>' +
       '<label class="tm-f"><span>' + esc(S.title) + '</span><input type="text" id="tm-p-title" maxlength="200" value="' + esc(t.title) + '"' + dis + "></label>" +
+      similarBlock(t) +
       '<label class="tm-chk"><input type="checkbox" id="tm-p-owner"' + (t.owner ? " checked" : "") + dis + "><span>" + esc((S.owner_chk || "%s").replace("%s", state.owner_tag || "(Owner)")) + "</span></label>" +
       '<label class="tm-f"><span>' + esc(S.group) + '</span><select id="tm-p-group"' + dis + ">" +
         state.groups.map(function (g) {
@@ -1891,6 +1947,7 @@
     ui.armedDelete = false;
     var id = t.id;
     document.getElementById("tm-p-close").onclick = closePanel;
+    bindSimilar(id);
     // Queuing needs no GitHub token, so it works on a read-only map too.
     if (waitFor) document.getElementById("tm-p-queue-after").onclick = function () { queueChain(t); };
 

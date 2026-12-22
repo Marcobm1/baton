@@ -381,6 +381,13 @@ _SCHEMA_SQL = (
         dropped INTEGER NOT NULL DEFAULT 0,
         findings TEXT NOT NULL
     )""",
+    # HX-08: two tasks of a map that look alike and he says are not the same (`similar.py`).
+    """CREATE TABLE IF NOT EXISTS tasks_apart (
+        project_id TEXT NOT NULL,
+        a TEXT NOT NULL,
+        b TEXT NOT NULL,
+        PRIMARY KEY (project_id, a, b)
+    )""",
     # HX-05: a team he saved for the mandate form (`teams.py`); it grants nothing.
     """CREATE TABLE IF NOT EXISTS saved_teams (
         id INTEGER PRIMARY KEY AUTOINCREMENT,

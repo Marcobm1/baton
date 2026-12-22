@@ -7,6 +7,7 @@ import json
 import logging
 import time
 from typing import Annotated, Literal
+from dataclasses import replace
 from urllib.parse import quote
 from uuid import uuid4
 
@@ -14,7 +15,7 @@ import httpx
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
-from .. import (chat_approvals, chat_work, guard_stop, next_step, outbox, oversight, prompt_links, pwa, quotas, review_merge, run_record, run_trail,
+from .. import (chat_approvals, chat_work, guard_stop, similar, task_map, next_step, outbox, oversight, prompt_links, pwa, quotas, review_merge, run_record, run_trail,
                task_card, task_defaults, task_filter, task_plan, task_questions, worker_requests)
 from ..agents import (AGENTS, FOLDER_AGENTS, FOLDER_PREFIX, SUMMARY_REQUEST, extract_summary, is_folder_task,
                       next_task_request)
@@ -613,6 +614,29 @@ async def recent_tasks(repo: str = "", ctx: AppContext = CTX):
     items = (task_defaults.recent_for_repo(await asyncio.to_thread(ctx.store.for_repo, repo, limit=40), repo)
              if repo else [])
     return JSONResponse({"tasks": items}, headers={"Cache-Control": "no-store"})
+
+
+@router.get("/api/similar-tasks")
+async def similar_tasks(repo: str = "", title: str = "", skip: str = "", ctx: AppContext = CTX):
+    """HX-08: what is already on the project's map or in Tasks and looks like this title. Read
+    only, and asked while he writes a new task; it stops nothing."""
+    if not repo or not title.strip() or len(title) > 200:
+        return JSONResponse({"tasks": []}, headers={"Cache-Control": "no-store"})
+    projects, _ = await ctx.hub.load()
+    known: list[similar.Known] = []
+    for p in projects:
+        if p.repo != repo or p.status is None:
+            continue
+        parsed = task_map.parse_status_map(p.status.source, owner_tag=p.status.owner_tag)
+        known += [similar.Known(t.id, t.title, t.done, f"/p/{quote(p.id)}?tab=map#{quote(t.id)}") for t in parsed.tasks if t.id != skip]
+        known += [replace(one, url=f"/p/{quote(p.id)}?tab=done") for one in similar.finished(p.status.archive) if one.ref != skip]
+    for task in await asyncio.to_thread(ctx.store.for_repo, repo, limit=40):
+        # Those that are on their way; an old failed run of the same task is not a copy of it.
+        if not (skip and task.status_task_id == skip) and (task.status in ("queued", "running") or (task.pr_url and not task.merged)):
+            known.append(similar.Known("", task.title, False, f"/tasks/{quote(task.id)}"))
+    found = similar.like(title, known)
+    return JSONResponse({"tasks": [{"id": one.ref, "title": one.title, "done": one.done, "url": one.url} for one in found]},
+                        headers={"Cache-Control": "no-store"})
 
 
 @router.get("/api/needs")

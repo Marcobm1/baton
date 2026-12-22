@@ -409,6 +409,24 @@ WS-10 (real cases with labels) is still open: the rules here are not measured on
 
 Tests: `tests/test_hx07_replay.py`, `tests/test_hx07_replay_browser.py`.
 
+## HX-08 | Other spaces and performance
+
+What the plan asks of Projects was mostly there: the map's graph and board over the same task IDs,
+the list of what comes next, and each group with its progress as a milestone. The filter and the
+selected task survive a change of view.
+
+**Tasks that look like the same one** (`similar.py`). The map says "2 pairs look alike" and each
+press shows the next one; in the task's panel he goes to the other or says "Not the same", which
+Huo keeps (`tasks_apart`) and STATUS.md does not. While he writes a new task, the form says what is
+already on the map, in `docs/tasks-done.md` or on its way in Tasks. Neither stops anything.
+
+Titles are compared by their words, without endings or accents, and a word weighs by how rare it is
+in that project, so "Live check: …" does not make two tasks alike. Two tasks where one waits for the
+other are steps, not copies. Tried on this repository's 360 tasks: 13 pairs, each of them about the
+same thing.
+
+Tests: `tests/test_hx08_similar.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

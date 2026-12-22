@@ -15,7 +15,7 @@ import httpx
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
-from .. import chat_approvals, ranking_view, task_map
+from .. import chat_approvals, ranking_view, similar, task_map
 from ..github import GitHubError
 from ..project_detail import finished_items, summary_headline
 from ..task_store import Task, UpdateInProgress, new_id, queue_key
@@ -85,6 +85,7 @@ def _map_payload(p, ctx: AppContext, check_merges: bool = True) -> dict:
         "queue_after": task_map.queue_after(parsed.tasks, _bound_active(active, p.id)),
         "merged_items": merged,
         "merge_checks_pending": unchecked_merges,
+        "similar": [list(pair) for pair in similar.pairs(parsed.tasks, similar.apart(ctx.store.dir, p.id))],
         "next_markdown": task_map.next_markdown(p.status.source),
         "provisional_details": ctx.t["provisional_details"],
         "from_project_fmt": ctx.t["from_project"],
@@ -392,6 +393,27 @@ async def api_project_map_enable(request: Request, pid: str, ctx: AppContext = C
     except (GitHubError, httpx.RequestError) as exc:
         raise HTTPException(502, str(exc)) from exc
     return JSONResponse(await asyncio.to_thread(_map_payload, proj, ctx))
+
+
+@router.post("/api/projects/{pid:path}/map/apart")
+async def api_project_map_apart(request: Request, pid: str, ctx: AppContext = CTX):
+    """HX-08: two tasks that look alike are not the same one. Only Huo's own note of it; STATUS.md
+    is not touched."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    a, b = (str(body.get(k) or "") for k in ("a", "b")) if isinstance(body, dict) else ("", "")
+    projects, _ = await ctx.hub.load()
+    proj = next((p for p in projects if p.id == pid), None)
+    if proj is None or proj.status is None:
+        raise HTTPException(404, "Unknown project")
+    known = {t.id for t in task_map.parse_status_map(proj.status.source, owner_tag=proj.status.owner_tag).tasks}
+    if a == b or not {a, b} <= known:
+        raise HTTPException(400, "Two tasks of this map are needed.")
+    await asyncio.to_thread(similar.set_apart, ctx.store.dir, pid, a, b)
+    return JSONResponse({"ok": True})
 
 
 @router.post("/api/projects/{pid:path}/map")

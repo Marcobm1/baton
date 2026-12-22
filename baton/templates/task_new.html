@@ -53,6 +53,10 @@
   <label class="wide">{{ t.task_name }}
     <input name="title" required maxlength="200" autofocus value="{{ draft_title }}">
   </label>
+  {# HX-08: what looks like this title already (/api/similar-tasks). A hint; it stops nothing. #}
+  <div class="wide similar-tasks small" id="similar-tasks" data-skip="{{ status_task_id or '' }}" data-done="{{ t.tm_similar_done }}" data-queue="{{ t.sim_queue }}" role="status" hidden>
+    <p>{{ t.sim_title }}</p><ul></ul>
+  </div>
   <label class="wide">{{ t.task_details }}
     <textarea name="details" rows="5" maxlength="{{ details_limit }}">{{ draft_details }}</textarea>
   </label>

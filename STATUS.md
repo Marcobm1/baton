@@ -17,9 +17,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-22: HX-08, first piece: tasks that look like the same one, on the map and while he writes a new one ([docs](docs/huo-2-handoff.md#hx-08--other-spaces-and-performance)).
 - 2026-12-22: HX-07: the replay of a run, what stands out with the events it rests on, and another agent's opinion on request ([docs](docs/huo-2-handoff.md#hx-07--supervision)).
 - 2026-12-22: HX-06: the Context tab (what Huo adds to a chat, with profiles) and two answers compared without names ([docs](docs/huo-2-handoff.md#hx-06--context-and-comparison)).
-- 2026-12-22: HX-05: saved teams, what a mandate could take before approving it, and a reviewed handoff when a quota runs out ([docs](docs/huo-2-handoff.md#hx-05--team-controls)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -148,9 +148,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-22 (claude-code): HX-08: `similar.py`, `/api/similar-tasks`, `tasks_apart`.
 - 2026-12-22 (claude-code): HX-07: `replay.py`, the Replay tab and the task page section, `run_opinions`. Next: HX-08.
 - 2026-12-22 (claude-code): HX-06 done: `chat_compare.py`, one question to two read-only sessions, names after the choice. Next: HX-07.
 - 2026-12-22 (claude-code): HX-06: `chat_given.py`, the Context tab, profiles in Notes. Next: two answers compared without names.
 - 2026-12-22 (claude-code): HX-05: `teams.py`, `saved_teams`, `/preview` on the mandate form, `limit_review`.
 - 2026-12-22 (claude-code): HX-33: `pages-frame.css`, the last sheet of every page but the chat and Learn.
-- 2026-12-22 (claude-code): HX-04: `routes/work.py`, `workbench-work.js`, `fileCard` shared; read-only by design.

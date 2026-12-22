@@ -78,6 +78,37 @@ const recentList = document.querySelector("#recent-list");
 const recentNote = document.querySelector("#recent-note");
 let recentAsk = 0;
 
+// HX-08: "there is already something like this", while he writes the title.
+const alike = document.querySelector("#similar-tasks");
+let alikeAsk = 0, alikeWait = 0;
+async function lookAlike() {
+  const mine = ++alikeAsk, title = form.elements.title.value.trim();
+  let tasks = [];
+  if (title.split(/\s+/).length > 1) {
+    try {
+      const response = await fetch("/api/similar-tasks?" + new URLSearchParams({repo: form.elements.repo.value, title, skip: alike.dataset.skip}), {cache: "no-store"});
+      if (response.ok) tasks = (await response.json()).tasks;
+    } catch { /* silent: the hint is an extra */ }
+  }
+  if (mine !== alikeAsk) return;
+  alike.querySelector("ul").replaceChildren(...tasks.map(task => {
+    const li = document.createElement("li"), link = document.createElement("a");
+    link.href = task.url;
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.textContent = (task.id ? task.id + " " : "") + task.title;
+    li.append(link, task.done ? " · " + alike.dataset.done : task.id ? "" : " · " + alike.dataset.queue);
+    return li;
+  }));
+  alike.hidden = !tasks.length;
+}
+if (alike) {
+  const soon = () => { clearTimeout(alikeWait); alikeWait = setTimeout(lookAlike, 500); };
+  form.elements.title.addEventListener("input", soon);
+  form.elements.repo.addEventListener("change", soon);
+  if (form.elements.title.value.trim()) soon();
+}
+
 // Sets a text field the way typing would, so the draft code (drafts.js) sees it.
 function setText(field, text) {
   field.value = text;

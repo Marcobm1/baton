@@ -510,6 +510,10 @@ button.tm-chip[aria-pressed="true"] {
 .tm-dep span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
 .tm-dep button { border: 0; background: transparent; color: var(--muted); padding: 0 3px; cursor: pointer; }
 .tm-dep button:hover { color: var(--bad); }
+/* HX-08: tasks that look like the same one. */
+.tm-similar .tm-dep { flex-wrap: wrap; max-width: 100%; } .tm-dep button.tm-similar-go { flex: 1 1 auto; min-width: 0; min-height: 28px; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.tm-dep button.tm-similar-apart { min-height: 28px; color: var(--muted); text-decoration: underline; text-underline-offset: .15em; } .tm-dep button:is(.tm-similar-go, .tm-similar-apart):hover { color: var(--accent-text); }
+@media (max-width: 899px) { .tm-dep button:is(.tm-similar-go, .tm-similar-apart) { min-height: 44px; } }
 .tm-muted { color: var(--muted); font-size: var(--fs-sm); }
 .tm-mono { font-family: var(--mono); }
 

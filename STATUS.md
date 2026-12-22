@@ -17,9 +17,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-22: HX-51: a project's page without a box around it, with the map at full width
 - 2026-12-22: GN-237: CI also runs the 217 rendered checks of the pages, which nobody was running
 - 2026-12-22: HX-50: a new task is written as a message in the chat, and each agent has its logo
-- 2026-12-22: HX-49: a task's page without a box around it, with one main button and its long parts in rows
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -141,9 +141,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-22 (claude-code): HX-51: `.project-detail` in `pages-frame.css`
 - 2026-12-22 (claude-code): GN-237: `ci.yml` (`BATON_VISUAL_SMOKE`), six tests brought up to the page
 - 2026-12-22 (claude-code): HX-50: `task_new.html`, `.task-compose` in `pages-frame.css`
 - 2026-12-22 (claude-code): HX-49: `task.html` (`.task-top`), `pages-frame.css`
 - 2026-12-22 (claude-code): HX-48: `machines.html`, `.set-row` in `machines.css`
 - 2026-12-22 (claude-code): HX-47: `pages-frame.css` (`#tasks-live`), `next_step.soon`
-- 2026-12-22 (claude-code): GN-234 and GN-235: reading a folder where a confined agent works no longer runs what it wrote in the git config, and what is new there is shown, alerted and stops new tasks until he answers; HX-39 to HX-46 merged with the corrections of an independent review

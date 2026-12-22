@@ -6,7 +6,8 @@
   const es = document.documentElement.lang === "es", say = (a, b) => es ? a : b;
   const key = "huo-card-open", thread = () => new URLSearchParams(location.search).get("thread") || "";
   const make = (tag, cls, text) => { const el = document.createElement(tag); if (cls) el.className = cls; if (text) el.textContent = text; return el; };
-  let changes = null, work = [];
+  const T = JSON.parse(card.dataset.t);
+  let changes = null, work = [], managed = "";
   function row(icon, text, side, act) {
     const el = make(act ? (typeof act === "string" ? "a" : "button") : "div", "tc-row");
     if (typeof act === "string") el.href = act; else if (act) { el.type = "button"; el.addEventListener("click", act); }
@@ -28,22 +29,30 @@
     }
     if (work.length) {
       const list = make("section");
-      list.append(make("h3", "", say("Trabajo de este chat", "Work from this chat")));
+      list.append(make("h3", "", T.cw_title));
       work.slice(0, 6).forEach(one => {
         const state = make("span", "tc-state", one.status_label || one.status); state.dataset.state = one.status;
-        const line = row("tasks", one.title, state, one.url || "/tasks/" + one.id);
-        const logo = make("span", "agent-logo"); logo.dataset.agent = one.agent; line.firstChild.replaceWith(logo);
+        const line = row(one.kind === "debate" ? "townhall" : "tasks", one.title, state, one.url);
+        line.title = T["cw_kind_" + one.kind] + (one.who ? " · " + one.who : "");
+        if (one.agent) { const logo = make("span", "agent-logo"); logo.dataset.agent = one.agent; line.firstChild.replaceWith(logo); }
         list.append(line);
       });
       parts.push(list);
+    }
+    // HX-04: each opens its own form, filled from this conversation. Nothing starts from here.
+    if (thread() && !managed) {
+      const next = make("section"), from = "?from_thread=" + encodeURIComponent(thread());
+      next.append(make("h3", "", T.cw_next), row("compose", T.cw_task, null, "/tasks/new" + from),
+        row("townhall", T.cw_debate, null, "/townhall" + from + "#council"), row("tasks", T.cw_objective, null, "/townhall" + from + "#orchestrator"));
+      parts.push(next);
     }
     card.replaceChildren(...parts);
   }
   async function look() {
     const get = async url => { try { const r = await fetch(url, {credentials: "same-origin", cache: "no-store"}); return r.ok ? await r.json() : null; } catch { return null; } };
     const [c, w] = await Promise.all([get("/api/workbench/changes?" + new URLSearchParams({folder: folder.value})),
-      thread() ? get("/api/chat-threads/" + encodeURIComponent(thread()) + "/workers") : null]);
-    changes = c; work = w?.workers || (Array.isArray(w) ? w : []); draw();
+      thread() ? get("/api/chat-threads/" + encodeURIComponent(thread()) + "/work") : null]);
+    changes = c; work = w?.work || []; managed = w?.managed || ""; draw();
   }
   function show(on, keep) {
     card.hidden = !on; toggle.setAttribute("aria-expanded", String(on));

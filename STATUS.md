@@ -17,9 +17,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-22: HX-04, first piece: a chat's tasks, debates and objectives are linked to it, both ways ([docs](docs/huo-2-handoff.md#hx-04--one-conversation-through-delivery)).
 - 2026-12-22: HX-30: the chat's new frame, with black and white as a second set of colours ([docs](docs/design.md#one-quiet-frame-two-sets-of-colours-hx-30-2026-12-22)).
 - 2026-12-22: HX-32: long and growing answers draw only what changed ([docs](docs/huo-2-handoff.md#hx-32--drawing-only-what-is-needed)).
-- 2026-12-22: HX-31: Claude Code's answers appear while they are written ([docs](docs/huo-2-handoff.md)).
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -148,9 +148,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-22 (claude-code): HX-04: `chat_work.py`, `chat_links`, `/work`, the three forms from a chat, `#work-<id>`.
 - 2026-12-22 (claude-code): HX-30: Marco chose the look; `chat-frame.css`, Inter, Lucide's icons, `code-colour.js`, `thread-card.js`.
 - 2026-12-22 (claude-code): HX-32: `drawMd`, steps filled when seen, old answers in free time, a costly `:has()` out.
 - 2026-12-22 (claude-code): HX-31: `claude_live.py`; a finished turn's notice has the whole last answer.
 - 2026-12-21 (claude-code): HX-24: `web_view.py` drives Edge through pipes, its routes and `workbench-web.js`. HX-20 to HX-25 done.
 - 2026-12-21 (claude-code): HX-25: `chat_commands.py`, `composer-menu.js`; two tests with tight waits no longer fail on a slow computer.
-- 2026-12-21 (claude-code): HX-23: `terminals.py`, its routes and page, xterm.js 6.0.0 and pywinpty.

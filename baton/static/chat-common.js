@@ -1520,7 +1520,8 @@ SOFTWARE.
       }
       toTaskLinks.forEach(function (a) {
         a.hidden = !state.threadId;
-        if (state.threadId) a.href = "/tasks/new?from_thread=" + encodeURIComponent(state.threadId);
+        var to = a.dataset.toTask.split("#");        // HX-04: a task, a debate or a team, each on its own form
+        if (state.threadId) a.href = to[0] + "?from_thread=" + encodeURIComponent(state.threadId) + (to[1] ? "#" + to[1] : "");
       });
       continueBtns.forEach(function (b) { b.hidden = !state.threadId; });
       if (renameBtn) renameBtn.disabled = !state.threadId;

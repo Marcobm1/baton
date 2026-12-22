@@ -18,6 +18,7 @@ from typing import Annotated
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
+from .. import chat_work
 from ..orchestration import PROVIDER_LABELS, OrchestrationError, WorkspaceHardlinksError
 from ..sandbox import setup_text
 from ..sse import PING
@@ -112,23 +113,27 @@ async def orchestration_create(
     criteria: str = Form(""),
     constraints: str = Form(""),
     workspace: str = Form(""),
+    from_thread: str = Form(""),
     ctx: AppContext = CTX,
 ):
     ctx.check_post(request, csrf)
     svc = _svc(ctx)
+    form = {"goal": goal, "criteria": criteria, "constraints": constraints, "workspace": workspace,
+            "from_thread": from_thread}
     try:
         oid = await asyncio.to_thread(svc.create_objective, goal, criteria, workspace, constraints)
     except WorkspaceHardlinksError as exc:
         msg = ctx.t["or_hardlinks"].replace("{files}", ", ".join(exc.hardlinks))
         return await render_townhall(
             request, ctx, status_code=400, orch_error=msg,
-            orch_form={"goal": goal, "criteria": criteria, "constraints": constraints, "workspace": workspace},
+            orch_form=form,
         )
     except OrchestrationError as exc:
         return await render_townhall(
             request, ctx, status_code=400, orch_error=str(exc),
-            orch_form={"goal": goal, "criteria": criteria, "constraints": constraints, "workspace": workspace},
+            orch_form=form,
         )
+    await asyncio.to_thread(chat_work.link, ctx.store.dir, from_thread, chat_work.OBJECTIVE, oid)
     return _back(oid)
 
 
@@ -140,6 +145,7 @@ async def orchestration_page(request: Request, objective_id: str, ctx: AppContex
         o=snap, labels=_labels(), flash=_FLASH.pop(objective_id, ""),
         allow_writes=_svc(ctx).allow_writes, stale_readings=_stale_readings(ctx),
         sandbox_notes=_sandbox_notes(ctx),
+        chat_origin=await asyncio.to_thread(chat_work.origin, ctx.store.dir, chat_work.OBJECTIVE, objective_id),
     )
 
 

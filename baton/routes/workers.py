@@ -15,7 +15,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from .. import chat_workers, next_step, quotas, worker_requests
+from .. import chat_work, chat_workers, next_step, quotas, worker_requests
 from ..agents import AGENTS, FOLDER_PREFIX
 from ..db import managed_thread_objective
 from ..task_models import readable_model_name
@@ -86,6 +86,17 @@ async def workers_list(thread_id: str, ctx: AppContext = CTX):
     await _thread(ctx, thread_id)
     items = await asyncio.to_thread(chat_workers.workers, ctx.chat_history, ctx.store, thread_id, ctx.t)
     return JSONResponse({"workers": items})
+
+
+@router.get("/api/chat-threads/{thread_id}/work")
+async def work_list(thread_id: str, ctx: AppContext = CTX):
+    """HX-04: everything that came out of the conversation (tasks, debates, objectives), newest first.
+    Read only: opening it, or switching what it shows, never starts or changes anything."""
+    await _thread(ctx, thread_id)
+    items = await asyncio.to_thread(chat_work.of_thread, ctx.store.dir, ctx.store, thread_id, ctx.t,
+                                    debates=ctx.townhall.store, orchestration=ctx.orchestration)
+    managed = await asyncio.to_thread(managed_thread_objective, ctx.store.dir, thread_id)
+    return JSONResponse({"work": items, "managed": managed or ""})
 
 
 @router.get("/api/chat-threads/{thread_id}/workers/form")

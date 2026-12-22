@@ -1037,11 +1037,13 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-22 (baton status compact)
 
 ### Done recently
+- 2026-12-22: HX-31: Claude Code's answers appear while they are written ([docs](docs/huo-2-handoff.md)).
 - 2026-12-21: HX-24: a page of the PC (a dev server) seen and used from the phone, in the panel ([docs](docs/workbench.md#a-page-of-the-pc-hx-24)).
 - 2026-12-21: HX-25: "/" for commands and skills and "@" for files in the message box ([docs](docs/workbench.md#-and--in-the-message-hx-25)).
 - 2026-12-21: HX-23: terminals of the PC in the chat, also from the phone; they need the access key ([docs](docs/workbench.md#the-terminal-hx-23)).
 
 ### Log
+- 2026-12-21 (claude-code): HX-23: `terminals.py`, its routes and page, xterm.js 6.0.0 and pywinpty.
 - 2026-12-21 (claude-code): HX-21: `git_actions.py`, `commit_writer.py`, `workbench-git.js`; the small-model runner takes other instructions.
 - 2026-12-21 (claude-code): HX-22: `checkpoints.py`, table `chat_turns`, `rewind` routes, "Latest turn" in Changes.
 - 2026-12-21 (claude-code): HX-20: `workbench.py`, its routes and page. Closed #343, #345 and #346 with Marco's OK; he wants the chat as close to T3 Code as it can be.

@@ -9,6 +9,7 @@
 {% block styles %}<link rel="stylesheet" href="/static/townhall.css?v={{ css_v }}">{% endblock %}
 
 {% block main %}
+{% import "_macros.html" as m with context %}
 <div class="th-head">
   <div>
     <a href="/townhall" class="back-link">← {{ t.th_back }}</a>
@@ -30,7 +31,8 @@
     {% if session.status == 'completed' %}
     <a class="btn primary small" href="/tasks/new?from_townhall={{ session.id }}{% if repo_key %}&repo={{ repo_key|urlencode }}{% endif %}">{{ t.th_to_task }}</a>
     {% endif %}
-    {% if folder_key %}
+    {% if chat_origin %}<a class="btn ghost small" data-chat-origin href="{{ m.chat_origin_href(chat_origin) }}" title="{{ t.cw_back }}">{{ t.cw_from }}: {{ chat_origin.title or t.chat_untitled }}</a>
+    {% elif folder_key %}
     <a class="btn ghost small" href="/chat?folder={{ folder_key|urlencode }}">{{ t.th_to_chat }}</a>
     {% endif %}
     <a class="btn ghost small" href="/townhall/{{ session.id }}.md">Markdown</a>

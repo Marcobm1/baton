@@ -104,7 +104,7 @@
 .tc-row > .icon { flex: none; width: 15px; height: 15px; color: var(--muted); }
 .tc-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tc-state { flex: none; font-size: var(--fs-sm); color: var(--muted); } .tc-state[data-state="running"] { color: var(--info); }
-.tc-state[data-state="done"] { color: var(--ok); } .tc-state[data-state="failed"] { color: var(--bad); }
+.tc-state:is([data-state="done"], [data-state="completed"]) { color: var(--ok); } .tc-state[data-state="failed"] { color: var(--bad); }
 
 /* --- conversation --------------------------------------------------------------------
    The measures of the reading column: 46rem of 14 px text, blocks .65rem apart, headings of
@@ -260,6 +260,7 @@
   .paper-night .composer-right .cc-count { margin-right: auto; }
   .paper-night .chat.has-thread .composer.options-open .composer-chips [data-cc-chip="folder"] { display: inline-flex; }
 }
+.worker-card.is-wanted { outline: 2px solid var(--accent); outline-offset: 2px; }
 .tc-row .wb-stats { font-weight: 500; font-size: var(--fs-sm); line-height: 1; }
 /* While a turn runs: the line that says so sits right under the last words, the actions of an
    answer wait for its end, and the hint under the message box does not repeat the step. */

@@ -15,7 +15,7 @@ from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, StreamingResponse
 from townhall import Participant, SessionConfig, render_markdown
 
-from .. import quotas
+from .. import chat_work, quotas
 from ..workflow_bridge import DEFAULT_QUOTA_MAX_AGE
 from ..task_store import UpdateInProgress
 from ..task_models import opencode_groups, readable_model_name
@@ -281,6 +281,13 @@ async def render_townhall(
         return int(value)
 
     sp, op = page_number("sp"), page_number("op")
+    # HX-04: opened from a conversation, both forms start with it. A refused objective keeps what he wrote.
+    thread_id = (orch_form or {}).get("from_thread") or request.query_params.get("from_thread", "")
+    thread = await asyncio.to_thread(ctx.chat_history.get_thread, thread_id) if thread_id else None
+    if thread_id and thread is None and orch_form is None:
+        raise HTTPException(404, "Unknown chat thread")
+    chat_origin = {"id": thread["id"], "agent": thread["agent"], "title": thread["title"]} if thread else None
+    chat_draft = chat_work.draft(thread, ctx.settings.lang) if thread else None
     folders = _debate_folders(ctx)
     orch = ctx.orchestration
     # One extra row detects a next page without counting the entire history.
@@ -338,7 +345,8 @@ async def render_townhall(
         orch_workspaces=orch_workspaces,
         orch_enabled=orch is not None,
         orch_error=orch_error,
-        orch_form=orch_form or {},
+        orch_form=orch_form or ({"goal": chat_draft["goal"], "workspace": chat_draft["folder"]} if chat_draft else {}),
+        chat_origin=chat_origin, chat_draft=chat_draft,
     )
 
 
@@ -367,6 +375,7 @@ async def townhall_create(
     claude_model: str = Form(""),
     guest_scope: str = Form("go"),
     demo_mode: str = Form(""),
+    from_thread: str = Form(""),
     ctx: AppContext = CTX,
 ):
     ctx.check_post(request, csrf)
@@ -412,6 +421,7 @@ async def townhall_create(
     except UpdateInProgress as exc:
         # GN-91: no session starts while a self-update holds the queue.
         raise HTTPException(503, ctx.t["update_testing"]) from exc
+    await asyncio.to_thread(chat_work.link, ctx.store.dir, from_thread, chat_work.DEBATE, sid)
     return RedirectResponse(f"/townhall/{sid}", status_code=303)
 
 
@@ -457,6 +467,7 @@ async def townhall_detail(request: Request, session_id: str, ctx: AppContext = C
         folder_key=folder_key,
         repo_key=repo_key,
         live_i18n=live_i18n,
+        chat_origin=await asyncio.to_thread(chat_work.origin, ctx.store.dir, chat_work.DEBATE, session_id),
     )
 
 

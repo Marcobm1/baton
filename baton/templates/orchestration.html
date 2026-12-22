@@ -9,6 +9,7 @@
 {% block styles %}<link rel="stylesheet" href="/static/townhall.css?v={{ css_v }}">{% endblock %}
 
 {% block main %}
+{% import "_macros.html" as m with context %}
 {% set a = o.actions %}
 <div class="th-head orch-head">
   <div>
@@ -33,6 +34,7 @@
       <button type="submit" class="btn danger small">{{ t.or_stop }}</button>
     </form>
     {% endif %}
+    {% if chat_origin %}<a class="btn ghost small" data-chat-origin href="{{ m.chat_origin_href(chat_origin) }}" title="{{ t.cw_back }}">{{ t.cw_from }}: {{ chat_origin.title or t.chat_untitled }}</a>{% endif %}
     <a class="btn ghost small" href="/api/townhall/orchestrations/{{ o.id }}">JSON</a>
   </div>
 </div>

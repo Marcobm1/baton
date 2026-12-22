@@ -29,6 +29,7 @@
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {% if status_task_id %}<input type="hidden" name="status_project_id" value="{{ status_project_id }}"><input type="hidden" name="status_task_id" value="{{ status_task_id }}">{% endif %}
   {% if followup %}<input type="hidden" name="followup" value="{{ followup }}">{% endif %}
+  {% if chat_origin %}<input type="hidden" name="from_thread" value="{{ chat_origin.id }}">{{ m.from_chat(chat_origin, t.cw_scope_task) }}{% endif %}
   {% if work_pr_state == "open" %}<input type="hidden" name="pr" value="{{ work_pr }}">{% endif %}
   {% if start_after %}<input type="hidden" name="start_after" value="{{ start_after|int }}">
   <p class="small start-after-note wide" role="status">{{ t.new_start_after|format(start_after_text) }}</p>{% endif %}

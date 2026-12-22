@@ -576,7 +576,6 @@ secrets, `scrub` hides the rest) and answers an escaped, `no-store` fragment. Te
 | ID | What | Size |
 | --- | --- | --- |
 | C2, C7 | Failure classes (sign-in, transient, too large) with one guidance line and one automatic retry; a silence watchdog for task runs (measure the longest real gap first) | M, S |
-| C3 | Duplicate-proof posts: a request id on New task, Continue and Merge now | S |
 | F4, F7, F11 | Budget tests for page weight and SQL statements; per-file asset hashes; no new `time.sleep` in tests | S, S, S |
 | B5, B6 | A handoff keeps the first request; search inside chat messages | S, S |
 | B9, F3 | Long chats: the newest 80 messages first, `content-visibility`, re-render only the open tail while streaming (count messages in the real database first) | M |

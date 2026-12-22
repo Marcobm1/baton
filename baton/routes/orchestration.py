@@ -22,6 +22,7 @@ from .. import chat_work, next_step, quotas, teams
 from ..orchestration import LEAD_PROVIDERS, PROVIDER_LABELS, OrchestrationError, WorkspaceHardlinksError
 from ..sandbox import setup_text
 from ..sse import PING
+from . import once
 from .deps import CTX, AppContext
 from .townhall import render_townhall
 
@@ -105,7 +106,7 @@ def _labels() -> dict[str, str]:
     return dict(PROVIDER_LABELS)
 
 
-@router.post("/townhall/orchestrations")
+@once.post(router, "/townhall/orchestrations")
 async def orchestration_create(
     request: Request,
     csrf: str = Form(""),

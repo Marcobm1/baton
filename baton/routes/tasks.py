@@ -44,6 +44,7 @@ from ..townhall_bridge import townhall_task_draft
 from ..task_map import execution_items, execution_order
 from ..secret_scrub import scrub
 from ..sse import PING
+from . import once
 from . import race as race_routes
 from .deps import CTX, AppContext
 
@@ -1015,7 +1016,7 @@ async def _origin_thread(ctx: AppContext, thread_id: str) -> str:
     return "" if await asyncio.to_thread(managed_thread_objective, ctx.store.dir, thread_id) else thread_id
 
 
-@router.post("/tasks")
+@once.post(router, "/tasks")
 async def task_create(
     request: Request,
     repo: str = Form(...),

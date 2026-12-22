@@ -417,6 +417,12 @@ _SCHEMA_SQL = (
         at REAL NOT NULL,
         PRIMARY KEY (folder, line)
     )""",
+    # GN-238: what a form made, so the same one sent twice goes there (`routes/once.py`).
+    """CREATE TABLE IF NOT EXISTS sent_forms (
+        key TEXT PRIMARY KEY,
+        url TEXT NOT NULL,
+        at REAL NOT NULL
+    )""",
     # TC-17: the debate a task came from (`team_history.py`). The debates live in Town Hall's own file.
     """CREATE TABLE IF NOT EXISTS debate_tasks (
         task_id TEXT PRIMARY KEY,

@@ -20,6 +20,7 @@ import hashlib
 import logging
 import mimetypes
 import re
+import secrets
 import time
 from pathlib import Path
 from urllib.parse import quote
@@ -517,6 +518,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     for name in templates.env.list_templates(extensions=["html"]):
         templates.env.get_template(name)
     templates.env.globals["code_stale"] = updater.stale
+    templates.env.globals["once"] = lambda: secrets.token_urlsafe(16)      # GN-238: the mark of a page's form
     # TL-03: the build this process serves, <commit7>-<css_v>. Pages carry it in
     # <meta name="huo-build"> and every answer in X-Huo-Build, so a page left open
     # across a self-update sees that the server moved on (static/live.js).

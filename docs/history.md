@@ -1037,6 +1037,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-22 (baton status compact)
 
 ### Done recently
+- 2026-12-22: TC-14: the debate's forms and page say how long it can really take, with its synthesis
 - 2026-12-22: TC-17: search the debates and the objectives, and see which tasks came out of a debate
 - 2026-12-22: HX-51: a project's page without a box around it, with the map at full width
 - 2026-12-22: GN-237: CI also runs the 217 rendered checks of the pages, which nobody was running
@@ -1079,6 +1080,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-21: HX-23: terminals of the PC in the chat, also from the phone; they need the access key ([docs](docs/workbench.md#the-terminal-hx-23)).
 
 ### Log
+- 2026-12-22 (claude-code): GN-237: `ci.yml` (`BATON_VISUAL_SMOKE`), six tests brought up to the page
 - 2026-12-22 (claude-code): HX-50: `task_new.html`, `.task-compose` in `pages-frame.css`
 - 2026-12-22 (claude-code): HX-49: `task.html` (`.task-top`), `pages-frame.css`
 - 2026-12-22 (claude-code): HX-48: `machines.html`, `.set-row` in `machines.css`

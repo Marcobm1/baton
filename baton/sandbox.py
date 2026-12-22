@@ -28,6 +28,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
+from . import claude_own
 from .agents import ALWAYS_DENIED, NO_GIT_CHANGES, _rule
 from .ping import _NO_WINDOW
 
@@ -57,7 +58,7 @@ AGENT_SANDBOX_PROFILES: dict[str, AgentSandboxProfile] = {
     "claude-code": AgentSandboxProfile(
         volume="baton-sandbox-claude-auth",
         mount_dst="/home/agent/.claude",
-        env={"CLAUDE_CONFIG_DIR": "/home/agent/.claude", "DISABLE_AUTOUPDATER": "1"},
+        env={"CLAUDE_CONFIG_DIR": "/home/agent/.claude", "DISABLE_AUTOUPDATER": "1", **claude_own.ENV},
         login_cmd=("claude",),
         # Exit 0 when signed in, 1 and "Not logged in" otherwise (Claude Code 2.1).
         status_cmd=("claude", "auth", "status", "--text"),

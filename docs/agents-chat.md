@@ -201,7 +201,12 @@ into `/chat?agent=claude-code` and `/chat?agent=codex` using their verified
 interactive protocols:
 
 - **Claude Code (`baton/chat_claude.py`, verified on `claude.exe` 2.1.331):**
-  - Launches `claude -p --input-format stream-json --output-format stream-json --verbose --permission-mode manual --permission-prompt-tool stdio --strict-mcp-config --setting-sources local` (plus `--model`, `--effort`, and `--resume <session_id>`). Until GN-163 it also passed `--disallowedTools AskUserQuestion`; see [Questions with options](#questions-with-options-gn-163-2026-12-08).
+  - Launches `claude -p --input-format stream-json --output-format stream-json --verbose --permission-mode manual --permission-prompt-tool stdio --strict-mcp-config --setting-sources user --add-dir .` (plus `--model`, `--effort`, and `--resume <session_id>`). Until GN-163 it also passed `--disallowedTools AskUserQuestion`; see [Questions with options](#questions-with-options-gn-163-2026-12-08).
+  - His own Claude Code counts as in his terminal: his `CLAUDE.md`, his skills, what his settings deny and his hooks (the
+    [agents' guard](agent-guard.md) among them). What they *allow* does not: "ask me everything" is everything. Of the
+    folder it reads `CLAUDE.md` and `.claude/rules`, never its settings, hooks, skills, subagents nor `CLAUDE.local.md`: a
+    folder can come from anybody. In the container nothing of `~/.claude` counts either, because every conversation there can
+    write in it. `baton/claude_own.py`, checked on 2.1.355.
   - Handshake via `control_request` (`initialize`) → `control_response`; fails
     closed if Claude reports a bypass mode (`bypassPermissions`/`dontAsk`).
   - Interactive approvals arrive as `control_request` (`can_use_tool`) and

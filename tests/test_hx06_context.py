@@ -122,7 +122,7 @@ def test_a_note_that_waits_is_named_and_never_shown_or_sent(env):  # noqa: F811
 def test_the_view_names_the_agents_files_and_refuses_what_it_does_not_know(env):  # noqa: F811
     client = env["client"]
     (env["desktop"] / "AGENTS.md").write_text("# Reglas\n", encoding="utf-8")
-    assert context(env)["files"] == ["AGENTS.md"] and context(env, agent="claude-code")["files"] == ["AGENTS.md"]
+    assert context(env)["files"] == ["AGENTS.md"] and context(env, agent="claude-code")["files"] == []      # it reads only CLAUDE.md
     get = lambda **q: client.get("/api/workbench/context", params=q).status_code                # noqa: E731
     assert get(agent="opencode", folder="../etc") == 404 and get(agent="root", folder="folder:escritorio") == 422
     assert get(agent="opencode", folder="folder:escritorio", thread="nope") == 404

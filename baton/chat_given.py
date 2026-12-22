@@ -25,7 +25,7 @@ EVERYWHERE, HERE, PROFILE, BEFORE, RULES = "everywhere", "here", "profile", "bef
 SKIPPABLE = (EVERYWHERE, HERE)
 MAX_KEPT = 60_000          # characters of one kept piece; what went is longer only for a long handover
 # The files each CLI looks for in the folder it works in.
-OWN_FILES = {"claude-code": ("CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md", "AGENTS.md"), "codex": ("AGENTS.md",),
+OWN_FILES = {"claude-code": ("CLAUDE.md", ".claude/CLAUDE.md"), "codex": ("AGENTS.md",),
              "gemini": ("GEMINI.md", "AGENTS.md"), "opencode": ("AGENTS.md", "CLAUDE.md")}
 
 

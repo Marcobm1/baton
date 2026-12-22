@@ -63,7 +63,7 @@ def main() -> None:
     ap.add_argument("--permission-mode", default="manual")
     ap.add_argument("--permission-prompt-tool", default="stdio")
     ap.add_argument("--strict-mcp-config", action="store_true")
-    ap.add_argument("--setting-sources", default="local")
+    ap.add_argument("--setting-sources", default="user")
     ap.add_argument("--disallowedTools", default="")
     ap.add_argument("--append-system-prompt", default="")
     ap.add_argument("--model", default="claude-sonnet-4-6")
@@ -266,8 +266,8 @@ def main() -> None:
                     applied["model"] = aliases.get(req["model"], req["model"])
                     reply = {"model": applied["model"]}
                 elif sub == "apply_flag_settings":
-                    level = (req.get("settings") or {}).get("effortLevel")
-                    applied["effort"] = level or "medium"
+                    if "effortLevel" in (req.get("settings") or {}):
+                        applied["effort"] = req["settings"]["effortLevel"] or "medium"
                 else:
                     reply = {"effective": {}, "applied": dict(applied)}
                 send({"type": "control_response",

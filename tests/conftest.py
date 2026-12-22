@@ -287,6 +287,14 @@ def _host_agent_hidden_from_the_learn_helper(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _host_claude_rules_hidden(monkeypatch):
+    """What the owner's own Claude Code settings allow is one more request when a conversation opens."""
+    from baton import claude_own
+    real, host = claude_own.allowed, os.environ.get("CLAUDE_CONFIG_DIR")
+    monkeypatch.setattr(claude_own, "allowed", lambda: real() if os.environ.get("CLAUDE_CONFIG_DIR") != host else [])
+
+
+@pytest.fixture(autouse=True)
 def _host_git_config_hidden(monkeypatch, tmp_path_factory):
     # GN-196: the owner's PC sets a global core.hooksPath (agent-guard, GN-191)
     # whose pre-push hook refuses pushes to unapproved remotes, so every test that

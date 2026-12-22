@@ -1247,7 +1247,7 @@ class AgentChats:
                 from .chat_claude import ClaudeChat, claude_chat_command, fork_flags
                 if isolated:
                     inner = claude_chat_command(model, effort, resume_id, binary="claude", mode=mode,
-                                                fork=fork, aside=aside, hint=self.chat_hint())
+                                                fork=fork, aside=aside, hint=self.chat_hint(), isolated=True)
                     assert inner is not None
                     command, container_name, session_cwd, route = self._wrap_agent_sandbox(
                         agent, folder, chat_id, inner, egress=egress, uploads=uploads)

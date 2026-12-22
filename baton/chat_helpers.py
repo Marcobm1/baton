@@ -96,7 +96,7 @@ class Helpers:
 
     def helpers_answered(self) -> None:
         """He answered an approval: none of them waits for him any more, or it will ask again."""
-        for ident in [i for i, one in list(self.helpers.items()) if one["asks"]]:
+        for ident in [i for i, one in list(getattr(self, "helpers", {}).items()) if one["asks"]]:
             self.helper_moves(ident, asks=False)
 
     def helper_end(self, ident: str, status: str = "completed", result: str = "") -> None:

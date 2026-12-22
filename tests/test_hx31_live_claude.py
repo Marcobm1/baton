@@ -110,7 +110,7 @@ def test_a_subagent_is_not_the_conversation(chat):
     chat._on_message(piece(" theirs", parent_tool_use_id="toolu_1"))
     chat._on_message(whole(("text", "Subagent."), parent_tool_use_id="toolu_1"))
     chat._on_message(whole(("text", "Mine.")))
-    assert shown(chat.events) == "MineSubagent.."
+    assert shown(chat.events) == "Mine."              # what it says is read in its own tab (HX-61)
 
 
 def test_a_long_chat_goes_back_to_whole_answers():

@@ -283,7 +283,7 @@ def _list_threads(ctx: AppContext, *, limit: int = 60, query: str = "", archived
     for thread in threads:
         thread["state"] = _live_state(ctx, thread["id"]) or ("limit" if thread["limited"] else "failed" if thread.get("failed") else "")
         live = ctx.agent_chats.for_thread(thread["id"])
-        thread["at_work"] = bool(live is not None and live.alive and live.busy)      # a turn of its own, not only a subagent
+        thread["at_work"] = bool(live is not None and getattr(live, "alive", True) and getattr(live, "busy", False))      # a turn of its own, not only a subagent
         goal = getattr(live, "goal", None) or {}
         if goal.get("state") == "active":
             thread["goal"] = f"{goal.get('used', 0)}/{goal.get('max', 0)}"

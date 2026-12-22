@@ -1292,6 +1292,10 @@ Read [workflows.md](workflows.md) first: the steps, what a run does and what hol
 - **While he drags nothing moves**: the places to drop on appear under the list. Above it, every row went down 46 px as the drag began and it fell on the wrong one.
 - **A message that waited could be lost:** one written just before its conversation closed was kept as the keeper's last look had it, a look too early. The conversation says now
   what was left when it closed (`queue_left`). The checks on Linux found it.
+- **Going back could say that the files cannot:** on a loaded computer a turn was noted as begun after its message was saved, and then it was the turn before that counted. It begins
+  now when he sends (`checkpoints.attach`).
+- **A piece of a password in the console list of the web view:** a key goes to the page without waiting, so what the field held was read a key late. In a password each key waits now, two
+  seconds at most, until the page has dealt with it (`Page._dealt`).
 - **Left out:** ordering by hand the active ones (they go by their latest, which is what says what is new); agents that arrange the groups (his list, his order); dragging
   to a time to put one off; choosing the links of the sidebar (b14: there are few, and all in use); bringing in the CLIs' old sessions in bulk (b66: the last fifteen are already offered).
 - **What it does not see:** a pull request whose branch no turn of the conversation was on, as when the agent went back to `main` before the turn ended. He can press Done.

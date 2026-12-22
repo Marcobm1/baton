@@ -140,25 +140,29 @@ class Checkpoints:
         """Take the pictures of a chat's turns: the first on the turn's own thread, before the
         agent reads the message, the second when the turn ends. A failure never stops a turn."""
         turn, emit = chat._turn, chat.emit
-        state: dict[str, int] = {}
+        state: dict[str, Any] = {}
 
         def with_picture(text: str) -> None:
-            state["row"] = self.begin(str(getattr(chat, "_thread_id", "") or ""), Path(chat.folder))
+            state["row"] = self.begin(str(getattr(chat, "_thread_id", "") or ""), Path(chat.folder), state.pop("said", 0.0))
             turn(text)
 
         def watched(event_type: str, /, **data: Any) -> None:
+            if event_type == "user" and not data.get("steered"):
+                # It begins with his message, which is saved while this thread starts: a turn that said to be later than
+                # it would be of the one before, and the files could not go back.
+                state["said"] = time.time()
             emit(event_type, **data)
             if event_type in ("done", "error", "closed") and state.get("row"):
                 self.end(state.pop("row"), Path(chat.folder))
 
         chat._turn, chat.emit = with_picture, watched
 
-    def begin(self, thread_id: str, folder: Path) -> int:
-        """A turn starts: its row, with the picture or why there is none. 0 when not recorded."""
+    def begin(self, thread_id: str, folder: Path, said: float = 0.0) -> int:
+        """A turn starts: its row, with the picture or why there is none. 0 when not recorded. `said`: when he sent its message."""
         if not thread_id or getattr(folder, "name", None) is None:
             return 0
         try:
-            started = time.time()
+            started = said or time.time()
             commit, why, branch = "", "", ""
             with db.connect(self.data_dir) as conn:
                 if conn.execute("SELECT 1 FROM chat_threads WHERE id = ?", (thread_id,)).fetchone() is None:

@@ -1037,6 +1037,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-22 (baton status compact)
 
 ### Done recently
+- 2026-12-22: HX-53: `@` brings another conversation or folder, `#` a pull request, and files can be dropped on the chat
 - 2026-12-22: GN-238: a form sent twice from a phone makes one task, one debate or one objective
 - 2026-12-22: LE-16: the continue card of Learn says the section he was in
 - 2026-12-22: HX-52: recurring tasks as rows with a switch, and their form written as a new task
@@ -1083,6 +1084,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-21: HX-23: terminals of the PC in the chat, also from the phone; they need the access key ([docs](docs/workbench.md#the-terminal-hx-23)).
 
 ### Log
+- 2026-12-22 (claude-code): HX-52: `recurring.html`, `.rt-switch`
 - 2026-12-22 (claude-code): TC-14: `total_seconds`, `[data-th-limits]`
 - 2026-12-22 (claude-code): TC-17: `/townhall/history`, `team_history.py`, table `debate_tasks`
 - 2026-12-22 (claude-code): HX-51: `.project-detail` in `pages-frame.css`

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Huo</title>
+  <script src="theme.js"></script>
+  <link rel="stylesheet" href="own.css">
+  <script src="options.js" defer></script>
+</head>
+<body>
+  <div class="bar"><img src="icon.png" alt=""><span id="title"></span></div>
+  <main class="options">
+    <section>
+      <form id="place">
+        <h2><label for="address" data-say="op_address"></label></h2>
+        <div class="row">
+          <input id="address" type="text" inputmode="url" autocomplete="off" spellcheck="false" aria-describedby="said">
+          <button type="submit" id="save" data-say="op_save"></button>
+        </div>
+        <p class="said small muted" id="said" role="status"></p>
+      </form>
+    </section>
+    <section>
+      <h2 data-say="op_notices"></h2>
+      <label class="tick"><input type="checkbox" id="notices"><span data-say="op_notices_on"></span></label>
+      <label class="tick"><input type="checkbox" id="short"><span data-say="op_short"></span></label>
+    </section>
+    <section>
+      <h2 data-say="op_app"></h2>
+      <label class="tick"><input type="checkbox" id="tray"><span data-say="op_tray"></span></label>
+      <label class="tick"><input type="checkbox" id="login"><span data-say="op_login"></span></label>
+    </section>
+    <section>
+      <div class="version">
+        <div><h2 id="version"></h2><p class="small muted" id="state" role="status"></p></div>
+        <button type="button" id="update" class="plain"></button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

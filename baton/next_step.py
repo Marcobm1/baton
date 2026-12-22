@@ -32,6 +32,7 @@ import time
 from datetime import date
 from urllib.parse import urlencode
 
+from . import agent_prefs
 from .agents import AGENTS, REVIEWED_AGENTS
 from .quotas import next_reset
 from .task_card import failure_kind, short_duration
@@ -92,10 +93,11 @@ def soon(at: float, t: dict[str, str], now: float | None = None) -> str:
     return t["soon_day"].format(day=day, time=clock)
 
 
-def followup_href(task_id: str, step: str, agent: str = "", at: float | None = None) -> str:
+def followup_href(task_id: str, step: str, agent: str = "", at: float | None = None, *, model: str = "",
+                  effort: str = "") -> str:
     query = {"followup": task_id, "step": step}
     if agent:
-        query["agent"] = agent
+        query |= {k: v for k, v in (("agent", agent), ("model", model), ("effort", effort)) if v}
     if at:
         query["at"] = str(int(at))
     return "/tasks/new?" + urlencode(query)
@@ -121,8 +123,15 @@ def can_continue(task: Task) -> bool:
             and is_task_branch(task.branch) and not task.repo.startswith("folder:"))
 
 
-def rank_agents(failed_agent: str, available: dict[str, str], windows: list[dict]) -> list[dict]:
-    """The other agents this computer can run, most quota left first.
+def spent_agents(windows: list[dict]) -> set[str]:
+    """The agents with a window used up, as the last readings say."""
+    out = {v.get("provider") for v in windows if v.get("verdict") == "exhausted"}
+    return {agent for agent, provider in QUOTA_PROVIDER.items() if provider in out}
+
+
+def rank_agents(failed_agent: str, available: dict[str, str], windows: list[dict], prefs: dict | None = None) -> list[dict]:
+    """The other agents this computer can run, most quota left first; before them, when it can
+    run too, the one he chose for this (HX-74, `prefs`).
 
     `windows` are `quotas.all_windows()` views. An agent's "left" is its lowest
     window (a fresh 5-hour window does not help while the week is used up); an
@@ -138,7 +147,8 @@ def rank_agents(failed_agent: str, available: dict[str, str], windows: list[dict
         left = min((v["left"] for v in own), default=None)
         out.append({"agent": agent, "left": left, "order": order})
     out.sort(key=lambda a: (a["left"] is None, -(a["left"] or 0), a["order"]))
-    return [{"agent": a["agent"], "left": a["left"]} for a in out]
+    ranked = [{"agent": a["agent"], "left": a["left"]} for a in out]
+    return agent_prefs.fallback_first(prefs, ranked) if prefs else ranked
 
 
 def resets_in(agent: str, windows: list[dict]) -> float | None:
@@ -149,7 +159,8 @@ def resets_in(agent: str, windows: list[dict]) -> float | None:
     return reset["resets_in_s"] if reset else None
 
 
-def quota_lines(available: dict[str, str], windows: list[dict], t: dict, now: float | None = None) -> dict[str, dict]:
+def quota_lines(available: dict[str, str], windows: list[dict], t: dict, now: float | None = None,
+                prefs: dict | None = None) -> dict[str, dict]:
     """GN-161: the quota line under each agent on New task.
 
     {agent: {"text", "state", "switch", "switch_label"}} for the agents the quota readings
@@ -175,7 +186,7 @@ def quota_lines(available: dict[str, str], windows: list[dict], t: dict, now: fl
         line = {"text": " · ".join(parts), "state": "exhausted" if exhausted else "low" if left < 15 else "ok",
                 "switch": "", "switch_label": ""}
         if exhausted:
-            ranked = [r for r in rank_agents(agent, available, windows) if r["left"] is not None]
+            ranked = [r for r in rank_agents(agent, available, windows, prefs) if r["left"] is not None or r.get("fallback")]
             if ranked:
                 line["switch"] = ranked[0]["agent"]
                 line["switch_label"] = t["quota_switch"].format(agent=AGENTS[ranked[0]["agent"]])
@@ -189,7 +200,7 @@ def _pct(left: float) -> str:
 
 def decide(task: Task, report: dict, pr_state: dict | None, t: dict, *,
            available: dict[str, str] | None = None, windows: list[dict] | None = None,
-           hold: dict | None = None) -> dict | None:
+           hold: dict | None = None, prefs: dict | None = None) -> dict | None:
     """The page's primary next step, or None.
 
     Returns {"kind", "label", "href", "reason", "others"}: `href` is "" for the
@@ -205,9 +216,9 @@ def decide(task: Task, report: dict, pr_state: dict | None, t: dict, *,
                 "others": []}
     if task.status == "failed":
         if task.limit_stop:
-            return _limit_stop_step(task, name, available or {}, windows or [], t, hold)
+            return _limit_stop_step(task, name, available or {}, windows or [], t, hold, prefs)
         if report.get("failure") == "quota":
-            return _quota_step(task, name, available or {}, windows or [], t)
+            return _quota_step(task, name, available or {}, windows or [], t, prefs)
         kind = failure_kind(task.message)
         if kind == "interrupted" and continued_as(task):
             return {"kind": "continued", "label": t["next_continued"],
@@ -246,7 +257,7 @@ def decide(task: Task, report: dict, pr_state: dict | None, t: dict, *,
 
 
 def _limit_stop_step(task: Task, name: str, available: dict[str, str], windows: list[dict], t: dict,
-                     hold: dict | None) -> dict:
+                     hold: dict | None, prefs: dict | None = None) -> dict:
     """GN-226: a run stopped by its agent's usage limit. One click queues it again with the
     same agent; another agent stays a choice of the owner's (an editable follow-up)."""
     retry = task.limit_stop.get("retry")
@@ -261,19 +272,24 @@ def _limit_stop_step(task: Task, name: str, available: dict[str, str], windows: 
     else:
         reason = t["next_limit_released"].format(agent=name)
     others = [{"label": t["next_run_with"].format(agent=AGENTS[a["agent"]]),
-               "href": followup_href(task.id, "retry", a["agent"]),
+               "href": _go_on(task, a),
                "note": t["next_quota_left"].format(pct=_pct(a["left"])) if a["left"] is not None
                else t["next_quota_unknown"]}
-              for a in rank_agents(task.agent, available, windows)]
+              for a in rank_agents(task.agent, available, windows, prefs)]
     return {"kind": "limit_retry", "label": t["next_limit_retry"].format(agent=name), "href": "",
             "reason": reason, "others": others}
 
 
-def _quota_step(task: Task, name: str, available: dict[str, str], windows: list[dict], t: dict) -> dict:
+def _go_on(task: Task, one: dict) -> str:
+    return followup_href(task.id, "retry", one["agent"], model=one.get("model", ""), effort=one.get("effort", ""))
+
+
+def _quota_step(task: Task, name: str, available: dict[str, str], windows: list[dict], t: dict,
+                prefs: dict | None = None) -> dict:
     wait = resets_in(task.agent, windows)
     reason = (t["next_quota_resets"].format(agent=name, time=short_duration(wait)) if wait
               else t["next_quota_hit"].format(agent=name))
-    ranked = rank_agents(task.agent, available, windows)
+    ranked = rank_agents(task.agent, available, windows, prefs)
     # GN-161: "Run again at 14:00": a follow-up the queue holds until the reset has passed.
     own = {v["kind"]: v for v in windows if v.get("provider") == QUOTA_PROVIDER.get(task.agent)}
     reset = next_reset(own)
@@ -295,10 +311,10 @@ def _quota_step(task: Task, name: str, available: dict[str, str], windows: list[
     return {
         "kind": "quota",
         "label": t["next_run_with"].format(agent=first_name),
-        "href": followup_href(task.id, "retry", first["agent"]),
+        "href": _go_on(task, first),
         "reason": f"{reason} · {first_name}: {note(first['left'])}",
         "others": [{"label": t["next_run_with"].format(agent=AGENTS[a["agent"]]),
-                    "href": followup_href(task.id, "retry", a["agent"]), "note": note(a["left"])}
+                    "href": _go_on(task, a), "note": note(a["left"])}
                    for a in rest] + run_at,
     }
 

@@ -2732,7 +2732,28 @@ SOFTWARE.
             var box = root.querySelector("[data-text]");
             if (box && !box.disabled) box.focus();
           });
-          listWrap.appendChild(row);
+          if (!extra.star) { listWrap.appendChild(row); return true; }
+          // HX-74: his favourites. The star is beside the choice, not inside it.
+          var line = mk("div", "cc-pop-row"), on = extra.star.has(val);
+          var star = mk("button", "cc-pop-star");
+          star.type = "button";
+          star.appendChild(icon("star"));
+          star.dataset.star = val;
+          star.setAttribute("aria-pressed", String(on));
+          star.setAttribute("aria-label", extra.star.name.replace("{model}", text));
+          star.title = star.getAttribute("aria-label");
+          star.addEventListener("click", function () {
+            star.disabled = true;
+            extra.star.set(val, !on).then(function () {
+              if (openId !== cfg.id) return;
+              open(cfg.id);
+              var same = popover.querySelector('[data-star="' + CSS.escape(val) + '"]');
+              if (same) same.focus();
+            }).catch(function () { star.disabled = false; });      // silent: it stays as it was, to press again
+          });
+          line.appendChild(row);
+          line.appendChild(star);
+          listWrap.appendChild(line);
           return true;
         }
 
@@ -2761,7 +2782,7 @@ SOFTWARE.
 
     // HX-13: a second, short choice of the same popover (the effort, under the models).
     function renderAlso(also) {
-      var foot = mk("div", "cc-pop-foot");
+      var foot = mk("div", "cc-pop-foot" + (also.inline ? " is-inline" : ""));
       foot.setAttribute("role", "group");
       foot.setAttribute("aria-label", also.title);
       foot.appendChild(mk("span", "cc-pop-title", also.title));
@@ -2780,8 +2801,10 @@ SOFTWARE.
         });
         row.appendChild(b);
       });
+      if (also.hint && also.hint()) foot.appendChild(mk("p", "cc-pop-note muted small", also.hint()));
       popover.appendChild(foot);
     }
+    function alsoOf(cfg) { return [].concat(cfg.also || []).filter(function (one) { return !one.isHidden(); }); }
 
     function focusInsidePopover() {
       if (!popover) return;
@@ -2807,6 +2830,13 @@ SOFTWARE.
       titleEl.id = "cc-pop-title";
       head.appendChild(titleEl);
       if (cfg.shortcut) head.appendChild(mk("kbd", "cc-pop-kbd", cfg.shortcut));
+      if (cfg.settings) {
+        var gear = head.appendChild(mk("a", "cc-pop-gear"));
+        gear.href = cfg.settings.href;
+        gear.title = cfg.settings.name;
+        gear.setAttribute("aria-label", cfg.settings.name);
+        gear.appendChild(icon("sliders"));
+      }
       popover.appendChild(head);
       popover.setAttribute("aria-labelledby", "cc-pop-title");
       var body = mk("div", "cc-pop-body");
@@ -2816,7 +2846,9 @@ SOFTWARE.
       } else if (cfg.select) {
         renderSelectList(body, cfg, cfg.select, cfg.selectExtra ? cfg.selectExtra() : null);
       }
-      if (cfg.also && !cfg.also.isHidden()) renderAlso(cfg.also);
+      alsoOf(cfg).forEach(renderAlso);
+      popover.classList.toggle("is-tall", alsoOf(cfg).length > 0);
+      if (cfg.opened) cfg.opened(body);
       popover.hidden = false;
       positionPopover(btn);
       focusInsidePopover();
@@ -2843,7 +2875,7 @@ SOFTWARE.
         btn.innerHTML = "";
         if (cfg.prefix) btn.appendChild(mk("span", "cc-chip-prefix", cfg.prefix));
         btn.appendChild(mk("span", "cc-chip-label", text));
-        var more = cfg.also && !cfg.also.isHidden() ? cfg.also.label() : "";
+        var more = alsoOf(cfg).map(function (one) { return one.label(); }).filter(Boolean).join(" · ");
         if (more) btn.appendChild(mk("span", "cc-chip-also", "· " + more));
         var caret = btn.appendChild(mk("span", "cc-chip-caret"));
         if (!locked) caret.appendChild(icon("down"));
@@ -2939,7 +2971,9 @@ SOFTWARE.
     });
 
     sync();
-    return { sync: sync, close: close, open: open };
+    return { sync: sync, close: close, open: open,
+      // HX-74: draw an open one again, because what it lists has changed.
+      redraw: function (id) { if (openId === id) open(id); } };
   }
 
   // Unified DOM & message/tool renderer shared by local models and ACP agents (UI-5).
@@ -3959,6 +3993,8 @@ SOFTWARE.
     return d.toDateString() === new Date().toDateString()
       ? time : d.toLocaleDateString([], { weekday: "short" }) + " " + time;
   }
+  // HX-74: the agent he chose for when one runs out comes first and may name its model.
+  function withModel(other) { return other.label + (other.model ? " · " + (other.model_label || other.model) : ""); }
   function createLimitCard(opts) {
     var T = opts.T || {};
     var box = el("div", "limit-card");
@@ -4017,16 +4053,16 @@ SOFTWARE.
         if (opts.continueIn) {
           // GN-166: a new chat with that agent in the same folder, which takes this
           // conversation with its first message; the last message waits there as a draft.
-          button((T.limit_continue || "").replace("{agent}", other.label), "ghost limit-switch", function () {
-            return opts.continueIn(other.agent, opts.lastText && opts.lastText());
+          button((T.limit_continue || "").replace("{agent}", withModel(other)), "ghost limit-switch", function () {
+            return opts.continueIn(other.agent, opts.lastText && opts.lastText(), other.model);
           });
           var b = actions.lastChild;
           b.dataset.agent = other.agent;
           if (left) b.title = left;
           return;
         }
-        var a = el("a", "btn small ghost limit-switch", (T.limit_switch || "").replace("{agent}", other.label));
-        a.href = "/chat?agent=" + encodeURIComponent(other.agent);
+        var a = el("a", "btn small ghost limit-switch", (T.limit_switch || "").replace("{agent}", withModel(other)));
+        a.href = "/chat?agent=" + encodeURIComponent(other.agent) + (other.model ? "&model=" + encodeURIComponent(other.model) : "");
         a.dataset.agent = other.agent;
         if (left) a.title = left;
         a.addEventListener("click", function () {
@@ -4378,14 +4414,14 @@ SOFTWARE.
         var b = el("button", "btn small ghost continue-target");
         b.type = "button";
         b.dataset.agent = t.agent;
-        b.appendChild(el("span", "continue-name", t.label));
+        b.appendChild(el("span", "continue-name", withModel(t)));
         b.appendChild(el("span", "small muted continue-left", t.left != null
           ? (T.limit_left || "").replace("{pct}", Math.round(t.left)) : T.cont_no_reading || ""));
         b.addEventListener("click", function () {
           if (reviewed) { box.remove(); opts.review(t.agent); return; }
           list.querySelectorAll("button").forEach(function (x) { x.disabled = true; });
           say("");
-          opts.go(t.agent).catch(function (e) {
+          opts.go(t.agent, t.model).catch(function (e) {
             list.querySelectorAll("button").forEach(function (x) { x.disabled = false; });
             say((T.error || "Error:") + " " + ((e && e.message) || ""), true);
           });

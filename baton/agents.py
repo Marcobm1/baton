@@ -133,6 +133,17 @@ def opencode_models() -> list[str]:
         return models
 
 
+def renew_opencode_models() -> list[str]:
+    """HX-74: the list read again now, because OpenCode has just changed; the old one if it cannot be."""
+    global _models_cache
+    before, _models_cache = _models_cache, None
+    models = opencode_models()
+    if not models and before and before[1]:
+        _models_cache = (time.time(), before[1])
+        return before[1]
+    return models
+
+
 def cached_opencode_models() -> list[str]:
     """The last `opencode models` list, without running OpenCode (safe in request handlers)."""
     return _models_cache[1] if _models_cache else []

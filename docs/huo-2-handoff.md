@@ -832,6 +832,30 @@ Read [own-notices.md](own-notices.md). `Notifier.push` is a third channel; `send
 
 Left out: storing a noticed key to hand it to the agent (a store of secrets is another piece of work and another risk).
 
+## HX-74 | Agents: version, update, on or off, models, what is first, speed
+
+The chat did not offer Opus 5.6 because Claude Code had gone a month without an update and nothing said so. Read
+[machines.md](machines.md#agents-hx-74) for how each one is updated.
+
+- **Told where it matters:** the list of models of the chat has a line when its agent has a newer version, with Update; it goes away for
+  that version. When the update ends, an open list has the new models without a reload (`renewModels` in `agents-chat.js`).
+- **Update:** fixed orders in `agent_updates.plan`, one at a time, only when he presses it. `Runner.agent_held` keeps that agent's queue
+  waiting and `AgentChats.updating` refuses a new chat on this computer meanwhile. Before npm, `held_open` looks for a program of that
+  installation: on his PC something else keeps Codex's `codex.exe` open, and npm would leave it half installed. It names it and stops.
+- **On or off:** `agents_available` says "turned off", so every picker and new task follows. A conversation it already has goes on.
+- **Models:** favourites are a group of their own at the top; a hidden one still shows where it is in use; one of his own takes the
+  same shape as the lists. Pickers use `ctx.offered`, checks `ctx.catalog_fn`.
+- **What is first:** a model for new chats, one for new tasks, and one for when the quota runs out. That one goes first on the limit card
+  and takes the place of the other two while their agent has none, saying so. Nothing under way changes agent.
+- **Speed:** Claude's `fastMode` (`apply_flag_settings`) and Codex's `serviceTier` (`turn/start`), only for models whose CLI lists it, for
+  one conversation, off until he says, and off again when it is reopened.
+
+Left out: updates by themselves (he said no); `winget upgrade` from the page (it accepts terms in his name and could not be tried);
+the order of models by hand; speed in tasks. The CLI inside the containers' image is another one and is not updated here.
+Not seen on Windows yet: npm by `npm-cli.js`, `held_open` on real processes, `agy update` where winget put it, both speeds live.
+
+Tests: `tests/test_hx74_agents.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

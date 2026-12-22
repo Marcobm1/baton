@@ -15,7 +15,7 @@ import httpx
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
-from .. import (chat_approvals, chat_work, guard_stop, similar, task_map, team_history, next_step, outbox, oversight, prompt_links, pwa, quotas, review_merge, run_record, run_trail,
+from .. import (agent_prefs, chat_approvals, chat_work, guard_stop, similar, task_map, team_history, next_step, outbox, oversight, prompt_links, pwa, quotas, review_merge, run_record, run_trail,
                task_card, task_defaults, task_filter, task_plan, task_questions, worker_requests)
 from ..agents import (AGENTS, FOLDER_AGENTS, FOLDER_PREFIX, SUMMARY_REQUEST, extract_summary, is_folder_task,
                       next_task_request)
@@ -245,18 +245,22 @@ async def task_new(
         asyncio.to_thread(ctx.store.recent, 100),
     )
     agents = [a for a in ("claude-code", "codex", "gemini") if not available.get(a, "missing")]
+    prefs = await asyncio.to_thread(lambda: ctx.agent_prefs)
+    # HX-74: his favourites first and without the hidden ones, but with the one this draft asks for.
+    asked_for = (model, prefs["task"].get("model", ""), prefs["fallback"].get("model", ""))
     oc_list, windows, *choices = await asyncio.gather(
-        asyncio.to_thread(ctx.opencode_models_fn) if not available["opencode"] else asyncio.sleep(0, result=[]),
+        asyncio.to_thread(ctx.offered_opencode, *asked_for) if not available["opencode"] else asyncio.sleep(0, result=[]),
         asyncio.to_thread(quotas.all_windows, ctx.settings.data_dir, ctx.settings.codex_home),
-        *(asyncio.to_thread(ctx.catalog_fn, a) for a in agents),
+        *(asyncio.to_thread(ctx.offered, a, *asked_for) for a in agents),
     )
     catalogs = dict(zip(agents, choices, strict=True))
     # GN-161: what each agent has left, read from the CLIs' own numbers (never a credential).
-    quota_line = next_step.quota_lines(available, windows, ctx.t)
+    quota_line = next_step.quota_lines(available, windows, ctx.t, prefs=prefs)
     start_after = valid_start_after(at) if original else None
     initial = task_defaults.initial_choice(
         {"agent": agent, "model": model, "effort": effort}, history,
         available, catalogs, oc_list,
+        chosen=agent_prefs.start_with(prefs, "task", available, next_step.spent_agents(windows)),
     )
     # A draft can name another repository (Repo: line); match its letter case
     # to the listed one, or warn instead of silently picking another.
@@ -487,7 +491,7 @@ async def task_detail(request: Request, task_id: str, ctx: AppContext = CTX):
     if task.limit_stop and not task.limit_stop.get("released"):
         hold = (await asyncio.to_thread(ctx.runner.holds)).get(task.limit_stop.get("agent") or task.agent)
     next_action = next_step.decide(task, report, pr_state, ctx.t, available=available, windows=windows,
-                                   hold=hold)
+                                   hold=hold, prefs=ctx.agent_prefs if windows else None)
     if pending and next_action and next_action["kind"] == "merged":
         next_action = None   # merged, but its map item is still open: ticking it is the next step
     now = time.time()   # one clock for the "running 6m" text and data-now (GN-110)

@@ -18,6 +18,7 @@ from ..alerts import UNSNOOZABLE_KINDS, local_gpu_busy
 from ..machines import MAX_HEARTBEAT_BYTES
 from ..notify_preferences import APPROVAL_MINUTES, DEFAULT_ZONE, NotificationPreferences
 from ..worktree_cleanup import DEFAULT_DAYS, MAX_DAYS
+from . import agent_tools
 from .deps import CTX, AppContext
 
 router = APIRouter()
@@ -128,6 +129,7 @@ async def _render_machines(
         request, "machines.html", "machines", status_code=status_code,
         plain_draft=plain_draft, preferences_draft=preferences_draft,
         own=await asyncio.to_thread(own_settings.everything, ctx.settings.data_dir), own_kinds=own_settings.SETTINGS,
+        agents_view=await asyncio.to_thread(agent_tools.for_page, ctx),
         machines=cards, active_alerts=active, recent_alerts=recent,
         notifier=ctx.notifier, notify_result=notify_result,
         restart_result=restart_result, env_file=ctx.settings.env_file,

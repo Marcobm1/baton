@@ -35,7 +35,7 @@ Huo keeps its own name, logo, colours and words. What is copied is what it does.
 | HX-71 | Terminal: search, split, keys, shell | |
 | HX-72 | Search inside the files of a project | |
 | HX-73 | Usage by period with its own history, what it would cost by API, cache savings, filters | |
-| HX-74 | Agents: version, update, check again, on or off; favourite, hidden and own models; default and fallback; speed | |
+| HX-74 | Agents: version, update, check again, on or off; favourite, hidden and own models; default and fallback; speed | done |
 | HX-75 | One settings page with search: language, type and widths, logs, processes, charts, storage | |
 | HX-76 | Chats go on after a restart; go on by themselves after a limit; compact by themselves | |
 | HX-77 | Phones: pair with a QR, list and close sessions, how to reach this computer | |

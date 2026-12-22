@@ -57,6 +57,7 @@ from .chat_plan import PlanState
 from .chat_queue import PromptQueue
 from .ping import find_codex
 from .sandbox import stop_container
+from .task_models import FAST_TIERS
 
 _log = logging.getLogger(__name__)
 
@@ -171,6 +172,7 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
         self._cancelled = False
         self._title = ""
         self._default_effort = ""   # the effort Codex started with (its config)
+        self._tier = ""             # HX-74: sent only once he has chosen a speed
         self._turn_effort = ""      # sent when the owner went back to "default" (GN-46)
         self._queue_init()
         self._plan_init()
@@ -313,6 +315,21 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
             self._turn_effort = back
         return {"model": model, "effort": effort}
 
+    def _apply_speed(self, fast: bool) -> None:
+        # `turn/start` carries it, for that turn and the next ones; "default" is the usual speed.
+        tier = self._fast_tier(self.model) if fast else "default"
+        if not tier:
+            raise SettingsError("agm_err_fast")
+        self._tier = tier
+
+    def _fast_tier(self, model: str) -> str:
+        """The faster service Codex lists for `model` (`model/list`), or ""."""
+        for entry in self.client.request("model/list", {}, SETTINGS_TIMEOUT).get("data") or []:
+            if isinstance(entry, dict) and model in (entry.get("id"), entry.get("model")):
+                tiers = [t.get("id") for t in entry.get("serviceTiers") or [] if isinstance(t, dict)] or entry.get("additionalSpeedTiers") or []
+                return next((t for t in FAST_TIERS if t in tiers), "")
+        return ""
+
     def _model_default(self, model: str) -> str:
         """The default reasoning effort Codex lists for `model` (`model/list`)."""
         res = self.client.request("model/list", {}, SETTINGS_TIMEOUT)
@@ -358,6 +375,8 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
                 params["effort"] = self.effort
             elif self._turn_effort:
                 params["effort"] = self._turn_effort
+            if self._tier:
+                params["serviceTier"] = self._tier
             res = self.client.request("turn/start", params, START_TIMEOUT)
             turn = res.get("turn") if isinstance(res.get("turn"), dict) else {}
             self._turn_id = str(turn.get("id") or res.get("turnId") or "")

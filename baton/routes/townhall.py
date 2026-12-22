@@ -162,8 +162,8 @@ async def _catalog(ctx: AppContext, *, cached: bool):
     available = await asyncio.to_thread(ctx.runner.agents_available)
     cli_agents = [a for a in ("claude-code", "codex", "gemini") if not available.get(a, "missing")]
     oc_list, *cats = await asyncio.gather(
-        asyncio.to_thread(ctx.opencode_models_fn) if not available.get("opencode") else asyncio.sleep(0, result=[]),
-        *(asyncio.to_thread(ctx.catalog_fn, a) for a in cli_agents),
+        asyncio.to_thread(ctx.offered_opencode) if not available.get("opencode") else asyncio.sleep(0, result=[]),
+        *(asyncio.to_thread(ctx.offered, a) for a in cli_agents),
     )
     entry = (time.monotonic(), available, oc_list, dict(zip(cli_agents, cats, strict=True)))
     ctx.townhall_catalog = entry

@@ -266,3 +266,13 @@ def _no_real_status_pages(monkeypatch):
         return None
 
     monkeypatch.setattr(provider_status, "fetch", nothing)
+
+
+@pytest.fixture(autouse=True)
+def _no_real_agent_versions(monkeypatch):
+    # HX-74: the pages ask which version of each CLI is here and which one npm has. No test runs a
+    # real CLI or asks a registry; tests/test_hx74_agents.py gives both their answers.
+    from baton import agent_updates
+
+    monkeypatch.setattr(agent_updates, "read_version", lambda exe: "")
+    monkeypatch.setattr(agent_updates, "fetch_latest", lambda package: "")

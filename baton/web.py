@@ -34,9 +34,10 @@ from jinja2 import BytecodeCache
 from markdown_it import MarkdownIt
 from townhall.workflow import ResourceKind
 
-from . import (__version__, agent_guard, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_quota, chat_resend, chat_workers, error_pages, next_step, own_settings, pwa, quotas,
+from . import (__version__, agent_guard, agent_prefs, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_quota, chat_resend, chat_workers, error_pages, next_step, own_settings, pwa, quotas,
                restart_continue, stored_text, task_card, task_plan, task_questions, usage, worker_requests)
 from .agent_chat import AgentChats
+from .agent_updates import AgentUpdates
 from .alerts import AlertEngine, local_gpu_busy
 from .docker_watch import DockerWatch
 from .git_lines import GitLines
@@ -70,6 +71,7 @@ from .notify import LOCAL_URL, Notifier
 from .plain_report import PlainReports
 from .ping import Scheduler, find_agy, find_claude, find_codex, refresh as refresh_quota_reading
 from .routes import AppContext, register_routes
+from .routes import agent_tools as agent_tools_routes
 from .routes import race as race_routes
 from .routes import shift_left as shift_left_routes
 from .routes import workers as workers_routes
@@ -580,12 +582,32 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     # AO-15: when the runs of a race have all ended, an agent that did not run compares them.
     race_judge = Judging(
         store, agent_chats, quota_left=quota_left,
-        available=lambda: {"claude-code": "" if find_claude() else "missing", "codex": "" if find_codex() else "missing"},
+        available=lambda: {a: "" if finders[a]() and a not in prefs()["off"] else "missing" for a in ("claude-code", "codex")},
         model_for=runner.reviewer_model,
         label=lambda agent, model: race_routes.label(ctx, agent, model),
         clone=lambda task: runner.repos.get(task.repo),
         checks=lambda task: race_checks(hub, runner.repos.get(task.repo), task),
         on_verdict=notifier.notify_race)
+
+    # HX-74: what he decided about each agent, and the version of each one's program.
+    def prefs():
+        return agent_prefs.load(settings.data_dir)
+
+    templates.env.globals["agents_off"] = lambda: prefs()["off"]
+    templates.env.globals["agent_strings"] = {k: v for k, v in t.items() if k[:4] in ("agv_", "agm_")}
+    finders = {"claude-code": lambda: find_claude(), "codex": lambda: find_codex(),
+               "gemini": lambda: find_agy(), "opencode": lambda: find_opencode()}
+    agent_versions = AgentUpdates(settings.data_dir, finders, admission=runner.queue_admission)
+    runner.agents_off = lambda: prefs()["off"]
+    runner.agent_held = agent_versions.holds
+    runner.offered = lambda agent, models: _offer(agent, models)
+    runner.add_update_guard(agent_versions.running)        # a restart would leave half an installation
+    agent_chats.updating = agent_versions.at_work
+
+    def _offer(agent, models, keep=()):
+        kept = prefs()
+        models = agent_prefs.with_own(kept, agent, models)
+        return {m: models[m] for m in agent_prefs.offered(kept, agent, models, keep)}
 
     ctx = AppContext(
         settings=settings,
@@ -637,14 +659,19 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         recurring=recurring,
         race_judge=race_judge,
         # Resolved through module globals at call time so tests patching web.* work cleanly.
-        catalog_fn=lambda agent: catalog(agent),
-        opencode_models_fn=lambda: opencode_models(),
-        find_opencode_fn=lambda: find_opencode(),
-        find_agy_fn=lambda: find_agy(),
-        find_claude_fn=lambda: find_claude(),
-        find_codex_fn=lambda: find_codex(),
+        catalog_fn=lambda agent: agent_prefs.with_own(prefs(), agent, catalog(agent)),
+        opencode_models_fn=lambda: list(agent_prefs.with_own(prefs(), "opencode", dict.fromkeys(opencode_models(), {}))),
+        offer_fn=_offer,
+        agent_versions=agent_versions,
+        find_opencode_fn=finders["opencode"],
+        find_agy_fn=finders["gemini"],
+        find_claude_fn=finders["claude-code"],
+        find_codex_fn=finders["codex"],
         refresh_quota_fn=lambda name: refresh_quota_reading(name, settings.data_dir, settings.ping_model),
     )
+    agent_versions.blocked = lambda agent: agent_tools_routes.at_work(ctx, agent)
+    agent_versions.prepare = agent_chats.let_go
+    agent_versions.updated = lambda agent, ran: agent_tools_routes.changed(ctx, agent, ran)
     # AO-08: the worker requests in each chat answer, read when its turn ends.
     agent_chats.on_answer = lambda chat, text: workers_routes.answered(ctx, chat, text)
     # SL: the SHIFT-LEFT lines of each answer, kept and drawn as cards; nothing is written.

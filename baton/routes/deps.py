@@ -16,7 +16,7 @@ from urllib.parse import urlparse
 from fastapi import Depends, HTTPException, Request, Response
 from fastapi.templating import Jinja2Templates
 
-from .. import chat_copies, next_step, quotas, usage
+from .. import agent_prefs, chat_copies, next_step, quotas, usage
 from ..agent_chat import AgentChats
 from ..alerts import AlertEngine
 from ..auth import (COOKIE_NAME, SESSION_MAX_AGE, LoginRateLimiter, Session, make_session_token,
@@ -99,6 +99,9 @@ class AppContext:
     find_agy_fn: Callable[[], str | None]
     find_claude_fn: Callable[[], str | None] = lambda: None
     find_codex_fn: Callable[[], str | None] = lambda: None
+    # HX-74: a list of models as it is offered: his favourites first, without the hidden ones (but `keep`).
+    offer_fn: Callable[..., dict] = lambda agent, models, keep=(): models
+    agent_versions: Any = None   # AgentUpdates
     # GN-126: the same refresh as `baton ping claude|codex`: name -> (ok, message).
     refresh_quota_fn: Callable[[str], tuple[bool, str]] = lambda name: (False, "not available")
     townhall_catalog: tuple | None = None
@@ -138,6 +141,18 @@ class AppContext:
     gemini_state: dict = field(default_factory=lambda: {"at": 0.0, "msg": ""})
     _gemini_lock: threading.Lock = field(default_factory=threading.Lock)
     _gemini_refreshing: bool = False
+
+    @property
+    def agent_prefs(self) -> dict[str, Any]:
+        """HX-74: what he decided about the agents and their models, read now."""
+        return agent_prefs.load(self.settings.data_dir)
+
+    def offered(self, agent: str, *keep: str) -> dict:
+        """The models of `agent` for a list, in his order. It may run the agent's program."""
+        return self.offer_fn(agent, self.catalog_fn(agent), keep)
+
+    def offered_opencode(self, *keep: str) -> list[str]:
+        return list(self.offer_fn("opencode", dict.fromkeys(self.opencode_models_fn(), {}), keep))
 
     def page(self, request: Request, name: str, nav: str, *, status_code: int = 200, **ctx):
         partial = name in ("tasks.html", "projects.html") and request.headers.get("X-Huo-Live") == "1"

@@ -28,10 +28,10 @@ _PRIVATE = {"Cache-Control": "no-store"}
 
 def _catalog(ctx: AppContext) -> list[dict[str, Any]]:
     """The agents that can be compared here, each with its models."""
-    found = {"claude-code": ctx.find_claude_fn, "codex": ctx.find_codex_fn}
+    found, off = {"claude-code": ctx.find_claude_fn, "codex": ctx.find_codex_fn}, ctx.agent_prefs["off"]
     return [{"agent": agent, "label": AGENTS.get(agent, agent),
-             "models": [{"id": m, "label": v.get("label") or m} for m, v in ctx.catalog_fn(agent).items()]}
-            for agent in chat_compare.AGENTS if found[agent]()]
+             "models": [{"id": m, "label": v.get("label") or m} for m, v in ctx.offered(agent).items()]}
+            for agent in chat_compare.AGENTS if agent not in off and found[agent]()]
 
 
 @router.get("/api/chat-compares/form")

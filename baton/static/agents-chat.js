@@ -132,9 +132,9 @@
   // Another agent carries this chat on in the same folder. The server makes the new
   // chat and links the two; its first message takes this conversation along. What is
   // written here (or, from the usage-limit card, the last message) waits there as a draft.
-  function continueIn(target, draft) {
+  function continueIn(target, draft, model) {
     if (!threadId) return Promise.reject(new Error(T.cont_none || ""));
-    return api("/api/chat-threads/" + encodeURIComponent(threadId) + "/continue", { agent: target })
+    return api("/api/chat-threads/" + encodeURIComponent(threadId) + "/continue", { agent: target, model: model || "" })
       .then(function (res) {
         if (draft && window.BatonDrafts && window.BatonDrafts.stash) {
           window.BatonDrafts.stash("chat:" + res.agent + ":" + res.thread, draft);
@@ -153,7 +153,7 @@
         return fetch("/api/chat-threads/" + encodeURIComponent(threadId) + "/continue", { cache: "no-store" })
           .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.detail || "HTTP " + r.status); return j.targets || []; }); });
       },
-      go: function (target) { return continueIn(target, text.value.trim()); },
+      go: function (target, model) { return continueIn(target, text.value.trim(), model); },
       review: reviewFor,
       onClose: function () { text.focus(); }
     });
@@ -515,8 +515,10 @@
 
   // ------------------------------------------------------------- choices
   var catalog = $("[data-catalog]");
-  var groups = Array.from(modelSel.children);
-  var buttons = new Map();
+  var groups = [], buttons = new Map();
+  // HX-74: his favourites are a group of their own, at the top of whatever is shown. Each one
+  // keeps where it is served from (`data-home`), so its tab can be found.
+  function tabOf(option) { return option.dataset.home || option.parentNode.dataset.catalogKey; }
   function chooseCatalog(key, model) {
     var matching = groups.filter(function (g) { return g.dataset.catalogKey === key; });
     var active = model || modelSel.value;
@@ -531,8 +533,10 @@
         if (opt && g.firstElementChild !== opt) g.insertBefore(opt, g.firstElementChild);
       });
     }
-    modelSel.replaceChildren(...matching);
-    if (model) modelSel.value = model;
+    modelSel.replaceChildren(...groups.filter(function (g) { return g.dataset.catalogKey === "fav"; }), ...matching);
+    var stays = active && Array.from(modelSel.options).some(function (o) { return o.value === active; });
+    if (stays) modelSel.value = active;
+    else if (matching.length && matching[0].firstElementChild) modelSel.value = matching[0].firstElementChild.value;
     setEfforts();
     buttons.forEach(function (button, id) {
       button.setAttribute("aria-pressed", String(id === key));
@@ -542,26 +546,76 @@
     updateFullMode();
   }
   function restoreModel(model) {
-    var group = groups.find(function (g) {
-      return Array.from(g.children).some(function (option) { return option.value === model; });
-    });
-    if (group) chooseCatalog(group.dataset.catalogKey, model);
+    var found = null;
+    groups.forEach(function (g) { found = found || Array.from(g.children).find(function (option) { return option.value === model; }); });
+    if (found) chooseCatalog(tabOf(found), model);
+    return !!found;
   }
-  groups.forEach(function (group) {
-    var key = group.dataset.catalogKey;
-    if (buttons.has(key)) return;
-    var button = el("button", "btn small", group.dataset.catalogLabel);
-    button.type = "button";
-    button.addEventListener("click", function () {
-      if (button.getAttribute("aria-pressed") === "true") return;
-      chooseCatalog(key);
-      savePrefs();
+  function drawCatalog() {
+    groups = Array.from(modelSel.children);
+    buttons.clear();
+    catalog.replaceChildren();
+    groups.forEach(function (group) {
+      var key = group.dataset.catalogKey;
+      if (key === "fav" || buttons.has(key)) return;
+      var button = el("button", "btn small", group.dataset.catalogLabel);
+      button.type = "button";
+      button.addEventListener("click", function () {
+        if (button.getAttribute("aria-pressed") === "true") return;
+        chooseCatalog(key);
+        savePrefs();
+      });
+      catalog.appendChild(button);
+      buttons.set(key, button);
     });
-    catalog.appendChild(button);
-    buttons.set(key, button);
+    catalog.hidden = buttons.size < 2;
+    if (groups.length) chooseCatalog(buttons.size ? buttons.keys().next().value : "fav");
+  }
+  // HX-74: the list again, after a star or an update of the agent, with his choice where it was.
+  function renewModels() {
+    if (!window.HuoAgents) return Promise.resolve();
+    var was = modelSel.value;
+    return window.HuoAgents.listOf(agent, chat ? chat.model : was).then(function (got) {
+      if (!got.groups.length) return;
+      modelSel.replaceChildren.apply(modelSel, got.groups.map(function (g) {
+        var node = document.createElement("optgroup");
+        node.label = g.label;
+        node.dataset.catalogKey = g.tab;
+        node.dataset.catalogLabel = g.tab_label;
+        g.models.forEach(function (m) {
+          var o = new Option(got.labels[m] || m, m), home = (g.homes || {})[m] || "";
+          if (home) o.dataset.home = home;
+          if (g.payg || home === "payg") o.setAttribute("data-payg", "");
+          node.appendChild(o);
+        });
+        return node;
+      }));
+      if (got.efforts) effortsByModel = got.efforts;
+      starred = got.fav;
+      goFast = got.fast || [];
+      drawCatalog();
+      restoreModel(was);
+      syncComposer();
+    });
+  }
+  // HX-74: Claude's fast mode and Codex's faster service, for this conversation and off until he says.
+  var goFast = (boot.fast || []).slice(), speedWords = (window.HuoAgents || {}).words || {}, speedSel = document.createElement("select");
+  [["", speedWords.agm_normal], ["fast", speedWords.agm_fast_more]].forEach(function (o) { speedSel.add(new Option(o[1] || "", o[0])); });
+  function canGoFast() { return goFast.indexOf(chat ? chat.model : modelSel.value) >= 0; }
+  speedSel.addEventListener("change", function () {
+    if (!chat || busy || changing) return;
+    var target = chat, want = !!speedSel.value;
+    api("/api/agents/" + encodeURIComponent(target.id) + "/speed", { fast: want }).then(function (info) {
+      Object.assign(target, info);
+      if (target === chat) listen();
+    }).catch(function (e) {
+      note("warn", T.error + " " + e.message);
+      if (target === chat) speedSel.value = target.fast ? "fast" : "";
+      syncComposer();
+    });
   });
-  catalog.hidden = buttons.size < 2;
-  if (groups.length) chooseCatalog(groups[0].dataset.catalogKey);
+  var starred = (boot.favourites || []).slice();
+  drawCatalog();
   try {
     var prefs = JSON.parse(localStorage.getItem(PREFS) || "{}");
     restoreModel(prefs.model);
@@ -577,7 +631,14 @@
   }
   // GN-168: a prompt link fills the box. It never sends, and it leaves the permission mode alone.
   // LE-08: "Ask about this part" also attaches the part, built by the server.
-  if (boot.linked_model && Array.from(modelSel.options).some(function (o) { return o.value === boot.linked_model; })) modelSel.value = boot.linked_model;
+  if (boot.linked_model) restoreModel(boot.linked_model);
+  // HX-74: what he said a new chat starts with goes before what this device remembers.
+  function startAs() {
+    var first = boot.starts;
+    if (!first || !first.model || !restoreModel(first.model)) return;
+    effortSel.value = first.effort && effortSel.querySelector('option[value="' + CSS.escape(first.effort) + '"]') ? first.effort : "default";
+  }
+  if (!boot.linked_model && !boot.active_thread) startAs();
   if (window.HuoMore && !boot.active_thread) window.HuoMore.linked(boot, T.linked_prompt_note);
   function savePrefs() {
     try {
@@ -700,6 +761,7 @@
     if (confirmRadio) confirmRadio.disabled = false;
     root.classList.toggle("is-started", !!info);
     if (fixed) fixed.hidden = !info;
+    if (info) speedSel.value = info.fast ? "fast" : "";
     folderMoved();
     if (info) {
       restoreModel(info.model);
@@ -1331,8 +1393,19 @@
     labels: { locked: T.locked, filterModels: T.filter_models },
     chips: [
       { id: "agent", title: T.lbl_agent, select: agentSel, label: function () { return selectedLabel(agentSel); }, isLocked: function () { return !!chat; } },
-      { id: "model", title: T.lbl_model, select: modelSel, label: function () { return chat ? modelLabel(chat.model) : selectedLabel(modelSel); }, isLocked: function () { return !!chat && (busy || changing); }, selectExtra: function () { return { catalogTabs: catalogTabs() }; },
-        also: { title: T.lbl_effort, select: effortSel, label: function () { return effortSel.value && effortSel.value !== "default" ? selectedLabel(effortSel) : ""; }, isHidden: function () { return effortSel.options.length <= 1; } } },
+      { id: "model", title: T.lbl_model, select: modelSel, label: function () { return chat ? modelLabel(chat.model) : selectedLabel(modelSel); }, isLocked: function () { return !!chat && (busy || changing); }, selectExtra: function () { return { catalogTabs: catalogTabs(), star: window.HuoAgents && {
+          name: window.HuoAgents.words.agm_fav, has: function (model) { return starred.indexOf(model) >= 0; },
+          set: function (model, on) { return window.HuoAgents.mark(agent, model, "fav", on).then(renewModels); } } }; },
+        settings: window.HuoAgents && { href: "/machines#agent-" + agent, name: window.HuoAgents.words.agm_settings },
+        opened: function (body) {
+          // The line goes over the search and the list, inside what scrolls on a phone.
+          if (window.HuoAgents) window.HuoAgents.notice(agent, body, function () {
+            renewModels().then(function () { composer.redraw("model"); }).catch(function () { /* silent: the list he has still works */ });
+          });
+        },
+        also: [{ title: T.lbl_effort, select: effortSel, label: function () { return effortSel.value && effortSel.value !== "default" ? selectedLabel(effortSel) : ""; }, isHidden: function () { return effortSel.options.length <= 1; } },
+          { title: speedWords.agm_speed, select: speedSel, inline: true, hint: function () { return speedSel.value ? speedWords["agm_speed_hint_" + agent.replace("-", "_")] : ""; },
+            label: function () { return speedSel.value ? speedWords.agm_fast : ""; }, isHidden: function () { return !canGoFast(); } }] },
       { id: "folder", title: T.lbl_folder, select: folderSel, label: function () { return shortFolder(folderSel); }, isLocked: function () { return !!chat; } },
       {
         id: "mode", title: T.lbl_mode, shortcut: "Shift+Tab",
@@ -1914,7 +1987,7 @@
       chat.model = ev.model; chat.effort = ev.effort;
       note("muted small ag-settings", settingsText(ev));
     } else if (ev.type === "notice") {
-      note("muted small", (T[ev.key] || ev.key).replace("{effort}", ev.effort || "").replace("{session}", ev.session || ""));
+      note("muted small", (T[ev.key] || ev.key).replace("{effort}", ev.effort || "").replace("{session}", ev.session || "").replace("{reason}", ev.reason || "?"));
     } else if (ev.type === "resend") {
       if (limitCard) { limitCard.settle(ev.state); if (ev.state !== "scheduled" && ev.state !== "cancelled") limitCard = null; }
       return;
@@ -2023,7 +2096,7 @@
       folder: folderSel.value, mode: mode ? mode.value : "confirm",
       open_web: !!(mode && (mode.value === "confirm" || mode.value === "full") && webOn()),
       resume: resumeSel ? resumeSel.value : "",
-      thread_id: threadId || ""
+      thread_id: threadId || "", fast: !!speedSel.value && canGoFast()
     });
     if (mine !== view) {
       api("/api/agents/" + encodeURIComponent(made.id) + "/close").catch(function () {});
@@ -2155,6 +2228,9 @@
   });
   function newChat(stays) {
     clearView(stays);
+    startAs();
+    speedSel.value = "";
+    syncComposer();
     history.replaceState(null, "", "/chat?agent=" + encodeURIComponent(agent));
     text.focus();
   }

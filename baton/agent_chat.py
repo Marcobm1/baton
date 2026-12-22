@@ -780,6 +780,7 @@ class AgentChats:
         self.quota_left = quota_left            # (agent, model) -> % left of its quota window, if known
         # Opens and closes the egress routes of Confirm's containers (GN-193); created on first use.
         self.egress_gateway = egress_gateway
+        self.updating: Callable[[str], bool] = lambda agent: False       # HX-74
         self._chats: dict[str, Any] = {}
         self._lock = threading.Lock()
         self._stop_reaper = threading.Event()
@@ -1015,6 +1016,21 @@ class AgentChats:
         return any(chat.alive and (chat.busy or helpers_running(chat) or (getattr(chat, "goal", None) or {}).get("state") == "active")
                    for chat in self.open_chats())
 
+    def at_work_with(self, agent: str) -> list[Any]:
+        """HX-74: the conversations where this computer's program of `agent` is doing something. One in
+        a container has a program of its own."""
+        return [c for c in self.open_chats() if c.agent == agent and c.alive and not getattr(c, "isolated", False)
+                and (c.busy or c.pending or helpers_running(c) or (getattr(c, "goal", None) or {}).get("state") == "active")]
+
+    def let_go(self, agent: str) -> None:
+        """HX-74: end the quiet ones, because Windows does not replace a program that is open. Each goes
+        on with its next message, as after an hour without one; one that waits to send at a reset stays."""
+        working = {c.id for c in self.at_work_with(agent)}
+        for chat in self.open_chats():
+            if chat.agent == agent and chat.id not in working and not getattr(chat, "isolated", False) \
+                    and not getattr(chat, "resend_at", None):
+                self.close(chat.id)
+
     def open_chats(self) -> list[Any]:
         """The conversations open right now (a snapshot)."""
         with self._lock:
@@ -1133,6 +1149,8 @@ class AgentChats:
         nothing on this computer ("host")."""
         if agent not in CHAT_AGENTS:
             raise ChatError("ag_unavailable")
+        if mode == "host" and self.updating(agent):      # HX-74: its program is being replaced
+            raise ChatError("agv_err_updating")
         if (fork or aside) and (agent not in ("claude-code", "codex") or (fork and not resume_id)):
             raise ChatError("ag_err_resume")
         chat_id = secrets.token_urlsafe(12)

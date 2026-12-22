@@ -92,7 +92,7 @@
     <select name="repo" required>{% for r in repos %}<option value="{{ r }}" {% if e and r == e.repo %}selected{% endif %}>{{ r }}</option>{% endfor %}</select>
   </label>
   <label>{{ t.rt_agent }}
-    <select name="agent" required>{% for key in ['claude-code', 'codex', 'gemini', 'opencode', 'local'] %}{% set why = available.get(key, t.unavailable) %}
+    <select name="agent" required>{% set off = agents_off() %}{% for key in ['claude-code', 'codex', 'gemini', 'opencode', 'local'] if key not in off or (e and e.agent == key) %}{% set why = available.get(key, t.unavailable) %}
       <option value="{{ key }}" {% if why %}disabled{% endif %} {% if e and e.agent == key %}selected{% endif %}>{{ agents[key] }}{% if why %} ({{ why }}){% endif %}</option>{% endfor %}</select>
   </label>
   {# Without scripts: the models of the other kind of agent hide by the agent that is chosen. #}

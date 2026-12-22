@@ -84,14 +84,14 @@ def allowed_agents(folder_key: str) -> tuple[str, ...]:
 
 
 def targets(source_agent: str, folder_key: str, available: dict[str, str],
-            windows: list[dict]) -> list[dict[str, Any]]:
+            windows: list[dict], prefs: dict | None = None) -> list[dict[str, Any]]:
     """Where this chat can go on, most quota left first: [{"agent", "label", "left"}].
 
     `available` is {agent: "" when installed, else why not}; `windows` are
     `quotas.all_windows()` views. An agent whose quota is used up is left out."""
     allowed = allowed_agents(folder_key)
-    return [{"agent": a["agent"], "label": AGENTS.get(a["agent"], a["agent"]), "left": a["left"]}
-            for a in next_step.rank_agents(source_agent, available, windows) if a["agent"] in allowed]
+    return [{**a, "label": AGENTS.get(a["agent"], a["agent"])}
+            for a in next_step.rank_agents(source_agent, available, windows, prefs) if a["agent"] in allowed]
 
 
 def check(source: dict[str, Any] | None, target_agent: str, chat_agents: tuple[str, ...]) -> None:

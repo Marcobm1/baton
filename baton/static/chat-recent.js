@@ -70,7 +70,7 @@
   }
   var now = 0;
   try { now = Number(localStorage.getItem(KEY)) || 0; } catch (_e) { now = 0; } // silent: the usual width
-  if (now) now = width(now);
+  if (now) now = width(now); else grip.setAttribute("aria-valuenow", Math.round(real()));
   function keep() { try { localStorage.setItem(KEY, now); } catch (_e) { /* silent: this page only */ } }
   function real() { return grip.parentElement.getBoundingClientRect().width; }
   grip.addEventListener("pointerdown", function (ev) {
@@ -81,7 +81,7 @@
     grip.addEventListener("pointermove", move);
     grip.addEventListener("lostpointercapture", function () { grip.removeEventListener("pointermove", move); shell.classList.remove("wb-dragging"); if (now) keep(); }, { once: true });
   });
-  grip.addEventListener("dblclick", function () { now = 0; shell.style.removeProperty("--side-width"); try { localStorage.removeItem(KEY); } catch (_e) { /* silent */ } });
+  grip.addEventListener("dblclick", function () { now = 0; shell.style.removeProperty("--side-width"); grip.setAttribute("aria-valuenow", Math.round(real())); try { localStorage.removeItem(KEY); } catch (_e) { /* silent */ } });
   grip.addEventListener("keydown", function (ev) {
     var by = { ArrowLeft: -16, ArrowRight: 16 }[ev.key];
     if (by) { ev.preventDefault(); now = width(real() + by); keep(); }

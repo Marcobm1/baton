@@ -1787,11 +1787,11 @@ def send_at_reset(ctx: AppContext, chat: Any, *, on: bool = False) -> dict:
     if info["resets_at"] is None:
         raise LimitError("limit_err_time")
     tid = getattr(chat, "_thread_id", "")
+    # GN-140: a copy in SQLite, so a Huo restart before the reset does not lose it. It is there before the
+    # send can go off: one kept afterwards would be sent again at the next start.
+    keep = (lambda: chat_resend.save(ctx, tid, chat, info["resets_at"])) if tid else None
     forget = (lambda: db.claim_chat_resend(ctx.settings.data_dir, tid)) if tid else None
-    chat_limit.schedule(chat, info["resets_at"], lambda words, note: chat_resend.send(ctx, chat, words, note), done=forget, on=on)
-    if tid:
-        # GN-140: a copy in SQLite, so a Huo restart before the reset does not lose it.
-        chat_resend.save(ctx, tid, chat, info["resets_at"])
+    chat_limit.schedule(chat, info["resets_at"], lambda words, note: chat_resend.send(ctx, chat, words, note), keep=keep, done=forget, on=on)
     return info | {"scheduled": info["resets_at"]}
 
 

@@ -102,6 +102,7 @@ class AppContext:
     find_codex_fn: Callable[[], str | None] = lambda: None
     # HX-74: a list of models as it is offered: his favourites first, without the hidden ones (but `keep`).
     offer_fn: Callable[..., dict] = lambda agent, models, keep=(): models
+    chat_keeper: Any = None      # HX-76: chat_kept.Keeper
     agent_versions: Any = None   # AgentUpdates
     # GN-126: the same refresh as `baton ping claude|codex`: name -> (ok, message).
     refresh_quota_fn: Callable[[str], tuple[bool, str]] = lambda name: (False, "not available")
@@ -122,6 +123,7 @@ class AppContext:
     provider_status: ProviderStatus = field(default_factory=ProviderStatus)     # HX-08
     observers: dict = field(default_factory=dict)     # HX-07: task id -> the observer reading its record now
     compares: Compares = field(default_factory=Compares)     # HX-06: two answers, before he chooses
+    pulls: Any = None           # pulls.Pulls (HX-66): pull requests and issues of every repository
     # AO-08: the server's event loop, so a chat turn or Telegram's poller can run a route's coroutine.
     loop: Any = None
     # LE-09: the one clock of the Learn section (answers, marks, the review queue's "today");
@@ -368,7 +370,7 @@ class AppContext:
         ]
         # HX-39: the copies where one conversation works apart, after the folders they came from.
         out.extend({"key": c["key"], "label": self.copy_label(c["repo"]), "path": c["path"],
-                    "branch": _git_branch(c["path"]), "kind": "copy"} for c in chat_copies.every(self.settings.data_dir))
+                    "branch": _git_branch(c["path"]), "kind": "copy", "fork": c["fork"]} for c in chat_copies.every(self.settings.data_dir))
         out.extend(self.work_folders())
         if self.settings.local_ai_folder:
             # The local AI's own folder: a local model writes and runs commands

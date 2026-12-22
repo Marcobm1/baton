@@ -415,6 +415,19 @@
 .helper-last { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--faint); font-size: var(--fs-sm); }
 .helper-side { flex: none; color: var(--faint); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .cc-helpers { padding: 0 .35rem; } .cc-helpers[hidden] { display: none; }
+/* HX-67: the pull request the conversation follows, over the box, and the cards of what changes in it. */
+.cc-pull { display: flex; align-items: center; gap: .25rem; margin: 0 .35rem .35rem; padding: 0 .25rem 0 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); }
+.paper-night .cc-pull .helpers-open { flex: 1; width: auto; border: 0; background: none; } .cc-pull .icon { flex: none; width: 15px; height: 15px; }
+.pull-state { flex: none; display: inline-flex; align-items: center; gap: .3rem; color: var(--muted); font-size: var(--fs-sm); }
+.pull-auto { flex: none; padding: .05rem .45rem; border: 1px solid var(--accent); border-radius: 999px; color: var(--accent-text); font-size: var(--fs-xs); }
+:is(.cc-pull, .pull-card) .is-ok { color: var(--ok); } :is(.cc-pull, .pull-card) .is-bad { color: var(--bad); } :is(.cc-pull, .pull-card) .is-warn { color: var(--warn); }
+:is(.cc-pull, .pull-card) :is(.is-plain, .is-done) { color: var(--muted); }
+.paper-night .pull-card { display: grid; gap: .6rem; border-left-width: 1px; } .pull-card .worker-actions { margin: 0; }
+.paper-night .pull-name { display: flex; align-items: center; gap: .45rem; min-width: 0; padding: 0; border: 0; background: none; color: var(--muted); font: 400 var(--fs-md)/1.4 var(--sans); text-align: left; box-shadow: none; cursor: pointer; }
+.paper-night .pull-name:hover { color: var(--ink); filter: none; } .pull-name .icon { flex: none; width: 15px; height: 15px; } .pull-n { flex: none; } .pull-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pull-news { display: grid; gap: .55rem; margin: 0; padding: 0; list-style: none; } .pull-news li { display: flex; align-items: flex-start; gap: .5rem; margin: 0; font-size: var(--fs-base); }
+.pull-news li > .icon { flex: none; width: 16px; height: 16px; margin-top: .15rem; } .pull-news li > div { min-width: 0; overflow-wrap: anywhere; } .pull-news code { margin-left: .4rem; font-size: var(--fs-sm); color: var(--muted); }
+.pull-news .pull-said { margin: .2rem 0 0; color: var(--muted); font-size: var(--fs-md); }
 .paper-night .helpers-open { min-height: 36px; padding: .3rem .6rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); }
 .helpers-n { flex: none; font-weight: 500; } .helpers-names { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--fs-md); }
 .ag-perm-who { display: flex; align-items: center; gap: .4rem; margin: .1rem 0 .3rem; color: var(--muted); font-size: var(--fs-sm); } .ag-perm-who .icon { width: 14px; height: 14px; }
@@ -428,7 +441,7 @@
 .ha-log { display: grid; gap: .7rem; padding: .8rem .4rem; min-width: 0; } .ha-log > * { min-width: 0; margin: 0; } .ha-log .msg-body, .ha-end .msg-body { font-size: var(--fs-base); }
 .ha-log > :is(.ag-tool, .ag-tool-group) + :is(.ag-tool, .ag-tool-group) { margin-top: -.55rem; } .ha-thought .msg-body { color: var(--muted); }
 .ha-end { margin: .2rem .4rem; padding: .8rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); } .ha-end h4 { margin: 0 0 .4rem; font: 500 var(--fs-sm)/1.4 var(--sans); color: var(--muted); }
-@media (max-width: 899px) { .paper-night .helper-row { min-height: 44px; } .paper-night .helpers-open { min-height: 44px; } .paper-night .ha-back { min-height: 44px; } .helper-text { display: grid; gap: 0; } }
+@media (max-width: 899px) { .paper-night .pull-name { min-height: 44px; } .cc-pull .helpers-names { visibility: hidden; } .paper-night .helper-row { min-height: 44px; } .paper-night .helpers-open { min-height: 44px; } .paper-night .ha-back { min-height: 44px; } .helper-text { display: grid; gap: 0; } }
 
 /* HX-62: what a conversation asks him: on the card, on a step and in the menu of its mode. */
 .ag-perm-always { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .5rem; margin-top: .6rem; padding-top: .55rem; border-top: 1px solid var(--line); }

@@ -251,10 +251,11 @@ def push(folder: Path) -> None:
         raise
 
 
-def fetch(folder: Path, prune: bool = False) -> None:
-    """With `prune`, the branches that are no longer on GitHub leave the list too (HX-65)."""
+def fetch(folder: Path, *refs: str, prune: bool = False) -> None:
+    """Every branch of GitHub's, or only these. With `prune`, the ones that are no longer there leave the list
+    too (HX-65)."""
     _network(folder, ["fetch", "-q", "--no-tags", "--no-recurse-submodules", *(["--prune"] if prune else []), "origin",
-                      "+refs/heads/*:refs/remotes/origin/*"])
+                      *(refs or ("+refs/heads/*:refs/remotes/origin/*",))])
 
 
 def pull(folder: Path) -> None:

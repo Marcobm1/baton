@@ -82,7 +82,7 @@
     </div>
     {% endfor %}
     {% for pr in pulls %}<div class="project-row">
-      <a href="https://github.com/{{ p.repo }}/pull/{{ pr.number }}">PR #{{ pr.number }} {{ pr.title }}</a>
+      <a href="/pulls?open={{ p.repo }}/{{ pr.number }}">PR #{{ pr.number }} {{ pr.title }}</a>
       <span class="badge">{{ t['checks_' ~ pr.checks] }}</span>
       {# GN-162: a task from the PR's head branch; a fork's branch is never fetched. #}
       {% if pr.fork %}<span class="small muted work-pr-fork">{{ t.work_pr_fork_skipped }}</span>

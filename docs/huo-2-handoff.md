@@ -942,6 +942,56 @@ Not seen on Windows yet: npm by `npm-cli.js`, `held_open` on real processes, `ag
 
 Tests: `tests/test_hx74_agents.py`.
 
+## HX-76 | A chat goes on after a restart, after a usage limit, and compacts by itself
+
+**Before.** An update did not wait for chats: it cut the turn, lost what the agent had said in it, the messages
+waiting and a goal. An answer that ended with no page open was saved only when a page asked for it. An agent
+closes after half an hour of silence, and the next message failed the first time.
+
+**Now.** `chat_kept.Keeper` saves each answer when its turn ends and keeps one row per chat at work
+(`chat_midway`). An update waits for chats. After any stop, the chat opens again with its session, folder,
+permissions, queue and goal, and an open page follows it. When it cannot, it says why, with "Go on".
+`/restart` ends an agent by hand. Off at first, in Machines: go on after a limit, compact from a share of
+the context, compact before the cache goes cold.
+
+**Decided alone.** It uses the switch the interrupted tasks already had (on). Twice in half an hour at most.
+The agent is told in English to check whether its last step already happened.
+
+**Not tried.** A real Claude Code or Codex across a restart of the real Huo, nor Windows.
+
+Details: [chat-goes-on.md](chat-goes-on.md).
+
+## HX-66 | Pull requests and issues of every repository
+
+Read [pull-requests.md](pull-requests.md): what it does, the rules it keeps, what it asks of GitHub and the permissions of a token.
+
+- `pulls.py` reads (GraphQL, one question each) and changes (REST, GraphQL where REST has none); `static/pulls.js` is one view, mounted by the
+  page and by the panel, that reuses the panel's file card (`fileCard(..., drawn)`, `box._comment`) and the chat's Markdown.
+- **Time instead of ETag:** GraphQL has none, and the REST answers would be some 12 reads for one pull request. Kept 45 s (a list) and 15 s (one).
+- **Never over a rule:** `merging()` decides from `mergeStateStatus` and `_do_merge` reads it again. A REST merge by an owner would skip a protection in silence.
+- **Outside text:** `readable()` for the page, `as_document()` for an agent; a task from an issue in which somebody else wrote is `untrusted`, like the inbox.
+- A link that fills the chat's box now makes it grow: it was filled before the box listened.
+- **Not tried against the real GitHub:** the questions were checked against its published schema and the tests use a GitHub in memory. Look first
+  at a pull request with checks on his PC, with his `gh` login.
+- **Left out:** see the end of its page. Watching one from a chat and opening one in a copy are HX-67.
+- Tests: `tests/test_hx66_pulls.py`.
+
+## HX-67 | Watch a pull request from a chat; open one in its own copy
+
+Read "Following one from a chat" and "Opening one in a copy of its own" in [pull-requests.md](pull-requests.md).
+
+- `pull_watch.news()` compares a pull request with what the conversation knows; `routes/pull_watch.py` looks from the minute's tick, on the server's loop, and saves
+  before it writes, so a stop in the middle loses a card and never repeats one. A card is a `system` line (`pull-news`, JSON) only the server writes.
+- **The agent is told nothing by default.** With his switch, `for_agent()` says what may start it: never a fork's pull request, never the words of somebody without a
+  place in the repository, 10 messages each time. It goes with what the conversation allows, so in All permissions it pushes without asking.
+- `chat_resend.resume()` opens a closed conversation on its session; it was inside the send at reset, which uses it too.
+- **A copy on a pull request:** `chat_copies.create(..., pull=)`. His commands for a new copy (HX-44) do not start in it. From a fork, `_leave_out` keeps the files that
+  give orders to an agent off the disk where the fork changed them: Claude Code would run the hooks of a committed `.claude/settings.local.json` at its first message.
+- The list of conversations closed any open menu of the page when it drew itself again; now only its own (`HuoMenu.close(within)`).
+- **Not tried:** the real GitHub, and Windows (the sparse checkout and the fetch with his login). Look first at a copy of a pull request of his.
+- **Left out:** following by itself the pull request a chat opens, more than one for each chat, and webhooks (Huo asks; GitHub cannot reach his PC).
+- Tests: `tests/test_hx67_watch_pull.py`.
+
 ## HX-65 | Branches, commits, any earlier turn and another base
 
 Read ["Branches, commits and turns" in workbench.md](workbench.md#branches-commits-and-turns-hx-65).

@@ -513,7 +513,9 @@ _SCHEMA_SQL = (
         repo TEXT NOT NULL,
         branch TEXT NOT NULL,
         start TEXT NOT NULL,
-        created_at REAL NOT NULL
+        created_at REAL NOT NULL,
+        pull INTEGER NOT NULL DEFAULT 0,
+        fork TEXT NOT NULL DEFAULT ''
     )""",
     # HX-05: a team he saved for the mandate form (`teams.py`); it grants nothing.
     """CREATE TABLE IF NOT EXISTS saved_teams (
@@ -543,6 +545,17 @@ _SCHEMA_SQL = (
         PRIMARY KEY(thread_id, rid)
     )""",
     "CREATE INDEX IF NOT EXISTS idx_worker_requests_state ON worker_requests(state, created_at)",
+    # HX-67: the pull request a conversation follows, and what it knows of it already (`pull_watch.py`).
+    """CREATE TABLE IF NOT EXISTS pull_watches (
+        thread_id TEXT PRIMARY KEY REFERENCES chat_threads(id) ON DELETE CASCADE,
+        repo TEXT NOT NULL,
+        number INTEGER NOT NULL,
+        seen TEXT NOT NULL,
+        auto INTEGER NOT NULL DEFAULT 0,
+        told INTEGER NOT NULL DEFAULT 0,
+        looked_at REAL NOT NULL,
+        created_at REAL NOT NULL
+    )""",
     # GN-140: a "send at reset" waiting for a usage limit, kept so a Huo restart does not lose it.
     """CREATE TABLE IF NOT EXISTS chat_resends (
         thread_id TEXT PRIMARY KEY REFERENCES chat_threads(id) ON DELETE CASCADE,
@@ -551,6 +564,12 @@ _SCHEMA_SQL = (
         note TEXT NOT NULL,
         users INTEGER NOT NULL,
         created_at REAL NOT NULL
+    )""",
+    # HX-76: what a conversation is in the middle of (a turn, messages waiting), kept while it lasts.
+    """CREATE TABLE IF NOT EXISTS chat_midway (
+        thread_id TEXT PRIMARY KEY REFERENCES chat_threads(id) ON DELETE CASCADE,
+        state TEXT NOT NULL,
+        at REAL NOT NULL
     )""",
     """CREATE TABLE IF NOT EXISTS host_mandates (
         objective_id TEXT NOT NULL,
@@ -876,6 +895,11 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
         # GN-178: where a saved session lives, "host" (this computer's profile) or
         # "container" (the agent's sign-in volume). Older rows were Confirm on the host.
         conn.execute("ALTER TABLE chat_sessions ADD COLUMN place TEXT NOT NULL DEFAULT 'host'")
+    copy_cols = {row[1] for row in conn.execute("PRAGMA table_info(chat_copies)")}
+    if "pull" not in copy_cols:
+        # HX-67: the pull request a copy was opened for, and the fork its code comes from.
+        conn.execute("ALTER TABLE chat_copies ADD COLUMN pull INTEGER NOT NULL DEFAULT 0")
+        conn.execute("ALTER TABLE chat_copies ADD COLUMN fork TEXT NOT NULL DEFAULT ''")
     attempt_cols = {row[1] for row in conn.execute("PRAGMA table_info(host_attempts)")}
     if "approval_json" not in attempt_cols:
         conn.execute("ALTER TABLE host_attempts ADD COLUMN approval_json TEXT")
@@ -1161,6 +1185,26 @@ def claim_chat_resend(data_dir: Path, thread_id: str) -> bool:
     with connect(data_dir) as conn:
         cur = conn.execute("DELETE FROM chat_resends WHERE thread_id = ?", (thread_id,))
     return cur.rowcount > 0
+
+
+def keep_chat_midway(data_dir: Path, thread_id: str, state: str) -> None:
+    """HX-76: what a conversation is in the middle of; "" when it is no longer in the middle of anything."""
+    import time as _time
+
+    with connect(data_dir) as conn:
+        if not state:
+            conn.execute("DELETE FROM chat_midway WHERE thread_id = ?", (thread_id,))
+        elif conn.execute("SELECT 1 FROM chat_threads WHERE id = ?", (thread_id,)).fetchone():
+            conn.execute("INSERT OR REPLACE INTO chat_midway (thread_id, state, at) VALUES (?, ?, ?)",
+                         (thread_id, state, _time.time()))
+
+
+def chat_midway(data_dir: Path, thread_id: str = "") -> dict[str, str]:
+    """{thread id: its state} of every conversation in the middle of something, or of one."""
+    with connect(data_dir) as conn:
+        rows = conn.execute("SELECT thread_id, state FROM chat_midway" + (" WHERE thread_id = ?" if thread_id else " ORDER BY at"),
+                            (thread_id,) if thread_id else ()).fetchall()
+    return {r["thread_id"]: r["state"] for r in rows}
 
 
 def delete_chat_session(data_dir: Path, agent: str, session_id: str) -> bool:

@@ -27,8 +27,8 @@ Huo keeps its own name, logo, colours and words. What is copied is what it does.
 | HX-63 | Visuals an agent writes, shown in a closed frame; maths | |
 | HX-64 | Dictation, with the voice turned into text on this computer | |
 | HX-65 | Branches: list, switch, create, start a copy from one; commits; any earlier turn; another base | done |
-| HX-66 | Pull requests and issues of every repository: diffs, reviews, comments, checks, merge method, close, draft | |
-| HX-67 | Watch a pull request from a chat; open one in its own copy | |
+| HX-66 | Pull requests and issues of every repository: diffs, reviews, comments, checks, merge method, close, draft | done |
+| HX-67 | Watch a pull request from a chat; open one in its own copy | done |
 | HX-68 | Projects from the page: add, clone, create, publish; own agent, model, mode and copy; pin, icon; keep them current | |
 | HX-69 | One list of MCP servers for every agent | |
 | HX-70 | Web view: point at an element, forward, console, sizes, light and dark, recent; an agent can drive it | |
@@ -37,7 +37,7 @@ Huo keeps its own name, logo, colours and words. What is copied is what it does.
 | HX-73 | Usage by period with its own history, what it would cost by API, cache savings, filters | done |
 | HX-74 | Agents: version, update, check again, on or off; favourite, hidden and own models; default and fallback; speed | done |
 | HX-75 | One settings page with search: language, type and widths, logs, processes, charts, storage | |
-| HX-76 | Chats go on after a restart; go on by themselves after a limit; compact by themselves | |
+| HX-76 | Chats go on after a restart; go on by themselves after a limit; compact by themselves | done |
 | HX-77 | Phones: pair with a QR, list and close sessions, how to reach this computer | |
 | HX-78 | Other agents and the terminal can start, read and answer conversations (MCP, `baton thread`) | |
 | HX-79 | A message on a schedule into a conversation, intervals, webhooks | |

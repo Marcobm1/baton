@@ -322,7 +322,7 @@ async def git_action(request: Request, ctx: AppContext = CTX):
         known, reason = [], ""
         try:
             await asyncio.to_thread(git_actions.check, path, key, True)
-            await asyncio.to_thread(git_actions.fetch, path, body.get("prune") is True)
+            await asyncio.to_thread(git_actions.fetch, path, prune=body.get("prune") is True)
             known = ["fetch"]
         except WorkbenchError as exc:
             log.info("Git actions: nothing was fetched (%s)", exc.key)

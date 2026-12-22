@@ -63,6 +63,11 @@ export function gitBar(box, {make, iconButton, ask, stats, t, folder, changed}) 
       link.rel = "noopener noreferrer";
       link.prepend(window.HuoIcon.el("pr"));
       link.setAttribute("aria-label", t("git_view", {n: state.pull.number}));
+      link.addEventListener("click", event => {              // HX-66: here, with Ctrl on GitHub
+        if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+        event.preventDefault();
+        window.HuoPanel.open("pulls", {pull: state.repo + "/" + state.pull.number});
+      });
       where.append(link);
     }
     if (step) {

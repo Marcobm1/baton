@@ -19,6 +19,7 @@
     ["mode", "permisos permissions confirm", "check", press('[data-cc-chip="mode"]')],
     ["new", "clear limpiar nueva", "plus", press("[data-new]")],
     ["compact", "compactar context contexto", "archive", press("[data-ctx-compact]")],
+    ["restart", "reiniciar agente stuck atascado", "refresh", press("[data-agent-restart]:not([hidden])")],
     ["fork", "bifurcar branch", "branch", last("[data-msg-fork]")],
     ["aside", "btw side aparte", "quote", press("[data-ask-aside]")],
     ["compare", "comparar respuestas ciegas blind ab", "columns", press("[data-compare]")],

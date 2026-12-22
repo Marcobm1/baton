@@ -319,6 +319,7 @@ function commentOn(picked) {
   const box = picked[0].closest(".wb-code"), {path, side} = picked[0]._line, after = picked.at(-1).closest(".wb-row");
   lastPicked = picked[0];
   if (after.nextElementSibling?.classList.contains("wb-comment")) { after.nextElementSibling.querySelector("textarea").focus(); return; }
+  const own = box._comment;                              // HX-66: on a pull request it goes there, not to his message
   const form = make("form", "wb-comment"), area = make("textarea"), where = make("span", "wb-comment-where");
   const less = iconButton("minus", t("comment_less"), () => { if (picked.length > 1) { picked.pop(); say(); } });
   const more = iconButton("plus", t("comment_more"), () => { const next = follow(picked.at(-1), 1); if (next) { picked.push(next); say(); } });
@@ -333,13 +334,14 @@ function commentOn(picked) {
   }
   area.rows = 2;
   area.placeholder = t("comment_ph");
-  const send = make("button", "btn small", t("comment_add")), stop = make("button", "btn ghost small", t("cancel"));
+  const send = make("button", "btn small", own ? own.add : t("comment_add")), stop = make("button", "btn ghost small", t("cancel"));
   stop.type = "button";
   const bar = make("div", "wb-comment-bar"), top = make("div", "wb-comment-top");
   top.append(where, less, more);
-  bar.append(stop, send);
+  bar.append(stop, ...(own ? [own.now(() => said(area.value.trim()))] : []), send);
   form.append(top, area, bar);
   const done = () => { form.remove(); mark(box, null); picked[0].focus(); };
+  const said = text => ({path, side, line: picked.at(-1)._line.line, start: picked[0]._line.line, text, done});
   stop.addEventListener("click", done);
   form.addEventListener("keydown", event => {
     if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); done(); }
@@ -347,13 +349,14 @@ function commentOn(picked) {
   });
   form.addEventListener("submit", event => {
     event.preventDefault();
-    const said = area.value.trim();
-    if (!said) { area.focus(); return; }
+    const words = area.value.trim();
+    if (!words) { area.focus(); return; }
     form.remove();
     mark(box, null);
+    if (own) { own.keep(said(words)); return; }
     const quoted = picked.slice(0, 12).map(one => "> " + (picked.length > 1 ? one._line.text.replace(/\s+$/, "") : one._line.text.trim()).slice(0, 300));
     if (picked.length > 12) quoted.push("> …");
-    addToMessage("`" + path + ":" + lines() + (side === "-" ? " (" + t("deleted").toLowerCase() + ")" : "") + "`\n" + quoted.join("\n") + "\n\n" + said);
+    addToMessage("`" + path + ":" + lines() + (side === "-" ? " (" + t("deleted").toLowerCase() + ")" : "") + "`\n" + quoted.join("\n") + "\n\n" + words);
   });
   say();
   area.focus();
@@ -458,8 +461,8 @@ function toggle(name, label, on, change) {
   return button;
 }
 
-// One changed file: its name and counts, and its lines when it opens. `read` brings the lines.
-export function fileCard(file, {open, read, visit, keep}) {
+// One changed file: its name and counts, and its lines when it opens. `read` brings the lines; `drawn` adds to them (HX-66).
+export function fileCard(file, {open, read, visit, keep, drawn}) {
   const box = make("section", "wb-file"), head = make("div", "wb-file-head");
   const fold = make("button", "wb-fold");
   fold.type = "button";
@@ -478,8 +481,9 @@ export function fileCard(file, {open, read, visit, keep}) {
     try {
       const got = await read(file.path);
       if (inner.querySelector(".wb-comment textarea")?.value.trim()) return;
-      inner.replaceChildren(got.binary ? make("p", "wb-note", t("binary"))
-        : got.rows.length ? drawRows(got.rows, file.path) : make("p", "wb-note", t(got.only_spaces ? "only_spaces" : "empty_file")));
+      const code = !got.binary && got.rows.length ? drawRows(got.rows, file.path) : null;
+      inner.replaceChildren(code || make("p", "wb-note", got.note || t(got.binary ? "binary" : got.only_spaces ? "only_spaces" : "empty_file")));
+      if (code) drawn?.(code, file.path);
       if (got.cut) inner.append(make("p", "wb-note", t("cut")));
     } catch (error) { inner.replaceChildren(failure(error.message, fill)); }
   }
@@ -493,7 +497,7 @@ export function fileCard(file, {open, read, visit, keep}) {
     if (on) open.add(file.path); else open.delete(file.path);
     set(on);
   });
-  keep?.({reload: () => { if (open.has(file.path)) fill(); }});
+  keep?.({reload: () => { if (open.has(file.path)) fill(); }, set, head});
   set(open.has(file.path));
   return box;
 }
@@ -874,6 +878,37 @@ surface("find", {title: t("find"), icon: "text-search", mount(body) {
     hide() { shown = false; },
     refresh(moved) { view?.refresh(moved); },
     close() { view?.close(); },
+  };
+}});
+
+// ------------------------------------------------------------- Pull requests
+// HX-66: those of the folder's repository, and its issues, as on their page. Its files load the first time.
+surface("pulls", {title: t("pulls"), icon: "pr", mount(body) {
+  let view = null, shown = false, moved = false;
+  const root = make("div", "pl-root"), sheet = make("link");
+  root.append(make("p", "wb-note", "…"));
+  body.append(root);
+  sheet.rel = "stylesheet";
+  sheet.href = new URL("pulls.css" + here.search, here).href;
+  if (!document.querySelector(`link[href="${sheet.href}"]`)) document.head.append(sheet);
+  import(new URL("pulls.js" + here.search, here).href).then(({mount}) => {
+    view = mount(root, {csrf: document.querySelector("[data-chat-root]").dataset.csrf, folder: panel.folder, follow: window.HuoPulls});
+    const asked = panel.take();
+    if (asked?.pull) view.open(asked.pull);
+    if (!shown) view.hide();
+  }).catch(error => root.replaceChildren(failure(t("failed"))) || console.warn("Pull requests failed to load:", error?.name));
+  return {
+    show() {
+      shown = true;
+      if (moved) view?.moved();
+      moved = false;
+      view?.show();
+      const asked = view && panel.take();
+      if (asked?.pull) view.open(asked.pull);
+    },
+    hide() { shown = false; view?.hide(); },
+    refresh(on) { if (on && shown) view?.moved(); else moved ||= on; },
+    close() { view?.hide(); },
   };
 }});
 

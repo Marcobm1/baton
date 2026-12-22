@@ -34,7 +34,7 @@ from jinja2 import BytecodeCache
 from markdown_it import MarkdownIt
 from townhall.workflow import ResourceKind
 
-from . import (__version__, agent_guard, agent_prefs, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_quota, chat_resend, chat_workers, error_pages, next_step, own_settings, pwa, quotas,
+from . import (__version__, agent_guard, agent_prefs, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_kept, chat_quota, chat_resend, chat_workers, error_pages, next_step, own_settings, pwa, quotas,
                restart_continue, stored_text, task_card, task_plan, task_questions, usage, worker_requests)
 from .agent_chat import AgentChats
 from .agent_updates import AgentUpdates
@@ -69,8 +69,10 @@ from .machines import MachineStore
 from .models import LocalModels
 from .notify import LOCAL_URL, Notifier
 from .plain_report import PlainReports
+from .pulls import Pulls
 from .ping import Scheduler, find_agy, find_claude, find_codex, refresh as refresh_quota_reading
 from .routes import AppContext, register_routes
+from .routes import pull_watch as pull_watch_routes
 from .routes import agent_tools as agent_tools_routes
 from .routes import race as race_routes
 from .routes import shift_left as shift_left_routes
@@ -358,6 +360,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
                          for name, raw in settings.work_folders},
     )
     runner.add_update_guard(terminals.in_use)     # HX-23: an update ends them
+    runner.add_update_guard(agent_chats.working)  # HX-76: and a turn under way in a chat
     runner.git_lines = lines                # GN-235
     worktree_cleanup = WorktreeCleanup(store, runner.repos, list(runner.folders().values()))
     runner.inbox_sandbox.image = settings.agents_sandbox_image   # GN-207
@@ -473,6 +476,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     policy_bridge.recover()
     orchestration.recover_stops()
     updater = SelfUpdate(HERE.resolve().parent, runner, settings.self_update, restart)
+    updater.at_work = agent_chats.working        # HX-76: one that began during the tests gets a moment to end
     update_requested = asyncio.Event()
 
     templates = Jinja2Templates(directory=HERE / "templates")
@@ -612,6 +616,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     ctx = AppContext(
         settings=settings,
         hub=hub,
+        pulls=Pulls(hub),
         scheduler=scheduler,
         store=store,
         models=models,
@@ -669,6 +674,9 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         find_codex_fn=finders["codex"],
         refresh_quota_fn=lambda name: refresh_quota_reading(name, settings.data_dir, settings.ping_model),
     )
+    # HX-76: what each chat is in the middle of, to go on with it after a restart.
+    keeper = ctx.chat_keeper = agent_chats.keeper = chat_kept.Keeper(ctx)
+    agent_chats.compact_at = lambda: int({"never": "0"}.get(own := own_settings.get(settings.data_dir, "chat_compact"), own))
     agent_versions.blocked = lambda agent: agent_tools_routes.at_work(ctx, agent)
     agent_versions.prepare = agent_chats.let_go
     agent_versions.updated = lambda agent, ran: agent_tools_routes.changed(ctx, agent, ran)
@@ -729,6 +737,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
             steps.run("scheduler", scheduler.tick)
         steps.run("Town Hall schedules", townhall_svc.tick_schedules)
         steps.run("chat sends at reset", lambda: chat_resend.run_due(ctx))
+        steps.run("followed pull requests", lambda: pull_watch_routes.tick(ctx))       # HX-67
         steps.run("Town Hall orchestration", orchestration.tick)
         # OpenCode Go's usage endpoint and agy's /usage are free to ask: keep
         # those cards fresh even when nobody has the page open (every 5 minutes).
@@ -775,6 +784,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         if telegram_approvals is not None:
             telegram_approvals.start()               # idle until a reminder carries buttons
         keep_awake.start()                           # holds nothing while the switch is off
+        keeper.start()                               # HX-76: first, the chats the last stop cut
         stopping = asyncio.Event()
         monitor = asyncio.create_task(thermal_loop(stopping))
         # Background loop keeps token usage and quota cards fresh without blocking pages.
@@ -795,6 +805,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
                     loop.call_soon_threadsafe(update_requested.set)
 
             townhall_svc.on_session_end = townhall_ended
+            keeper.on_quiet = townhall_ended             # HX-76: nor does it wait five minutes after a chat
             update_task = asyncio.create_task(update_loop())
         try:
             yield
@@ -809,6 +820,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         await asyncio.to_thread(keep_awake.stop)     # lets the PC sleep again
         await asyncio.to_thread(terminals.close_all)     # nor a dev server of a terminal
         await asyncio.to_thread(web_views.close_all)     # nor the browser behind the web view
+        await asyncio.to_thread(keeper.closing)          # HX-76: what each was in the middle of, before they end
         await asyncio.to_thread(agent_chats.close_all)   # no OpenCode left behind
         await asyncio.to_thread(local_harness.close_all)
         await asyncio.to_thread(townhall_svc.stop_all)

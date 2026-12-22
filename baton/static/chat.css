@@ -692,6 +692,11 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
   .limit-actions .btn { flex: 1 1 100%; }
 }
 
+/* A turn that a restart cut (HX-76): why, and "Go on". */
+.kept-cut { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .75rem; border: 1px solid var(--line);
+  border-radius: var(--radius-sm); background: var(--panel); padding: .55rem .75rem; margin: .5rem 0; min-width: 0; }
+.kept-cut p { margin: 0; flex: 1 1 16rem; font-size: var(--fs-base); color: var(--ink); }
+
 /* "Continue in…" (GN-166): the other agents, most quota left first; the links between
    the two chats; and "Compact first, then send" above the composer. */
 .continue-card { border: 1px solid var(--line); border-left: 3px solid var(--accent);

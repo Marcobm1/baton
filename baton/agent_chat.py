@@ -796,6 +796,8 @@ class AgentChats:
         self.on_named: Callable[[Any, str], Any] | None = None
         self.checkpoints: Any = None            # HX-22, set by web.py
         self.git_lines: Any = None              # GN-235, set by web.py
+        self.keeper: Any = None                 # HX-76, the same
+        self.compact_at: Callable[[], int] = lambda: 0
         # TL-19: an approval or question ended (page, Telegram, timer, stop); closes its Telegram message.
         self.on_permission_done = on_permission_done
         # HX-59: one asked while no page shows the chat: his own devices hear of it at once.
@@ -853,6 +855,10 @@ class AgentChats:
             self.checkpoints.attach(chat)       # HX-22: the folder before and after each turn
         if self.git_lines is not None and getattr(chat, "isolated", False) and not getattr(chat, "read_only", False):
             self.git_lines.attach(chat)
+        if self.keeper is not None and hasattr(chat, "queue"):
+            self.keeper.attach(chat)            # HX-76: what it is in the middle of, for after a restart
+        if hasattr(chat, "compact_at"):
+            chat.compact_at = self.compact_at
 
     def _attach_permission_notifier(self, chat: Any) -> None:
         """Schedule a delayed alert whenever a permission stays unanswered past `permission_notify_after`."""

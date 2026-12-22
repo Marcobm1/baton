@@ -30,7 +30,7 @@
     choice.hidden = !repo;
     why.hidden = repo && !wanted();
     const from = base?.name || one?.dataset.branch || "HEAD";
-    why.textContent = isCopy() ? t("copy_is") : t("copy_why", {branch: from});
+    why.textContent = isCopy() ? one.dataset.fork ? t("copy_fork", {fork: one.dataset.fork}) : t("copy_is") : t("copy_why", {branch: from});
     start.hidden = !repo || !wanted();
     pick.querySelector("span").textContent = t("copy_from", {name: from});
     place.parentNode.classList.toggle("is-copying", !start.hidden);      // one branch to choose at a time
@@ -77,6 +77,7 @@
     const one = new Option(copy.label, copy.key);
     one.dataset.branch = copy.branch;
     one.dataset.copy = "";
+    if (copy.fork) one.dataset.fork = copy.fork;
     if (after) after.after(one); else folder.append(one);
   }
 

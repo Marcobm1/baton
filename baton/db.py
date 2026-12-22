@@ -227,6 +227,16 @@ _SCHEMA_SQL = (
         updated_at REAL NOT NULL,
         PRIMARY KEY(subject, topic, part)
     )""",
+    # LE-20: today's session (learn_session.py). items: a JSON list fixed when it starts, each
+    # with its answer once given. day is the day it began in his time zone.
+    """CREATE TABLE IF NOT EXISTS learn_sessions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        day TEXT NOT NULL,
+        items TEXT NOT NULL,
+        started_at REAL NOT NULL,
+        finished_at REAL
+    )""",
+    "CREATE INDEX IF NOT EXISTS idx_learn_sessions_day ON learn_sessions(day)",
     """CREATE TABLE IF NOT EXISTS machine_samples (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         machine_id TEXT NOT NULL,
@@ -871,6 +881,9 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     if rt_cols and "weekly_cap" not in rt_cols:
         # TL-17: the most tasks a recurring template queues in one week (Monday to Sunday).
         conn.execute("ALTER TABLE recurring_templates ADD COLUMN weekly_cap INTEGER NOT NULL DEFAULT 7")
+    if "session" not in {row[1] for row in conn.execute("PRAGMA table_info(learn_answers)")}:
+        # LE-20: the session a check was answered in (learn_session.py); NULL in its part or the quiz.
+        conn.execute("ALTER TABLE learn_answers ADD COLUMN session INTEGER")
     session_cols = {row[1] for row in conn.execute("PRAGMA table_info(chat_sessions)")}
     if "place" not in session_cols:
         # GN-178: where a saved session lives, "host" (this computer's profile) or

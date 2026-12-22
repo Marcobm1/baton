@@ -23,22 +23,7 @@
 {% elif question %}
   {{ question }}
 {% elif term %}
-  <section class="learn-check learn-card" id="term-{{ term.id }}" aria-labelledby="term-{{ term.id }}-front">
-    <p class="learn-check-title">{{ t.learn_review_term }}</p>
-    <p class="learn-card-front" id="term-{{ term.id }}-front" lang="es">{{ term.es }}</p>
-    <p class="learn-meta">{{ t.learn_review_recall }}</p>
-    <details class="learn-card-back">
-      <summary class="btn">{{ t.learn_review_show }}</summary>
-      <p class="learn-card-en" lang="en">{{ term.en }}</p>
-      <p class="learn-card-def">{{ term.definition }}</p>
-      <form class="learn-card-marks" method="post" action="/learn/review/term">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        <input type="hidden" name="term" value="{{ term.id }}">
-        <button type="submit" class="btn ghost" name="knew" value="1">{{ t.learn_review_knew }}</button>
-        <button type="submit" class="btn ghost" name="knew" value="0">{{ t.learn_review_missed }}</button>
-      </form>
-    </details>
-  </section>
+  {{ L.term_card(term, '/learn/review/term', {'term': term.id}) }}
 {% else %}
   <p>{{ t.learn_review_none }}</p>
   {% if queue.next_day %}<p class="learn-meta">{{ t.learn_review_next_on|format(queue.next_day, queue.next_count) }}</p>

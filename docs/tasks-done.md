@@ -516,3 +516,5 @@ to these IDs; agents do not need to read it.
 - [x] [HX-61] 2026-12-22 Subagents, each apart
 - [x] [HX-86] 2026-12-22 What he attaches reaches an agent in its container
 - [x] [HX-62] 2026-12-22 What a conversation asks him
+- [x] [LE-20] 2026-12-22 Today's session: a few questions with an end (after: LE-09)
+  ([what it asks and why](learning.md#todays-session-le-20-2026-12-22)).

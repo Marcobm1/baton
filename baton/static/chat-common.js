@@ -1324,13 +1324,19 @@ SOFTWARE.
         lastThreads = threads || [];
         return;
       }
+      // Not under his finger: the list waits for the menu of one of its rows to close.
+      held = window.HuoMenu && window.HuoMenu.of(listEl) ? threads || [] : null;
+      if (held) return;
       draw(threads);
       drawnAs = now;
       listEl.scrollTop = scroll;
       markToggle();
     }
+    var held = null;
+    document.addEventListener("huo:menu-closed", function () {
+      if (held && !listEl.querySelector(".rename-input")) render(held);
+    });
     function draw(threads) {
-      if (window.HuoMenu) window.HuoMenu.close();
       listEl.innerHTML = "";
       lastThreads = threads || [];
       threads = lastThreads.filter(function (th) { return !hiddenThreads[th.id] && (!only || projectKey(th) === only); });
@@ -1656,14 +1662,18 @@ SOFTWARE.
       });
     }
 
+    var asked = 0, drawn = 0;
     function refresh(nextActiveId) {
       if (typeof nextActiveId === "string") { activeId = nextActiveId; tellViewing(); }
       var q = searchEl ? searchEl.value.trim() : "";
       var url = "/api/chat-threads?limit=" + shown + (q ? "&q=" + encodeURIComponent(q) : showArchived() ? "&archived=true" : "");
+      var mine = ++asked;
       return fetch(url, { cache: "no-store" })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (d) {
-          if (!d || !Array.isArray(d.threads)) return;
+          // Two at once can come back the other way round: an older list never covers a newer one.
+          if (!d || !Array.isArray(d.threads) || mine < drawn) return;
+          drawn = mine;
           total = Number(d.total) || 0;
           away = d.snoozed || [];
           pinnedProjects = d.pinned_projects || [];

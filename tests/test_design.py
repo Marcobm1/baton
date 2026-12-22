@@ -473,7 +473,7 @@ def test_huo_brand_favicon_and_dynamic_title(tmp_path, monkeypatch):
         restart=lambda: None,
     )
     custom_client = TestClient(custom_app)
-    page = custom_client.get("/machines").text
+    page = custom_client.get("/settings").text
     assert '<link rel="icon" type="image/svg+xml" href="/static/huo-icon.svg?v=' in page
     assert 'class="mark-img" src="/static/huo-icon.svg?v=' in page
     assert ">◆<" not in page
@@ -574,11 +574,11 @@ def _mobile_top(html: str) -> str:
 @pytest.mark.parametrize("lang,expected", [
     ("en", {
         "/": "Projects", "/tasks": "Tasks", "/chat": "Chat", "/townhall": "Town Hall",
-        "/quotas": "Quota windows", "/models": "Models", "/machines": "Machines", "/ranking": "Ranking",
+        "/quotas": "Quota windows", "/models": "Models", "/machines": "Machines", "/settings": "Settings", "/ranking": "Ranking",
     }),
     ("es", {
         "/": "Proyectos", "/tasks": "Tareas", "/chat": "Chat", "/townhall": "Town Hall",
-        "/quotas": "Cuotas", "/models": "Modelos", "/machines": "Máquinas", "/ranking": "Ranking",
+        "/quotas": "Cuotas", "/models": "Modelos", "/machines": "Máquinas", "/settings": "Ajustes", "/ranking": "Ranking",
     }),
 ])
 def test_mobile_top_shows_section_title_on_every_section(tmp_path, monkeypatch, lang, expected):

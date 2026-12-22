@@ -1409,6 +1409,8 @@ The rows of [recount.md](t3code-parity/recount.md) are in brackets.
 - **Not tried:** a real tablet that only looks, a Windows restarted with a task made by `baton service install` (it was made, read and taken away with a harmless program), and
   an agent that is really signed out.
 - Tests: `tests/test_hx93_*.py`.
+- Found while merging: a message sent while the conversation was still opening could stay without its answer until the page was loaded again. The stream of a page that opens ends
+  at once if nothing runs, and that end crossed his message. `listen()` looks once more now (`agents-chat.js`, `more`; `test_hx82_phone.py`). It was there before HX-93.
 
 ## Update protocol
 

@@ -1042,14 +1042,14 @@
     }
     if (active) button(T.goal_pause, function () { return tell("pause"); });
     else button(T.goal_go_on, async function () {
-      var idle = !busy;
+      var idle = !busy, mine = view;
       if (idle) setBusy(true);
       try { await ensureChat(); await tell("resume"); } catch (e) {
         var s = log.querySelector(".ag-starting"); if (s) s.remove();
         if (idle && !e.left) setBusy(false);
         throw e;
       }
-      if (idle) listen();
+      if (idle) follow(mine);
     });
     button(T.goal_end_btn, function () { return tell("stop"); });
   }
@@ -1293,9 +1293,10 @@
   var compactButton = $("[data-ctx-compact]");
   if (compactButton) compactButton.addEventListener("click", function () {
     if (!chat || busy) return;
+    var mine = view;
     setBusy(true);
     api("/api/agents/" + encodeURIComponent(chat.id) + "/compact")
-      .then(function () { listen(); })
+      .then(function () { follow(mine); })
       .catch(function (e) { note("warn", T.error + " " + e.message); setBusy(false); });
   });
   // "Compact first, then send" (GN-166): from 80 % of the context, sending asks first.
@@ -2358,9 +2359,17 @@
   });
 
   // -------------------------------------------------------------- stream
+  // `more`: asked to listen while a stream was open. That one may be of the turn before, or of the page opening, with
+  // its end on its way: when it ends the page looks once more, or what comes next would never be drawn.
   var more = false;
+  // A turn has just begun in the conversation he had open (`was`). That same end may have said "nothing runs" meanwhile.
+  function follow(was) {
+    if (was === view) setBusy(true);
+    listen();
+  }
   function listen() {
-    if (source || !chat) return;
+    if (!chat) return;
+    if (source) { more = true; return; }
     // TL-07: BatonStream keeps the stream honest. With no frame for 40 s (the server
     // pings every 15 s) it reopens from `after`, so a socket a sleeping phone killed
     // does not look open; a page hidden for 20 s lets the stream go, so only a page
@@ -2372,7 +2381,9 @@
         if (e.type === "message") { try { handle(JSON.parse(e.data)); } catch (err) {} return; }
         if (source) source.close();
         source = null;
-        if (more) { more = false; listen(); return; }
+        var again = more && !!chat;
+        more = false;
+        if (again) { listen(); return; }
         stopCurrentThink();
         setBusy(false);
         setStatus("");
@@ -2434,14 +2445,14 @@
   // Done or Skip on a step the agent handed over (CH-06). It reaches the agent as
   // a message of the owner's, with fixed text; while a turn runs it waits in the queue.
   async function answerStep(outcome, step) {
-    var wasBusy = busy;
+    var wasBusy = busy, mine = view;
     if (!wasBusy) setBusy(true);
     try {
       await ensureChat();
       await api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt",
         { step: { id: step.hash, outcome: outcome, what: step.what } });
       sidebar.refresh(threadId);
-      if (!wasBusy) listen();
+      if (!wasBusy) follow(mine);
     } catch (e) {
       if (e.left) return;
       var s = log.querySelector(".ag-starting"); if (s) s.remove();
@@ -2475,6 +2486,7 @@
     var over = !!(threadId && window.HuoFresh && window.HuoFresh.armed());
     if (!over && offerCompact(content, imgs, docs, files)) return;
     closeChoice();
+    var mine = view;
     setBusy(true);
     sending(text.value.trim() || " ");
     try {
@@ -2501,7 +2513,7 @@
       autosize();
       syncSend();
       sidebar.refresh(threadId);
-      listen();
+      follow(mine);
       if (next) startAnother();
     } catch (e) {
       sending();
@@ -2539,7 +2551,6 @@
 
   // The agent is working: the message waits in the conversation's queue.
   var enqueueing = false;
-  // `more`: it began a turn while the page still followed the one before, whose end is on its way.
   function enqueue(content, imgs, docs, files, steer, next) {
     if (!chat || enqueueing) return;
     enqueueing = true;
@@ -2551,7 +2562,7 @@
         renderQueue(res.queue);
         if (next) { startAnother(); return; }
         // The turn ended in between and this message started the next one.
-        if (!res.queued) { more = !!source; setBusy(true); listen(); }
+        if (!res.queued) { setBusy(true); listen(); }
       })
       .catch(function (e) { if (!waits(e, { next: next })) note("warn", T.error + " " + e.message); })
       .then(function () { enqueueing = false; syncSend(); });

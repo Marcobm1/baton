@@ -279,6 +279,9 @@ showed nothing new. And `chat_notify.watched()` counts an open chat stream as
 - **Cursor.** It keeps the last event id; on a reopen `resumeParam` puts the cursor in
   the address (`?after=3`). `cursor()` lets a page give its own (the chat sends the
   next seq, `after`, not the last id). `url` may be a function (`?hidden=1`).
+- **The end of a stream can be old.** The chat's stream ends with `idle` when no turn runs. Asked to
+  listen with one still open, the page looks once more after that end: it may belong to
+  the turn before, or to the page opening, while his next message already began one.
 - **Back-off.** A dropped connection the browser retries by itself is left to it;
   a refused one (`CLOSED`) is retried after 1 s, 2 s, 4 s … `maxDelay` (30 s), reset
   by an open. `closeOnError` makes every retry the helper's and `beforeReopen(go)`

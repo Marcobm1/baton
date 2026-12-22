@@ -20,7 +20,6 @@ links:
 - 2026-12-22: HX-41: the chat's ⋯ menu in groups with icons, and notices that no longer cover the message box
 - 2026-12-22: HX-40: on the PC, the chat's folder or a file opens in VS Code (or Cursor, Zed...) with one press or Ctrl+O
 - 2026-12-22: HX-39: a conversation can work in its own copy of the repository, on its own branch, so two agents do not step on each other
-- 2026-12-22: HX-38: his commands for each project (its server, its tests), run in a terminal with one press
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -148,4 +147,3 @@ links:
 - 2026-12-22 (claude-code): HX-38: `project_commands.py`, `static/chat-run.js`
 - 2026-12-22 (claude-code): HX-37: `static/chat-keys.js`, `--scrim`
 - 2026-12-22 (claude-code): HX-36: `ChatHistory._said`, `static/chat-find.js`
-- 2026-12-22 (claude-code): TC-13: `static/debate.js`, `static/answer.css` shared with the chat

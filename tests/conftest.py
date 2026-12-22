@@ -134,6 +134,25 @@ def _host_at_rest(request, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _links_need_a_privilege(monkeypatch):
+    # Windows lets a program make symbolic links only with its Developer Mode, which GitHub's has and the
+    # owner's PC does not: there, what a test says about a link cannot be tried, and it is skipped.
+    if os.name != "nt":
+        return
+    real = os.symlink
+
+    def symlink(*args, **kwargs):
+        try:
+            return real(*args, **kwargs)
+        except OSError as exc:
+            if getattr(exc, "winerror", 0) == 1314:
+                pytest.skip("this computer does not let a test make a symbolic link")
+            raise
+
+    monkeypatch.setattr(os, "symlink", symlink)
+
+
+@pytest.fixture(autouse=True)
 def _host_guard_not_watched(monkeypatch, tmp_path):
     # GN-194: the minute tick audits git repositories and reads ~/.agent-guard. No test
     # may touch this computer's guard or its git settings: an empty guard home and no

@@ -1,0 +1,73 @@
+/* Learn: his readings (LE-26; docs/learning.md#readings-le-26-2026-12-22). Loaded after learn.css,
+   whose lists, fields and prose it uses. Colours only from the Paper and Night roles. */
+
+.learn-log, .learn-log-page { max-width: 700px; }
+
+/* The box to give a reading. */
+.learn-log-give { display: grid; gap: 12px; margin: 0 0 26px; padding: 16px; background: var(--surface); border: 1px solid var(--line-strong);
+  border-radius: 16px; }
+.learn-log-give > input[type=text] { min-height: 48px; padding: 0 14px; font-size: 16px; }
+.learn-log-give .learn-check-actions { margin-top: 2px !important; }
+.learn-log-pick { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 12px; }
+.learn-log-pick label { color: var(--text-muted); font-size: 14px; }
+.learn-log-pick select { width: 100%; min-height: 44px; padding: 0 10px; font-size: var(--fs-field); }
+.learn-log-own > summary, .learn-log-facts > summary, .learn-log-evidence > summary, .learn-log-foot summary { display: flex; align-items: center;
+  gap: 8px; min-height: 44px; color: var(--text-secondary); font: 500 14px/1.3 var(--font-ui); cursor: pointer; list-style: none; }
+.learn-log-own label { display: block; margin: 8px 0 4px; color: var(--text-secondary); font-size: 14px; }
+.learn-log-own input[type=file] { width: 100%; min-height: 44px; font-size: 14px; }
+.learn-log-own textarea, .learn-log-ask textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; resize: vertical; font-size: 16px; line-height: 1.5; }
+
+/* The log. */
+.learn-log-row { display: grid; grid-template-columns: 2.4em minmax(0, 1fr); gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); }
+.learn-log-row[hidden] { display: none; }
+.learn-log-row:first-child { border-top: 0; }
+.learn-log-row p { margin: 4px 0 0; }
+.learn-log .learn-lib-blurb { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }   /* the rest is on its page */
+.learn-log-n { color: var(--text-muted); font: 13px/1.7 var(--font-code); font-variant-numeric: tabular-nums; text-align: right; }
+.learn-log .learn-lib-pill { margin-left: 4px; white-space: nowrap; }
+.learn-log .learn-lib-pill.is-failed { background: transparent; border: 1px dashed var(--outline); color: var(--text-secondary); }
+.learn-log-row:target { background: var(--accent-tint); border-radius: 8px; }
+
+/* One reading. */
+.learn-log-page .learn-head h1 { font: 600 28px/1.2 var(--font-reading); }
+.learn-log-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 0 0 20px; }
+.learn-log-status { display: inline-flex; margin: 0; border: 1px solid var(--line-strong); border-radius: 12px; overflow: hidden; }
+.learn-shell .learn-log-status button { min-height: 44px; padding: 0 14px; border: 0; border-radius: 0; background: transparent; color: var(--text-secondary);
+  font: 500 14px/1.2 var(--font-ui); }
+.learn-shell .learn-log-status button + button { border-left: 1px solid var(--line-strong); }
+.learn-shell .learn-log-status button:hover { background: var(--surface-strong); color: var(--text); }
+.learn-shell .learn-log-status button[aria-pressed="true"] { background: var(--accent-tint); color: var(--accent-text); font-weight: 600; }
+.learn-shell .learn-log-status button:focus-visible { outline-offset: -3px; }
+.learn-log-wait { margin: 0 0 20px; padding: 14px 16px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 14px; color: var(--text-secondary); }
+.learn-log-wait b { color: var(--text); }
+.learn-log-how { margin: 0 0 8px; padding: 14px 18px; background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 14px; }
+.learn-log-how h2 { margin: 0 0 6px; font: 600 15px/1.3 var(--font-ui); }
+.learn-log-how .learn-prose { font: 16px/1.6 var(--font-ui); }
+.learn-log-how .learn-prose > :last-child { margin-bottom: 0; }
+.learn-log-facts .learn-fields { margin: 4px 0 8px; font-size: 15px; }
+.learn-log-body { margin: 22px 0 10px; }
+.learn-log-page .learn-lib-row form { margin: 10px 0 0; }
+.learn-cite { font: 600 11px/1 var(--font-ui); vertical-align: super; }
+.learn-cite a { position: relative; margin-left: 2px; padding: 1px 4px; border-radius: 6px; background: var(--surface-strong); color: var(--text-secondary); text-decoration: none; }
+.learn-cite a::after { content: ""; position: absolute; inset: -9px -5px; }        /* a finger's width around a small number */
+.learn-cite a:hover { background: var(--accent-tint); color: var(--accent-text); }
+.learn-cite.is-missing a { background: transparent; border: 1px dashed var(--outline); }
+.learn-log-quotes { margin: 0 0 12px; padding-left: 2.2em; color: var(--text-secondary); font-size: 14px; line-height: 1.5; }
+.learn-log-quotes li { margin: 6px 0; padding: 2px 0; overflow-wrap: anywhere; scroll-margin-top: 80px; }
+.learn-log-quotes li:target { background: var(--accent-tint); color: var(--text); border-radius: 6px; }
+.learn-log-quotes a { color: inherit; text-decoration-color: var(--outline); }
+.learn-log-questions { margin: 0; padding-left: 1.4em; line-height: 1.55; }
+.learn-log-questions li { margin: 8px 0; }
+.learn-log-asked { margin: 0 0 22px; scroll-margin-top: 80px; }
+.learn-log-question { margin: 0 0 10px; padding: 10px 14px; background: var(--surface-strong); border-radius: 12px; white-space: pre-line; overflow-wrap: anywhere; }
+.learn-log-asked .learn-prose { font-size: 16px; }
+.learn-log-ask { margin: 0; }
+.learn-log-foot { margin: 34px 0 0; padding: 14px 0 0; border-top: 1px solid var(--line); }
+.learn-log-foot ul { margin: 0; padding-left: 1.2em; }
+.learn-log-foot details form { padding: 0 0 12px; }
+.learn-log-fresh { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; color: var(--text-secondary); }
+
+@media (min-width: 900px) {
+  .learn-log-page .learn-head h1 { font-size: 34px; }
+  .learn-log-pick { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); }
+}

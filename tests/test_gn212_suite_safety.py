@@ -96,7 +96,8 @@ def test_require_browser_turns_a_browser_skip_into_a_failure(tmp_path):
         "def test_no_chromium():\n    pytest.skip('Install Playwright Chromium or set PLAYWRIGHT_CHANNEL')\n\n"
         "def test_no_playwright():\n    pytest.importorskip('playwright_missing_here.sync_api')\n\n"
         "def test_other_reason():\n    pytest.skip('no sh')\n", encoding="utf-8")
-    env = {"PYTHONPATH": str(ROOT / "tests")}
+    # The code of this checkout too: an update is tried with the environment of the version that is installed.
+    env = {"PYTHONPATH": os.pathsep.join((str(ROOT / "tests"), str(ROOT)))}
     relaxed = _pytest(tmp_path, "-p", "conftest", env={**env, "BATON_REQUIRE_BROWSER": ""})
     assert relaxed.returncode == 0 and "3 skipped" in relaxed.stdout, relaxed.stdout[-1500:]
     strict = _pytest(tmp_path, "-p", "conftest", env={**env, "BATON_REQUIRE_BROWSER": "1"})

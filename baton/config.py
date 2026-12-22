@@ -143,6 +143,9 @@ class Settings:
     # LE-24: model and effort of the helper on a part's page in Learn (empty model = no helper).
     learn_help_model: str = "claude-sonnet-5-6"
     learn_help_effort: str = "low"
+    # LE-26: model and effort his readings are explained with, until he chooses others on the page.
+    learn_read_model: str = "opus"
+    learn_read_effort: str = "high"
     # Checklist prefix for owner-only actions in STATUS.md (e.g. "(Owner)").
     owner_tag: str = "(Owner)"
     # Scratch folder offered by the Agents chat next to the local repositories.
@@ -267,6 +270,8 @@ class Settings:
             review_claude_effort=os.environ.get("BATON_REVIEW_CLAUDE_EFFORT", "medium").strip().lower(),
             learn_help_model=os.environ.get("BATON_LEARN_HELP_MODEL", "claude-sonnet-5-6").strip(),
             learn_help_effort=os.environ.get("BATON_LEARN_HELP_EFFORT", "low").strip().lower(),
+            learn_read_model=os.environ.get("BATON_LEARN_READ_MODEL", "opus").strip(),
+            learn_read_effort=os.environ.get("BATON_LEARN_READ_EFFORT", "high").strip().lower(),
             owner_tag=normalize_owner_tag(os.environ.get("BATON_OWNER_TAG", "")),
             chat_scratch=os.environ.get("BATON_CHAT_SCRATCH", "").strip(),
             work_folders=parse_work_folders(os.environ.get("BATON_WORK_FOLDERS", "")),

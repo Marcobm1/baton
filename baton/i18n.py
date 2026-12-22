@@ -3866,7 +3866,7 @@ STRINGS = {
         "chat_name_none": "Ningún modelo ha contestado con un nombre. Prueba más tarde.",
         "set_chats": "Conversaciones", "own_saved": "Guardado.",
         "own_chat_names": "Poner nombre a las conversaciones nuevas",
-        "own_chat_names_hint": "Un modelo pequeño lee el primer mensaje y la primera respuesta y escribe un nombre corto. Usa tu lista de modelos para textos cortos; el que escribas tú no se toca.",
+        "own_chat_names_hint": "Un modelo pequeño lee el primer mensaje y la primera respuesta y escribe un nombre corto. Usa tus modelos para textos cortos; no toca los que escribes tú.",
         "wreq_result_note": "Resultado del worker: {title}", "wreq_needs": "Petición de worker",
         "needs_ask_approval": "Permiso", "needs_ask_question": "Pregunta",
         "wreq_also_cancel": "Cancelar también %s workers", "wreq_also_cancel_one": "Cancelar también 1 worker",

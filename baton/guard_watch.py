@@ -61,9 +61,9 @@ def run_audit(roots: list[Path], home: Path | None) -> list[dict]:
 
 
 def default_roots(settings: Any) -> list[Path]:
-    """Where `baton guard audit` looks: the local root and Baton's worktrees."""
+    """Where `baton guard audit` looks: the local root, Baton's worktrees and the chats' copies."""
     roots = [Path(settings.local_root)] if getattr(settings, "local_root", "") else []
-    return roots + [Path(settings.data_dir) / "worktrees"]
+    return roots + [Path(settings.data_dir) / name for name in ("worktrees", "copies")]
 
 
 def is_alertable(event: dict) -> bool:

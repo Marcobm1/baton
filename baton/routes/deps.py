@@ -16,7 +16,7 @@ from urllib.parse import urlparse
 from fastapi import Depends, HTTPException, Request, Response
 from fastapi.templating import Jinja2Templates
 
-from .. import next_step, quotas, usage
+from .. import chat_copies, next_step, quotas, usage
 from ..agent_chat import AgentChats
 from ..alerts import AlertEngine
 from ..auth import (COOKIE_NAME, SESSION_MAX_AGE, LoginRateLimiter, Session, make_session_token,
@@ -353,6 +353,9 @@ class AppContext:
                             "label": f"{name} ({path})", "branch": "", "kind": "folder"})
         return out
 
+    def copy_label(self, repo: str) -> str:
+        return f"{repo} ({self.t['wb_copy_name']})"
+
     def chat_folders(self) -> list[dict]:
         """Where an agent conversation may work: Baton's local clones, the
         scratch folder and the owner's work folders. The browser only ever
@@ -362,6 +365,9 @@ class AppContext:
             for repo, path in sorted(self.runner.repos.all().items())
             if path.is_dir()
         ]
+        # HX-39: the copies where one conversation works apart, after the folders they came from.
+        out.extend({"key": c["key"], "label": self.copy_label(c["repo"]), "path": c["path"],
+                    "branch": _git_branch(c["path"]), "kind": "copy"} for c in chat_copies.every(self.settings.data_dir))
         out.extend(self.work_folders())
         if self.settings.local_ai_folder:
             # The local AI's own folder: a local model writes and runs commands

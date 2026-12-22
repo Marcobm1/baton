@@ -96,6 +96,21 @@ def transcript(messages: list[dict[str, Any]], before: str, after: str) -> str:
     return _block(head, body, dropped)
 
 
+def left_copy(messages: list[dict[str, Any]], folder: str) -> str:
+    """The block for a chat whose own copy of the repository he deleted (HX-39)."""
+    body, dropped = _body(messages, LABELS)
+    if not body:
+        return ""
+    where = " ".join(str(folder or "").split())[:200]
+    head = (
+        "This conversation worked in a separate copy of the repository, which the owner has deleted. It goes on "
+        f"in the owner's own folder{f' ({where})' if where else ''}. Nothing from the earlier session carries over "
+        "except what is written below: the owner's messages and your answers, oldest first. What was done in the "
+        "copy is here only if it was sent to GitHub and brought to this folder: check the files yourself."
+    )
+    return _block(head, body, dropped)
+
+
 def handoff(messages: list[dict[str, Any]], source: str, folder: str) -> str:
     """The block for the first message of a chat that carries another agent's chat on (GN-166).
 

@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from . import db
+from .agents import repo_key
 
 log = logging.getLogger(__name__)
 
@@ -60,7 +61,7 @@ class OfferedCommands:
 
 
 def _key(agent: str, folder_key: str) -> str:
-    return f"chat-commands:{agent}:{folder_key}"
+    return f"chat-commands:{agent}:{repo_key(folder_key)}"
 
 
 def keep(data_dir: Path, agent: str, folder_key: str, items: list[dict[str, str]]) -> None:

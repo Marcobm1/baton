@@ -278,3 +278,13 @@
 .keys-groups dl > div { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 32px; font-size: var(--fs-base); } .keys-groups dt { min-width: 0; } .keys-groups dd { flex: none; display: flex; gap: .25rem; margin: 0; }
 .keys-groups kbd { min-width: 22px; padding: .1rem .4rem; border: 1px solid var(--line-strong); border-radius: var(--radius-xs); background: var(--panel); color: var(--muted); font: 450 var(--fs-sm)/1.4 var(--sans); text-align: center; }
 @media (max-width: 640px) { .keys-groups { grid-template-columns: 1fr; } .keys-head button { width: 44px; min-height: 44px; } }
+
+/* HX-39: where a new conversation works: his folder, or a copy apart. */
+.empty-place { display: grid; justify-items: center; gap: .5rem; margin-top: .3rem; } .empty-place[hidden], .copy-choice[hidden] { display: none; }
+.copy-choice { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: var(--radius-md); }
+.copy-choice label { position: relative; display: block; margin: 0; cursor: pointer; } .copy-choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.copy-choice span { display: inline-flex; align-items: center; gap: .4rem; min-height: 28px; padding: 0 .7rem; border-radius: var(--radius-sm); color: var(--muted); font: 450 var(--fs-sm)/1.4 var(--sans); }
+.copy-choice .icon { width: 14px; height: 14px; } .copy-choice label:hover span { color: var(--ink); } .copy-choice input:checked + span { background: var(--row-hover); color: var(--ink); }
+.copy-choice input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+.empty-place p { max-width: 30rem; margin: 0; text-align: center; text-wrap: balance; } .empty-place .copy-drop { min-height: 32px; padding: 0 .6rem; border: 0; background: none; color: var(--muted); font: 450 var(--fs-sm)/1.4 var(--sans); text-decoration: underline; text-underline-offset: .22em; } .empty-place .copy-drop:hover { color: var(--bad); }
+@media (max-width: 899px) { .copy-choice span, .empty-place .copy-drop { min-height: 44px; } .copy-choice span { padding: 0 1rem; } }

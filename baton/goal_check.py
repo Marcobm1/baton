@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any
 
 from . import named_checks
+from .agents import repo_key
 from .named_checks import CheckRun, ChecksConfigError
 from .secret_scrub import scrub
 
@@ -61,7 +62,7 @@ def checks_by_folder(data_dir: Path, folder_keys: list[str]) -> dict[str, list[s
     except ChecksConfigError as exc:
         _log.warning("Named checks cannot be offered for a chat goal (%s)", type(exc).__name__)
         return {}
-    out = {key: sorted(named_checks.for_workspace(table, key)) for key in folder_keys if key}
+    out = {key: sorted(named_checks.for_workspace(table, repo_key(key))) for key in folder_keys if key}
     return {key: names for key, names in out.items() if names}
 
 
@@ -77,7 +78,7 @@ def runner(task_checks: Any, data_dir: Path, folder_key: str, folder: Path) -> R
     def run(name: str) -> tuple[str, CheckRun]:
         try:
             check = named_checks.for_workspace(
-                named_checks.load(Path(data_dir) / named_checks.CHECKS_FILE), folder_key).get(name)
+                named_checks.load(Path(data_dir) / named_checks.CHECKS_FILE), repo_key(folder_key)).get(name)
         except ChecksConfigError as exc:
             return "", CheckRun(name, (), "error", note=f"Named checks cannot be used: {exc}")
         if check is None:

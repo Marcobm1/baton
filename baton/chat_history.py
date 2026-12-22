@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from . import db
+from .agents import repo_key
 from .chat_plan import normalize as normalize_plan
 
 VALID_AGENTS = ("local", "opencode", "gemini", "claude-code", "codex")
@@ -497,6 +498,12 @@ class ChatHistory:
                 (str(mode)[:16], str(session_id)[:120], time.time(), thread_id),
             )
 
+    def update_folder(self, thread_id: str, folder_key: str, folder_label: str) -> None:
+        """Where it works from now on, when the copy it had is gone (HX-39)."""
+        with db.connect(self.data_dir) as conn:
+            conn.execute("UPDATE chat_threads SET folder_key = ?, folder_label = ?, session_id = '' WHERE id = ?",
+                         (folder_key[:120], folder_label[:120], thread_id))
+
     def update_session(self, thread_id: str, session_id: str) -> None:
         if not thread_id or not session_id:
             return
@@ -540,7 +547,7 @@ def thread_task_draft(thread: dict[str, Any], *, lang: str = "en") -> dict[str, 
             break
         lines.append(entry)
 
-    folder_key = str(thread.get("folder_key") or "").strip()
+    folder_key = repo_key(str(thread.get("folder_key") or "").strip())
     repo = folder_key if "/" in folder_key else ""
     agent = str(thread.get("agent") or "")
     if agent == "local":

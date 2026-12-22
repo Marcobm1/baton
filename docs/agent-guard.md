@@ -295,7 +295,7 @@ docker arguments, and the handover text.
 Nobody reads `events.log` by hand, so Huo does (`baton/guard_watch.py`, `GuardWatch`):
 
 - On the minute tick, every 10 minutes, it runs the same audit as `baton guard audit`
-  (in-process, over `BATON_LOCAL_ROOT` and Baton's worktrees), which records a
+  (in-process, over `BATON_LOCAL_ROOT`, Baton's worktrees and the chats' copies), which records a
   `remote_added` line for each new remote.
 - It then reads the lines added to `events.log` since the last check. The read
   position is kept in `guard-watch.json` in Baton's data folder; the first run

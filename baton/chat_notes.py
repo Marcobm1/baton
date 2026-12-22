@@ -34,6 +34,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from .agents import repo_key
+
 _log = logging.getLogger(__name__)
 
 MAX_NOTE_CHARS = 6_000       # one file; about 1,500 tokens at the start of every conversation
@@ -104,7 +106,7 @@ class Notes:
             return self.dir / "global.md"
         if scope.startswith(_PROFILE):
             return self.dir / "profiles" / f"{profile_name(scope.removeprefix(_PROFILE)) or 'profile'}.md"
-        slug = _SLUG.sub("_", scope.lower()).strip("._")[:80] or "folder"
+        slug = _SLUG.sub("_", repo_key(scope).lower()).strip("._")[:80] or "folder"
         return self.dir / "projects" / f"{slug}.md"
 
     @staticmethod

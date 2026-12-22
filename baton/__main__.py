@@ -488,12 +488,12 @@ def cmd_egress_check(args) -> int:
 
 
 def _guard_roots(args) -> list[Path]:
-    """Where `baton guard` looks for repositories: --root, else the local root and Baton's worktrees."""
+    """Where `baton guard` looks for repositories: --root, else the local root, Baton's worktrees and the chats' copies."""
     if args.root:
         return [Path(r) for r in args.root]
     s = _settings()
     roots = [Path(s.local_root)] if s.local_root else []
-    return roots + [s.data_dir / "worktrees"]
+    return roots + [s.data_dir / name for name in ("worktrees", "copies")]
 
 
 def cmd_guard(args) -> int:

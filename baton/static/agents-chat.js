@@ -578,7 +578,9 @@
   }
   function savePrefs() {
     try {
-      localStorage.setItem(PREFS, JSON.stringify({ model: modelSel.value, effort: effortSel.value, folder: folderSel.value }));
+      localStorage.setItem(PREFS, JSON.stringify({ model: modelSel.value, effort: effortSel.value,
+        // The next conversation starts in his folder, not in the copy this one had (HX-39).
+        folder: window.HuoCopy ? window.HuoCopy.repo(folderSel.value) : folderSel.value }));
     } catch (e) {}
   }
   function showPayg() {
@@ -1493,6 +1495,25 @@
     sidebar.setActive("");
   }
 
+  // HX-39: he deleted the copy, and the server ended the agent that was in it.
+  document.addEventListener("huo:copy-gone", function (ev) {
+    var gone = folderSel.querySelector('option[value="' + CSS.escape(ev.detail.key) + '"]');
+    if (gone) gone.remove();
+    folderSel.value = ev.detail.repo;
+    if (resumeSel) resumeSel.value = "";
+    if (source) source.close();
+    source = null;
+    setBusy(false);
+    setStatus("");
+    forget();
+    lock(null);
+    if (threadId) note("muted small cont-first", window.HuoCopy.gone());
+    sayWhere();
+    syncHeaderContext();
+    syncComposer();
+    sidebar.refresh(threadId);
+  });
+
   // HX-32: the end of a long chat is drawn now, the answers above it right after, from the
   // newest up, in the time the page has free. Their height does not matter until they are
   // on the screen (content-visibility), so nothing moves.
@@ -1529,7 +1550,12 @@
     if (th.folder_key && folderSel.querySelector('option[value="' + CSS.escape(th.folder_key) + '"]')) {
       folderSel.value = th.folder_key;
     }
-    if (resumeSel && th.session_id && resumeSel.querySelector('option[value="' + CSS.escape(th.session_id) + '"]')) {
+    // HX-39: the copy it had is gone. It goes on in his folder, with a new session.
+    var copyGone = !!window.HuoCopy && folderSel.value !== th.folder_key && window.HuoCopy.repo(th.folder_key) !== th.folder_key;
+    if (copyGone && folderSel.querySelector('option[value="' + CSS.escape(window.HuoCopy.repo(th.folder_key)) + '"]')) {
+      folderSel.value = window.HuoCopy.repo(th.folder_key);
+    }
+    if (!copyGone && resumeSel && th.session_id && resumeSel.querySelector('option[value="' + CSS.escape(th.session_id) + '"]')) {
       resumeSel.value = th.session_id;
     }
     folderMoved();
@@ -1630,6 +1656,7 @@
     if (later.length) idle(drawLater, { timeout: 300 });
     if (cameFrom && !wroteHere) note("muted small cont-first", (hasNote ? T.rev_first : T.cont_first).replace("{agent}", cameFrom));
     if (backHere) note("muted small cont-first", T.rw_first);
+    if (copyGone) note("muted small cont-first", window.HuoCopy.gone());
     if (forkWaits) note("muted small cont-first", T.fork_first + (forkNative ? " " + T.fork_native : ""));
     workers.setThread(threadId);
     history.replaceState(null, "", "/chat?agent=" + encodeURIComponent(agent) + "&thread=" + encodeURIComponent(threadId));
@@ -1947,6 +1974,11 @@
     if (chat) return chat;
     var mode = root.querySelector("[data-mode]:checked");
     note("muted small ag-starting", T.starting);
+    if (!threadId && window.HuoCopy) {         // HX-39: in a copy of its own, made now
+      var starting = log.querySelector(".ag-starting");
+      await window.HuoCopy.ready(text.value, function (words) { starting.textContent = words; });
+      starting.textContent = T.starting;
+    }
     chat = await api("/api/agents", {
       agent: agent, model: modelSel.value, effort: effortSel.value,
       folder: folderSel.value, mode: mode ? mode.value : "confirm",

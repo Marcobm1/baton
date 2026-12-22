@@ -10,6 +10,7 @@ import threading
 import time
 from typing import Any, Callable
 
+from .agents import repo_key
 from .claude_live import grown
 
 LONG_TURN_SECONDS = 120.0
@@ -57,7 +58,7 @@ def attach(chat: Any, on_event: Callable[[dict[str, Any]], None],
     orig = chat.emit
 
     def info(kind: str, text: str, seconds: float = 0.0) -> dict[str, Any]:
-        folder_key = str(getattr(chat, "folder_key", "") or "")
+        folder_key = repo_key(str(getattr(chat, "folder_key", "") or ""))
         return {"kind": kind, "chat_id": chat.id, "agent": chat.agent, "folder": chat.folder_label,
                 # TL-19: the notice links the exact chat.
                 "thread_id": str(getattr(chat, "_thread_id", "") or ""),

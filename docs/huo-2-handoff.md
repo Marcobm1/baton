@@ -533,6 +533,31 @@ on a phone, in the ⋯ menu), wherever there are terminals: with an access key a
 
 Tests: `tests/test_hx38_commands.py`.
 
+## HX-39 | A chat in a copy of its own
+
+T3 Code can start a thread in a new worktree, so two agents change one repository at the same time.
+In an empty conversation of a repository Huo asks where it works: "Your folder" or "A copy apart".
+
+- **A clone, not a worktree** (`baton/chat_copies.py`, `<data>/copies/<repo>-<id>`). A worktree keeps
+  its history in the first folder: git would not work in it from the container where Confirm runs,
+  and a command there could change his branches. The files are copied, never hard-linked.
+- **What it takes:** the commit his folder is on, in a branch `huo/<words of the message>-<id>`, with
+  `origin` pointing at GitHub. **What it does not:** changes without a commit, ignored files (`.env`,
+  `node_modules`), Git LFS contents, any other local branch, and a password written in the address.
+  The page says the first two before he sends.
+- It is made with the first message, one at a time, at most 20, and not when the history is over 2 GB.
+- After that it is one more folder of `ctx.chat_folders()` (kind `copy`, key `owner/repo@id`), so the
+  side panel, Git, files, terminals and approvals need nothing new. `agents.repo_key` gives the
+  repository back for its notes, checks, commands and tasks. A debate cannot choose a copy.
+- **Deleting it** is his, from the ⋯ menu or from an empty conversation in it. Not while an agent
+  or a terminal works there; and with files or commits (stashes too) that neither GitHub nor his
+  folder has, it says how many and asks again. Deleting a conversation leaves its copy.
+- The conversation stays. Going on from it is a new session in his folder, with what was said.
+- agent-guard's audit looks in `copies` as it does in `worktrees`.
+
+Not tried on Windows with a real agent (HX-34): that a deleted copy really goes, since Windows keeps
+the folder of a program that is still closing. Tests: `tests/test_hx39_copies.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

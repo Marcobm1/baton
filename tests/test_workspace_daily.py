@@ -295,3 +295,36 @@ def test_return_to_spanish_mobile_view(chromium, tmp_path, monkeypatch):
         server.should_exit = True
         worker.join(timeout=5)
         sock.close()
+
+
+@pytest.mark.skipif(os.environ.get("BATON_VISUAL_SMOKE") != "1", reason="Browser checks")
+def test_a_tab_whose_first_message_is_a_change_shows_it(chromium, tmp_path, monkeypatch):
+    """Another tab has the stream, and passes on a change before any sign of life."""
+    app = workspace(tmp_path, monkeypatch).app
+    server, worker, sock = _serve(app)
+    url = f"http://127.0.0.1:{sock.getsockname()[1]}"
+    browser, expect = chromium
+    context = browser.new_context()
+    try:
+        owner = context.new_page()
+        owner.goto(url + "/healthz")
+        owner.evaluate("() => { navigator.locks.request('huo-workspace-v1', () => new Promise(() => {}));"
+                       " window.channel = new BroadcastChannel('huo-workspace-v1'); }")
+        page = context.new_page()
+        page.add_init_script("document.addEventListener('huo:change', e => (window.heard ||= []).push(e.detail))")
+        page.goto(url + "/tasks")
+        app.state.ctx.store.save(Task("fresh", "x/demo", "Fresh report", "", "codex", "local",
+                                      time.time()-20, status="done", finished_at=time.time()-2))
+        page.wait_for_timeout(300)
+        assert page.evaluate("window.heard || []") == []
+        owner.evaluate("channel.postMessage('tasks')")
+        expect(page.locator(".task-title", has_text="Fresh report")).to_be_visible(timeout=8000)
+        for name in ("pulse", "marks", "down", "pulse"):
+            owner.evaluate("name => channel.postMessage(name)", name)
+        page.wait_for_function("window.heard.length >= 5")
+        assert page.evaluate("window.heard") == ["connected", "tasks", "marks", "down", "ready"]
+    finally:
+        context.close()
+        server.should_exit = True
+        worker.join(timeout=5)
+        sock.close()

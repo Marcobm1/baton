@@ -53,6 +53,9 @@ yes | "$tools/sdkmanager" --licenses > /dev/null || true
 "$tools/sdkmanager" --install emulator platform-tools "$image" | grep -v '%' || true
 echo no | "$tools/avdmanager" create avd --force --name huo --package "$image" --device pixel_7
 printf 'hw.keyboard=no\nhw.ramSize=4096\ndisk.dataPartition.size=6G\n' >> "$ANDROID_AVD_HOME/huo.avd/config.ini"
+for program in "$ANDROID_HOME"/emulator/qemu/linux-x86_64/qemu-system-x86_64*; do
+  LD_LIBRARY_PATH=$ANDROID_HOME/emulator/lib64:$ANDROID_HOME/emulator/lib64/qt/lib ldd "$program" | grep 'not found' || true
+done
 emulator -version | head -1
 emulator -avd huo -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$out/emulator.log" 2>&1 &
 booted

@@ -108,6 +108,8 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      # The emulator is linked to it even without sound, and the runner's Ubuntu does not bring it.
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libpulse0
       - run: JAVA_HOME="$JAVA_HOME_21_X64" bash apps/android/tests/emulator.sh "$PART" apks results
         env:
           PART: ${{ matrix.part }}

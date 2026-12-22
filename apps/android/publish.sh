@@ -24,7 +24,7 @@ if [ "$out" -gt "$run" ]; then echo "::notice::version 0.1.$out is out already: 
 
 # What the notice says is new: the title of the pull request, or of the commit when it did not come by one.
 new=$(git log -1 --format=%s)
-case $new in "Merge pull request"*) new=$(git log -1 --format=%b | grep -m1 . || echo "$new") ;; esac
+case $new in "Merge pull request"*) new=$(git log -1 --format=%b | awk 'NF && !done { print; done = 1 }') ;; esac
 
 cp "$apk" "$work/$name"
 jq -n --arg version "0.1.$run" --argjson code "$run" --arg apk "$name" --arg sha256 "$(sha256sum "$work/$name" | cut -d' ' -f1)" \

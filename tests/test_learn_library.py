@@ -251,10 +251,10 @@ def test_an_entry_shows_every_field_and_who_cites_it(tmp_path):
     tool = client.get(f"{LIB}/tools/python-docs").text
     fields = fields_of(tool)
     assert "<h1>Python tutorial, data structures</h1>" in main_of(tool)
-    assert list(fields) == ["Id", "Enlace", "what", "checked"]       # unknown fields as plain rows, in file order
+    assert list(fields) == ["Id", "Enlace", "Qué es", "Comprobado el"]       # in file order
     assert fields["Enlace"] == ('<a href="https://docs.python.org/3/tutorial/datastructures.html" '
                                 'rel="noopener noreferrer">https://docs.python.org/3/tutorial/datastructures.html</a>')
-    assert fields["checked"] == "2026-12"
+    assert fields["Comprobado el"] == "2026-12"
     body = main_of(tool)
     cited = body[body.index('<ul class="learn-cited">'):]
     assert f'<a href="{TOPIC}">Lists: names, objects and copies</a>' in cited
@@ -283,6 +283,14 @@ def test_a_glossary_entry(tmp_path):
                        ("Test", f"{TOPIC}/phase/quiz")):
         assert f'<li><a href="{url}">{title}</a></li>' in cited, title
     assert "Ningún tema" not in main_of(make_client(tmp_path, EXAMPLE, "es").get(f"{LIB}/glossary/mutable").text)
+
+
+def test_a_field_nobody_named_yet_is_a_plain_row(tmp_path, course_copy):
+    tools = course_copy / "library/tools.yml"
+    tools.write_text(tools.read_text(encoding="utf-8").replace("- id: python-docs\n", "- id: python-docs\n  mood: calm\n"),
+                     encoding="utf-8")
+    fields = fields_of(make_client(tmp_path, course_copy, "es").get(f"{LIB}/tools/python-docs").text)
+    assert fields["mood"] == "calm"
 
 
 def test_an_entry_nobody_cites_says_so(tmp_path, course_copy):

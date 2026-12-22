@@ -1,5 +1,11 @@
 // Live 5-second refresh for /machines (polls /api/machines without reloading the page).
 (function () {
+  // HX-48: a switch (or the days beside it) is saved when it changes; the page comes back at its row.
+  document.querySelectorAll("[data-save-form]").forEach(function (form) {
+    form.addEventListener("change", function (event) {
+      if (event.target.matches("[data-save-now]") && form.reportValidity()) form.requestSubmit();
+    });
+  });
   var root = document.querySelector("[data-machines]");
   var strEl = document.getElementById("mach-strings");
   if (!root || !strEl) return;

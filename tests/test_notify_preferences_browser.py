@@ -30,7 +30,7 @@ def test_notification_preferences_without_scripts(chromium, tmp_path, monkeypatc
         page.goto(f"http://127.0.0.1:{sock.getsockname()[1]}/machines")
         card = page.locator("#notify")
         card.locator("summary").click()
-        form = card.locator(".ntf-preferences")
+        form = card.locator("form.ntf-preferences:not(.ntf-mute)")
         mode = form.locator("#ntf-task-mode")
         expect(mode.locator("option")).to_have_text(
             ["Todos", "Solo fallos", "Desactivados"] if lang == "es" else ["All", "Failures only", "Off"],

@@ -490,3 +490,4 @@ to these IDs; agents do not need to read it.
 - [x] [GN-234] 2026-12-22 Reading an agent's folder runs nothing of its git config
 - [x] [GN-235] 2026-12-22 What is new in a repository and would make git run a program
 - [x] [HX-47] 2026-12-22 A task in two lines
+- [x] [HX-48] 2026-12-22 The machines page in rows

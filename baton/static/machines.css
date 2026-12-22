@@ -1,50 +1,33 @@
 /* Machines monitoring page. All colours come from style.css tokens. */
-.mach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 1rem; margin: 1rem 0 1.4rem; }
+.mach-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; margin: 1rem 0 1.4rem; }
 .mach-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
              padding: 1rem 1.1rem; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: .65rem; }
 .mach-card.is-offline { border-color: var(--bad); }
 .mach-head { display: flex; justify-content: space-between; align-items: flex-start; gap: .6rem; }
-.mach-name { margin: 0; font-size: var(--fs-lg); font-weight: 650; }
+.mach-name { margin: 0; font-size: var(--fs-base); font-weight: 600; }
 .mach-os { margin: .15rem 0 0; font-size: var(--fs-md); color: var(--muted); }
 .mach-badge { font: 600 var(--fs-xs) var(--sans);
               padding: .18rem .55rem; border-radius: 999px; white-space: nowrap; }
 .mach-badge.st-online { background: color-mix(in srgb, var(--ok) 15%, var(--panel)); color: var(--ok); }
 .mach-badge.st-offline { background: color-mix(in srgb, var(--bad) 15%, var(--panel)); color: var(--bad); }
 .mach-badge.st-pending { background: color-mix(in srgb, var(--warn) 15%, var(--panel)); color: var(--warn); }
-.mach-tag { font: 600 .66rem var(--mono); padding: .12rem .42rem; border-radius: 999px; margin-left: .4rem;
+.mach-tag { font: 500 var(--fs-xs) var(--sans); padding: .12rem .42rem; border-radius: 999px; margin-left: .4rem;
             background: var(--accent-soft); color: var(--accent-text); vertical-align: middle; }
-.mach-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .45rem .65rem; margin: 0; }
-.mach-stat { background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: .45rem .6rem; }
-.mach-stat dt { font: 600 var(--fs-sm) var(--sans); color: var(--faint); }
-.mach-stat dd { margin: .15rem 0 0; font: 600 .86rem var(--mono); color: var(--ink); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.mach-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .7rem 1rem; margin: 0; }
+.mach-stat dt { font: 400 var(--fs-sm)/1.5 var(--sans); color: var(--muted); }
+.mach-stat dd { margin: 0; font: 500 var(--fs-base)/1.5 var(--sans); color: var(--ink); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .mach-foot { display: flex; justify-content: space-between; align-items: center; gap: .6rem; margin-top: auto;
              padding-top: .5rem; border-top: 1px solid var(--line); font-size: var(--fs-sm); color: var(--muted); }
 .mach-token { background: color-mix(in srgb, var(--ok) 7%, var(--panel)); border: 1px solid var(--line); border-left: 3px solid var(--ok);
               border-radius: var(--radius-sm); padding: .9rem 1.1rem; margin: 1rem 0; }
 .mach-token pre { margin: .45rem 0 0; padding: .55rem .7rem; background: var(--panel-2);
                   border: 1px solid var(--line); border-radius: var(--radius-sm); overflow-x: auto; }
-.mach-drawers { display: flex; flex-direction: column; gap: .55rem; margin-top: 1.15rem; max-width: 680px; }
-.worktree-card p { margin: 0; }
-.worktree-preview { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
 /* AO-09: places per agent; fits a 390px phone */
 .places-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
 .places-table th { text-align: left; font-weight: 600; }
 .places-table td { padding: .15rem .25rem .15rem 0; }
 .places-table select, .places-table input { width: 100%; min-width: 0; box-sizing: border-box; }
 .places-table th:last-child { width: 4.5rem; }
-.worktree-settings { display: grid; justify-items: start; gap: .5rem; padding-top: .55rem; border-top: 1px solid var(--line); }
-.worktree-toggle, .worktree-days { display: flex; align-items: center; gap: .5rem; min-height: 44px; }
-.worktree-toggle { cursor: pointer; }
-.worktree-days input { width: 5rem; min-height: 44px; padding: .4rem; font-size: var(--fs-lg); color: var(--ink);
-                       background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-sm); }
-.worktree-card .btn { min-height: 44px; }
-.worktree-card .btn:disabled { opacity: .48; cursor: default; }
-.mach-drawer { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: .68rem 1rem;
-               transition: border-color .12s; }
-.mach-drawer:hover { border-color: color-mix(in srgb, var(--ink) 22%, var(--line)); }
-.mach-drawer summary { cursor: pointer; font-weight: 600; font-size: var(--fs-base); display: flex;
-                       align-items: center; gap: .6rem; flex-wrap: wrap; }
-.mach-drawer summary > :nth-child(2) { margin-left: auto; }
 .mach-drawer-body { margin-top: .7rem; display: flex; flex-direction: column; gap: .5rem; }
 .mach-drawer-body p { margin: 0; }
 .mach-drawer-body form { margin: 0; }
@@ -91,3 +74,33 @@
 /* GN-205: read-only API tokens */
 .apitok-list { list-style: none; padding: 0; margin: .5rem 0; display: grid; gap: .35rem; }
 .apitok-list li { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+
+/* HX-48: the settings of this computer as rows in groups: what it is and does at the left, its control at the right. */
+.set-groups { display: grid; gap: 1.75rem; margin-top: 1.75rem; }
+.set-group { min-width: 0; } .set-group > h3 { margin: 0 0 .55rem; }
+.set-card { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); overflow: hidden; }
+.set-row { display: flex; align-items: center; justify-content: space-between; gap: .75rem 2rem; margin: 0; padding: .85rem 1.1rem; scroll-margin-top: 5rem; }
+.set-card > * + * { border-top: 1px solid var(--line); }
+.set-row h4 { margin: 0; font: 500 var(--fs-base)/1.5 var(--sans); color: var(--ink); }
+.set-row p { margin: 0; color: var(--muted); font-size: var(--fs-sm); line-height: 1.55; } .set-row p + p { margin-top: .2rem; }
+.set-text { flex: 1 1 20rem; min-width: 0; max-width: 44rem; } .set-text strong { font-weight: 400; }
+.set-control { flex: none; display: flex; align-items: center; gap: .8rem; margin: 0; } .set-row:target { background: var(--row-hover); } .set-row .btn:disabled { opacity: .48; cursor: default; }
+.set-row p.set-state { flex: 0 1 auto; flex-direction: column; align-items: flex-end; gap: 0; max-width: 18rem; text-align: right; } .set-state span:first-child { color: var(--ink); }
+.set-row .mach-ok { color: var(--ok); font-weight: 500; font-size: var(--fs-sm); } .set-row .set-warn { color: var(--warn); } .set-row.has-bad .set-state span:first-child { color: var(--bad); }
+.set-row.is-wide { display: block; } .set-row.is-wide > form { margin-top: .7rem; } .set-row.is-wide .places-table { max-width: 40rem; margin-bottom: .6rem; } .set-row.is-wide .places-table ~ .btn { margin-top: .6rem; } .set-row.is-wide .places-table th { color: var(--muted); font-weight: 400; }
+.worktree-days { display: flex; align-items: center; gap: .5rem; color: var(--muted); font-size: var(--fs-sm); white-space: nowrap; } .worktree-days input { width: 4rem; min-height: 32px; padding: 0 .5rem; border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--ink); }
+/* A switch: a checkbox that says on or off by where it is, and is saved at once with scripts. */
+.set-switch { display: grid; place-items: center; min-width: 36px; min-height: 32px; cursor: pointer; }
+.set-switch input { flex: none; position: relative; width: 34px; height: 20px; margin: 0; border: 1px solid var(--outline); border-radius: 999px; background: var(--row-on); appearance: none; -webkit-appearance: none; cursor: pointer; transition: background .15s; }
+.set-switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--muted); transition: transform .15s; }
+.set-switch input:checked { border-color: var(--accent); background: var(--accent); } .set-switch input:checked::after { background: var(--on-accent); transform: translateX(14px); }
+.set-switch input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (forced-colors: active) { .set-switch input::after { background: ButtonText; } .set-switch input:checked { background: Highlight; } }
+@media (prefers-reduced-motion: reduce) { .set-switch input, .set-switch input::after { transition: none; } }
+html.js [data-save] { display: none; }
+.mach-drawer { scroll-margin-top: 5rem; } .mach-drawer > summary { display: flex; align-items: center; gap: .6rem 1rem; min-height: 48px; padding: .6rem 1.1rem; font: 500 var(--fs-base)/1.5 var(--sans); cursor: pointer; } .mach-drawer > summary:hover { background: var(--row-hover); }
+.mach-drawer > summary > :nth-child(2) { margin-left: auto; font-weight: 400; text-align: right; } .mach-drawer > :not(summary) { margin: 0; padding: .2rem 1.1rem 1.1rem; }
+@media (max-width: 899px) {
+  .set-row { padding: .85rem .9rem; } .set-row:not(.is-wide):has(.worktree-days, .set-control > .btn:not([data-save]), .set-state) { flex-wrap: wrap; } .set-row p.set-state { align-items: flex-start; max-width: none; text-align: left; }
+  .set-row .btn, .set-switch, .worktree-days input { min-height: 44px; } .set-switch { min-width: 44px; } .set-control:has(.worktree-days) { flex: 1 1 100%; justify-content: space-between; } .worktree-days { min-height: 44px; } .worktree-days input { font-size: 16px; } .mach-drawer > summary { padding-inline: .9rem; }
+}

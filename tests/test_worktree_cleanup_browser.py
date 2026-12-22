@@ -43,15 +43,15 @@ def test_worktree_cleanup_card_without_scripts(chromium, tmp_path, monkeypatch, 
             "Se pueden eliminar 2 worktrees" if lang == "es" else "2 worktrees can be removed",
         )
         expect(card.locator(".worktree-preview")).to_contain_text("1.0 MiB")
-        settings = card.locator(".worktree-settings")
-        enabled = settings.get_by_role("checkbox")
+        settings = page.locator("#worktrees-daily")                 # HX-48: a row of its own; without scripts it has its Save
+        enabled = settings.get_by_role("switch")
         days = settings.get_by_role("spinbutton")
         expect(enabled).not_to_be_checked()
         expect(days).to_have_value("7")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert card.evaluate("card => card.scrollWidth <= card.clientWidth")
         if mobile:
-            for control in card.locator(".worktree-toggle, input[type=number], button").all():
+            for control in [*settings.locator(".set-switch, input[type=number], button").all(), card.get_by_role("button")]:
                 assert control.bounding_box()["height"] >= 44
 
         visual.ARTIFACTS.mkdir(exist_ok=True)
@@ -65,12 +65,50 @@ def test_worktree_cleanup_card_without_scripts(chromium, tmp_path, monkeypatch, 
         expect(card.get_by_role("status")).to_contain_text(
             "Ajustes de limpieza de worktrees guardados." if lang == "es" else "Worktree cleanup settings saved.",
         )
-        button = card.locator(".worktree-preview").get_by_role("button")
+        button = card.get_by_role("button")
         button.click()
         expect(button).to_be_disabled()
         expect(card.get_by_role("status")).to_contain_text(
             "Worktrees eliminados: 2." if lang == "es" else "2 worktrees removed.",
         )
+    finally:
+        context.close()
+        server.should_exit = True
+        worker.join(timeout=10)
+        sock.close()
+
+
+@pytest.mark.parametrize("width", [360, 1280])
+def test_a_switch_is_saved_when_it_is_pressed(chromium, tmp_path, width):
+    """HX-48: with scripts there is no Save beside a switch, and the page comes back at its row."""
+    app = create_app(Settings(data_dir=tmp_path, lang="en", self_update=False))
+    browser, expect = chromium
+    server, worker, sock = _serve(app)
+    context = browser.new_context(viewport={"width": width, "height": 700}, is_mobile=width == 360, has_touch=width == 360)
+    try:
+        page = context.new_page()
+        faults = []
+        page.on("pageerror", lambda e: faults.append(str(e)))
+        page.goto(f"http://127.0.0.1:{sock.getsockname()[1]}/machines")
+        row = page.locator("#restart-continue")
+        switch = row.get_by_role("switch", name="Continue interrupted tasks after a restart")
+        expect(switch).to_be_checked()
+        expect(row.locator("[data-save]")).to_be_hidden()
+        switch.click()
+        page.wait_for_url("**/machines?continue=saved#restart-continue")
+        expect(switch).not_to_be_checked()
+        expect(row.get_by_role("status")).to_be_visible()
+        expect(row).to_be_in_viewport()
+        # The days beside it are saved with it, and a number out of range is not.
+        days = page.get_by_role("spinbutton", name="Keep for (days)")
+        days.fill("0")
+        days.press("Tab")
+        assert "cleanup=saved" not in page.url
+        days.fill("9")
+        days.press("Tab")
+        page.wait_for_url("**/machines?cleanup=saved#worktrees")
+        expect(days).to_have_value("9")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth") and faults == []
     finally:
         context.close()
         server.should_exit = True

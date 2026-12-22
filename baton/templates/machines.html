@@ -74,19 +74,6 @@
   </section>
   {% endif %}
 
-  {% if guard and guard.enabled %}
-  <section class="alerts-box{% if guard.total or guard.problems %} has-bad{% endif %}" id="agent-guard" role="region" aria-label="{{ t.guard_title }}">
-    <div class="alerts-head"><h3>{{ t.guard_title }}</h3></div>
-    <p class="small muted">{{ t.guard_hint }}</p>
-    <p class="small" data-guard-counts>
-      {% if guard.total %}{{ t.guard_counts.format(push=guard.counts.push_blocked, cmd=guard.counts.command_blocked, remote=guard.counts.remote_added) }}{% else %}{{ t.guard_quiet }}{% endif %}
-      · {% if guard.last_checked_at %}{{ t.guard_checked.format(time=guard.last_checked_at|when) }}{% else %}{{ t.guard_not_yet }}{% endif %}
-    </p>
-    {% for p in guard.problems %}
-    <p class="small" data-guard-problem>{{ icon('warn') }} {{ t['guard_problem_' ~ p.kind] }} <code>{{ p.detail }}</code></p>
-    {% endfor %}
-  </section>
-  {% endif %}
 
   {% if created %}
   <div class="mach-token" role="status">
@@ -173,64 +160,74 @@
   </details>
   {% endif %}
 
-  <div class="mach-drawers">
-    <section class="mach-card worktree-card" id="worktrees" aria-labelledby="worktrees-title">
-      <h3 class="mach-name" id="worktrees-title">{{ t.wt_title }}</h3>
-      {% if cleanup_notice %}<p class="mach-ok" role="status">{{ cleanup_notice }}</p>{% endif %}
-      <div class="worktree-preview">
-        <p>
+  {# HX-48: rows of a title, what it does and its control, in groups. A switch saves when it is pressed
+     (machines.js); without scripts each one has its Save. #}
+  {% macro switch(name, on, label, described) -%}
+  <label class="set-switch"><input type="checkbox" name="{{ name }}" value="true"{% if on %} checked{% endif %} role="switch" aria-label="{{ label }}" aria-describedby="{{ described }}" data-save-now></label>
+  {%- endmacro %}
+  <div class="set-groups">
+    <section class="set-group" aria-labelledby="set-computer"><h3 id="set-computer">{{ t.set_computer }}</h3>
+    <div class="set-card">
+    <section class="set-row" id="worktrees" aria-labelledby="worktrees-title">
+      <div class="set-text">
+        <h4 id="worktrees-title">{{ t.wt_title }}</h4>
+        <p class="worktree-preview">
           <strong>{{ t.wt_preview_one if cleanup_count == 1 else t.wt_preview_many.format(count=cleanup_count) }}</strong>
           {% if cleanup_count %}
-          <span class="muted small"> · {{ t.wt_unknown_size if cleanup_size is none else
+          <span> · {{ t.wt_unknown_size if cleanup_size is none else
             (cleanup_size ~ ' B' if cleanup_size < 1024 else cleanup_size|filesizeformat(true)) }}</span>
           {% endif %}
         </p>
-        <form method="post" action="/machines/worktrees/clean">
-          <input type="hidden" name="csrf" value="{{ csrf }}">
-          <button type="submit" class="btn ghost small"{% if not cleanup_count %} disabled{% endif %}>{{ t.wt_clean }}</button>
-        </form>
+        {% if cleanup_notice %}<p class="mach-ok" role="status">{{ cleanup_notice }}</p>{% endif %}
       </div>
-      <form method="post" action="/machines/worktrees/settings" class="worktree-settings">
+      <form method="post" action="/machines/worktrees/clean" class="set-control">
         <input type="hidden" name="csrf" value="{{ csrf }}">
-        <label class="worktree-toggle small">
-          <input type="checkbox" name="enabled" value="true"{% if cleanup_enabled %} checked{% endif %}>
-          {{ t.wt_daily }}
-        </label>
-        <label class="worktree-days small">
-          {{ t.wt_days }}
-          <input type="number" name="days" value="{{ cleanup_days }}" min="1" max="{{ cleanup_max_days }}" required>
-        </label>
-        <p class="muted small">{{ t.wt_hint }}</p>
-        <button type="submit" class="btn ghost small">{{ t.save }}</button>
+        <button type="submit" class="btn ghost small"{% if not cleanup_count %} disabled{% endif %}>{{ t.wt_clean }}</button>
       </form>
     </section>
-
+    <form method="post" action="/machines/worktrees/settings" class="set-row" id="worktrees-daily" data-save-form>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="set-text"><h4>{{ t.wt_daily }}</h4><p id="wt-hint">{{ t.wt_hint }}</p></div>
+      <div class="set-control">
+        <label class="worktree-days">{{ t.wt_days }}
+          <input type="number" name="days" value="{{ cleanup_days }}" min="1" max="{{ cleanup_max_days }}" required data-save-now></label>
+        {{ switch('enabled', cleanup_enabled, t.wt_daily, 'wt-hint') }}
+        <button type="submit" class="btn ghost small" data-save>{{ t.save }}</button>
+      </div>
+    </form>
     {% if keep_awake %}
-    <section class="mach-card worktree-card" id="keep-awake" aria-labelledby="keep-awake-title">
-      <h3 class="mach-name" id="keep-awake-title">{{ t.ka_title }}</h3>
-      {% if keep_awake_notice %}<p class="mach-ok" role="status">{{ keep_awake_notice }}</p>{% endif %}
-      {% if not keep_awake.supported %}
-      <p class="muted small">{{ t.ka_unsupported }}</p>
-      {% else %}
-      <p class="small" data-keep-awake="{{ 'holding' if keep_awake.holding else ('idle' if keep_awake.enabled else 'off') }}">
-        {{ t.ka_holding if keep_awake.holding else (t.ka_idle if keep_awake.enabled else t.ka_off) }}
-      </p>
-      <form method="post" action="/machines/keep-awake" class="worktree-settings">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        <label class="worktree-toggle small">
-          <input type="checkbox" name="enabled" value="true"{% if keep_awake.enabled %} checked{% endif %}>
-          {{ t.ka_switch }}
-        </label>
-        <p class="muted small">{{ t.ka_hint }}</p>
-        <button type="submit" class="btn ghost small">{{ t.save }}</button>
-      </form>
+    <form method="post" action="/machines/keep-awake" class="set-row" id="keep-awake" data-save-form>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="set-text">
+        <h4>{{ t.ka_title }}</h4>
+        <p id="ka-hint">{{ t.ka_hint if keep_awake.supported else t.ka_unsupported }}</p>
+        {% if keep_awake.supported %}<p data-keep-awake="{{ 'holding' if keep_awake.holding else ('idle' if keep_awake.enabled else 'off') }}">{{ t.ka_holding if keep_awake.holding else (t.ka_idle if keep_awake.enabled else t.ka_off) }}</p>{% endif %}
+        {% if keep_awake_notice %}<p class="mach-ok" role="status">{{ keep_awake_notice }}</p>{% endif %}
+      </div>
+      {% if keep_awake.supported %}
+      <div class="set-control">
+        {{ switch('enabled', keep_awake.enabled, t.ka_switch, 'ka-hint') }}
+        <button type="submit" class="btn ghost small" data-save>{{ t.save }}</button>
+      </div>
       {% endif %}
-    </section>
+    </form>
     {% endif %}
-
-    <section class="mach-card worktree-card" id="places" aria-labelledby="places-title">
-      <h3 class="mach-name" id="places-title">{{ t.pl_title }}</h3>
+    <form method="post" action="/machines/restart-continue" class="set-row" id="restart-continue" data-save-form>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="set-text">
+        <h4>{{ t.rc_switch }}</h4>
+        <p id="rc-hint">{{ t.rc_hint }} {{ t.rc_hint_never }}</p>
+        {% if restart_continue_notice %}<p class="mach-ok" role="status">{{ restart_continue_notice }}</p>{% endif %}
+      </div>
+      <div class="set-control">
+        {{ switch('enabled', restart_continue, t.rc_switch, 'rc-hint') }}
+        <button type="submit" class="btn ghost small" data-save>{{ t.save }}</button>
+      </div>
+    </form>
+    <section class="set-row is-wide" id="places" aria-labelledby="places-title">
+      <h4 id="places-title">{{ t.pl_title }}</h4>
       {% if places_notice %}<p class="mach-ok" role="status">{{ places_notice }}</p>{% endif %}
+      <p class="muted small">{{ t.pl_hint }}</p>
       <form method="post" action="/machines/places" class="worktree-settings">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <table class="places-table small">
@@ -246,41 +243,43 @@
           </tbody>
         </table>
         {% if not places %}<p class="muted small">{{ t.pl_none }}</p>{% endif %}
-        <p class="muted small">{{ t.pl_hint }}</p>
         <button type="submit" class="btn ghost small">{{ t.save }}</button>
       </form>
     </section>
+    </div></section>
 
-    <section class="mach-card worktree-card" id="restart-continue" aria-labelledby="restart-continue-title">
-      <h3 class="mach-name" id="restart-continue-title">{{ t.rc_title }}</h3>
-      {% if restart_continue_notice %}<p class="mach-ok" role="status">{{ restart_continue_notice }}</p>{% endif %}
-      <form method="post" action="/machines/restart-continue" class="worktree-settings">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        <label class="worktree-toggle small">
-          <input type="checkbox" name="enabled" value="true"{% if restart_continue %} checked{% endif %}>
-          {{ t.rc_switch }}
-        </label>
-        <p class="muted small">{{ t.rc_hint }} {{ t.rc_hint_never }}</p>
-        <button type="submit" class="btn ghost small">{{ t.save }}</button>
-      </form>
+    <section class="set-group" aria-labelledby="set-access"><h3 id="set-access">{{ t.set_access }}</h3>
+    <div class="set-card">
+    {% if guard and guard.enabled %}
+    <section class="set-row{% if guard.total or guard.problems %} has-bad{% endif %}" id="agent-guard" aria-labelledby="agent-guard-title">
+      <div class="set-text">
+        <h4 id="agent-guard-title">{{ t.guard_title }}</h4>
+        <p>{{ t.guard_hint }}</p>
+        {% for p in guard.problems %}
+        <p class="set-warn" data-guard-problem>{{ icon('warn') }} {{ t['guard_problem_' ~ p.kind] }} <code>{{ p.detail }}</code></p>
+        {% endfor %}
+      </div>
+      <p class="set-control set-state" data-guard-counts>
+        <span>{% if guard.total %}{{ t.guard_counts.format(push=guard.counts.push_blocked, cmd=guard.counts.command_blocked, remote=guard.counts.remote_added) }}{% else %}{{ t.guard_quiet }}{% endif %}</span>
+        <span>{% if guard.last_checked_at %}{{ t.guard_checked.format(time=guard.last_checked_at|when) }}{% else %}{{ t.guard_not_yet }}{% endif %}</span>
+      </p>
     </section>
-
-    <section class="mach-card worktree-card" id="sessions" aria-labelledby="sessions-title">
-      <h3 class="mach-name" id="sessions-title">{{ t.so_title }}</h3>
-      {% if signed_out_notice %}<p class="mach-ok" role="status">{{ signed_out_notice }}</p>{% endif %}
+    {% endif %}
+    <section class="set-row" id="sessions" aria-labelledby="sessions-title">
+      <div class="set-text">
+        <h4 id="sessions-title">{{ t.so_title }}</h4>
+        <p>{{ t.so_hint if auth_enabled else t.so_off }}</p>
+        {% if signed_out_notice %}<p class="mach-ok" role="status">{{ signed_out_notice }}</p>{% endif %}
+      </div>
       {% if auth_enabled %}
-      <p class="muted small">{{ t.so_hint }}</p>
-      <form method="post" action="/machines/sign-out-all" onsubmit="return confirm({{ t.so_confirm|tojson|forceescape }})">
+      <form method="post" action="/machines/sign-out-all" class="set-control" onsubmit="return confirm({{ t.so_confirm|tojson|forceescape }})">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <button type="submit" class="btn ghost small">{{ t.so_button }}</button>
       </form>
-      {% else %}
-      <p class="muted small">{{ t.so_off }}</p>
       {% endif %}
     </section>
-
-    <section class="mach-card worktree-card" id="api-tokens" aria-labelledby="api-tokens-title">
-      <h3 class="mach-name" id="api-tokens-title">{{ t.apitok_title }}</h3>
+    <section class="set-row is-wide" id="api-tokens" aria-labelledby="api-tokens-title">
+      <h4 id="api-tokens-title">{{ t.apitok_title }}</h4>
       <p class="muted small">{{ t.apitok_hint }}</p>
       {% if not auth_enabled %}<p class="warn small">{{ t.apitok_auth_off }}</p>{% endif %}
       {% if api_token_revoked %}<p class="mach-ok" role="status">{{ t.apitok_revoked }}</p>{% endif %}
@@ -317,76 +316,10 @@
         <button type="submit" class="btn small">{{ t.apitok_create }}</button>
       </form>
     </section>
+    </div></section>
 
-    <details class="mach-drawer" id="background-errors"{% if background_errors.count %} open{% endif %}>
-      <summary>
-        <span>{{ t.bg_errors_title }}</span>
-        <span class="muted small" data-background-error-count="{{ background_errors.count }}">{{ t.bg_errors_count.format(count=background_errors.count) }}</span>
-      </summary>
-      <div class="mach-drawer-body">
-        <p class="muted small">{{ t.bg_errors_hint }}</p>
-        {% if background_errors.recent %}
-        <div class="alerts-history-list">
-          {% for item in background_errors.recent %}
-          <div class="alert-row">
-            <div class="alert-main">
-              <span class="alert-meta">{{ item.at|when }}</span>
-              <strong>{{ item.where }}</strong>
-              <span class="alert-msg">{{ item.message }}</span>
-            </div>
-          </div>
-          {% endfor %}
-        </div>
-        {% if investigate_href %}
-        <p class="small" id="bg-errors-investigate">
-          <a class="btn ghost small" href="{{ investigate_href }}">{{ t.bg_errors_investigate }}</a>
-          <span class="muted">{{ t.bg_errors_investigate_hint }}</span>
-        </p>
-        {% endif %}
-        {% else %}
-        <p class="small">{{ t.bg_errors_empty }}</p>
-        {% endif %}
-      </div>
-    </details>
-
-    <details class="mach-drawer" id="flaky-tests"{% if flaky %} open{% endif %}>
-      <summary>
-        <span>{{ t.flaky_title }}</span>
-        <span class="muted small">{{ t.flaky_count.format(count=flaky|length) }}</span>
-      </summary>
-      <div class="mach-drawer-body">
-        <p class="muted small">{{ t.flaky_hint }}</p>
-        {% if flaky %}
-        <div class="alerts-history-list">
-          {% for item in flaky %}
-          <div class="alert-row">
-            <div class="alert-main">
-              <span class="alert-meta">{{ item.at|when }}</span>
-              <strong>{{ item.repo }}</strong>
-              <span class="alert-msg">{% for name in item.names %}<code>{{ name }}</code>{% if not loop.last %} · {% endif %}{% endfor %}
-                {% if item.pr_url %} · <a href="{{ item.pr_url }}" rel="noopener">{{ t.flaky_pr }}</a>{% endif %}</span>
-            </div>
-          </div>
-          {% endfor %}
-        </div>
-        {% else %}
-        <p class="small">{{ t.flaky_empty }}</p>
-        {% endif %}
-      </div>
-    </details>
-
-    <details class="mach-drawer"{% if error %} open{% endif %}>
-      <summary>{{ icon('plus') }} {{ t.mach_add_title }}</summary>
-      <form method="post" action="/machines/add" class="mach-add-row">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        <label>
-          <span class="label">{{ t.mach_add_name }}</span>
-          <input type="text" name="name" maxlength="60" required placeholder="{{ t.mach_add_placeholder }}">
-        </label>
-        <button type="submit" class="btn">{{ t.mach_add_btn }}</button>
-      </form>
-    </details>
-
+    <section class="set-group" aria-labelledby="set-notices"><h3 id="set-notices">{{ t.set_notices }}</h3>
+    <div class="set-card">
     <details class="mach-drawer" id="notify" data-notify-box{% if notify_result %} open{% endif %}>
       <summary>
         <span>{{ t.ntf_title }}</span>
@@ -504,7 +437,10 @@
         {% endif %}
       </div>
     </details>
+    </div></section>
 
+    <section class="set-group" aria-labelledby="set-upkeep"><h3 id="set-upkeep">{{ t.set_upkeep }}</h3>
+    <div class="set-card">
     {% if updater %}
     <details class="mach-drawer" id="self-update"{% if updater.pending or updater.error or updater.flaky_tests or restart_result %} open{% endif %}>
       <summary>
@@ -541,6 +477,73 @@
       </div>
     </details>
     {% endif %}
+    <details class="mach-drawer" id="background-errors"{% if background_errors.count %} open{% endif %}>
+      <summary>
+        <span>{{ t.bg_errors_title }}</span>
+        <span class="muted small" data-background-error-count="{{ background_errors.count }}">{{ t.bg_errors_count.format(count=background_errors.count) }}</span>
+      </summary>
+      <div class="mach-drawer-body">
+        <p class="muted small">{{ t.bg_errors_hint }}</p>
+        {% if background_errors.recent %}
+        <div class="alerts-history-list">
+          {% for item in background_errors.recent %}
+          <div class="alert-row">
+            <div class="alert-main">
+              <span class="alert-meta">{{ item.at|when }}</span>
+              <strong>{{ item.where }}</strong>
+              <span class="alert-msg">{{ item.message }}</span>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% if investigate_href %}
+        <p class="small" id="bg-errors-investigate">
+          <a class="btn ghost small" href="{{ investigate_href }}">{{ t.bg_errors_investigate }}</a>
+          <span class="muted">{{ t.bg_errors_investigate_hint }}</span>
+        </p>
+        {% endif %}
+        {% else %}
+        <p class="small">{{ t.bg_errors_empty }}</p>
+        {% endif %}
+      </div>
+    </details>
+    <details class="mach-drawer" id="flaky-tests"{% if flaky %} open{% endif %}>
+      <summary>
+        <span>{{ t.flaky_title }}</span>
+        <span class="muted small">{{ t.flaky_count.format(count=flaky|length) }}</span>
+      </summary>
+      <div class="mach-drawer-body">
+        <p class="muted small">{{ t.flaky_hint }}</p>
+        {% if flaky %}
+        <div class="alerts-history-list">
+          {% for item in flaky %}
+          <div class="alert-row">
+            <div class="alert-main">
+              <span class="alert-meta">{{ item.at|when }}</span>
+              <strong>{{ item.repo }}</strong>
+              <span class="alert-msg">{% for name in item.names %}<code>{{ name }}</code>{% if not loop.last %} · {% endif %}{% endfor %}
+                {% if item.pr_url %} · <a href="{{ item.pr_url }}" rel="noopener">{{ t.flaky_pr }}</a>{% endif %}</span>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="small">{{ t.flaky_empty }}</p>
+        {% endif %}
+      </div>
+    </details>
+    <details class="mach-drawer"{% if error %} open{% endif %}>
+      <summary><span>{{ t.mach_add_title }}</span></summary>
+      <form method="post" action="/machines/add" class="mach-add-row">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label>
+          <span class="label">{{ t.mach_add_name }}</span>
+          <input type="text" name="name" maxlength="60" required placeholder="{{ t.mach_add_placeholder }}">
+        </label>
+        <button type="submit" class="btn">{{ t.mach_add_btn }}</button>
+      </form>
+    </details>
+    </div></section>
   </div>
 </section>
 <script id="mach-strings" type="application/json">{{ {'online': t.mach_online, 'offline': t.mach_offline, 'pending': t.mach_pending, 'last_seen': t.mach_last_seen}|tojson }}</script>

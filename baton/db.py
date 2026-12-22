@@ -417,6 +417,13 @@ _SCHEMA_SQL = (
         at REAL NOT NULL,
         PRIMARY KEY (folder, line)
     )""",
+    # TC-17: the debate a task came from (`team_history.py`). The debates live in Town Hall's own file.
+    """CREATE TABLE IF NOT EXISTS debate_tasks (
+        task_id TEXT PRIMARY KEY,
+        sid TEXT NOT NULL,
+        created_at REAL NOT NULL
+    )""",
+    "CREATE INDEX IF NOT EXISTS idx_debate_tasks_sid ON debate_tasks(sid, created_at)",
     # HX-39: a clone of his clone where one conversation works apart (`chat_copies.py`).
     """CREATE TABLE IF NOT EXISTS chat_copies (
         id TEXT PRIMARY KEY,

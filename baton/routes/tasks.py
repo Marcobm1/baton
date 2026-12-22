@@ -15,7 +15,7 @@ import httpx
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
-from .. import (chat_approvals, chat_work, guard_stop, similar, task_map, next_step, outbox, oversight, prompt_links, pwa, quotas, review_merge, run_record, run_trail,
+from .. import (chat_approvals, chat_work, guard_stop, similar, task_map, team_history, next_step, outbox, oversight, prompt_links, pwa, quotas, review_merge, run_record, run_trail,
                task_card, task_defaults, task_filter, task_plan, task_questions, worker_requests)
 from ..agents import (AGENTS, FOLDER_AGENTS, FOLDER_PREFIX, SUMMARY_REQUEST, extract_summary, is_folder_task,
                       next_task_request)
@@ -157,7 +157,7 @@ async def task_new(
     original = None
     details_limit = 5000
     explicit_agent = False
-    chat_origin = None
+    chat_origin = debate_origin = None
     if followup:
         original = ctx.store.get(followup)
         if not original or not original.finished:
@@ -188,6 +188,7 @@ async def task_new(
         rec = await asyncio.to_thread(ctx.townhall.store.get, from_townhall)
         if rec is None:
             raise HTTPException(404, "Unknown Town Hall session")
+        debate_origin = {"id": rec.id, "title": rec.topic}
         draft = townhall_task_draft(rec, repo=repo, lang=ctx.settings.lang)
         repo = repo or draft["repo"]
         title = title or draft["title"]
@@ -304,6 +305,7 @@ async def task_new(
         work_pr=work_pr, work_pr_state=work_pr_state,
         work_pr_url=f"https://github.com/{repo}/pull/{work_pr}" if work_pr else "",
         shared=shared and bool(title or details), ask_in_chat=ask_in_chat, chat_origin=chat_origin,
+        debate_origin=debate_origin,
         quota_line=quota_line, start_after=start_after, marks=AGENT_MARKS,
         quota_texts={a: q["text"] for a, q in quota_line.items() if q},
         racers=[] if original or work_pr or status_task_id else [a for a in race_routes.RACERS if not available.get(a, "missing")],
@@ -494,6 +496,9 @@ async def task_detail(request: Request, task_id: str, ctx: AppContext = CTX):
         th = await asyncio.to_thread(ctx.chat_history.get_thread, task.chat_thread_id)
         if th:
             chat_thread = {"id": th["id"], "agent": th["agent"], "title": th["title"]}
+    # TC-17: the debate it came from, while that debate is kept.
+    sid = await asyncio.to_thread(team_history.debate_of, ctx.store.dir, task.id)
+    debate = await asyncio.to_thread(ctx.townhall.store.get, sid) if sid else None
     structured = parse_structured_report(task.summary)
     decisions = await asyncio.to_thread(ctx.store.attempt_decisions, task) if task.policy_key and task.finished else None
     # TL-15: the owner's named checks for this repository, while its PR and worktree remain.
@@ -515,7 +520,7 @@ async def task_detail(request: Request, task_id: str, ctx: AppContext = CTX):
         recurring_name = (await asyncio.to_thread(ctx.recurring.names)).get(task.recurring, ctx.t["rt_gone"])
     return ctx.page(
         request, "task.html", "tasks", task=task, report=report, pending=pending, next_step=next_action,
-        recurring_name=recurring_name, race=race,
+        recurring_name=recurring_name, race=race, debate=debate,
         structured=structured, pr_state=pr_state, pr_files_url=pr_files_url,
         replay_strings={k: v for k, v in ctx.t.items() if k.startswith("wb_o_") or k == "wb_failed"},
         trace=oversight.trace(task, structured, pr_state) if task.finished else None, decisions=decisions,
@@ -1030,6 +1035,7 @@ async def task_create(
     pr: int = Form(0),
     plan_first: str = Form(""),
     from_thread: str = Form(""),
+    from_townhall: str = Form(""),
     racer: Annotated[list[str] | None, Form()] = None,
     ctx: AppContext = CTX,
 ):
@@ -1057,6 +1063,10 @@ async def task_create(
         details_limit += len(ctx.followup_context(original))
     # HX-04: the conversation it came from. A follow-up stays in the one of its original.
     thread_id = await _origin_thread(ctx, original.chat_thread_id if original else from_thread)
+    rec = await asyncio.to_thread(ctx.townhall.store.get, from_townhall) if from_townhall else None
+    debate = from_townhall if rec else ""
+    if rec:                     # as much as the form let him send: a long debate ends with its action plan
+        details_limit = max(details_limit, len(townhall_task_draft(rec, repo=repo, lang=ctx.settings.lang)["details"]) + 1000)
     start_from = ""
     if original and not in_folder and where != "cloud":
         start_from, _, _ = await followup_start(ctx, original, repo)
@@ -1094,6 +1104,7 @@ async def task_create(
         if status_task_id:
             raise HTTPException(409, msg)
         origin = f"&from_thread={quote(thread_id)}" if thread_id and not original else ""
+        origin += f"&from_townhall={quote(debate)}" if debate and not origin else ""
         return RedirectResponse(f"/tasks/new?repo={quote(repo)}&error={quote(msg)}{origin}",
                                 status_code=303)
 
@@ -1124,6 +1135,8 @@ async def task_create(
                     message="Sent to GitHub Actions.", chat_thread_id=thread_id)
         ctx.store.save(task)
         await asyncio.to_thread(chat_work.adopt, ctx.chat_history, task)
+        if debate:
+            await asyncio.to_thread(team_history.link, ctx.store.dir, debate, [task.id])
         return RedirectResponse(f"/tasks/{task.id}", status_code=303)
 
     agent = where.removeprefix("local:")
@@ -1159,4 +1172,6 @@ async def task_create(
         raise HTTPException(503, ctx.t["update_testing"]) from exc
     for one in batch:
         await asyncio.to_thread(chat_work.adopt, ctx.chat_history, one)
+    if debate:
+        await asyncio.to_thread(team_history.link, ctx.store.dir, debate, [one.id for one in batch])
     return RedirectResponse(f"/tasks/{task.id}", status_code=303)

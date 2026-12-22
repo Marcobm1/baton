@@ -1151,6 +1151,11 @@ class OrchestrationService:
             })
         return out
 
+    def labels(self) -> list[str]:
+        """TC-17: the workspaces that have had an objective."""
+        with closing(self._connect()) as conn:
+            return [row[0] for row in conn.execute("SELECT DISTINCT workspace_label FROM huo_objectives")]
+
     def briefs(self, objective_ids: Iterable[str]) -> list[dict[str, Any]]:
         """HX-04: the goal and the state of the objectives a conversation started."""
         out = []

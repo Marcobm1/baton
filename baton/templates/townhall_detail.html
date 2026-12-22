@@ -38,6 +38,7 @@
     <a class="btn ghost small" href="/townhall/{{ session.id }}.md">Markdown</a>
     <a class="btn ghost small" href="/api/townhall/{{ session.id }}">JSON</a>
   </div>
+  {% if came_out %}<p class="small thh-tasks" data-came-out>{{ t.thh_tasks }}: {% for one in came_out %}<a href="/tasks/{{ one.id|urlencode }}">{{ one.title }}</a> <span class="muted">{{ t.get('st_' ~ one.status, one.status) }}</span>{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
 </div>
 
 {% if session.status == 'interrupted' %}

@@ -696,6 +696,22 @@ As HX-49 for a task: the box around everything is gone (`.project-detail` in `pa
 the width and a phone does not lose its margins twice. "Your turn" and "Right now" are rows of one box, and so are
 the tasks that come after the next one. The markup is the same.
 
+## TC-17 | The team's history
+
+`/townhall/history` (from "Search it" in Town Hall): the debates and the orchestrated objectives in one list, newest
+first, by what, project, agent, result and days, and by text. The text is looked for in the question, the result, the
+next steps and what each one said, without accents; an objective, by its goal. It is a plain form: an address is a
+search, and it works without scripts. A value it does not know is no filter.
+
+- `team_history.py` only reads the two stores. A folder Huo no longer has keeps its own name.
+- **Which tasks came out of a debate** is remembered from now on (`debate_tasks`): "Turn into a task" sends it, the
+  history and the debate list them with their state, and the task links back. Either one may go first.
+- An objective is read by replaying its journal, so a search looks at the 500 newest.
+
+It also mends `chat_history.around` (HX-36): a mark in the middle of a line took the space after it.
+
+Tests: `tests/test_tc17_team_history.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

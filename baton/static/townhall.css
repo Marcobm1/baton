@@ -426,3 +426,26 @@
 .orch-team > p { margin: .35rem 0 0; } .orch-team > p:empty { display: none; }
 .orch-preview { padding: .7rem .9rem; border: 1px solid var(--line); border-radius: var(--radius-md); } .orch-preview h3 { margin: 0 0 .35rem; }
 .orch-preview ul { margin: 0; padding-left: 1.1rem; display: grid; gap: .25rem; } .orch-preview .is-warn { color: var(--warn); }
+
+/* TC-17: the history of debates and objectives, searched together. */
+.thh-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+.thh-form { margin: 0 0 1rem; }
+.thh-q { position: relative; display: block; }
+.thh-q > .icon { position: absolute; left: .75rem; top: 50%; width: 15px; height: 15px; margin-top: -7.5px; color: var(--muted); }
+.paper-night main .thh-q > input { width: 100%; min-height: 40px; margin: 0; padding-left: 2.2rem; }
+.thh-by { display: flex; flex-wrap: wrap; align-items: end; gap: .6rem; margin-top: .6rem; }
+.thh-by > label { display: grid; gap: .2rem; min-width: 0; font-size: var(--fs-sm); color: var(--muted); }
+.paper-night main .thh-by :is(select, input) { max-width: 13rem; height: 36px; min-height: 0; margin: 0; padding-block: 0; }
+.thh-go { display: flex; gap: .4rem; } .thh-go .btn { min-height: 36px; }
+.thh-list { gap: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); overflow: hidden; }
+.paper-night main .thh-list .th-item { align-items: flex-start; justify-content: flex-start; padding: .75rem 1rem; border-radius: 0; }
+.paper-night main .thh-list .th-item + .th-item { border-top: 1px solid var(--line); }
+.thh-list .th-item > div { flex: 1; min-width: 0; }
+.thh-icon .icon { width: 15px; height: 15px; margin-top: .2rem; color: var(--muted); }
+.thh-said, .thh-tasks { margin: .15rem 0; overflow-wrap: anywhere; }
+.paper-night main .thh-list .th-item .thh-tasks a { color: var(--accent-text); text-decoration: underline; }
+@media (max-width: 899px) {
+  .thh-by { display: grid; grid-template-columns: 1fr 1fr; }
+  .paper-night main .thh-by :is(select, input) { width: 100%; max-width: none; height: 44px; }
+  .thh-go { grid-column: 1 / -1; } .thh-go .btn { flex: 1; min-height: 44px; justify-content: center; }
+}

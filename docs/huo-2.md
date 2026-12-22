@@ -84,7 +84,7 @@ keyboard focus, the current section, a draft round trip and narrow widths.
 - [x] Link thread, task, objective and run IDs without merging their stores.
   Start from the existing from_thread flow. Render plan, execution, team
   and debate as explicit actions, with a scope review before dispatch.
-- [ ] Keep a compact timeline. Open plan, worker graph, changes, files,
+- [x] Keep a compact timeline. Open plan, worker graph, changes, files,
   checks or logs in a single inspector. Start with read-only output.
   Interactive terminal access requires a separate permissions design.
 - Verify a retry keeps the original evidence, switching tabs never starts

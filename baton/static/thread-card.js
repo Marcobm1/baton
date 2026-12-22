@@ -32,7 +32,7 @@
       list.append(make("h3", "", T.cw_title));
       work.slice(0, 6).forEach(one => {
         const state = make("span", "tc-state", one.status_label || one.status); state.dataset.state = one.status;
-        const line = row(one.kind === "debate" ? "townhall" : "tasks", one.title, state, one.url);
+        const line = row(one.kind === "debate" ? "townhall" : "tasks", one.title, state, () => window.HuoPanel.open("work", {kind: one.kind, id: one.id}));
         line.title = T["cw_kind_" + one.kind] + (one.who ? " · " + one.who : "");
         if (one.agent) { const logo = make("span", "agent-logo"); logo.dataset.agent = one.agent; line.firstChild.replaceWith(logo); }
         list.append(line);

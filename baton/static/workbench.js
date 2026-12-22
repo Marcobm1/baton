@@ -73,6 +73,8 @@ export function surface(id, info) {
 const panel = {
   root: document.querySelector("[data-workbench]"),
   shell: document.querySelector("[data-chat-shell]"),
+  asked: null,                  // what the opened tab should show first (HX-04)
+  take() { const what = this.asked; this.asked = null; return what; },
   tabs: [], active: "", built: false, live: new Map(), folder: () => "",
   sheet() { return !matchMedia("(min-width: 1100px)").matches; },
 
@@ -372,6 +374,46 @@ function toggle(name, label, on, change) {
   return button;
 }
 
+// One changed file: its name and counts, and its lines when it opens. `read` brings the lines.
+export function fileCard(file, {open, read, visit, keep}) {
+  const box = make("section", "wb-file"), head = make("div", "wb-file-head");
+  const fold = make("button", "wb-fold");
+  fold.type = "button";
+  const cut = file.path.lastIndexOf("/") + 1;
+  const name = make("span", "wb-path");
+  name.append(make("span", "wb-dir", file.path.slice(0, cut)), make("span", "wb-base", file.path.slice(cut)));
+  fold.append(window.HuoIcon.el("right"), name);
+  if (file.kind !== "modified") fold.append(make("span", "wb-kind", t(file.kind === "deleted" ? "deleted" : "new")));
+  fold.append(stats(file.ins, file.del));
+  head.append(fold);
+  if (visit && file.kind !== "deleted") head.append(iconButton("file", t("open_file", {path: file.path}), () => visit(file.path)));
+  const inner = make("div", "wb-file-body");
+  box.append(head, inner);
+  async function fill() {
+    if (!inner.childElementCount) inner.replaceChildren(make("p", "wb-note", "…"));
+    try {
+      const got = await read(file.path);
+      if (inner.querySelector(".wb-comment textarea")?.value.trim()) return;
+      inner.replaceChildren(got.binary ? make("p", "wb-note", t("binary"))
+        : got.rows.length ? drawRows(got.rows, file.path) : make("p", "wb-note", t("empty_file")));
+      if (got.cut) inner.append(make("p", "wb-note", t("cut")));
+    } catch (error) { inner.replaceChildren(failure(error.message, fill)); }
+  }
+  function set(on) {
+    fold.setAttribute("aria-expanded", String(on));
+    inner.hidden = !on;
+    if (on) fill();
+  }
+  fold.addEventListener("click", () => {
+    const on = !open.has(file.path);
+    if (on) open.add(file.path); else open.delete(file.path);
+    set(on);
+  });
+  keep?.({reload: () => { if (open.has(file.path)) fill(); }});
+  set(open.has(file.path));
+  return box;
+}
+
 // --------------------------------------------------------------- Terminal
 // HX-23: xterm.js is big, so it loads the first time a terminal is asked for.
 export function terminalModule() {
@@ -411,6 +453,23 @@ surface("web", {title: t("web"), icon: "globe", mount(body) {
   };
 }});
 document.addEventListener("huo:web", event => { webAsked = event.detail; window.HuoPanel.open("web"); });
+
+// ------------------------------------------------------------------- Work
+// HX-04: what came out of the conversation, and what is inside each piece. Its file loads the first time.
+surface("work", {title: t("work"), icon: "tasks", mount(body) {
+  let view = null, shown = false;
+  const here = new URL(import.meta.url);
+  import(new URL("workbench-work.js" + here.search, here).href).then(({mount}) => {
+    view = mount(body, {make, iconButton, failure, ask, stats, fileCard, t, thread: () => window.HuoThread?.() || ""});
+    if (shown) view.show(panel.take());
+  }).catch(error => body.append(failure(t("failed"))) || console.warn("Work view failed to load:", error?.name));
+  return {
+    show() { shown = true; view?.show(panel.take()); },
+    hide() { shown = false; view?.hide(); },
+    refresh(moved) { view?.refresh(moved); },
+    close() { view?.hide(); },
+  };
+}});
 
 // ---------------------------------------------------------------- Changes
 surface("changes", {title: t("changes"), icon: "diff", mount(body) {
@@ -481,44 +540,8 @@ surface("changes", {title: t("changes"), icon: "diff", mount(body) {
     if (data.more) list.append(make("p", "wb-note", t("more", {n: data.more})));
     list.scrollTop = top;
   }
-  function card(file) {
-    const box = make("section", "wb-file"), head = make("div", "wb-file-head");
-    const fold = make("button", "wb-fold");
-    fold.type = "button";
-    const cut = file.path.lastIndexOf("/") + 1;
-    const name = make("span", "wb-path");
-    name.append(make("span", "wb-dir", file.path.slice(0, cut)), make("span", "wb-base", file.path.slice(cut)));
-    fold.append(window.HuoIcon.el("right"), name);
-    if (file.kind !== "modified") fold.append(make("span", "wb-kind", t(file.kind === "deleted" ? "deleted" : "new")));
-    fold.append(stats(file.ins, file.del));
-    head.append(fold);
-    if (file.kind !== "deleted") head.append(iconButton("file", t("open_file", {path: file.path}), () => panel.pick("file:" + file.path)));
-    const inner = make("div", "wb-file-body");
-    box.append(head, inner);
-    async function fill() {
-      if (!inner.childElementCount) inner.replaceChildren(make("p", "wb-note", "…"));
-      try {
-        const got = await ask("patch", {...which(), path: file.path});
-        if (inner.querySelector(".wb-comment textarea")?.value.trim()) return;
-        inner.replaceChildren(got.binary ? make("p", "wb-note", t("binary"))
-          : got.rows.length ? drawRows(got.rows, file.path) : make("p", "wb-note", t("empty_file")));
-        if (got.cut) inner.append(make("p", "wb-note", t("cut")));
-      } catch (error) { inner.replaceChildren(failure(error.message, fill)); }
-    }
-    function set(on) {
-      fold.setAttribute("aria-expanded", String(on));
-      inner.hidden = !on;
-      if (on) fill();
-    }
-    fold.addEventListener("click", () => {
-      const on = !open.has(file.path);
-      if (on) open.add(file.path); else open.delete(file.path);
-      set(on);
-    });
-    cards.set(file.path, {reload: () => { if (open.has(file.path)) fill(); }});
-    set(open.has(file.path));
-    return box;
-  }
+  const card = file => fileCard(file, {open, read: path => ask("patch", {...which(), path}),
+    visit: path => panel.pick("file:" + path), keep: held => cards.set(file.path, held)});
   return {
     show() { if (!data) load(); },
     refresh(moved) { if (moved) { open.clear(); data = null; } load(); },

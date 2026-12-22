@@ -342,6 +342,25 @@ from who is ready that day, and a saved team would go stale there.
 
 Tests: `tests/test_hx05_teams.py`.
 
+## HX-06 | Context and comparison
+
+**What Huo adds to a chat** (`chat_given.py`, the Context tab, `/context`).
+
+- The tab lists each piece that goes before his first message: his notes for everywhere, the
+  project's, a profile, the conversation it comes from, and Huo's own rules. Each one opens to
+  its exact text, with where it was written and its size. Below, the names of the files of the
+  folder that the agent reads by itself (`CLAUDE.md`, `AGENTS.md`…): Huo says they exist and does
+  not claim to know what the agent does with them, nor to see its provider's instructions.
+- Before the first message he can leave a piece out, for that conversation only. The page sends
+  the choice and the server builds the text from it, so a note that is out never reaches the
+  agent. After the first message the tab shows what went (`chat_given`), not what would go now.
+- **Profiles** are notes he picks for one chat (`notes/profiles/<name>.md`, Notes page), such as
+  "Reviewer". They are text and grant nothing. A note that an agent proposed keeps its origin and
+  waits for his approval as before (CH-09).
+- `STATUS.md` is still the source for a project's state. Notes are not a copy of it.
+
+Tests: `tests/test_hx06_context.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

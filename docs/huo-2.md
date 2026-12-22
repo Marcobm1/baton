@@ -103,7 +103,7 @@ keyboard focus, the current section, a draft round trip and narrow widths.
 
 ### HX-06 | Context and comparison
 
-- [ ] Inspect Huo-supplied context with source, scope and exclusions.
+- [x] Inspect Huo-supplied context with source, scope and exclusions.
   Add reusable profiles and project memories with approval and provenance.
   STATUS.md remains authoritative. Never claim access to hidden provider prompts.
 - [ ] Fork at a message, compare answers blind and continue one branch.

@@ -271,3 +271,16 @@ details.wb-git-more > summary::before, details.wb-git-more > summary::after { co
 .wk-log { margin: 0; max-height: calc(100dvh - 15rem); overflow: auto; padding: .75rem .85rem; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--code-block); color: var(--ink); font: 400 var(--fs-sm)/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .wk-log:empty { display: none; }
 @media (max-width: 1099px) { .wk-tab, .wk-item, button.wk-node, .wk-link { min-height: 44px; } }
+
+/* --- Context (HX-06): what Huo puts before the first message --------------------------- */
+.gv { padding: .9rem 1rem 1.5rem; } .gv-lead { margin: 0 0 .8rem; color: var(--ink); font-size: var(--fs-base); line-height: 1.5; }
+.gv-pick { display: flex; align-items: center; gap: .75rem; margin-bottom: .8rem; font-size: var(--fs-base); } .gv-profile { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.gv-profile select { min-width: 8rem; min-height: 32px; padding: 0 .5rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel); color: var(--ink); font: 400 var(--fs-md)/1 var(--sans); }
+.gv-link { font-size: var(--fs-sm); } .gv-piece > .gv-link { display: inline-block; margin: 0 0 .6rem 1.7rem; }
+.gv-piece { border-top: 1px solid var(--line); } .gv-piece:last-child { border-bottom: 1px solid var(--line); }
+.gv-piece > summary { display: flex; align-items: center; gap: .6rem; min-height: 48px; padding: .45rem .1rem; list-style: none; cursor: pointer; } .gv-piece > summary::-webkit-details-marker { display: none; }
+.gv-piece.is-off .wk-title { color: var(--muted); }
+.gv-switch { display: grid; place-items: center; flex: none; width: 44px; height: 44px; cursor: pointer; } .gv-switch input { width: 18px; height: 18px; accent-color: var(--accent); }
+.gv-text { margin: 0 0 .8rem 1.7rem; max-height: 20rem; overflow: auto; padding: .7rem .8rem; border-radius: var(--radius-md); background: var(--code-block); color: var(--ink); font: 400 var(--fs-sm)/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.gv-total { margin: .6rem 0 1.2rem; } .gv .wk-link { min-height: 32px; }
+@media (max-width: 1099px) { .gv-profile select { min-height: 44px; font-size: var(--fs-field); } .gv .wk-link { min-height: 44px; } }

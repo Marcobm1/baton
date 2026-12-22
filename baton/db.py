@@ -358,6 +358,12 @@ _SCHEMA_SQL = (
         PRIMARY KEY(kind, ref)
     )""",
     "CREATE INDEX IF NOT EXISTS idx_chat_links_thread ON chat_links(thread_id, created_at)",
+    # HX-06: what Huo put before the first message of a conversation (`chat_given.py`).
+    """CREATE TABLE IF NOT EXISTS chat_given (
+        thread_id TEXT PRIMARY KEY REFERENCES chat_threads(id) ON DELETE CASCADE,
+        at REAL NOT NULL,
+        pieces TEXT NOT NULL
+    )""",
     # HX-05: a team he saved for the mandate form (`teams.py`); it grants nothing.
     """CREATE TABLE IF NOT EXISTS saved_teams (
         id INTEGER PRIMARY KEY AUTOINCREMENT,

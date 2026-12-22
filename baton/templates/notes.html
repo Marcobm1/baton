@@ -18,20 +18,26 @@
 {% if error %}{{ m.notice('bad', error) }}{% endif %}
 {% if saved %}<p class="ok-msg small" role="status">{{ t.notes_saved }}</p>{% endif %}
 
-{% macro editor(scope, note, heading, path, folder_key) %}
-<article class="detail note-card" id="{{ scope }}">
+{# HX-06: `name` only for a profile: "" is the form of a new one. #}
+{% macro editor(scope, note, heading, path, folder_key, name=none) %}
+<article class="detail note-card"{% if name is none %} id="{{ scope }}"{% endif %}>
   <h3>{{ heading }}</h3>
   {% if not note.accepted %}{{ m.notice('warn', t.notes_changed, true) }}{% endif %}
   <form method="post" action="/notes/save">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="scope" value="{{ scope }}">
     <input type="hidden" name="folder" value="{{ folder_key }}">
-    <textarea name="text" rows="10" maxlength="{{ limit }}" aria-label="{{ heading }}" placeholder="{{ t.notes_placeholder }}">{{ note.text }}</textarea>
+    {% if name %}<input type="hidden" name="name" value="{{ name }}">
+    {% elif name is not none %}<label class="note-name">{{ t.notes_profile_field }} <input type="text" name="name" maxlength="40" required></label>{% endif %}
+    <textarea name="text" rows="{{ 10 if name is none else 6 }}" maxlength="{{ limit }}" aria-label="{{ heading }}" placeholder="{{ t.notes_placeholder }}">{{ note.text }}</textarea>
     <div class="note-foot">
-      <span class="muted small">{{ t.notes_size|format(note.text|trim|length, limit) }} · <code>{{ path }}</code></span>
+      <span class="muted small">{{ t.notes_size|format(note.text|trim|length, limit) }} {% if path %} · <code>{{ path }}</code>{% endif %}</span>
+      {% if name %}<button type="submit" class="btn ghost" name="drop" value="1" formnovalidate>{{ t.notes_profile_drop }}</button>{% endif %}
       <button type="submit" class="btn">{{ t.notes_accept if not note.accepted else t.notes_save }}</button>
     </div>
   </form>
+  {% if origins.get(scope) %}<details class="note-origins"><summary>{{ t.notes_origins }}</summary>
+  <ul class="small">{% for o in origins[scope] %}<li>{{ o.line }} <span class="muted">— {% if o.alive %}<a href="/chat?agent={{ o.agent|urlencode }}&amp;thread={{ o.thread|urlencode }}">{{ o.title or t.chat_untitled }}</a>{% else %}{{ t.notes_origin_gone }}{% endif %} · {{ o.at|when }}</span></li>{% endfor %}</ul></details>{% endif %}
 </article>
 {% endmacro %}
 
@@ -47,6 +53,15 @@
   <noscript><button type="submit" class="btn ghost small">{{ t.notes_open }}</button></noscript>
 </form>
 {% if chosen %}{{ editor('project', here, t.notes_project|format(chosen.label), here_path, chosen.key) }}{% endif %}
+
+<section id="profiles">
+  <h3>{{ t.notes_profiles }}</h3>
+  <p class="muted small">{{ t.notes_profiles_help }}</p>
+  {% for p in profiles %}{{ editor('profile', p.note, p.name, p.path, chosen.key if chosen else '', p.name) }}{% endfor %}
+  {% if profiles|length < max_profiles %}
+  <details class="note-new"{% if not profiles %} open{% endif %}><summary>{{ t.notes_profile_new }}</summary>
+  {{ editor('profile', {'text': '', 'accepted': true}, t.notes_profile_new, '', chosen.key if chosen else '', '') }}</details>{% endif %}
+</section>
 
 {# SL: every SHIFT-LEFT line Huo read (docs/shift-left.md). A line that still waits gets its card. #}
 <article class="detail sl-list" id="shift-left" data-sl-list data-csrf="{{ csrf }}">

@@ -471,6 +471,23 @@ surface("work", {title: t("work"), icon: "tasks", mount(body) {
   };
 }});
 
+// ---------------------------------------------------------------- Context
+// HX-06: what Huo puts before the first message of this conversation. Its file loads the first time.
+surface("context", {title: t("context"), icon: "layers", mount(body) {
+  let view = null, shown = false;
+  const here = new URL(import.meta.url);
+  import(new URL("workbench-context.js" + here.search, here).href).then(({mount}) => {
+    view = mount(body, {make, failure, ask, t, folder: panel.folder, visit: path => panel.pick("file:" + path)});
+    if (shown) view.show();
+  }).catch(error => body.append(failure(t("failed"))) || console.warn("Context view failed to load:", error?.name));
+  return {
+    show() { shown = true; view?.show(); },
+    hide() { shown = false; view?.hide(); },
+    refresh() { view?.refresh(); },
+    close() { view?.close(); },
+  };
+}});
+
 // ---------------------------------------------------------------- Changes
 surface("changes", {title: t("changes"), icon: "diff", mount(body) {
   const bar = make("div", "wb-bar"), list = make("div", "wb-list");

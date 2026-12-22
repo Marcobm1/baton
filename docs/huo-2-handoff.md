@@ -895,6 +895,15 @@ clear, a name, the size of the letters, a question before several lines run, the
 - Not tried on Windows: Git Bash in ConPTY, and "Clear" in cmd (`cls`, only when nothing runs in it).
 - Tests: `tests/test_hx71_terminal_split.py`.
 
+## HX-86 | What he attaches reaches an agent in its container
+
+Confirm and All permissions run in Docker with only the folder mounted, but a message said "[Attached image: C:\…\chat-uploads\…]", a path that does not exist in there. The agent could not open anything he attached. Nobody had seen it because "On this computer" worked.
+
+- **Mounted:** the folder of this start of the agent (made before the container, empty) and those of the files of its earlier messages, at most 20, each at `/uploads/<chat>`, read-only (`sandbox._uploads_args`). Never the whole `chat-uploads`: other conversations stay out.
+- **Named:** `chat_documents.seen_path(chat, path)` is the only way to write a file's path for an agent. Use it for anything new that hands a file over. `own_upload(chat, path)` is the same the other way: reading it back asks nothing.
+- **An empty folder** goes when the conversation's agent closes.
+- Not tried with a real Docker here: the arguments are tested, and the paths with the fake agent.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

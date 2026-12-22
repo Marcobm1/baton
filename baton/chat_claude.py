@@ -51,7 +51,7 @@ from .agent_chat import (
     _as_text,
     _clip,
 )
-from .chat_documents import is_own_upload
+from .chat_documents import own_upload
 from . import chat_fork, chat_questions, worker_requests
 from .chat_commands import OfferedCommands
 from .chat_goal import GoalState
@@ -831,7 +831,7 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
             self._send_perm_response(rid, True, req.get("input") if isinstance(req.get("input"), dict) else {}, "")
             return
         asked = req.get("input") if isinstance(req.get("input"), dict) else {}
-        if tool_name == "Read" and is_own_upload(getattr(self, "upload_dir", None), asked.get("file_path")):
+        if tool_name == "Read" and own_upload(self, asked.get("file_path")):
             # Reading back what the owner attached to this conversation is not a new question.
             self._send_perm_response(rid, True, asked, "")
             return

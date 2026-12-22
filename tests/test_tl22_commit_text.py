@@ -152,7 +152,7 @@ def test_the_runner_commits_and_opens_the_pr_with_the_report(tmp_path, monkeypat
     r._agent_cmd = lambda task, wt: [sys.executable, "-c", script]
     r.submit(Task(id="tl22", repo="x/demo", title="Add a file", details="Please add NEW.py.", agent="codex",
                   where="local", created_at=time.time(), branch="baton/tl22", base="main"))
-    for _ in range(200):
+    for _ in range(1200):
         t = store.get("tl22")
         if t and t.status not in ("queued", "running"):
             break

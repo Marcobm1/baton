@@ -114,6 +114,26 @@ def _host_docker_not_watched(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _host_at_rest(request, monkeypatch):
+    # The minute tick reads this computer and raises alerts about it, and a hot graphics card stops
+    # tasks. On 2026-12-22 the owner's PC was running a model of his own: a real alert came beside the one
+    # each test made, and no update of Huo passed. Every test sees a computer with nothing to do.
+    from baton import machines, models
+
+    monkeypatch.setattr(models.LocalModels, "gpus", lambda self: [])
+    if request.module.__name__.rpartition(".")[2] == "test_machines":
+        return              # what it tests is the reading itself
+    real = machines.collect_host_metrics
+
+    def at_rest(*args, **kwargs):
+        metrics, net = real(*args, **kwargs)
+        return metrics | {"cpu_pct": 5.0, "cpu_temp_c": None, "ram_pct": 30.0, "disk_pct": 40.0, "gpu": None,
+                          "net": {"rx_bps": 0.0, "tx_bps": 0.0}, "logins": []}, net
+
+    monkeypatch.setattr(machines, "collect_host_metrics", at_rest)
+
+
+@pytest.fixture(autouse=True)
 def _host_guard_not_watched(monkeypatch, tmp_path):
     # GN-194: the minute tick audits git repositories and reads ~/.agent-guard. No test
     # may touch this computer's guard or its git settings: an empty guard home and no

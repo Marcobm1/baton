@@ -3166,7 +3166,7 @@ STRINGS = {
         "learn_ask": "Ask about this part",
         # LE-26: his readings (learn_log.py).
         "learn_readings": "Readings", "learn_log_url": "Paste the address of a paper or a post",
-        "learn_log_explain": "Explain it", "learn_log_later": "Note for later", "learn_log_open": "See the explanation",
+        "learn_log_explain": "Explain it", "learn_log_later": "Note for later", "learn_log_open": "See the explanation", "learn_log_keep": "Status and note",
         "learn_log_own": "Use a PDF or a text", "learn_log_pdf": "PDF", "learn_log_text": "Text", "learn_log_own_text": "Your text",
         "learn_log_model": "Model", "learn_log_effort": "Effort", "learn_log_effort_low": "Low", "learn_log_effort_medium": "Medium",
         "learn_log_effort_high": "High", "learn_log_effort_xhigh": "Very high", "learn_log_effort_max": "Maximum",
@@ -6507,7 +6507,7 @@ STRINGS = {
         "learn_ask": "Preguntar sobre esta parte",
         # LE-26: sus lecturas (learn_log.py).
         "learn_readings": "Lecturas", "learn_log_url": "Pega el enlace de un paper o un artículo",
-        "learn_log_explain": "Explícamelo", "learn_log_later": "Apuntar para luego", "learn_log_open": "Ver la explicación",
+        "learn_log_explain": "Explícamelo", "learn_log_later": "Apuntar para luego", "learn_log_open": "Ver la explicación", "learn_log_keep": "Estado y nota",
         "learn_log_own": "Usar un PDF o un texto", "learn_log_pdf": "PDF", "learn_log_text": "Texto", "learn_log_own_text": "Tu texto",
         "learn_log_model": "Modelo", "learn_log_effort": "Esfuerzo", "learn_log_effort_low": "Bajo", "learn_log_effort_medium": "Medio",
         "learn_log_effort_high": "Alto", "learn_log_effort_xhigh": "Muy alto", "learn_log_effort_max": "Máximo",

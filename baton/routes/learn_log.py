@@ -6,6 +6,7 @@ a form that ends in a redirect, so it all works without scripts; ``static/learn-
 
 - ``GET /learn/readings`` is the log with the box to give something new; ``?url=`` fills it in.
 - ``POST /learn/readings`` takes an address, a PDF or a text. One he already has opens that reading.
+- ``POST /learn/readings/paper/{id}`` opens one of ``papers.yml`` to say its status or write a note.
 - ``GET /learn/readings/{id}`` is one reading; its POSTs explain it (again), set its status, keep his
   note, ask about it, note a suggestion for later and take it out of the log.
 """
@@ -173,6 +174,28 @@ async def give(request: Request, ctx: AppContext = CTX):
         return _back(at=f"r-{reading.id}")
     if given is not None or reading.state in ("", "failed"):
         await _explain(ctx, course, reading, form, given)
+    return _back(f"{HOME}/{reading.id}")
+
+
+@router.post(HOME + "/paper/{paper_id}")
+async def keep_paper(paper_id: str, request: Request, ctx: AppContext = CTX):
+    """The page of a reading of ``papers.yml``, for its status and his note, without an explanation."""
+    await _form(request, ctx)
+    course = await _course(ctx)
+
+    def keep() -> Reading | None:
+        reader = _reader(ctx)
+        with reader.numbers:
+            row = next((row for row in _load(ctx, course)[1] if row.paper == paper_id), None)
+            if row is None or row.reading is not None:
+                return row and row.reading
+            reading = reader.store.add(url=web_address(row.web), title=row.title, status=row.status, paper=paper_id, summary=row.summary)
+            _number(reader, [], reading, row, later=True)
+            return reading
+
+    reading = await asyncio.to_thread(keep)
+    if reading is None:
+        raise HTTPException(404, "No such reading in the library.")
     return _back(f"{HOME}/{reading.id}")
 
 

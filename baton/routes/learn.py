@@ -679,9 +679,10 @@ async def learn_library_entry(list_name: str, entry_id: str, request: Request, c
         items = [{"title": e.title, "other": "", "rows": _entry_rows(t, kind, e), "cited": cited.get((e.kind, e.id), []),
                   "kind": kind_label(t, e.kind) if kind == "resources" else ""} for e in found]
         if kind == "papers":        # LE-26: its explanation, or the button that asks for one
-            mine = {row.paper: row.reading for row in log_of(course, await asyncio.to_thread(ctx.learn_log.store.all))}
+            log = {row.paper: row for row in log_of(course, await asyncio.to_thread(ctx.learn_log.store.all)) if row.paper}
             for item, entry in zip(items, found, strict=True):
-                item["reading"] = mine.get(entry.id)
+                row = log.get(entry.id)
+                item["reading"], item["keep"] = row and row.reading, entry.id if row and not row.reading else ""
                 item["explain"] = web_address(entry.fields.get("url")) if ctx.learn_log.on else ""
     return ctx.page(request, "learn_entry.html", "learn", course=course, kind=kind, items=items,
                     langs=term_language(course.language))

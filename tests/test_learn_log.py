@@ -251,6 +251,20 @@ def test_a_paper_of_the_library_keeps_its_number_and_its_page_offers_the_explana
     assert main_of(client.get(HOME).text).count('class="learn-lib-row learn-log-row"') == 1
 
 
+def test_a_paper_he_read_before_gets_its_status_and_note_without_an_agent(tmp_path):
+    client = make_client(tmp_path)                                             # no agent on this computer
+    page = main_of(client.get("/learn/library/papers/numpy-array-programming").text)
+    where = re.search(r'formaction="([^"]+)"', page).group(1)
+    assert post(client, where).headers["location"] == f"{HOME}/1" == post(client, where).headers["location"]      # twice, one reading
+    [kept] = store(client).all()
+    assert (kept.n, kept.paper, kept.status, kept.state) == (1, "numpy-array-programming", "pending", "")
+    post(client, f"{HOME}/1/status", status="read")
+    assert store(client).get(1).status == "read" and store(client).get(1).n == 1
+    page = main_of(client.get("/learn/library/papers/numpy-array-programming").text)
+    assert f'href="{HOME}/1">{EN["learn_log_keep"]}</a>' in page and "formaction" not in page
+    assert post(client, f"{HOME}/paper/nobody").status_code == 404 and post(client, where, csrf="wrong").status_code == 403
+
+
 # --- giving one ----------------------------------------------------------------------------
 
 def test_an_address_is_downloaded_explained_checked_and_kept(tmp_path):

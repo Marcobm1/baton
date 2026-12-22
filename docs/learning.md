@@ -799,7 +799,8 @@ log, the prompts, the checks, the tables `learn_log`, `learn_log_texts` and `lea
 status, and the table, where everything he gives here goes, because Huo never writes in the content
 folder. Numbers go on from the highest. The same document has one entry whatever its address
 (`address_key`: arXiv's three pages and versions, `www`, tracking parameters), also when `papers.yml` gets
-it later. A paper's page in the library has the button too. Something noted for later has no number until
+it later. A paper's page in the library has the button too, and "Status and note" opens its reading
+without explaining it, for what he read before. Something noted for later has no number until
 he starts it.
 
 **Explained is not read.** An explanation puts a reading in "Reading now"; "Read" is a button only he

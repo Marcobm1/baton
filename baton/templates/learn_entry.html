@@ -24,10 +24,11 @@
   </dl>
 
   {% if item.reading %}
-  <p class="learn-check-actions"><a class="btn" href="{{ item.reading.url_page }}">{{ t.learn_log_open }}</a></p>
-  {% elif item.explain %}
+  <p class="learn-check-actions"><a class="btn" href="{{ item.reading.url_page }}">{{ t.learn_log_open if item.reading.result else t.learn_log_keep }}</a></p>
+  {% elif item.explain or item.keep %}
   <form class="learn-check-actions" method="post" action="/learn/readings"><input type="hidden" name="csrf" value="{{ csrf }}">
-    <input type="hidden" name="url" value="{{ item.explain }}"><button type="submit">{{ t.learn_log_explain }}</button></form>
+    {% if item.explain %}<input type="hidden" name="url" value="{{ item.explain }}"><button type="submit">{{ t.learn_log_explain }}</button>{% endif %}
+    {% if item.keep %}<button type="submit" class="btn ghost" formaction="/learn/readings/paper/{{ item.keep }}">{{ t.learn_log_keep }}</button>{% endif %}</form>
   {% endif %}
 
   <h2 class="learn-section-title">{{ t.learn_cited_by }}</h2>

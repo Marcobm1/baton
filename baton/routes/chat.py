@@ -519,7 +519,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
             **{key: t[key] for key in (
                 "limit_title", "limit_resets", "limit_unknown", "limit_send", "limit_scheduled",
                 "limit_cancel", "limit_switch", "limit_left", "limit_state_sent", "limit_state_skipped",
-                "limit_state_failed", "limit_state_cancelled", "limit_loading", "limit_continue")},
+                "limit_state_failed", "limit_state_cancelled", "limit_loading", "limit_continue", "limit_review")},
             # GN-166: "Continue in…" and "Compact first, then send".
             **{key: t[key] for key in (
                 "cont_menu", "cont_title", "cont_loading", "cont_none", "cont_no_reading", "cont_help",

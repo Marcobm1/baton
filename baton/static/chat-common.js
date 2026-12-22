@@ -3397,6 +3397,10 @@ SOFTWARE.
         });
         actions.appendChild(a);
       });
+      // HX-05: or a handoff he writes and reads first (HX-09), for the one with the most quota left.
+      if (opts.review && opts.continueIn && (info.others || []).length && T.limit_review) {
+        button(T.limit_review, "ghost limit-review", function () { opts.review(info.others[0].agent); draw(); return Promise.resolve(); });
+      }
       actions.hidden = !actions.children.length;
     }
     // Once a minute is plenty for "in 2h 10m"; while a send is due, ask whether it started.

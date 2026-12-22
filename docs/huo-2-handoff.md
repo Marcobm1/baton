@@ -317,6 +317,31 @@ changed: no template was rewritten and no control moved.
 
 Tests: `tests/test_hx33_pages_browser.py`; `tests/test_design.py` reads the new sheet too.
 
+## HX-05 | Team controls
+
+What was already there and is reused: plans and their replanning (AO-12), worker requests
+(AO-08), named checks (AO-13), side questions ("Ask aside"), the plan by steps in the Work tab
+(HX-04), and the mandate form, where the owner edits every limit before approving.
+
+- **Saved teams** (`teams.py`, table `saved_teams`, up to 20): worker and model, who may lead and
+  the limits, saved from the mandate form under a name. Choosing one only writes in the fields.
+  It unticks the approval, it never puts in a worker this plan does not offer, and it holds no
+  capability and no budget: those belong to each plan. `approve_mandate` checks every value again.
+- **Before you approve.** The form says the most the mandate could take (runs, and time by steps
+  of the plan, how many at once and attempts), whether that is longer than the approval lasts, and
+  apart what this agent and model usually took: medians of at least five runs, or that there are
+  not enough. A share of the 5-hour window is a measured share and is never turned into a balance;
+  what is left is the provider's own last reading, with its age.
+- **When a quota runs out**, the card in the chat also offers "Review a handoff first…", which
+  opens HX-09's reviewed packet for the agent with the most quota left. The other ways stay.
+- **Checked:** reading a preview, choosing or saving a team approves and queues nothing; an agent
+  that cannot work is said on the form (and refused by the server as before).
+
+Not done here: a team chosen before there is a plan. The lead is recommended for each objective
+from who is ready that day, and a saved team would go stale there.
+
+Tests: `tests/test_hx05_teams.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

@@ -468,3 +468,4 @@ to these IDs; agents do not need to read it.
   [The workbench](docs/workbench.md).
 - [x] [HX-23] A terminal in the folder
 - [x] [HX-04] 2026-12-22 One conversation through delivery
+- [x] [HX-05] 2026-12-22 Team controls beside the conversation

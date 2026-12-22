@@ -1635,3 +1635,7 @@ dialog, .snooze-menu, .tab-more-sheet { overscroll-behavior: contain; }
 .note-name { display: flex; flex-direction: column; gap: .3rem; margin-bottom: .6rem; max-width: 20rem; font-size: var(--fs-sm); color: var(--muted); }
 .note-origins { margin-top: .6rem; } .note-origins ul { margin: .4rem 0 0; padding-left: 1.1rem; } .note-origins summary, .note-new > summary { cursor: pointer; }
 #profiles { margin-top: 1.4rem; } #profiles .note-card + .note-card, .note-new { margin-top: .8rem; } .note-new .note-card { margin-top: .6rem; }
+/* HX-08: "there is already something like this", under the title of a new task. */
+.similar-tasks { padding: .5rem .8rem; border-left: 2px solid var(--warn); color: var(--muted); } .similar-tasks[hidden] { display: none; }
+.similar-tasks p { margin: 0; } .similar-tasks ul { margin: .2rem 0 0; padding-left: 1.1rem; }
+@media (max-width: 899px) { .similar-tasks a { display: inline-flex; align-items: center; min-height: 44px; } }

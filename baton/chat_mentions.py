@@ -15,6 +15,7 @@ import time
 from typing import Any
 
 from .chat_documents import MAX_DOC_CHARS, Document, safe_name
+from .chat_history import written_by
 
 ROOM = MAX_DOC_CHARS - 2000         # what the document's own lines leave for the messages
 FIRST = 6000                        # the first request always goes, up to this
@@ -23,7 +24,8 @@ _WHO = {"claude-code": "Claude Code", "codex": "Codex", "gemini": "Gemini", "ope
 
 
 def _said(message: dict[str, Any], agent: str) -> str:
-    who = "Owner" if message.get("role") == "user" else agent
+    other = written_by(message)              # HX-78
+    who = f"Another agent ({other})" if other else "Owner" if message.get("role") == "user" else agent
     at = float(message.get("created_at") or 0)
     when = time.strftime(" · %Y-%m-%d %H:%M", time.localtime(at)) if at else ""
     return f"## {who}{when}\n\n{str(message.get('content') or '').strip()}\n"

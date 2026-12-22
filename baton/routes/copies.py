@@ -61,6 +61,17 @@ async def _ask(ctx: AppContext, key: str, terminal: bool) -> None:
         raise HTTPException(409, {"text": " ".join(why), "ask": True})
 
 
+async def make(ctx: AppContext, key: str, hint: str, start: str = "", name: str = "") -> dict[str, Any]:
+    folder = next((f for f in await asyncio.to_thread(ctx.chat_folders) if f["key"] == key), None)
+    if folder is None or folder.get("kind") or key == "scratch":
+        raise _error(ctx, chat_copies.CopyError("repo", 400))
+    try:
+        async with _making:
+            return await asyncio.to_thread(chat_copies.create, ctx.settings.data_dir, key, folder["path"], hint, start, name)
+    except chat_copies.CopyError as exc:
+        raise _error(ctx, exc) from exc
+
+
 @router.post("")
 async def copy_make(request: Request, ctx: AppContext = CTX):
     body = await _body(request, ctx)
@@ -68,15 +79,7 @@ async def copy_make(request: Request, ctx: AppContext = CTX):
     start, name = body.get("start") or "", body.get("name") or ""               # HX-65
     if not isinstance(start, str) or not isinstance(name, str) or len(start) > 300:
         raise HTTPException(400, ctx.t["wb_err_path"])
-    folder = next((f for f in await asyncio.to_thread(ctx.chat_folders) if f["key"] == key), None)
-    if folder is None or folder.get("kind") or key == "scratch":
-        raise _error(ctx, chat_copies.CopyError("repo", 400))
-    try:
-        async with _making:
-            copy = await asyncio.to_thread(chat_copies.create, ctx.settings.data_dir, key, folder["path"],
-                                           hint[:200] if isinstance(hint, str) else "", start, name)
-    except chat_copies.CopyError as exc:
-        raise _error(ctx, exc) from exc
+    copy = await make(ctx, key, hint[:200] if isinstance(hint, str) else "", start, name)
     return JSONResponse({"key": copy["key"], "label": ctx.copy_label(copy["repo"]), "branch": copy["branch"],
                          "preparing": await asyncio.to_thread(_prepare, ctx, copy)}, status_code=201, headers={"Cache-Control": "no-store"})
 

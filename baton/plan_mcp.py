@@ -13,14 +13,15 @@ that report (`chat_codex.py`). So this process needs no way to reach Baton,
 holds no secret, opens no port and reads no file. It speaks MCP's stdio
 transport: one JSON-RPC message per line.
 
-Standard library only.
+Standard library only, and no import of Huo's: Codex starts this file by its path. The server of the
+conversations (`chats_mcp.py`, HX-78) speaks with `reply`, `messages` and `say` too.
 """
 
 from __future__ import annotations
 
 import json
 import sys
-from typing import Any
+from typing import Any, Callable, Iterator
 
 SERVER = "huo"                  # the name Codex knows this server by
 TOOL = "update_plan"
@@ -58,8 +59,19 @@ TOOL_SPEC = {
 }
 
 
-def answer(message: dict[str, Any]) -> dict[str, Any] | None:
-    """The reply to one JSON-RPC message, or None for a notification."""
+def _shown(name: str, given: dict[str, Any]) -> tuple[str, bool]:
+    """(what the tool answers, whether it failed)."""
+    if name != TOOL:
+        return "Unknown tool.", True
+    steps = given.get("steps")
+    if not isinstance(steps, list) or not steps:
+        return "Send 'steps': a list of {step, status}.", True
+    return "Plan shown to the owner.", False
+
+
+def reply(message: dict[str, Any], *, name: str, tools: list[dict[str, Any]], call: Callable[[str, dict[str, Any]], tuple[str, bool]],
+          instructions: str = "") -> dict[str, Any] | None:
+    """The reply of an MCP server with these tools to one JSON-RPC message, or None for a notification."""
     if "id" not in message:
         return None
     method = message.get("method")
@@ -71,32 +83,44 @@ def answer(message: dict[str, Any]) -> dict[str, Any] | None:
     if method == "initialize":
         return result({"protocolVersion": str(params.get("protocolVersion") or PROTOCOL),
                        "capabilities": {"tools": {}},
-                       "serverInfo": {"name": SERVER, "version": "1"}})
+                       "serverInfo": {"name": name, "version": "1"}, **({"instructions": instructions} if instructions else {})})
     if method == "ping":
         return result({})
     if method == "tools/list":
-        return result({"tools": [TOOL_SPEC]})
+        return result({"tools": tools})
     if method == "tools/call":
-        if params.get("name") != TOOL:
-            return result({"content": [{"type": "text", "text": "Unknown tool."}], "isError": True})
-        steps = (params.get("arguments") or {}).get("steps") if isinstance(params.get("arguments"), dict) else None
-        if not isinstance(steps, list) or not steps:
-            return result({"content": [{"type": "text", "text": "Send 'steps': a list of {step, status}."}],
-                           "isError": True})
-        return result({"content": [{"type": "text", "text": "Plan shown to the owner."}], "isError": False})
+        given = params.get("arguments")
+        text, failed = call(str(params.get("name") or ""), given if isinstance(given, dict) else {})
+        return result({"content": [{"type": "text", "text": text}], "isError": failed})
     return {"jsonrpc": "2.0", "id": message["id"], "error": {"code": -32601, "message": "Method not found"}}
 
 
-def main() -> int:
+def answer(message: dict[str, Any]) -> dict[str, Any] | None:
+    return reply(message, name=SERVER, tools=[TOOL_SPEC], call=_shown)
+
+
+def messages() -> Iterator[dict[str, Any]]:
+    """What the client sends, one JSON-RPC message a line, until it closes."""
+    if hasattr(sys.stdin, "reconfigure"):
+        sys.stdin.reconfigure(encoding="utf-8")         # MCP is UTF-8; a pipe on Windows is not by itself
     for line in sys.stdin:
         try:
             message = json.loads(line)
         except ValueError:
             continue
-        reply = answer(message) if isinstance(message, dict) else None
-        if reply is not None:
-            sys.stdout.write(json.dumps(reply) + "\n")
-            sys.stdout.flush()
+        if isinstance(message, dict):
+            yield message
+
+
+def say(answered: dict[str, Any] | None) -> None:
+    if answered is not None:
+        sys.stdout.write(json.dumps(answered) + "\n")
+        sys.stdout.flush()
+
+
+def main() -> int:
+    for message in messages():
+        say(answer(message))
     return 0
 
 

@@ -14,11 +14,13 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from .. import alert_snooze, oversight, own_settings, places, restart_continue
 from ..alerts import UNSNOOZABLE_KINDS, local_gpu_busy
+from ..api_tokens import CHAT_SCOPES, READ
 from ..machines import MAX_HEARTBEAT_BYTES
 from ..notify_preferences import APPROVAL_MINUTES, DEFAULT_ZONE, NotificationPreferences
 from ..worktree_cleanup import DEFAULT_DAYS, MAX_DAYS
 from . import settings
 from .deps import CTX, AppContext
+from .outside import turned_off
 
 router = APIRouter()
 
@@ -187,9 +189,11 @@ async def own_setting(request: Request, key: str = Form(""), value: str = Form("
     """HX-57: one of the owner's small choices (`own_settings`). A switch that is off sends nothing."""
     ctx.check_post(request, csrf)
     try:
-        await asyncio.to_thread(own_settings.put, ctx.settings.data_dir, key, value)
+        now = await asyncio.to_thread(own_settings.put, ctx.settings.data_dir, key, value)
     except (KeyError, ValueError) as exc:
         raise HTTPException(400, "Unknown setting.") from exc
+    if key == "outside" and not now:
+        await turned_off(ctx)           # HX-78: and what other agents had at work stops
     return RedirectResponse(f"/settings?own={key}#own-{key}", status_code=303)
 
 
@@ -227,15 +231,17 @@ async def sign_out_all(request: Request, csrf: str = Form(""), ctx: AppContext =
 
 
 @router.post("/machines/api-tokens/add", response_class=HTMLResponse)
-async def api_token_add(request: Request, name: str = Form(""), csrf: str = Form(""), ctx: AppContext = CTX):
-    """GN-205: create a read-only API token; the page shows it once, Huo keeps only its hash."""
+async def api_token_add(request: Request, name: str = Form("", max_length=200), scope: str = Form(READ), csrf: str = Form(""), ctx: AppContext = CTX):
+    """GN-205: create a read-only API token, or one for the conversations (HX-78); the page shows it once, Huo keeps only its hash."""
     ctx.check_post(request, csrf)
     if ctx.api_tokens is None:
         raise HTTPException(404, "API tokens are not available.")
     created, error = None, ""
     try:
-        info, raw_token = await asyncio.to_thread(ctx.api_tokens.create, name)
+        info, raw_token = await asyncio.to_thread(lambda: ctx.api_tokens.create(name, scope=scope))
         created = {**info, "token": raw_token}
+    except KeyError as exc:
+        raise HTTPException(400, "Unknown kind of token.") from exc
     except ValueError:
         error = ctx.t["apitok_name_required"]
     return await settings.render(
@@ -246,12 +252,13 @@ async def api_token_add(request: Request, name: str = Form(""), csrf: str = Form
 
 @router.post("/machines/api-tokens/{token_id}/revoke")
 async def api_token_revoke(request: Request, token_id: str, csrf: str = Form(""), ctx: AppContext = CTX):
-    """GN-205: revoke a read-only API token; it stops working at once."""
+    """GN-205: revoke an API token; it stops working at once."""
     ctx.check_post(request, csrf)
     if ctx.api_tokens is None:
         raise HTTPException(404, "API tokens are not available.")
+    chats = any(one["id"] == token_id and one["scope"] in CHAT_SCOPES for one in await asyncio.to_thread(ctx.api_tokens.list))
     await asyncio.to_thread(ctx.api_tokens.revoke, token_id)
-    return RedirectResponse("/settings?token=revoked#api-tokens", status_code=303)
+    return RedirectResponse(f"/settings?token={'gone#outside-connect' if chats else 'revoked#api-tokens'}", status_code=303)
 
 
 @router.post("/machines/add", response_class=HTMLResponse)

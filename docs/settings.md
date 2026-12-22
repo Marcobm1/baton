@@ -11,7 +11,7 @@ keeps the alerts and the computers. A link to one of the old places still arrive
 | Agents | Versions, updates, models, what new chats and tasks start with ([machines.md](machines.md)) |
 | Conversations | The small choices of the chats |
 | Notices | This device's own notices, and Telegram |
-| Access and security | Signed-in devices, API tokens, agent guard |
+| Access and security | Signed-in devices, API tokens, [other agents in the conversations](outside-agents.md), agent guard |
 | Storage | What Huo keeps on the disk, old folders of tasks, the history of tokens, unused space |
 | Updates | The version that runs, what the last ones brought, restart, licences |
 | Diagnostics | The last 24 hours, the programs, the log, background errors, flaky tests |

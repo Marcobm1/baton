@@ -53,6 +53,10 @@ SETTINGS: dict[str, Setting] = {
     "chat_tidy": Setting("never", ("never", "7", "14", "30", "90")),     # archive what nobody touched in days
     "usage_keep": Setting("365", ("90", "180", "365", "730", "always"), group="computer"),    # HX-73: days of the history of tokens
     "language": Setting("", ("en", "es"), group="page"),     # HX-75: "" is the one of .env (BATON_LANG)
+    # HX-78: other agents and scripts of this computer use the conversations; how free the ones they start are, and how many an hour.
+    "outside": Setting(False, group="outside"),
+    "outside_mode": Setting("each", ("each", "same", "full"), group="outside"),
+    "outside_hour": Setting(6, least=1, most=30, group="outside"),
     # HX-71: what "+" opens in the terminal; chosen in its menu, which lists the ones this computer has.
     "terminal_shell": Setting("first", ("first", "pwsh", "powershell", "cmd", "gitbash", "bash", "zsh", "fish", "sh", "own"), group="terminal"),
 }

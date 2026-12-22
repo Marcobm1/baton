@@ -388,6 +388,58 @@
         <button type="submit" class="btn small">{{ t.apitok_create }}</button>
       </form>
     </section>
+    {# HX-78: other agents and the terminal, in the conversations of Huo (docs/outside-agents.md). #}
+    {{ own_row('outside') }}
+    {{ own_row('outside_mode') }}
+    {{ own_row('outside_hour') }}
+    <section class="set-row is-wide out-connect" id="outside-connect" aria-labelledby="outside-connect-title">
+      <h4 id="outside-connect-title">{{ t.out_connect }}</h4>
+      <p>{{ t.out_connect_hint }}</p>
+      <p class="set-warn out-off">{{ icon('warn') }} {{ t.out_off }}</p>
+      {% if outside.gone %}<p class="mach-ok" role="status">{{ t.apitok_revoked }}</p>{% endif %}
+      {% macro copied(text) %}<div class="out-copy{% if '\n' in text %} is-long{% endif %}"><pre tabindex="0"><code>{{ text }}</code></pre><button type="button" class="btn ghost small" data-copy-text="{{ text }}">{{ t.out_copy }}</button></div>{% endmacro %}
+      {% if outside.created %}
+      {% set one = outside.created %}
+      <div class="mach-token" role="status">
+        <strong>{{ t.out_made.format(name=one.name) }}</strong>
+        <p class="small">{{ t.mach_token_once }}</p>
+        {{ copied(one.token) }}
+        <p class="small">{{ t.out_keep }}</p>
+        {{ copied(one.client.keep) }}
+        <p class="small">{{ t.out_add_file.format(file=one.client.file) if one.client.file else t.out_try if one.client.id == 'terminal' else t.out_add.format(name=one.name) }}</p>
+        {{ copied(one.client.way) }}
+      </div>
+      {% endif %}
+      {% if outside.tokens %}
+      <ul class="apitok-list small">
+        {% for tok in outside.tokens %}
+        <li>
+          <strong>{{ tok.name }}</strong>
+          <span class="muted">· {{ t.out_write if tok.scope == 'chats' else t.out_read }} · {{ t.apitok_created_at }} {{ tok.created_at|when }} · {{ t.apitok_last_used }} {{ tok.last_used|when }}</span>
+          <form method="post" action="/machines/api-tokens/{{ tok.id }}/revoke" class="inline-form"
+                onsubmit="return confirm({{ t.apitok_revoke_confirm|tojson|forceescape }})">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button type="submit" class="btn ghost small" aria-label="{{ t.apitok_revoke }}: {{ tok.name }}">{{ t.apitok_revoke }}</button>
+          </form>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      <form method="post" action="/machines/api-tokens/add" class="out-new">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <select name="name" aria-label="{{ t.out_who }}">{% for one in outside.clients %}<option>{{ one.name }}</option>{% endfor %}</select>
+        <select name="scope" aria-label="{{ t.out_level }}"><option value="chats">{{ t.out_write }}</option><option value="chats-read">{{ t.out_read }}</option></select>
+        <button type="submit" class="btn small">{{ t.apitok_create }}</button>
+      </form>
+      <details class="out-ways">
+        <summary>{{ t.out_ways }}</summary>
+        {% for one in outside.clients %}
+        <h5>{{ one.name }}{% if one.file %} <small class="muted">{{ one.file }}</small>{% endif %}</h5>
+        {{ copied(one.keep) }}
+        {{ copied(one.way) }}
+        {% endfor %}
+      </details>
+    </section>
     </div>
   {% endcall %}
 

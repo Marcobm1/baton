@@ -38,6 +38,15 @@ _TOOL_TEXT_FIELDS = ("id", "kind", "name", "title", "status")
 _SECRET_HINT = re.compile(r"\.env\b", re.IGNORECASE)
 
 
+BY = "by:"                    # HX-78: the meta of a message that another agent wrote, with its name
+
+
+def written_by(message: dict[str, Any]) -> str:
+    """The name of the agent that wrote this message in his place, or "" when it is his own or an answer."""
+    meta = str(message.get("meta") or "")
+    return meta[len(BY):] if message.get("role") == "user" and meta.startswith(BY) else ""
+
+
 def plain_words(text: str) -> str:
     """HX-58: an answer's words without its Markdown, for a glance: no code blocks, tables or marks."""
     text = re.sub(r"```.*?(?:```|$)", " ", text, flags=re.DOTALL)
@@ -208,7 +217,7 @@ class ChatHistory:
         out = []
         for r in rows:
             item = {k: (bool(v) if k == "failed" else v) for k, v in dict(r).items()
-                    if k not in ("plan", "cache", "pinned_at", "archived_at")}
+                    if k not in ("plan", "cache", "pinned_at", "archived_at", "stopped_at")}
             item["pinned"], item["archived"] = r["pinned_at"] > 0, r["archived_at"] > 0
             item["limited"] = bool(r["failed"]) and dict(r).get("last_meta") == "usage-limit"
             item["back"] = 0 < r["snoozed_until"] <= now
@@ -338,6 +347,17 @@ class ChatHistory:
         with db.connect(self.data_dir) as conn:
             cur = conn.execute("UPDATE chat_threads SET failed = ? WHERE id = ?", (1 if failed else 0, thread_id))
             return cur.rowcount > 0
+
+    def stop(self, thread_id: str) -> None:
+        """HX-78: he pressed Stop here. No other agent goes on with it until he writes in it again."""
+        with db.connect(self.data_dir) as conn:
+            conn.execute("UPDATE chat_threads SET stopped_at = ? WHERE id = ?", (time.time(), thread_id))
+
+    def stopped(self, thread_id: str) -> bool:
+        with db.connect(self.data_dir) as conn:
+            return conn.execute(
+                "SELECT 1 FROM chat_threads t WHERE t.id = ? AND t.stopped_at > COALESCE((SELECT MAX(m.created_at) FROM chat_messages m"
+                " WHERE m.thread_id = t.id AND m.role = 'user' AND substr(m.meta, 1, ?) != ?), 0)", (thread_id, len(BY), BY)).fetchone() is not None
 
     def create_thread(
         self,
@@ -606,7 +626,7 @@ def thread_task_draft(thread: dict[str, Any], *, lang: str = "en") -> dict[str, 
     budget = 4200
     tail = msgs[-8:]
     for m in tail:
-        role = user_lbl if m.get("role") == "user" else asst_lbl
+        role = written_by(m) or (user_lbl if m.get("role") == "user" else asst_lbl)
         body = str(m.get("content") or "").strip()
         if not body:
             continue

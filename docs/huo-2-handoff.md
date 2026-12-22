@@ -1043,6 +1043,26 @@ Read ["Branches, commits and turns" in workbench.md](workbench.md#branches-commi
 - `baton/reach.py` asks the `tailscale` program at most once a minute; tests replace `reach.program`.
 - `baton/qr.py` draws any short text (`qr.svg(text, label)`), up to 213 bytes.
 
+## HX-78 | Other agents and the terminal in Huo's conversations
+
+Read [outside-agents.md](outside-agents.md): how it is turned on, what holds it and why.
+
+- `baton thread` and `baton mcp` ask the running Huo at `/api/outside/…` with a token of their own (scopes `chats` and `chats-read` of `api_tokens`,
+  checked in the middleware and again in the route, so also without an access key). `routes/outside.caller` (`WHO`) is what refuses: any new route takes it.
+- **One way to open and to write:** `open_chat()` and `say()` came out of the page's own routes in `routes/chat.py`. `say(..., by=name)` marks a message of
+  another agent: framed for the agent, `by:<name>` in the saved message, its name on the page. `chat_history.written_by()` tells it from his; whoever gives a
+  conversation to another agent must use it (`chat_handover` and `chat_mentions` do).
+- **How free it is never comes from the request**: `outside.ceiling()` for one they start, `too_free()` for one they write in.
+- **His Stop** is a date (`chat_threads.stopped_at`) compared with his last message, so writing again is what lifts it; it also stops what that chat had started.
+- **Who is calling** is asked to the system (`diagnostics.opener`: the port, its program, the ones that opened it), not to the caller.
+- The commands say `python -P -m baton`: with `-m` alone a `json.py` of the repository where the agent starts would run.
+- **Fixed on the way:** a chat he had set to ask about everything took his setting for new ones when it was opened again, if that asked less (`chat_rules.keep(always=)`).
+  A page with a closed conversation did not show a turn that somebody else started in it.
+- Left out: remote clients with OAuth (no public address), events (HX-79), archive, rename, change of model, answers with a fixed shape, and answering an agent's question.
+- **Not tried:** a real Claude Code or Codex as client, Windows (the port's program, PowerShell's pipe), and where `agy` and OpenCode read their MCP file. Codex inside Huo should
+  not get these tools because the plan's server has the same name, `huo`: look at that first with a chat "On this computer".
+- Tests: `tests/test_hx78_outside.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

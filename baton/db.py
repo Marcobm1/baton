@@ -406,7 +406,8 @@ _SCHEMA_SQL = (
         pinned_at REAL NOT NULL DEFAULT 0,
         archived_at REAL NOT NULL DEFAULT 0,
         title_by TEXT NOT NULL DEFAULT '',
-        snoozed_until REAL NOT NULL DEFAULT 0
+        snoozed_until REAL NOT NULL DEFAULT 0,
+        stopped_at REAL NOT NULL DEFAULT 0
     )""",
     "CREATE INDEX IF NOT EXISTS idx_chat_threads_updated ON chat_threads(updated_at DESC)",
     """CREATE TABLE IF NOT EXISTS chat_messages (
@@ -442,6 +443,17 @@ _SCHEMA_SQL = (
         PRIMARY KEY(kind, ref)
     )""",
     "CREATE INDEX IF NOT EXISTS idx_chat_links_thread ON chat_links(thread_id, created_at)",
+    # HX-78: what other agents started and wrote, for who asked for a conversation and for the limits of an hour (`outside.py`).
+    """CREATE TABLE IF NOT EXISTS chat_outside (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        kind TEXT NOT NULL,
+        thread_id TEXT NOT NULL DEFAULT '',
+        who TEXT NOT NULL,
+        token_id TEXT NOT NULL,
+        from_thread TEXT NOT NULL DEFAULT '',
+        at REAL NOT NULL
+    )""",
+    "CREATE INDEX IF NOT EXISTS idx_chat_outside_thread ON chat_outside(thread_id, kind)",
     # HX-06: what Huo put before the first message of a conversation (`chat_given.py`).
     """CREATE TABLE IF NOT EXISTS chat_given (
         thread_id TEXT PRIMARY KEY REFERENCES chat_threads(id) ON DELETE CASCADE,
@@ -943,7 +955,7 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     if thread_cols and "asks" not in thread_cols:
         # HX-62: what it no longer asks him, and the place where he allowed it (JSON).
         conn.execute("ALTER TABLE chat_threads ADD COLUMN asks TEXT NOT NULL DEFAULT ''")
-    for column in ("pinned_at", "archived_at", "snoozed_until"):      # HX-58: until when he put it off
+    for column in ("pinned_at", "archived_at", "snoozed_until", "stopped_at"):      # HX-58: until when he put it off; HX-78: when he pressed Stop
         if thread_cols and column not in thread_cols:
             # HX-10: when he pinned or archived the conversation (0 = not).
             conn.execute(f"ALTER TABLE chat_threads ADD COLUMN {column} REAL NOT NULL DEFAULT 0")

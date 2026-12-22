@@ -614,6 +614,8 @@ baton quotas                                   quota windows as JSON
 baton usage [--days 7] [--json]                tokens per model and their estimated cost by API
 baton ping [claude|codex|all]                  refresh quota readings now (spends a little quota)
 baton statusline                               Claude Code status line command
+baton thread list|read|start|send|wait|stop    Huo's conversations from a terminal or a script (docs/outside-agents.md)
+baton mcp                                      the same as an MCP server, for another agent
 baton delegate -m MODEL [--write|--web] TASK   give a subtask to an OpenCode model
 baton say progress|decision|milestone TEXT    inside a task: report to the owner (docs/agents-plan.md#ao-03)
 baton ask TEXT [--option A] [--default A] [--wait 8m]  inside a task: ask the owner and wait (docs/agents-plan.md#ao-04)

@@ -1430,6 +1430,15 @@ SOFTWARE.
           pin.classList.add("thread-pin");
           top.insertBefore(pin, when);
         }
+        if (th.by) {                                        // HX-78: another agent asked for it
+          var by = document.createElement("span");
+          by.className = "thread-pin";
+          by.setAttribute("role", "img");
+          by.title = (T.by_start || "").replace("{who}", th.by);
+          by.setAttribute("aria-label", by.title);
+          by.append(icon("bot"));
+          top.insertBefore(by, when);
+        }
         dressRow(th, link, top, title, meta, byProject && !lifted && !th.found);
         if (th.found) {                                     // HX-36: what was said in it, not its title
           var said = document.createElement("span"), hit = document.createElement("mark"), text = th.found.text || "";

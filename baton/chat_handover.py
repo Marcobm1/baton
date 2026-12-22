@@ -24,6 +24,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from .chat_history import written_by
+
 MAX_MESSAGE_CHARS = 4000     # one message, cut in the middle beyond this
 MAX_TOTAL_CHARS = 40000      # the whole block; older messages go first
 LABELS = {"user": "Owner", "assistant": "You"}
@@ -62,7 +64,8 @@ def _body(messages: list[dict[str, Any]], labels: dict[str, str]) -> tuple[str, 
         role, content = str(m.get("role") or ""), str(m.get("content") or "").strip()
         if role not in labels or not content:
             continue
-        lines.append(f"[{labels[role]}]\n{_clip(content, MAX_MESSAGE_CHARS)}")
+        other = written_by(m)               # HX-78: never as if he had said it
+        lines.append(f"[{f'Another agent, {other}, not the owner' if other else labels[role]}]\n{_clip(content, MAX_MESSAGE_CHARS)}")
     if not lines:
         return "", 0
     kept: list[str] = []

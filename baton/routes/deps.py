@@ -119,6 +119,7 @@ class AppContext:
     sessions: Any = None        # SessionGeneration (GN-154)
     guard_watch: Any = None     # GuardWatch (GN-194)
     api_tokens: Any = None      # ApiTokenStore (GN-205)
+    outside: Any = None         # outside.Outside (HX-78): the limits of what other agents do with the conversations
     learning: Any = None        # learn_pages.CourseCache (LE-02); off when BATON_LEARNING_DIR is unset
     learn_corrector: Any = None  # learn_correct.Corrector (LE-08)
     learn_runner: Any = None     # learn_run.LearnRunner (LE-07): python run blocks in the Docker sandbox

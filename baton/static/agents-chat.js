@@ -187,6 +187,20 @@
     return label;
   }
 
+  // HX-78: who asked for this conversation: another agent and, when it is in Huo, a link to where it is.
+  function startedLine(content) {
+    var by = {};
+    try { by = JSON.parse(content || "{}") || {}; } catch (e) { return; }
+    var line = el("p", "muted small cont-link by-start");
+    line.append(window.HuoIcon.el("bot"), el("span", "", T.by_start.replace("{who}", by.who || "?")));
+    if (by.thread) {
+      var a = el("a", "", (by.title || T.untitled) + " →");
+      a.href = "/chat?agent=" + encodeURIComponent(by.agent || "") + "&thread=" + encodeURIComponent(by.thread);
+      line.appendChild(a);
+    }
+    add(line);
+  }
+
   // HX-09: the handoff he reviewed, kept with the chat it started. Before his first message
   // it also says when the folder is no longer the one he reviewed.
   function reviewedCard(content, waiting) {
@@ -977,11 +991,16 @@
     var names = files.map(function (f) { return "[" + f.name.replace(/\.pdf\.txt$/, ".pdf") + "]"; });
     return value.split("\n").filter(function (line) { return names.indexOf(line) < 0 && !/^\[\d+ image\(s\)\]$/.test(line); }).join("\n").trim();
   }
-  function userMessage(saved, goal, n, max, step, files) {
+  function userMessage(saved, goal, n, max, step, files, by) {
     var textShown = withoutNames(saved, files);
-    var auto = goal === "continue" || !!step;
+    var auto = goal === "continue" || !!step || !!by;
     if (!auto) lastOwnText = textShown;       // what "Switch to" carries to another agent (GN-116)
-    var box = add(el("article", "msg msg-user" + (auto ? " msg-auto" : "")));
+    var box = add(el("article", "msg msg-user" + (by ? " msg-auto msg-by" : auto ? " msg-auto" : "")));
+    if (by) {                                 // HX-78: another agent's, not his: nothing to edit or go back to
+      var who = el("div", "msg-tag");
+      who.append(window.HuoIcon.el("bot"), T.by_msg.replace("{who}", by));
+      box.appendChild(who);
+    }
     if (goal === "start") box.appendChild(el("div", "msg-tag", T.goal));
     if (step) box.appendChild(el("div", "msg-tag", T.step_title));
     var shown = goal === "continue" ? T.goal_continue.replace("{n}", n).replace("{max}", max)
@@ -989,7 +1008,7 @@
     var bodyEl = el("div", "msg-body", shown);
     if (files && files.length) attachments.renderSent(box, files);
     if (shown || !(files && files.length)) box.appendChild(bodyEl);
-    if (!auto) BC.foldLong(bodyEl, shown, T);
+    if (!auto || by) BC.foldLong(bodyEl, shown, T);
     if (!auto) {
       var meta = box.appendChild(el("p", "msg-meta msg-user-meta"));
       BC.attachCopyButton(meta, function () { return textShown; }, T);
@@ -1397,7 +1416,7 @@
     items.forEach(function (item) {
       var row = el("div", "cc-queue-item");
       var shown = item.step ? (item.step === "done" ? T.step_msg_done : T.step_msg_skipped).replace("{what}", item.text) : item.text;
-      var body = el("div", "cc-queue-text", shown);
+      var body = el("div", "cc-queue-text", (item.by ? T.by_msg.replace("{who}", item.by) + ": " : "") + shown);
       if (item.attachments) body.appendChild(el("span", "cc-queue-more", " " + T.queue_images.replace("%s", item.attachments)));
       row.appendChild(body);
       var actions = el("div", "cc-queue-actions");
@@ -1419,7 +1438,7 @@
       });
       // Editing takes the message back to the composer. Its images cannot come back, so no Edit
       // then; nor for the answer to a step, which is not something he wrote.
-      if (!item.attachments && !item.step) button(T.queue_edit, "", function () {
+      if (!item.attachments && !item.step && !item.by) button(T.queue_edit, "", function () {
         return queueApi(item.id, "remove").then(function (res) {
           renderQueue(res.queue);
           text.value = res.text + (text.value.trim() ? "\n" + text.value : "");
@@ -1768,6 +1787,7 @@
         if (m.meta === "continued-from") cameFrom = who;
         return;
       }
+      if (m.role === "system" && m.meta === "started-by") { startedLine(m.content); return; }
       if (m.role === "system" && m.meta === "continued-note") {
         hasNote = true;
         reviewedCard(m.content, !all.some(function (x) { return x.role === "user"; }));
@@ -1798,7 +1818,7 @@
         else if (stepped) {
           BC.settleStep(log, stepped[2], stepped[1], T);
           userMessage(m.content || "", "", 0, 0, stepped[1]);
-        } else userMessage(m.content || "", m.meta === "goal" ? "start" : "", 0, 0, "", m.files).dataset.messageId = m.id;
+        } else userMessage(m.content || "", m.meta === "goal" ? "start" : "", 0, 0, "", m.files, (/^by:(.+)$/.exec(m.meta || "") || [])[1]).dataset.messageId = m.id;
       } else if (m.role === "system") {
         // A worker launched here, or its result (CH-07).
         if (workers.renderSaved(m) || pulls.renderSaved(m)) return;
@@ -1931,7 +1951,8 @@
       if (th && th.title) header.setTitle(th.title);
       // HX-61: it went on by itself (a subagent in the background ended) after its stream was over.
       // The list may have been asked for before that: the conversation itself says how it is now.
-      if (!(th && th.at_work && chat && !busy && th.id === threadId)) return;
+      if (!(th && th.at_work && !busy && th.id === threadId)) return;
+      if (!chat) { kept.follow(); return; }              // HX-78: its agent was closed, and somebody else's message opened it again
       var its = chat;
       api("/api/agents/" + encodeURIComponent(its.id), null, "GET").then(function (info) {
         if (info.busy && chat === its && !busy) { setBusy(true); listen(); }
@@ -2021,7 +2042,7 @@
       retireLimit(ev.resent ? "sent" : "");
       // A queued message shows what was typed (`note`); `text` may add attachment paths.
       if (ev.step) BC.settleStep(log, ev.step_id, ev.step, T);   // answered, here or on another device
-      var sentBox = userMessage(ev.note || ev.text, ev.goal, ev.n, ev.max, ev.step, ev.files);
+      var sentBox = userMessage(ev.note || ev.text, ev.goal, ev.n, ev.max, ev.step, ev.files, ev.by);
       // TL-11: his message at the top, the answer read from its first line.
       if (busy) showNow(true, Date.now());
       setStatus(T.thinking); scroller.sent(sentBox); return;

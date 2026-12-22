@@ -4,7 +4,9 @@ about itself: its log, the programs it runs, the disk it uses (`diagnostics.py`)
 from __future__ import annotations
 
 import asyncio
+import os
 import re
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -14,9 +16,11 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from .. import diagnostics, keys, own_settings, places, restart_continue
 from ..agents import AGENTS
+from ..api_tokens import CHAT_SCOPES, READ
 from ..worktree_cleanup import MAX_DAYS
 from . import agent_tools
 from .deps import CTX, AppContext
+from .outside import connect
 
 router = APIRouter()
 STATIC = Path(__file__).resolve().parent.parent / "static"
@@ -36,13 +40,14 @@ _ROWS = (
     ("look-font", "look", "st_look_font", ""), ("look-mono", "look", "st_look_mono", ""), ("look-still", "look", "st_look_still", ""),
     ("agents", "agents", "agv_title", ""),
     ("own-notices", "notices", "own_push", "own_push_hint"), ("notify", "notices", "ntf_title", "ntf_quiet_hours"),
-    ("sessions", "access", "so_title", "dv_hint"), ("reach", "access", "dv_reach", ""), ("api-tokens", "access", "apitok_title", "apitok_hint"), ("agent-guard", "access", "guard_title", "guard_hint"),
+    ("sessions", "access", "so_title", "dv_hint"), ("reach", "access", "dv_reach", ""), ("api-tokens", "access", "apitok_title", "apitok_hint"),
+    ("outside-connect", "access", "out_connect", "out_connect_hint"), ("agent-guard", "access", "guard_title", "guard_hint"),
     ("disk", "storage", "st_disk", ""), ("worktrees", "storage", "wt_title", "wt_hint"), ("compact", "storage", "st_compact", "st_compact_hint"),
     ("self-update", "updates", "update_title", ""), ("brought", "updates", "st_brought", ""), ("licences", "updates", "st_licences", ""),
     ("day", "diagnostics", "st_day", ""), ("programs", "diagnostics", "st_programs", "st_programs_top"), ("log", "diagnostics", "st_log", "st_log_find"),
     ("background-errors", "diagnostics", "bg_errors_title", ""), ("flaky-tests", "diagnostics", "flaky_title", ""),
 )
-_OWN = {"chats": "chats", "computer": "storage", "keys": "keys"}
+_OWN = {"chats": "chats", "computer": "storage", "keys": "keys", "outside": "access"}
 _TAGS = re.compile(r"<[^>]+>")
 
 
@@ -111,11 +116,32 @@ async def render(request: Request, ctx: AppContext, *, section: str = "", status
         auth_enabled=ctx.auth_enabled,
         signed_in=ctx.devices.list(session.device if (session := ctx.read_session(request) if ctx.auth_enabled else None) else ""),
         signed_out_notice=t["so_done"] if ask.get("signedout") == "1" else "",
-        api_tokens=tokens, api_token_created=api_token_created, api_token_error=api_token_error,
+        api_tokens=[one for one in tokens if one["scope"] == READ], api_token_error=api_token_error,
+        api_token_created=api_token_created if api_token_created and api_token_created["scope"] == READ else None,
+        outside=outside_view(ctx, tokens, api_token_created, ask.get("token") == "gone"),
         api_token_revoked=ask.get("token") == "revoked",
         shortcuts=ctx.shortcuts.page(), shortcut_groups=[(group, t[f"keys_group_{group}"]) for group in keys.GROUPS],
         words={key: t[key] for key in t if key.startswith(("stj_", "dvj_"))},
     )
+
+
+# HX-78: what can use the conversations: (its id, its name, the file its command goes in when it has no command to add one).
+CLIENTS = (("claude-code", "Claude Code", ""), ("codex", "Codex", ""), ("gemini", "Gemini", "~/.gemini/config/mcp_config.json"),
+           ("opencode", "OpenCode", "~/.config/opencode/opencode.json"), ("terminal", "", ""))
+
+
+def outside_view(ctx: AppContext, tokens: list[dict[str, Any]], created: dict[str, Any] | None, gone: bool) -> dict[str, Any]:
+    python = Path(sys.executable)
+    if python.name.lower() == "pythonw.exe":        # the one without a console, which runs Huo on Windows
+        python = python.with_name("python.exe")
+    clients = []
+    for key, name, file in CLIENTS:
+        name = name or ctx.t["out_terminal"]
+        ways = connect(name, python=str(python), data_dir=ctx.settings.data_dir, windows=os.name == "nt")
+        clients.append({"id": key, "name": name, "file": file, "keep": ways["keep"], "way": ways[key]})
+    mine = created if created and created["scope"] in CHAT_SCOPES else None
+    return {"clients": clients, "tokens": [one for one in tokens if one["scope"] in CHAT_SCOPES], "gone": gone,
+            "created": {**mine, "client": next((c for c in clients if c["name"] == mine["name"]), clients[-1])} if mine else None}
 
 
 def _brought(updater: Any) -> list[dict[str, Any]]:

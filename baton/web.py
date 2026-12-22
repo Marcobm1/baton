@@ -35,7 +35,7 @@ from jinja2 import BytecodeCache
 from markdown_it import MarkdownIt
 from townhall.workflow import ResourceKind
 
-from . import (__version__, agent_guard, agent_prefs, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_kept, chat_quota, chat_resend, chat_workers, error_pages, keys, next_step, own_settings, pwa, quotas,
+from . import (__version__, agent_guard, agent_prefs, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_kept, chat_quota, chat_resend, chat_workers, error_pages, keys, next_step, outside, own_settings, pwa, quotas,
                restart_continue, stored_text, task_card, task_plan, task_questions, usage, worker_requests)
 from .agent_chat import AgentChats
 from .agent_updates import AgentUpdates
@@ -497,7 +497,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     notifier.push = WebPush(settings.data_dir, lambda: push_seal(settings.access_key, session_generation.value))
     notifier.chat_title = lambda thread_id: chat_history.titles([thread_id]).get(thread_id, "")
     agent_chats.on_permission_unseen = notifier.notify_unseen
-    # GN-205: Bearer tokens that may only GET the four status endpoints.
+    # GN-205, HX-78: Bearer tokens that may only GET the status endpoints, or only use the conversations.
     read_tokens = api_tokens.ApiTokenStore(settings.data_dir)
     t = strings(settings.lang, settings.title)
     devices = Devices(settings.data_dir)
@@ -680,6 +680,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         login_limiter=LoginRateLimiter(),
         sessions=session_generation,
         api_tokens=read_tokens,
+        outside=outside.Outside(settings.data_dir),
         learning=learning,
         learn_corrector=learn_corrector,
         # LE-07: python run blocks in a Docker container with no network; never on the host.
@@ -929,13 +930,14 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         # Machine heartbeats authenticate strictly with their own per-machine Bearer token.
         if path == "/api/machines/heartbeat" and request.method == "POST":
             return await call_next(request)
-        # GN-205: anything else that carries a Bearer token is judged by the read-only
-        # API tokens alone: GET on the four status endpoints, and 401 for every other
-        # request (public pages included, never the login redirect: it is a program).
+        # GN-205: anything else that carries a Bearer token is judged by the API tokens
+        # alone: GET on the status endpoints, or the conversations for another agent (HX-78),
+        # each with its own kind of token, and 401 for every other request (public pages
+        # included, never the login redirect: it is a program).
         bearer_scheme, _, bearer = request.headers.get("authorization", "").partition(" ")
         if bearer_scheme.lower() == "bearer":
-            if api_tokens.allows(request.method, path) and await asyncio.to_thread(
-                    read_tokens.verify, bearer.strip()):
+            scopes = api_tokens.scopes_for(request.method, path)
+            if scopes and await asyncio.to_thread(read_tokens.verify, bearer.strip(), scopes):
                 return await call_next(request)
             return JSONResponse({"detail": "Authentication required."}, status_code=401)
         if (path in ("/healthz", "/manifest.webmanifest", "/sw.js") or path.startswith("/static/")) and request.method in ("GET", "HEAD"):

@@ -119,8 +119,8 @@
 
   // ------------------------------------------------------------------ its card on /machines
   if (!box) return;
-  const say = box.dataset, main = box.querySelector("[data-notice-on]"), every = box.querySelector("[data-notice-every]"),
-    sound = box.querySelector("[data-notice-sound]"), test = box.querySelector("[data-notice-test]"), state = box.querySelector("[data-notice-state]"),
+  const say = box.dataset, card = box.closest(".set-card"), main = box.querySelector("[data-notice-on]"), every = card.querySelector("[data-notice-every]"),
+    sound = card.querySelector("[data-notice-sound]"), test = box.querySelector("[data-notice-test]"), state = box.querySelector("[data-notice-state]"),
     list = box.querySelector("[data-notice-devices]");
   const tell = (text, kind = "info") => window.BatonNotify?.toast(text, { kind });
   const apple = /iPhone|iPad/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);

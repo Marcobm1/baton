@@ -236,7 +236,7 @@ def test_the_watch_can_be_turned_off_with_an_environment_variable(monkeypatch):
     assert Settings.from_env().guard_watch is False
 
 
-def test_default_roots_are_the_local_root_and_the_worktrees(tmp_path):
+def test_default_roots_are_the_local_root_the_worktrees_and_the_copies(tmp_path):
     s = Settings(data_dir=tmp_path / "d", local_root=str(tmp_path / "code"))
-    assert guard_watch.default_roots(s) == [tmp_path / "code", tmp_path / "d" / "worktrees"]
-    assert guard_watch.default_roots(Settings(data_dir=tmp_path / "d")) == [tmp_path / "d" / "worktrees"]
+    assert guard_watch.default_roots(s) == [tmp_path / "code", tmp_path / "d" / "worktrees", tmp_path / "d" / "copies"]
+    assert guard_watch.default_roots(Settings(data_dir=tmp_path / "d")) == [tmp_path / "d" / "worktrees", tmp_path / "d" / "copies"]

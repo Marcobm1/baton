@@ -29,7 +29,7 @@ from collections import OrderedDict
 from pathlib import Path
 from typing import Any, Callable
 
-from . import live_changes, secret_scrub
+from . import secret_scrub, workbench
 from .chat_continue import ContinueError
 
 NOTE_META = "continued-note"
@@ -38,7 +38,17 @@ MAX_FILES = 40
 Git = Callable[[Path, list[str]], "str | None"]
 
 
-def facts(folder: Path | None, git: Git = live_changes.run_git) -> dict[str, Any]:
+def _git(folder: Path, args: list[str]) -> str | None:
+    """GN-234: nothing of the repository's own runs. None when git failed."""
+    try:
+        if args[0] == "status":
+            return workbench.status(folder, "--untracked-files=all")
+        return workbench.git(folder, args)
+    except workbench.WorkbenchError:
+        return None
+
+
+def facts(folder: Path | None, git: Git = _git) -> dict[str, Any]:
     """{"branch", "sha", "files", "count", "at"} of a git folder; {} when it is not one.
 
     `files` are the paths not committed yet (at most MAX_FILES), `count` how many there are."""

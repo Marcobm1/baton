@@ -70,7 +70,7 @@ def test_only_files_of_the_folder_that_nobody_else_obeys(tmp_path):
     assert not ordinary_file("link/new.txt", root) and not ordinary_file("same.txt", root)
     # In its container the agent names the folder otherwise.
     assert ordinary_file("/workspace/src/a.py", root, "/workspace", isolated=True)
-    for no in ("/etc/passwd", "/workspace/../etc/passwd", "/workspace/.git/config", str(root / "a.py"), "/workspace2/a.py"):
+    for no in ("/etc/passwd", "/workspace/../etc/passwd", "/workspace/.git/config", str(root / "a.py"), "/workspace2/a.py", "C:\\repo\\a.py", "..\\a.py"):
         assert not ordinary_file(no, root, "/workspace", isolated=True), no
 
 

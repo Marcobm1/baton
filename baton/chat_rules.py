@@ -188,6 +188,8 @@ def ordinary_file(path: str, folder: Path, cwd: str = "", *, isolated: bool = Fa
     if not path or "\0" in path or re.search(r"~\d", path):          # a Windows short name hides the real one
         return False
     if isolated:
+        if "\\" in path or ":" in path:                               # a name there and a way out of the folder on Windows
+            return False
         inside = PurePosixPath(path)
         if inside.is_absolute():
             if not cwd or not inside.is_relative_to(cwd):

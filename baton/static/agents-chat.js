@@ -1585,6 +1585,7 @@
   function clearView(stays) {
     view++;
     kept.stop();
+    more = false;
     if (source) { source.close(); source = null; }
     closeAside();          // GN-164: a side question belongs to the chat it was asked from
     liveFork = null;
@@ -1878,7 +1879,12 @@
     onActiveMeta: function (th) {
       if (th && th.title) header.setTitle(th.title);
       // HX-61: it went on by itself (a subagent in the background ended) after its stream was over.
-      if (th && th.at_work && chat && !busy && th.id === threadId) { setBusy(true); listen(); }
+      // The list may have been asked for before that: the conversation itself says how it is now.
+      if (!(th && th.at_work && chat && !busy && th.id === threadId)) return;
+      var its = chat;
+      api("/api/agents/" + encodeURIComponent(its.id), null, "GET").then(function (info) {
+        if (info.busy && chat === its && !busy) { setBusy(true); listen(); }
+      }).catch(function () {});
     },
     onDeletedActive: function () {
       drafts.drop();
@@ -2122,6 +2128,7 @@
   });
 
   // -------------------------------------------------------------- stream
+  var more = false;
   function listen() {
     if (source || !chat) return;
     // TL-07: BatonStream keeps the stream honest. With no frame for 40 s (the server
@@ -2135,6 +2142,7 @@
         if (e.type === "message") { try { handle(JSON.parse(e.data)); } catch (err) {} return; }
         if (source) source.close();
         source = null;
+        if (more) { more = false; listen(); return; }
         stopCurrentThink();
         setBusy(false);
         setStatus("");
@@ -2261,6 +2269,7 @@
 
   // The agent is working: the message waits in the conversation's queue.
   var enqueueing = false;
+  // `more`: it began a turn while the page still followed the one before, whose end is on its way.
   function enqueue(content, imgs, docs, files, steer, next) {
     if (!chat || enqueueing) return;
     enqueueing = true;
@@ -2270,7 +2279,7 @@
         renderQueue(res.queue);
         if (next) { startAnother(); return; }
         // The turn ended in between and this message started the next one.
-        if (!res.queued) { setBusy(true); listen(); }
+        if (!res.queued) { more = !!source; setBusy(true); listen(); }
       })
       .catch(function (e) { note("warn", T.error + " " + e.message); })
       .then(function () { enqueueing = false; syncSend(); });

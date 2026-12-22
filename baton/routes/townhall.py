@@ -314,7 +314,7 @@ async def render_townhall(
     if thread_id and thread is None and orch_form is None:
         raise HTTPException(404, "Unknown chat thread")
     chat_origin = {"id": thread["id"], "agent": thread["agent"], "title": thread["title"]} if thread else None
-    chat_draft = chat_work.draft(thread, ctx.settings.lang) if thread else None
+    chat_draft = chat_work.draft(thread, ctx.lang) if thread else None
     folders = _debate_folders(ctx)
     orch = ctx.orchestration
     # One extra row detects a next page without counting the entire history.
@@ -443,7 +443,7 @@ async def townhall_create(
         max_duration_seconds=max(10.0, min(3600.0, float(max_seconds))),
         turn_timeout_seconds=clamp_turn_timeout(turn_timeout_seconds),
         moderator_id=resolve_moderator_id(moderator, participants),
-        language=ctx.settings.lang,
+        language=ctx.lang,
         isolate_workspace=not use_demo,
     )
     try:
@@ -635,7 +635,7 @@ async def townhall_schedule_create(
         moderator_id=resolve_moderator_id(moderator, participants),
         interval_hours=interval_hours,
         allowed_hours=allowed_hours,
-        language=ctx.settings.lang,
+        language=ctx.lang,
     )
     await asyncio.to_thread(ctx.townhall.store.save_schedule, spec)
     return RedirectResponse("/townhall", status_code=303)

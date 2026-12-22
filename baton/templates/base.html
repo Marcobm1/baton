@@ -26,15 +26,17 @@
       try {
         theme = localStorage.getItem("baton-theme") || "auto";
         look = localStorage.getItem("baton-look") || "";
+        {# HX-93: another one by night. #}
+        if (theme === "dark" || (theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)) look = localStorage.getItem("baton-look-dark") || look;
         side = localStorage.getItem("baton-sidebar") || "";
         type = JSON.parse(localStorage.getItem("baton-type") || "{}") || {};
         {% if nav == 'learn' %}size = localStorage.getItem("baton-learn-size") || "";
         focus = sessionStorage.getItem("baton-learn-focus") || "";{% endif %}
       } catch (e) {}
       if (theme === "light" || theme === "dark") d.dataset.theme = theme;
-      if (look === "mono") d.dataset.look = look;
+      if (/^(mono|mist|plum)$/.test(look)) d.dataset.look = look;
       {# HX-75: sizes, widths and letters chosen on /settings for this device (theme.js). #}
-      ["ui", "chat", "code", "wide", "lines", "font", "mono", "diff", "still", "awake", "buzz"].forEach(function (key) {
+      ["ui", "chat", "code", "wide", "lines", "font", "mono", "diff", "still", "contrast", "awake", "buzz"].forEach(function (key) {
         if (/^[a-z]{1,8}$/.test(type[key] || "")) d.setAttribute("data-type-" + key, type[key]);
       });
       {# LE-14: Learn's reading size ("Aa") and focus mode, for the reading screen. #}
@@ -88,7 +90,7 @@
 </head>
 {# GN-112: what waits on the owner ("<id>:pr" / "<id>:checkpoint", task_card.needs_owner_key).
    The badges show this count without scripts; static/needs-you.js leaves out what was seen. #}
-<body{% if nav %} class="page-{{ nav }}"{% endif %}>
+<body{% if nav %} class="page-{{ nav }}"{% endif %}{% if request.state.looks %} data-looks{% endif %}>
 {% endif %}
 {% set needs_keys = needs_you_keys() if needs_you_keys is defined and nav != 'learn' and (not live_only or nav == 'tasks') else [] %}
 {% macro icon(name) -%}
@@ -315,8 +317,8 @@
   {{ space_group('system', system_label, system_pages) }}
 {%- endmacro %}
 {% macro look_button(cls, text=false) -%}
-  {# HX-30: Huo's colours or black and white, on this device (theme.js, "baton-look"). #}
-  <button type="button" class="{{ cls }}" data-look-toggle data-label-prefix="{{ t.look }}" data-label-huo="{{ t.look_huo }}" data-label-mono="{{ t.look_mono }}"
+  {# HX-30: Huo's colours, black and white or another set, on this device (theme.js, "baton-look"). #}
+  <button type="button" class="{{ cls }}" data-look-toggle data-label-prefix="{{ t.look }}" data-label-huo="{{ t.look_huo }}" data-label-mono="{{ t.look_mono }}" data-label-mist="{{ t.look_mist }}" data-label-plum="{{ t.look_plum }}"
           aria-label="{{ t.look }}" title="{{ t.look }}">{{ icon('look') }}{% if text %}<span class="side-text" data-look-label>{{ t.look }}</span>{% endif %}</button>
 {%- endmacro %}
 {% macro space_button(cls) -%}
@@ -460,7 +462,7 @@
         data-new="{{ t.task_button }}" data-wait="{{ t.jump_wait }}"
         data-star="{{ t.jump_star }}" data-starred="{{ t.jump_starred }}" data-recent="{{ t.jump_recent }}"
         data-chat="{{ t.jump_chat }}" data-verb="{{ t.jump_action }}" data-here="{{ t.jump_here }}"
-        data-no-actions="{{ t.jump_no_actions }}" data-paper="{{ t.jump_paper }}" data-night="{{ t.jump_night }}" data-look-mono="{{ t.jump_look_mono }}" data-look-huo="{{ t.jump_look_huo }}"
+        data-no-actions="{{ t.jump_no_actions }}" data-paper="{{ t.jump_paper }}" data-night="{{ t.jump_night }}" data-looks="{{ [t.look_huo, t.look_mono, t.look_mist, t.look_plum]|join('|') }}" data-look="{{ t.look }}"
         data-mark-all="{{ t.needs_mark_all }}" data-inside="{{ t.wb_find }}" data-settings="{{ t.st_title }}" data-new-in="{{ t.jump_new_in }}" data-add-project="{{ t.jump_add_project }}" data-flows="{{ t.fl_title }}">
   <div class="jump-head">{{ icon('search') }}
     <input type="search" maxlength="100" autocomplete="off" placeholder="{{ t.jump_hint }}"

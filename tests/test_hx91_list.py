@@ -297,9 +297,10 @@ def test_the_weight_is_of_a_while_and_not_of_a_peak(huo, monkeypatch):  # noqa: 
     assert [w["what"] for w in client.get(LIST).json()["strain"]] == ["memory", "disk", "cpu"]
     own_settings.put(app.state.ctx.settings.data_dir, "chat_strain", "off")
     assert client.get(LIST).json()["strain"] == []
-    # Whose the memory is: only what Huo opened is asked about.
+    # Whose the memory is: only what Huo opened is told. On Windows nobody is asked one by one, which took ten seconds (processes.py).
     monkeypatch.setattr(diagnostics, "_agents", lambda _ctx: {os.getpid(): {"kind": "chat", "id": "a", "name": "Una", "href": "/chat"}, 2 ** 30: {"kind": "task"}})
     asked = []
-    monkeypatch.setattr(diagnostics.psutil, "process_iter", lambda *_a: asked.append(1) or [])
+    if os.name == "nt":
+        monkeypatch.setattr(diagnostics.psutil, "process_iter", lambda *_a: asked.append(1) or [])
     (one,) = client.get("/api/chat-weight").json()["programs"]
     assert one["name"] == "Una" and one["memory"] > 1e6 and not asked

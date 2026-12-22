@@ -1708,3 +1708,6 @@ huo-math[display] { display: block; margin: .65rem 0; }
 .voice-row { display: flex; align-items: center; justify-content: flex-end; gap: .4rem; padding: 0 .5rem .45rem; } .voice-row:not(:has(.voice-btn:not([hidden]))) { display: none; }
 @media (max-width: 959px) { .voice-btn, .voice-drop { width: 44px; height: 44px; } .voice-btn .icon { width: 18px; height: 18px; } }
 @media (prefers-reduced-motion: reduce) { .voice-btn[data-now="writing"] .icon { animation: none; } .voice-bars i { transition: none; } }
+
+/* HX-93: a device that only looks: what it could not press is not there. The server is who refuses it (devices.py). */
+[data-looks] :is(form[method="post"]:not([action="/logout"]), a[href^="/tasks/new"], a[href="/settings"], a[href^="/settings#"], a[href="/notes"], a[href="/tools"], [data-project-do], [data-sidebar-new], .thread-act) { display: none; }

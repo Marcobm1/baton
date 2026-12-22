@@ -35,7 +35,7 @@ def test_the_page_has_the_conversation_and_no_box_to_write(no_models):
         assert "data-saved-thread" in page and "chat-saved.js" in page and "data-form" not in page
         assert 'data-saved-continue="claude-code"' in page and "You can read the conversation" in page
         bare = client.get("/chat?agent=codex").text
-        assert "data-saved-thread" not in bare and "chat-saved.js" not in bare and 'data-empty-state="chat-setup"' in bare
+        assert "data-saved-thread" not in bare and "chat-saved.js" in bare and 'data-empty-state="chat-setup"' in bare
         empty = history.create_thread(agent="codex", folder_key="scratch", folder_label="scratch")["id"]
         assert "data-saved-thread" not in client.get(f"/chat?agent=codex&thread={empty}").text
 
@@ -60,6 +60,7 @@ def test_he_reads_it_and_goes_on_in_another_agent(chromium, no_models, width):  
             expect(page.locator(".msg")).to_have_count(2)
             expect(page.locator(".msg-assistant")).to_contain_text("2 steps")
             assert page.evaluate("window.bad") is None and page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            expect(page.locator("[data-thread-list] .thread-item")).not_to_have_count(0)      # HX-93: the list, with no box to start it
             page.locator('[data-saved-continue="claude-code"]').click()
             page.wait_for_url("**/chat?agent=claude-code&thread=*")
             expect(page.locator("[data-form]")).to_be_visible()

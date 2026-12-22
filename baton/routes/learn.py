@@ -916,7 +916,7 @@ def _help_page(ctx: AppContext, course: Course, topic: Topic, part: Part, snap: 
     return Page(topic.subject, topic, part, part_text(part, render.reference_text), sections_text(drawn), titles,
                 pending=[q for q in part.checks if (*where, q.id) not in snap.last],
                 untried=[e for e in topic.exercises if (*where, "exercise", e.id) not in sent],
-                language=course.language or ctx.settings.lang, reader=course.reader)
+                language=course.language or ctx.lang, reader=course.reader)
 
 
 @router.post("/learn/{subject_id}/{topic_id}/help/{part_id}")
@@ -1268,7 +1268,7 @@ async def learn_answer(subject_id: str, topic_id: str, request: Request, ctx: Ap
     if not needed.strip() or ctx.learn_corrector is None:
         return RedirectResponse(back, status_code=303)
     await asyncio.to_thread(ctx.learn_corrector.submit, topic, exercise, kind, fields["answer"], fields["code"],
-                            fields["output"], course.language or ctx.settings.lang)
+                            fields["output"], course.language or ctx.lang)
     return RedirectResponse(back, status_code=303)
 
 
@@ -1283,7 +1283,7 @@ async def learn_answer_again(subject_id: str, topic_id: str, sub_id: int, reques
         raise HTTPException(404, "No such attempt.")
     exercise = _statement(topic, sub.kind, sub.item)
     if sub.state == "waiting" and ctx.learn_corrector is not None:
-        await asyncio.to_thread(ctx.learn_corrector.start, topic, exercise, sub, course.language or ctx.settings.lang)
+        await asyncio.to_thread(ctx.learn_corrector.start, topic, exercise, sub, course.language or ctx.lang)
     return RedirectResponse(f"{_statement_page(topic, sub.kind)}#answers-{exercise.id}", status_code=303)
 
 

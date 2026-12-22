@@ -122,4 +122,5 @@ def test_the_chat_page_boots_with_states_and_ships_the_list_code(tmp_path):
     assert ".thread-dot" in css and ".thread-group" in css
     for name in ("chat.js", "agents-chat.js"):
         source = (STATIC / name).read_text(encoding="utf-8")
-        assert "T.state_running" in source and "T.time_min" in source, name
+        assert "labels: BC.listLabels(T)" in source, name
+    assert "T.state_running" in common and "T.time_min" in common      # listLabels, the same words for whoever starts the list

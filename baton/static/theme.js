@@ -51,7 +51,7 @@
   function apply(theme) {
     if (theme === "auto") delete d.dataset.theme; else d.dataset.theme = theme;
     try { localStorage.setItem("baton-theme", theme); } catch (e) {}
-    paintThemeColor(theme);
+    dress();
     paint();
   }
   document.querySelectorAll("[data-theme-choice]").forEach(function (b) {
@@ -60,34 +60,55 @@
   document.querySelectorAll("[data-theme-cycle]").forEach(function (b) {
     b.addEventListener("click", function () { apply(order[(order.indexOf(current()) + 1) % order.length]); });
   });
-  // HX-30: Huo's colours, or black and white. Like the mode, a choice of this device.
+  // HX-30: Huo's colours, or black and white. Like the mode, a choice of this device. HX-93: two more sets,
+  // and another one by night if he wants ("huo" is Huo's own there, and nothing is "the same as by day").
+  var LOOKS = ["", "mono", "mist", "plum"], dusk = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)");
+  function isDark() { var theme = current(); return theme === "dark" || (theme === "auto" && !!dusk && dusk.matches); }
+  var worn = {};
+  function kept(key) {
+    if (worn[key] === undefined) {
+      try { worn[key] = localStorage.getItem(key) || ""; } catch (e) { worn[key] = ""; /* silent: no storage, the usual ones */ }
+      if (LOOKS.indexOf(worn[key]) < 0 && worn[key] !== "huo") worn[key] = "";
+    }
+    return worn[key];
+  }
+  function keep(key, name) { worn[key] = name; try { localStorage.setItem(key, name); } catch (e) { /* silent: this page only */ } }
+  function wear() {
+    var name = isDark() && kept("baton-look-dark") || kept("baton-look");
+    if (name && name !== "huo") d.dataset.look = name; else delete d.dataset.look;
+  }
   function paintLook() {
     document.querySelectorAll("[data-look-toggle]").forEach(function (b) {
-      var label = b.dataset.labelPrefix + ": " + (d.dataset.look ? b.dataset.labelMono : b.dataset.labelHuo);
+      var now = d.dataset.look || "huo", label = b.dataset.labelPrefix + ": " + b.dataset["label" + now.charAt(0).toUpperCase() + now.slice(1)];
       b.setAttribute("aria-label", label);
       b.title = label;
       var text = b.querySelector("[data-look-label]");
       if (text) text.textContent = label;
     });
     document.querySelectorAll("[data-look-choice]").forEach(function (b) {
-      b.setAttribute("aria-pressed", String(b.dataset.lookChoice === (d.dataset.look || "")));
+      b.setAttribute("aria-pressed", String(b.dataset.lookChoice === kept(b.dataset.lookNight === undefined ? "baton-look" : "baton-look-dark")));
     });
   }
-  function applyLook(look) {
-    if (look === "mono") d.dataset.look = "mono"; else delete d.dataset.look;
-    try { localStorage.setItem("baton-look", look === "mono" ? "mono" : ""); } catch (e) { /* silent: this page only */ }
-    paintLook();
-    paintThemeColor(current());
+  function dress() { wear(); paintLook(); paintThemeColor(current()); }
+  // Without a word of when, it changes what he has in front: the ones of the night only if he told them apart.
+  function applyLook(look, night) {
+    if (night === undefined) night = isDark() && !!kept("baton-look-dark");
+    keep(night ? "baton-look-dark" : "baton-look", look || (night ? "huo" : ""));
+    dress();
   }
   document.querySelectorAll("[data-look-toggle]").forEach(function (b) {
-    b.addEventListener("click", function () { applyLook(d.dataset.look ? "" : "mono"); });
+    b.addEventListener("click", function () { applyLook(LOOKS[(LOOKS.indexOf(d.dataset.look || "") + 1) % LOOKS.length]); });
   });
   document.querySelectorAll("[data-look-choice]").forEach(function (b) {
-    b.addEventListener("click", function () { applyLook(b.dataset.lookChoice); });
+    b.addEventListener("click", function () {
+      if (b.dataset.lookNight === undefined) return applyLook(b.dataset.lookChoice, false);
+      keep("baton-look-dark", b.dataset.lookChoice);
+      dress();
+    });
   });
   // HX-75: sizes, widths and letters of this device, as data-type-<key> on <html> (style.css). Each
   // one that is not the usual is in "baton-type"; base.html puts them there before the first paint.
-  var TYPE = ["ui", "chat", "code", "wide", "lines", "font", "mono", "diff", "still", "awake", "buzz"];
+  var TYPE = ["ui", "chat", "code", "wide", "lines", "font", "mono", "diff", "still", "contrast", "awake", "buzz"];
   function nameOf(key) { return "type" + key.charAt(0).toUpperCase() + key.slice(1); }
   function type() {
     var out = {};
@@ -113,7 +134,7 @@
     b.addEventListener("click", function () { applyType(b.dataset.typeKey, b.dataset.typeValue); });
   });
   document.querySelectorAll("[data-type-reset]").forEach(function (b) { b.addEventListener("click", function () { applyType(null); }); });
-  if (window.matchMedia) window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () { paintThemeColor(current()); });
+  if (dusk) dusk.addEventListener("change", dress);
   paint();
   paintLook();
   paintType();
@@ -123,11 +144,8 @@
     apply: apply,
     look: function () { return d.dataset.look || ""; },
     applyLook: applyLook,
-    dark: function () {
-      var theme = current();
-      return theme === "dark" || (theme === "auto" && !!window.matchMedia &&
-        window.matchMedia("(prefers-color-scheme: dark)").matches);
-    }
+    LOOKS: LOOKS,
+    dark: isDark
   };
 
   // Pulsing dots pause while the tab is hidden.

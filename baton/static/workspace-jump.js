@@ -187,9 +187,9 @@
       const night = !theme.dark();
       add({title: night ? labels.night : labels.paper, detail: labels.verb,
         run: () => { dialog.close(); theme.apply(night ? "dark" : "light"); }});
-      const mono = !theme.look();
-      add({title: mono ? labels.lookMono : labels.lookHuo, detail: labels.verb,
-        run: () => { dialog.close(); theme.applyLook(mono ? "mono" : ""); }});
+      labels.looks.split("|").forEach((name, i) => {           // HX-93: the sets of colours he is not looking at
+        if (theme.LOOKS[i] !== theme.look()) add({title: labels.look + ": " + name, detail: labels.verb, run: () => { dialog.close(); theme.applyLook(theme.LOOKS[i]); }});
+      });
     }
     (window.HuoKeys?.commands() || []).forEach(c => add({title: c.title, detail: c.keys, run: () => { dialog.close(); c.run(); }}));
     const needs = window.HuoNeeds;

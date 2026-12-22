@@ -221,8 +221,8 @@
     transition-duration: 0s !important; animation-duration: 0s !important; }
 }
 
-/* --- The other look, black and white with a blue accent (Appearance: "Black"). Only colours:
-   the shape is the same. Kept in localStorage ("baton-look": "mono"), like the mode. ------- */
+/* --- The other looks. Black and white with a blue accent, and two more below. Only colours: the shape
+   is the same. Kept in localStorage ("baton-look", and "baton-look-dark" for another one by night). ------- */
 :root.paper-night[data-look="mono"] {
   --ground: #FDFDFD; --bar: #FAFAFA; --surface: #FFFFFF; --surface-strong: #F4F4F5; --surface-off: #FAFAFA;
   --code-inline: #F4F4F5; --code-block: #FAFAFA; --line: #E4E4E7; --line-strong: #D4D4D8; --track: #E4E4E7; --outline: #A1A1AA;
@@ -248,6 +248,75 @@
   --accent: #7DA5FC; --on-accent: #0A0F1F; --primary: #346BF1; --on-primary: #FFFFFF; --accent-text: #8AADFB; --accent-tint: #0E1A38; --accent-tint-strong: #172A5A; --seen: #24407F;
   --ok: #34D399; --warn: #FCC73C; --bad: #F87171; --queued: #ABABAB; --info: #60A5FA;
   --bubble: #1D1D1D;
+}
+
+/* Mist: cold greys and a teal accent (HX-93). */
+:root.paper-night[data-look="mist"] {
+  --ground: #F5F8FA; --bar: #EAF0F4; --surface: #FFFFFF; --surface-strong: #E6EEF3; --surface-off: #EFF4F7;
+  --code-inline: #E1EAF0; --code-block: #EAF1F5; --line: #D3DFE7; --line-strong: #C6D5DF; --track: #D9E3EA; --outline: #93A7B5;
+  --text: #16212A; --text-reading: #1B2730; --text-secondary: #475A68; --text-muted: #53656F;
+  --accent: #0F6470; --on-accent: #FFFFFF; --accent-text: #0B5562; --accent-tint: #DDF0F2; --accent-tint-strong: #C9E6EA; --seen: #93C9D0;
+  --ok: #12452D; --warn: #7A4F00; --bad: #8A2630; --queued: #576874; --info: #1F5FA8;
+  --bubble: #E1EAF0;
+}
+@media (prefers-color-scheme: dark) {
+  :root.paper-night[data-look="mist"]:not([data-theme="light"]) {
+    --ground: #10171C; --bar: #0B1115; --surface: #172028; --surface-strong: #1D2932; --surface-off: #131B21;
+    --code-inline: #213039; --code-block: #0B1216; --line: #243139; --line-strong: #2C3B45; --track: #2F3F49; --outline: #566975;
+    --text: #E3ECF1; --text-reading: #DBE5EB; --text-secondary: #A9BAC5; --text-muted: #94A7B3;
+    --accent: #5CC3D0; --on-accent: #06252A; --accent-text: #7FD4DF; --accent-tint: #123038; --accent-tint-strong: #194650; --seen: #2A6671;
+    --ok: #8FDDB4; --warn: #E8B45A; --bad: #F48C8C; --queued: #8B9DA8; --info: #7BB2EC;
+    --bubble: #1D2932;
+  }
+}
+:root.paper-night[data-look="mist"][data-theme="dark"] {
+  --ground: #10171C; --bar: #0B1115; --surface: #172028; --surface-strong: #1D2932; --surface-off: #131B21;
+  --code-inline: #213039; --code-block: #0B1216; --line: #243139; --line-strong: #2C3B45; --track: #2F3F49; --outline: #566975;
+  --text: #E3ECF1; --text-reading: #DBE5EB; --text-secondary: #A9BAC5; --text-muted: #94A7B3;
+  --accent: #5CC3D0; --on-accent: #06252A; --accent-text: #7FD4DF; --accent-tint: #123038; --accent-tint-strong: #194650; --seen: #2A6671;
+  --ok: #8FDDB4; --warn: #E8B45A; --bad: #F48C8C; --queued: #8B9DA8; --info: #7BB2EC;
+  --bubble: #1D2932;
+}
+
+/* Plum: warm greys and a violet accent (HX-93). */
+:root.paper-night[data-look="plum"] {
+  --ground: #FAF7FB; --bar: #F2ECF5; --surface: #FFFFFF; --surface-strong: #F0E8F4; --surface-off: #F6F1F8;
+  --code-inline: #ECE3F1; --code-block: #F3ECF6; --line: #E2D7E8; --line-strong: #D8CAE0; --track: #E5DBEA; --outline: #AB9BB6;
+  --text: #221A28; --text-reading: #2A2130; --text-secondary: #5C4F66; --text-muted: #6B5E75;
+  --accent: #7A3E9D; --on-accent: #FFFFFF; --accent-text: #6A3189; --accent-tint: #F0E2F7; --accent-tint-strong: #E4D0EF; --seen: #CBA9DC;
+  --ok: #174329; --warn: #7D4B00; --bad: #8A2230; --queued: #6B5E75; --info: #2C5FB0;
+  --bubble: #ECE3F1;
+}
+@media (prefers-color-scheme: dark) {
+  :root.paper-night[data-look="plum"]:not([data-theme="light"]) {
+    --ground: #18131C; --bar: #120E15; --surface: #211A26; --surface-strong: #2A2130; --surface-off: #1C1621;
+    --code-inline: #2F2537; --code-block: #110D14; --line: #322839; --line-strong: #3B3043; --track: #3F3348; --outline: #66566F;
+    --text: #EDE5F1; --text-reading: #E6DDEB; --text-secondary: #BFB1C8; --text-muted: #AA9CB4;
+    --accent: #C693E3; --on-accent: #261033; --accent-text: #D5ACED; --accent-tint: #33203F; --accent-tint-strong: #472B58; --seen: #6C4583;
+    --ok: #9FDDBB; --warn: #EDB95E; --bad: #F58C8E; --queued: #9C8FA6; --info: #86AEF2;
+    --bubble: #2A2130;
+  }
+}
+:root.paper-night[data-look="plum"][data-theme="dark"] {
+  --ground: #18131C; --bar: #120E15; --surface: #211A26; --surface-strong: #2A2130; --surface-off: #1C1621;
+  --code-inline: #2F2537; --code-block: #110D14; --line: #322839; --line-strong: #3B3043; --track: #3F3348; --outline: #66566F;
+  --text: #EDE5F1; --text-reading: #E6DDEB; --text-secondary: #BFB1C8; --text-muted: #AA9CB4;
+  --accent: #C693E3; --on-accent: #261033; --accent-text: #D5ACED; --accent-tint: #33203F; --accent-tint-strong: #472B58; --seen: #6C4583;
+  --ok: #9FDDBB; --warn: #EDB95E; --bad: #F58C8E; --queued: #9C8FA6; --info: #86AEF2;
+  --bubble: #2A2130;
+}
+
+/* More contrast (HX-93): what is faint gets close to the text, and the lines are seen. Said with the roles there are, so
+   it holds for every look by day and by night. Asked for on /settings, or by the system. */
+:root.paper-night[data-type-contrast="more"][data-type-contrast] {
+  --text-reading: var(--text); --text-secondary: color-mix(in srgb, var(--text) 92%, var(--ground)); --text-muted: color-mix(in srgb, var(--text) 84%, var(--ground)); --queued: var(--text-muted);
+  --line: color-mix(in srgb, var(--text) 34%, var(--ground)); --line-strong: color-mix(in srgb, var(--text) 46%, var(--ground)); --track: var(--line); --outline: color-mix(in srgb, var(--text) 62%, var(--ground));
+}
+@media (prefers-contrast: more) {
+  :root.paper-night:root.paper-night {
+    --text-reading: var(--text); --text-secondary: color-mix(in srgb, var(--text) 92%, var(--ground)); --text-muted: color-mix(in srgb, var(--text) 84%, var(--ground)); --queued: var(--text-muted);
+    --line: color-mix(in srgb, var(--text) 34%, var(--ground)); --line-strong: color-mix(in srgb, var(--text) 46%, var(--ground)); --track: var(--line); --outline: color-mix(in srgb, var(--text) 62%, var(--ground));
+  }
 }
 
 /* Lora is for reading, in Learn. The rest of Huo speaks with one voice. */

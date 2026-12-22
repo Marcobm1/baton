@@ -17,6 +17,7 @@ from urllib.parse import urlparse
 from fastapi import FastAPI, Request
 from fastapi.exception_handlers import http_exception_handler, request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .auth import safe_next_path
@@ -67,6 +68,11 @@ def _page(request: Request, status_code: int, message: str, headers=None):
         request, "error.html",
         {"nav": "", "status_code": status_code, "message": message, "back": back, "reload": again},
         status_code=status_code, headers=headers)
+
+
+def refused(request: Request, status_code: int, message: str):
+    """The same answer for who is stopped before any route (HX-93: a device that only looks)."""
+    return _page(request, status_code, message) if wants_html(request) else JSONResponse({"detail": message}, status_code=status_code)
 
 
 async def _http_error(request: Request, exc: StarletteHTTPException):

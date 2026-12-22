@@ -72,8 +72,11 @@ def test_black_and_white_is_one_press_and_stays(chromium, server):  # noqa: F811
         assert page.evaluate(bar).upper() == blocks()["mono-dark"]["bar"]
         page.goto(server[0] + "/tasks")                       # every page, not only the chat
         assert page.evaluate(ground) == "rgb(0, 0, 0)"
-        page.locator("[data-look-toggle]:visible").click()
-        assert page.evaluate(ground) == before
+        seen = []
+        for _ in range(3):                                    # HX-93: two sets more, and back to Huo's
+            page.locator("[data-look-toggle]:visible").click()
+            seen.append(page.evaluate(ground))
+        assert len({*seen, "rgb(0, 0, 0)"}) == 4 and seen[-1] == before
         assert page.evaluate(bar).upper() == pwa.theme_colours()["dark"].upper()
         page.reload()
         expect(page.locator("html")).not_to_have_attribute("data-look", "mono")

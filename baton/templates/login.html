@@ -27,6 +27,7 @@
   <link rel="stylesheet" href="/static/paper-night.css?v={{ css_v }}">
   {# GN-118: the service worker that shows "Can't reach Huo"; it never stores pages. #}
   <script src="/static/sw-register.js?v={{ css_v }}" defer></script>
+  <script src="/static/tongue.js?v={{ css_v }}" defer></script>
 </head>
 <body>
 <div class="login-shell">
@@ -45,6 +46,7 @@
       <input id="access-key" name="key" type="password" autocomplete="current-password" required autofocus>
       <button type="submit" class="btn primary">{{ t.auth_submit }}</button>
     </form>
+    <p><button type="button" class="btn ghost small" data-tongue="{{ 'en' if lang == 'es' else 'es' }}" lang="{{ 'en' if lang == 'es' else 'es' }}">{{ 'English' if lang == 'es' else 'Español' }}</button></p>
   </section>
 </div>
 </body>

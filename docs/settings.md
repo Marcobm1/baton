@@ -6,8 +6,8 @@ keeps the alerts and the computers. A link to one of the old places still arrive
 
 | Section | What it has |
 |---|---|
-| General | Language, keeping the PC awake, going on after a restart, places per agent |
-| Appearance | Paper or Night, colours, sizes, widths, letters, movement (**kept on each device**) |
+| General | Language (of Huo and of this device), keeping the PC awake, going on after a restart, places per agent |
+| Appearance | Paper or Night, colours by day and by night, contrast, sizes, widths, letters, movement (**kept on each device**) |
 | Agents | Versions, updates, models, what new chats and tasks start with ([machines.md](machines.md)) |
 | Conversations | The small choices of the chats |
 | Projects | The folders of the chats and what each one starts with ([chat-projects.md](chat-projects.md)) |

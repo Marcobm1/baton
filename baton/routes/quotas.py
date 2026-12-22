@@ -37,7 +37,7 @@ async def quotas_page(request: Request, ctx: AppContext = CTX):
     def spent() -> dict:        # HX-73: from Huo's own history, never from the logs
         folder = ctx.settings.data_dir
         data = usage_history.view(folder, usage_history.PERIODS[ask.period], agents=ask.agents, models=ask.models, now=now)
-        return usage_page.build(data, ask, ctx.t, ctx.settings.lang, keep=own_settings.get(folder, "usage_keep"),
+        return usage_page.build(data, ask, ctx.t, ctx.lang, keep=own_settings.get(folder, "usage_keep"),
                                 reading=not ctx.usage_error and not ctx.usage_at, now=now)
 
     windows, spending = await asyncio.gather(

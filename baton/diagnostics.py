@@ -17,7 +17,7 @@ from typing import Any
 
 import psutil
 
-from . import chat_copies, db
+from . import chat_copies, db, processes
 from .secret_scrub import scrub
 
 _log = logging.getLogger(__name__)
@@ -121,7 +121,7 @@ def opener(ctx: Any, port: int) -> tuple[int, dict[str, str]] | None:
 def _owners(ctx: Any) -> dict[int, dict[str, str]]:
     """{pid: whose it is} of what each part of Huo has started."""
     found = _agents(ctx)
-    for row in ctx.models.overview(ctx.settings.lang)["models"]:
+    for row in ctx.models.overview(ctx.lang)["models"]:
         if row.get("pid"):
             found[int(row["pid"])] = {"kind": "model", "name": str(row.get("name") or row.get("id") or ""), "href": "/models"}
     return found
@@ -134,69 +134,46 @@ def _family(proc: psutil.Process) -> list[psutil.Process]:
         return [proc]
 
 
-def _sum(family: list[psutil.Process]) -> tuple[float, int]:
-    busy, memory = 0.0, 0
-    for proc in family:
-        try:
-            busy += proc.cpu_percent(None)
-            memory += proc.memory_info().rss
-        except psutil.Error:
-            continue                            # it ended meanwhile
-    return busy, memory
-
-
 def heaviest(ctx: Any, most: int = 5) -> list[dict[str, Any]]:
-    """HX-91: the tasks and chats that hold most memory. Only these are asked about: every program of a Windows takes seconds."""
-    found = []
-    for pid, owner in _agents(ctx).items():
-        try:
-            memory = _sum(_family(psutil.Process(pid)))[1]
-        except psutil.Error:
-            continue                            # it ended meanwhile
-        found.append({**owner, "memory": memory})
+    """HX-91: the tasks and chats that hold most memory, each with all it opened."""
+    agents = _agents(ctx)
+    if not agents:
+        return []
+    now = processes.every()
+    found = [{**owner, "memory": sum(now[one].memory for one in processes.family(now, pid))} for pid, owner in agents.items() if pid in now]
     return sorted(found, key=lambda one: -one["memory"])[:most]
 
 
 def programs(ctx: Any) -> dict[str, Any]:
     """What Huo runs, each with all it opened, and what uses most of the PC now. It takes a moment."""
-    me, owners = psutil.Process(), _owners(ctx)
-    families = [_family(child) for child in me.children()]
-    ours = {p.pid for family in families for p in family} | {me.pid}
-    others = []
-    for proc in psutil.process_iter(["pid", "name"]):
-        if proc.pid not in ours and proc.pid > 4:
-            others.append(proc)
-    for proc in [me, *(p for family in families for p in family), *others]:
-        try:
-            proc.cpu_percent(None)              # the first look only starts the count
-        except psutil.Error:
-            continue
+    me, owners = os.getpid(), _owners(ctx)
+    before, start = processes.every(), time.monotonic()
     time.sleep(SAMPLE)
-    cores = psutil.cpu_count() or 1
+    now, passed = processes.every(), time.monotonic() - start
+    whole = passed * (psutil.cpu_count() or 1)
+
+    def cpu(pid: int) -> float:
+        """What it worked between the two looks, out of all this computer can. One that began meanwhile has no first look."""
+        was = before.get(pid)
+        return max(0.0, now[pid].worked - was.worked) / whole * 100 if was and abs(was.began - now[pid].began) < .5 else 0.0
+
+    ours = processes.family(now, me)
+    families = [processes.family(now, pid) for pid in ours if pid != me and now[pid].parent == me]
     mine = []
     for family in families:
-        busy, memory = _sum(family)
-        root = family[0]
-        owner = next((owners[p.pid] for p in family if p.pid in owners), None)
-        try:
-            name, since = root.name(), root.create_time()
-        except psutil.Error:
-            continue
-        mine.append({"pid": root.pid, "since": since, "program": name, "parts": len(family), "cpu": round(busy / cores, 1), "memory": memory,
-                     **(owner or {"kind": "other", "name": "", "href": ""})})
-    busy, memory = _sum([me])
+        owner = next((owners[pid] for pid in family if pid in owners), None)
+        mine.append({"pid": family[0], "since": now[family[0]].began, "program": now[family[0]].name, "parts": len(family), "cpu": round(sum(map(cpu, family)), 1),
+                     "memory": sum(now[pid].memory for pid in family), **(owner or {"kind": "other", "name": "", "href": ""})})
     named: dict[str, list[float]] = {}
-    for proc in others:
-        try:
-            cpu, size, name = proc.cpu_percent(None), proc.memory_info().rss, proc.info["name"] or "?"
-        except (psutil.Error, OSError):
+    for one in now.values():
+        if one.pid in ours or one.pid <= 4:     # 0 and 4 are Windows itself: the first one is what is left over
             continue
-        both = named.setdefault(re.sub(r"\.exe$", "", name, flags=re.I), [0.0, 0])
-        both[0] += cpu / cores
-        both[1] += size
-    top = [{"name": name, "cpu": round(cpu, 1), "memory": int(size)} for name, (cpu, size) in
+        both = named.setdefault(re.sub(r"\.exe$", "", one.name or "?", flags=re.I), [0.0, 0])
+        both[0] += cpu(one.pid)
+        both[1] += one.memory
+    top = [{"name": name, "cpu": round(busy, 1), "memory": int(size)} for name, (busy, size) in
            sorted(named.items(), key=lambda one: (-round(one[1][0]), -one[1][1]))[:6]]
-    return {"huo": {"pid": me.pid, "cpu": round(busy / cores, 1), "memory": memory},
+    return {"huo": {"pid": me, "cpu": round(cpu(me), 1), "memory": now[me].memory if me in now else 0},
             "mine": sorted(mine, key=lambda one: (-one["cpu"], -one["memory"])), "top": top}
 
 

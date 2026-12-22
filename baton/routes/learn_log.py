@@ -201,7 +201,7 @@ async def keep_paper(paper_id: str, request: Request, ctx: AppContext = CTX):
 
 async def _explain(ctx: AppContext, course: Course, reading: Reading, form: Any, given: Source | None, again: bool = False) -> None:
     def start():
-        desk = desk_of(course, _load(ctx, course)[1], ctx.settings.lang)
+        desk = desk_of(course, _load(ctx, course)[1], ctx.lang)
         _reader(ctx).explain(reading, desk, given=given, again=again, **_choice(ctx, form, _models(ctx)))
 
     await asyncio.to_thread(start)
@@ -390,7 +390,7 @@ async def ask(reading_id: int, request: Request, ctx: AppContext = CTX):
         return _back(f"{HOME}/{reading_id}", at="ask")
 
     def start():
-        desk = desk_of(course, [], ctx.settings.lang)
+        desk = desk_of(course, [], ctx.lang)
         return reader.ask_again(reading, desk, lost) if lost else reader.ask(reading, desk, question)
 
     await asyncio.to_thread(start)

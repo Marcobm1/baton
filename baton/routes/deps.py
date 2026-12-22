@@ -9,6 +9,7 @@ import re
 import secrets
 import threading
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
@@ -17,7 +18,7 @@ from urllib.parse import urlparse
 from fastapi import Depends, HTTPException, Request, Response
 from fastapi.templating import Jinja2Templates
 
-from .. import agent_prefs, chat_copies, next_step, own_settings, projects, quotas, usage
+from .. import agent_prefs, chat_copies, next_step, own_settings, projects, quotas, tongue, usage
 from ..agent_chat import AgentChats
 from ..agents import repo_key
 from ..alerts import AlertEngine
@@ -92,7 +93,7 @@ class AppContext:
     background_steps: Steps
     update_requested: asyncio.Event
     templates: Jinja2Templates
-    t: dict[str, str]
+    t: Mapping[str, str]                  # the words, in the language of who asks (HX-93)
     devices: Devices                      # signed in, and one more with a QR (HX-77)
     reach: Reach                          # the address the others use
     speak: Callable[[str], None]          # change the language of all of it (HX-75)
@@ -112,6 +113,7 @@ class AppContext:
     offer_fn: Callable[..., dict] = lambda agent, models, keep=(): models
     chat_keeper: Any = None      # HX-76: chat_kept.Keeper
     agent_versions: Any = None   # AgentUpdates
+    agent_health: Any = None     # AgentHealth (HX-93)
     # GN-126: the same refresh as `baton ping claude|codex`: name -> (ok, message).
     refresh_quota_fn: Callable[[str], tuple[bool, str]] = lambda name: (False, "not available")
     townhall_catalog: tuple | None = None
@@ -164,6 +166,11 @@ class AppContext:
     gemini_state: dict = field(default_factory=lambda: {"at": 0.0, "msg": ""})
     _gemini_lock: threading.Lock = field(default_factory=threading.Lock)
     _gemini_refreshing: bool = False
+
+    @property
+    def lang(self) -> str:
+        """The language of who asks (HX-93). `settings.lang` is Huo's own: that of what it writes by itself."""
+        return tongue.now(self.settings.lang)
 
     @property
     def agent_prefs(self) -> dict[str, Any]:

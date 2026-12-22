@@ -10,7 +10,7 @@ from typing import Any
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 
-from .. import agent_prefs, agents
+from .. import agent_health, agent_prefs, agents
 from ..agent_updates import UPDATE_LIMIT, WORDS, UpdateRefused
 from ..agents import AGENTS, REVIEWED_AGENTS
 from ..task_card import AGENT_MARKS, short_duration
@@ -62,6 +62,18 @@ def _why(ctx: AppContext, why: list[dict[str, str]]) -> list[dict[str, str]]:
     return out + ([{"text": f"+{len(why) - 3}", "href": ""}] if len(why) > 3 else [])
 
 
+def wrong(ctx: AppContext, agent: str, known: dict[str, Any] | None = None) -> dict[str, Any]:
+    """HX-93: what keeps this agent from working here, in words, with the order that puts it right. `state` "": nothing."""
+    t, now = ctx.t, ctx.agent_health.known(agent)
+    state, words = now["state"], {"agent": AGENTS[agent]}
+    out = {"agent": agent, "name": AGENTS[agent], "state": state, "asking": now["asking"]}
+    if not state:
+        return out
+    key = "agh_" + state.replace("-", "_")
+    command = agent_health.order(agent, state, known or ctx.agent_versions.known(agent))
+    return {**out, "title": t[key].format(**words), "text": t[key + "_text" if command else "agh_by_page"].format(**words), "command": command, "page": agent_health.PAGES[agent]}
+
+
 def view(ctx: AppContext, agent: str, prefs: dict[str, Any] | None = None) -> dict[str, Any]:
     """One agent as the pages draw it, with its lines already written."""
     t, name = ctx.t, AGENTS[agent]
@@ -95,7 +107,7 @@ def view(ctx: AppContext, agent: str, prefs: dict[str, Any] | None = None) -> di
         "can_update": known["can_update"], "checking": known["checking"],
         "checked": t["agv_checked"].format(age=short_duration(max(0, time.time() - known["read_at"]))) if known["read_at"] else "",
         "notice": t["agv_notice"].format(agent=name, version=known["latest"]) if known["new"] and not known["quiet"] else "",
-        "update": update,
+        "update": update, "wrong": wrong(ctx, agent, known),
     }
 
 
@@ -110,19 +122,44 @@ def _agent(ctx: AppContext, agent: str) -> str:
     return agent
 
 
+def _look(ctx: AppContext, force: bool = False) -> None:
+    ctx.agent_versions.look(force=force)
+    for agent in agent_prefs.MANAGED:
+        if agent not in ctx.agent_prefs["off"]:
+            ctx.agent_health.look(agent, force=force)
+
+
+# ------------------------------------------------------------ what is wrong with it
+
+@router.get("/api/agent-health")
+async def health(agent: str = "", ctx: AppContext = CTX):
+    """What is known now; `asking` says to come back for the rest."""
+    await asyncio.to_thread(ctx.agent_health.look, _agent(ctx, agent))
+    return JSONResponse(await asyncio.to_thread(wrong, ctx, agent), headers=_PRIVATE)
+
+
+@router.post("/api/agent-health/{agent}/check")
+async def health_check(request: Request, agent: str, ctx: AppContext = CTX):
+    """Look again now: he has just put it right, or a turn has failed."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    await asyncio.to_thread(ctx.agent_health.look, _agent(ctx, agent), force=True)
+    ctx.runner.forget_available()
+    return JSONResponse(await asyncio.to_thread(wrong, ctx, agent), headers=_PRIVATE)
+
+
 # ----------------------------------------------------------------- versions
 
 @router.get("/api/agent-versions")
 async def versions(ctx: AppContext = CTX):
     """What is known now. What is not, or is old, is looked for meanwhile: `checking` says to ask again."""
-    await asyncio.to_thread(ctx.agent_versions.look)
+    await asyncio.to_thread(_look, ctx)
     return JSONResponse({"agents": await asyncio.to_thread(everyone, ctx)}, headers=_PRIVATE)
 
 
 @router.post("/api/agent-versions/check")
 async def versions_check(request: Request, ctx: AppContext = CTX):
     ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
-    await asyncio.to_thread(ctx.agent_versions.look, force=True)
+    await asyncio.to_thread(_look, ctx, True)
     return JSONResponse({"agents": await asyncio.to_thread(everyone, ctx)}, headers=_PRIVATE)
 
 

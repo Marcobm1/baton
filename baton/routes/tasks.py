@@ -202,7 +202,7 @@ async def task_new(
         if th is None:
             raise HTTPException(404, "Unknown chat thread")
         chat_origin = {"id": th["id"], "agent": th["agent"], "title": th["title"]}
-        draft = thread_task_draft(th, lang=ctx.settings.lang)
+        draft = thread_task_draft(th, lang=ctx.lang)
         repo = repo or draft["repo"]
         title = title or draft["title"]
         details = details or draft["details"]
@@ -215,7 +215,7 @@ async def task_new(
         if rec is None:
             raise HTTPException(404, "Unknown Town Hall session")
         debate_origin = {"id": rec.id, "title": rec.topic}
-        draft = townhall_task_draft(rec, repo=repo, lang=ctx.settings.lang)
+        draft = townhall_task_draft(rec, repo=repo, lang=ctx.lang)
         repo = repo or draft["repo"]
         title = title or draft["title"]
         details = details or draft["details"]
@@ -1119,7 +1119,7 @@ async def task_create(
     rec = await asyncio.to_thread(ctx.townhall.store.get, from_townhall) if from_townhall else None
     debate = from_townhall if rec else ""
     if rec:                     # as much as the form let him send: a long debate ends with its action plan
-        details_limit = max(details_limit, len(townhall_task_draft(rec, repo=repo, lang=ctx.settings.lang)["details"]) + 1000)
+        details_limit = max(details_limit, len(townhall_task_draft(rec, repo=repo, lang=ctx.lang)["details"]) + 1000)
     start_from = ""
     if original and not in_folder and where != "cloud":
         start_from, _, _ = await followup_start(ctx, original, repo)

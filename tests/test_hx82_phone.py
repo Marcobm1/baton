@@ -187,6 +187,35 @@ def test_a_row_is_archived_or_pinned_with_a_finger(phone):
 
 
 @browser_only
+@pytest.mark.parametrize("ends", ["after his message is taken", "while his message goes"])
+def test_a_message_sent_while_the_page_is_still_opening_gets_its_answer(phone, ends):
+    """The stream of a page that opens ends at once if nothing runs. That end can cross his message on the way."""
+    page, context, expect, app, tid = phone
+    streams, posts = [], []
+    page.route("**/api/agents/*/events?*", lambda route: route.continue_() if streams else streams.append(route))
+    page.route("**/api/agents/*/prompt", lambda route: posts.append(route))
+    page.add_init_script("window.turns = []; document.addEventListener('huo:busy', e => turns.push(e.detail));")
+    end = lambda: streams[0].fulfill(content_type="text/event-stream", body="event: idle\ndata: {}\n\n")  # noqa: E731
+    with page.expect_request("**/api/agents/*/events?*"):
+        page.reload()
+    expect(page.locator(".msg-assistant")).to_have_count(1)
+    page.locator("[data-text]").fill("uno")
+    with page.expect_request("**/api/agents/*/prompt"):
+        page.locator("[data-send]").tap()
+    if ends.startswith("while"):
+        end()
+        page.wait_for_function("turns.join() === 'true,false'")
+    posts[0].continue_()
+    expect(page.locator("[data-text]")).to_have_value("")       # taken
+    if ends.startswith("after"):
+        end()
+    expect(page.locator(".msg-assistant")).to_have_count(2)
+    page.wait_for_function("turns.at(-1) === false")            # and it is over
+    assert page.evaluate("turns.join()") == ("true,false,true,false" if ends.startswith("while") else "true,false")
+    assert _users(app, tid) == ["hola", "uno"] and page.faults == []
+
+
+@browser_only
 def test_the_screen_and_the_buzz_are_of_this_device(phone):
     page, context, expect, _app, _tid = phone
     box, send = page.locator("[data-text]"), page.locator("[data-send]")

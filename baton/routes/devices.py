@@ -10,6 +10,7 @@ from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from .. import qr
+from ..devices import only_looks
 from .auth import sign_in
 from .chat import _json_body
 from .deps import CTX, AppContext
@@ -55,14 +56,15 @@ async def serve(request: Request, ctx: AppContext = CTX):
 
 @router.post("/api/devices/offer")
 async def offer(request: Request, ctx: AppContext = CTX):
-    """A QR code with the address and a code that works once, for five minutes."""
+    """A QR code with the address and a code that works once, for five minutes. {"looks": true}: its device will only look."""
     _head(ctx, request)
+    looks = bool(await request.body()) and (await _json_body(request)).get("looks") is True      # a page of before sends nothing
     base = (await _reach(ctx, request))["url"]
     if not base:
         raise HTTPException(409, ctx.t["dv_no_address"])
     until, url = 0.0, base + "/"
     if ctx.auth_enabled:
-        code, until = ctx.devices.offer()
+        code, until = ctx.devices.offer(looks)
         url = f"{base}/pair#{code}"
     try:
         image = qr.svg(url, ctx.t["dv_qr"])
@@ -123,11 +125,13 @@ async def pair(request: Request, code: str = Form("", max_length=200), csrf: str
     client = request.client.host if request.client else "unknown"
     if ctx.login_limiter.is_limited(client):
         return _page(request, ctx, error=ctx.t["auth_too_many"], status_code=429)
-    if not ctx.devices.take(code):
+    if not (kind := ctx.devices.take(code)):
         ctx.login_limiter.record_failure(client)
         return _page(request, ctx, error=ctx.t["dv_code_over"], status_code=401)
     was = ctx.read_session(request)
     response = RedirectResponse("/", status_code=303)
-    if was is None:                             # one that was in already stays as it was
-        await asyncio.to_thread(sign_in, ctx, request, response)
+    if was is None or only_looks(was.device) != (kind == "look"):       # one that was in already as this code says stays as it was
+        if was is not None:
+            await asyncio.to_thread(ctx.devices.end, was.device)
+        await asyncio.to_thread(sign_in, ctx, request, response, looks=kind == "look")
     return response

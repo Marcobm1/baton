@@ -17,7 +17,13 @@ with a blue accent, one press away. This part wins over the ones below.
   of the same roles (`paper-night.css`), in both modes; nothing else changes. The choice is
   "Colours: Huo / Black and white" under the mode button, a round half-filled icon in the
   chat, and an action in Ctrl+K. It is kept on the device (`localStorage`, `baton-look`) and
-  set before the first paint. A third set of colours is one more block in that file.
+  set before the first paint. A set of colours is one more block in that file.
+- **More sets (HX-93).** `mist` (cold greys, teal) and `plum` (warm greys, violet) beside `mono`. The button goes round the
+  four. `baton-look-dark` keeps another one for the night, or "huo"; `theme.js` puts in `data-look` the one of the mode he has
+  in front, so the stylesheet knows nothing of it. A new one: its three blocks, its name in `LOOKS` (`theme.js`,
+  `tests/design_tokens.py`), in `base.html` and in `i18n.py`; the contrast tests then read it like the rest.
+- **More contrast (HX-93).** "Contrast: More", or the system's `prefers-contrast: more`, brings the faint texts to 7:1 and draws the
+  lines. It is written with roles, so one block holds for every set by day and by night.
 - **Type.** Inter for everything but Learn, which keeps Lora for reading and IBM Plex Mono for
   code; code elsewhere uses the system's (Consolas on Windows). Body 14 px. Weight says what is
   open or new: 400 for a chat already read, 500 for the one that is open.

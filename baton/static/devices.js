@@ -36,7 +36,7 @@
     list.replaceChildren(...devices.map(one => {
       const row = make("li"), name = make("span", "dv-name", one.name), acts = make("span", "dv-acts");
       row.dataset.device = one.id;
-      if (one.mine) name.append(" ", make("small", "", T.dvj_mine));
+      if (one.mine || one.looks) name.append(" ", make("small", "", one.mine ? T.dvj_mine : T.dvj_looks_tag));
       acts.append(button("st-key-act", T.dvj_rename + ": " + one.name, () => rename(row, one), "edit"));
       if (!one.mine) {
         const end = button("btn ghost small", T.dvj_end, async () => {
@@ -98,10 +98,12 @@
     add.hidden = false;
     if (!done) add.focus();
   }
-  async function show() {
+  async function show(looks = false) {
     add.disabled = true;
     try {
-      const got = await api("POST", "/offer");
+      const got = await api("POST", "/offer", {looks});
+      clearInterval(timer);
+      clearInterval(asking);
       const side = make("div"), steps = make("ol"), acts = make("div", "dv-offer-acts"), left = make("span", "muted small");
       const open = make("li"), place = make("code", "", got.shown);
       steps.append(...[T.dvj_step_tail, T.dvj_step_scan].map(text => make("li", "", text)));
@@ -109,7 +111,17 @@
       steps.append(open);
       left.setAttribute("role", "timer");
       acts.append(button("btn ghost small", T.dvj_copy, () => window.BatonNotify.copyAndTell(got.url)), button("btn ghost small", T.dvj_close, () => close()), left);
-      side.append(steps, place, make("p"), acts);
+      side.append(steps, place, make("p"));
+      if (box.dataset.auth) {                     // HX-93: another code, for one that only looks
+        const only = make("label", "dv-looks"), mark = make("input"), said = make("span", "", T.dvj_looks);
+        mark.type = "checkbox";
+        mark.checked = looks;
+        said.append(make("small", "muted", T.dvj_looks_hint));
+        only.append(mark, said);
+        mark.addEventListener("change", async () => { mark.disabled = true; await show(mark.checked); offer.querySelector(".dv-looks input")?.focus(); });
+        side.append(only);
+      }
+      side.append(acts);
       offer.innerHTML = got.svg;                 // from this Huo (baton/qr.py): shapes, and the text of its label escaped
       offer.append(side);
       offer.hidden = false;
@@ -158,7 +170,7 @@
     } catch (error) { line.textContent = T.stj_failed + " " + error.message; acts.replaceChildren(button("btn ghost small", T.dvj_again, () => address("GET", "?again=1"))); }
   }
   reach.hidden = false;
-  add.addEventListener("click", show);
+  add.addEventListener("click", () => show());
   // Only when its section is shown: Tailscale is asked with a program.
   const panel = box.closest("[data-panel]");
   let begun = false;

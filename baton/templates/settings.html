@@ -42,6 +42,7 @@
 {% macro panel(id, name) -%}
 <section class="st-panel" id="s-{{ id }}" data-panel="{{ id }}" aria-labelledby="s-{{ id }}-name"><h3 id="s-{{ id }}-name" tabindex="-1">{{ name }}</h3>{{ caller() }}</section>
 {%- endmacro %}
+{% set looks = ('huo', 'mono', 'mist', 'plum') %}
 {% set sizes = [('s', t.st_size_s), ('', t.st_size_m), ('l', t.st_size_l), ('xl', t.st_size_xl)] %}
 <section class="st" data-settings{% if open_section %} data-open="{{ open_section }}"{% endif %}>
   <div class="page-head"><h2>{{ t.st_title }}</h2></div>
@@ -61,9 +62,13 @@
       <div class="set-text"><h4 id="language-name">{{ t.st_language }}</h4><p id="language-hint">{{ t.st_language_hint }}</p>
         {% if request.query_params.get('language') %}<p class="mach-ok" role="status">{{ t.own_saved }}</p>{% endif %}</div>
       <div class="set-control"><select name="language" aria-labelledby="language-name" aria-describedby="language-hint" data-save-now>
-        <option value="es" lang="es"{% if lang == 'es' %} selected{% endif %}>Español</option><option value="en" lang="en"{% if lang != 'es' %} selected{% endif %}>English</option></select>
+        <option value="es" lang="es"{% if own_lang == 'es' %} selected{% endif %}>Español</option><option value="en" lang="en"{% if own_lang != 'es' %} selected{% endif %}>English</option></select>
         <button type="submit" class="btn ghost small" data-save>{{ t.save }}</button></div>
     </form>
+    {# HX-93: a cookie of this browser (tongue.js); nothing is sent to be saved. #}
+    <div class="set-row" id="device-language"><div class="set-text"><h4 id="tongue-name">{{ t.st_tongue }}</h4><p id="tongue-hint">{{ t.st_tongue_hint }}</p></div>
+      <div class="set-control"><select data-tongue aria-labelledby="tongue-name" aria-describedby="tongue-hint">
+        {% for value, name in (('', t.st_tongue_same), ('es', 'Español'), ('en', 'English')) %}<option value="{{ value }}"{% if value %} lang="{{ value }}"{% endif %}{% if value == device_lang %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></div></div>
     {% if keep_awake %}
     <form method="post" action="/machines/keep-awake" class="set-row" id="keep-awake" data-save-form>
       <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -133,7 +138,10 @@
         <button type="button" data-theme-choice="auto">{{ icon('auto') }}{{ t.theme_auto }}</button><button type="button" data-theme-choice="light">{{ icon('light') }}{{ t.theme_light }}</button><button type="button" data-theme-choice="dark">{{ icon('dark') }}{{ t.theme_dark }}</button></div></div></div>
     <div class="set-row" id="look-colours"><div class="set-text"><h4 id="look-colours-name">{{ t.look }}</h4></div>
       <div class="set-control"><div class="st-choice" role="group" aria-labelledby="look-colours-name">
-        <button type="button" data-look-choice="">{{ t.look_huo }}</button><button type="button" data-look-choice="mono">{{ t.look_mono }}</button></div></div></div>
+        {% for value in looks %}<button type="button" data-look-choice="{{ value if value != 'huo' }}">{{ t['look_' ~ value] }}</button>{% endfor %}</div></div></div>
+    <div class="set-row" id="look-night"><div class="set-text"><h4 id="look-night-name">{{ t.st_look_night }}</h4></div>
+      <div class="set-control"><div class="st-choice" role="group" aria-labelledby="look-night-name">
+        <button type="button" data-look-night data-look-choice="">{{ t.st_look_night_same }}</button>{% for value in looks %}<button type="button" data-look-night data-look-choice="{{ value }}">{{ t['look_' ~ value] }}</button>{% endfor %}</div></div></div>
     {{ device_row('ui', sizes) }}
     {{ device_row('chat', sizes) }}
     {{ device_row('code', sizes) }}
@@ -142,6 +150,7 @@
     {{ device_row('font', [('', 'Inter'), ('own', t.st_font_own)]) }}
     {{ device_row('mono', [('', t.st_font_own), ('plex', 'IBM Plex Mono')]) }}
     {{ device_row('diff', [('', t.st_diff_usual), ('blue', t.st_diff_blue)]) }}
+    {{ device_row('contrast', [('', t.st_still_system), ('more', t.st_contrast_more)]) }}
     {{ device_row('still', [('', t.st_still_system), ('yes', t.st_still_yes)]) }}
     {{ device_row('awake', [('', t.st_awake_no), ('yes', t.st_awake_yes)]) }}
     {{ device_row('buzz', [('', t.st_buzz_yes), ('no', t.st_buzz_no)]) }}
@@ -407,7 +416,7 @@
       {% if auth_enabled %}
       <ul data-device-list>
         {% for one in signed_in %}
-        <li data-device="{{ one.id }}"><span class="dv-name">{{ one.name }}{% if one.mine %} <small>{{ t.dv_mine }}</small>{% endif %}</span><span class="muted">{{ one.seen|when }}</span></li>
+        <li data-device="{{ one.id }}"><span class="dv-name">{{ one.name }}{% if one.mine %} <small>{{ t.dv_mine }}</small>{% elif one.looks %} <small>{{ t.dvj_looks_tag }}</small>{% endif %}</span><span class="muted">{{ one.seen|when }}</span></li>
         {% endfor %}
       </ul>
       <form method="post" action="/machines/sign-out-all" onsubmit="return confirm({{ t.so_confirm|tojson|forceescape }})">
@@ -709,6 +718,7 @@
 <script id="st-strings" type="application/json">{{ words|tojson }}</script>
 <script src="/static/machines.js?v={{ css_v }}" defer></script>
 <script src="/static/settings.js?v={{ css_v }}" defer></script>
+<script src="/static/tongue.js?v={{ css_v }}" defer></script>
 <script src="/static/voice-mic.js?v={{ css_v }}" defer></script>
 <script src="/static/settings-moments.js?v={{ css_v }}" defer></script>
 <script src="/static/voice-models.js?v={{ css_v }}" defer></script>

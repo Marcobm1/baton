@@ -47,7 +47,7 @@
     }
     watching.forEach(w => w.draw());
     clearTimeout(timer);
-    if (watching.size && list.some(one => one.checking || active(one))) timer = setTimeout(ask, 1500);
+    if (watching.size && list.some(one => one.checking || active(one) || (one.wrong || {}).asking)) timer = setTimeout(ask, 1500);
   }
   async function ask() {
     if (asking) return;
@@ -171,7 +171,7 @@
   // ------------------------------------------------------------------ models
   const listOf = (agent, keep) => api("/api/agent-models?agent=" + encodeURIComponent(agent) + "&keep=" + encodeURIComponent(keep || ""));
   const mark = (agent, model, what, on) => api("/api/agent-models", {agent, model, what, on});
-  window.HuoAgents = {notice, listOf, mark, words: T};
+  window.HuoAgents = {notice, listOf, mark, words: T, api, make, button, iconButton, copyLine};
 
   // ---------------------------------------------------------------- /settings
   const board = document.querySelector("[data-agents-board]");
@@ -190,8 +190,17 @@
     const body = row.querySelector("[data-body]"), had = body.contains(document.activeElement);
     body.replaceChildren();
     const now = progress(one, false);
-    const wants = one.installed && !active(one) && (one.kind === "new" || one.kind === "unknown" && !!one.version);
+    const wants = one.installed && !active(one) && !(one.wrong || {}).state && (one.kind === "new" || one.kind === "unknown" && !!one.version);
     if (now) body.append(now);
+    else if (one.on && one.wrong && one.wrong.state) {           // HX-93: what is wrong comes before a newer version
+      const line = make("div", "agent-how"), link = make("a", "small", T.agh_page);
+      link.href = one.wrong.page;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      if (one.wrong.command) line.append(copyLine(one.wrong.command));
+      if (one.wrong.state !== "signed-out") line.append(link);
+      body.append(make("p", "agent-note", (one.wrong.state === "missing" ? "" : one.wrong.title + ". ") + one.wrong.text), line);
+    }
     if (wants && !(now && now.matches(".is-busy, .is-open"))) {
       if (one.note) body.append(make("p", "agent-note", one.note));
       const line = make("div", "agent-how");

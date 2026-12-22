@@ -96,7 +96,7 @@ def test_what_he_chooses_for_this_device_is_there_before_the_page_is_drawn(chrom
         assert size(".st-sample pre") > code
         tab.get_by_role("group", name="Size of the pages").get_by_role("button", name="Small").click()
         assert size("html") < page
-        tab.get_by_role("group", name="Colours").get_by_role("button", name="Black and white").click()
+        tab.get_by_role("group", name="Colours", exact=True).get_by_role("button", name="Black and white").click()
         tab.get_by_role("group", name="Width of the conversation").get_by_role("button", name="Wide").click()
         tab.goto(site + "/tasks")                                   # any page
         assert tab.evaluate("({...document.documentElement.dataset})").items() >= {"typeChat": "xl", "typeCode": "l", "typeUi": "s", "typeWide": "l", "look": "mono"}.items()

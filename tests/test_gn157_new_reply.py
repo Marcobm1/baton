@@ -35,7 +35,9 @@ def test_the_strings_exist_in_both_languages_and_reach_the_page():
     assert '"state_unread", "mark_unread"' in routes
     for name in ("agents-chat.js", "chat.js"):
         src = (ROOT / "baton" / "static" / name).read_text(encoding="utf-8")
-        assert "stateUnread: T.state_unread" in src and "markUnread: T.mark_unread" in src
+        assert "labels: BC.listLabels(T)" in src
+    common = (ROOT / "baton" / "static" / "chat-common.js").read_text(encoding="utf-8")
+    assert "stateUnread: T.state_unread" in common and "markUnread: T.mark_unread" in common
 
 
 def test_the_dot_is_per_device_and_yields_to_the_other_states():

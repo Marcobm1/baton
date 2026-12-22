@@ -75,6 +75,10 @@ def test_ask_aside_then_fork_from_here(chromium, claude_app, layout, width, heig
         sheet = page.locator("[data-aside]")
         expect(sheet).to_be_visible()
         expect(sheet.locator("[data-aside-send]")).to_be_enabled()
+        # HX-45: quoting something while a question is being written does not erase it.
+        sheet.locator("[data-aside-text]").fill("why ")
+        page.evaluate("document.dispatchEvent(new CustomEvent('huo:ask-aside', {detail: {text: 'apple'}}))")
+        expect(sheet.locator("[data-aside-text]")).to_have_value("why\n\n> apple\n\n")
         sheet.locator("[data-aside-text]").fill("recall")
         sheet.locator("[data-aside-send]").click()
         expect(sheet.locator(".aside-answer")).to_contain_text("Recalled: apple.")

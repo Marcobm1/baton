@@ -1037,6 +1037,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-22 (baton status compact)
 
 ### Done recently
+- 2026-12-22: HX-42: the diagrams that agents write (Mermaid) are drawn in the chat and in debates
 - 2026-12-22: HX-41: the chat's ⋯ menu in groups with icons, and notices that no longer cover the message box
 - 2026-12-22: HX-40: on the PC, the chat's folder or a file opens in VS Code (or Cursor, Zed...) with one press or Ctrl+O
 - 2026-12-22: HX-39: a conversation can work in its own copy of the repository, on its own branch, so two agents do not step on each other
@@ -1065,6 +1066,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-21: HX-23: terminals of the PC in the chat, also from the phone; they need the access key ([docs](docs/workbench.md#the-terminal-hx-23)).
 
 ### Log
+- 2026-12-22 (claude-code): HX-39: `chat_copies.py`, `static/chat-copy.js`; #471: a cold browser has a minute to answer
 - 2026-12-22 (claude-code): HX-38: `project_commands.py`, `static/chat-run.js`
 - 2026-12-22 (claude-code): HX-37: `static/chat-keys.js`, `--scrim`
 - 2026-12-22 (claude-code): HX-36: `ChatHistory._said`, `static/chat-find.js`

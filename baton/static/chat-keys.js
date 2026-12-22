@@ -52,6 +52,7 @@
     ["chats", "list", ["Ctrl", "B"], ctrl("KeyB"), press("[data-sidebar-toggle]")],
     ["write", "send", ["Enter"], null, null],
     ["write", "line", ["Shift", "Enter"], null, null],
+    ["write", "before", ["↑"], null, null],
     ["write", "model", ["Ctrl", "Shift", "M"], ctrl("KeyM", true), press('[data-cc-chip="model"]')],
     ["write", "mode", ["Shift", "Tab"], null, null],
     ["write", "stop", ["Esc"], null, null],

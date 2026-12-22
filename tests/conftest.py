@@ -287,6 +287,19 @@ def _host_agent_hidden_from_the_learn_helper(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _host_agent_hidden_from_the_readings(monkeypatch):
+    # LE-26: a reading is explained by the real Claude Code CLI, after Huo downloads it. No
+    # agent and no download here: its tests inject ``run``, ``find`` and ``get``.
+    from baton import learn_log
+
+    def no_agent(system, user, schema, **kwargs):
+        raise learn_log.ReadingUnavailable("no_agent", "no real agent in tests")
+
+    monkeypatch.setattr(learn_log, "find_agent", lambda: None)
+    monkeypatch.setattr(learn_log, "run_claude", no_agent)
+
+
+@pytest.fixture(autouse=True)
 def _host_claude_rules_hidden(monkeypatch):
     """What the owner's own Claude Code settings allow is one more request when a conversation opens."""
     from baton import claude_own

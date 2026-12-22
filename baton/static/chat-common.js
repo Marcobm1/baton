@@ -2849,6 +2849,7 @@ SOFTWARE.
       }
 
       var allOpts = Array.from(selectEl.options);
+      var favourites = Array.from(selectEl.querySelectorAll('optgroup[data-catalog-key="fav"] option')).filter(function (one) { return !one.hidden; });
       var listWrap = mk("div", "cc-pop-list");
       var searchInput = null;
       if (allOpts.length > 8) {
@@ -2886,6 +2887,12 @@ SOFTWARE.
             right.appendChild(tag);
           }
           if (active) right.appendChild(mk("span", "cc-pop-check")).appendChild(icon("check"));
+          var number = favourites.indexOf(opt) + 1;          // HX-92: its key, while the list is open
+          if (number && number < 10) {
+            row.dataset.fav = number;
+            row.setAttribute("aria-keyshortcuts", "Alt+" + number);
+            right.appendChild(mk("kbd", "cc-pop-nth", String(number))).title = "Alt+" + number;
+          }
           row.appendChild(right);
           row.addEventListener("click", function () {
             selectEl.value = opt.value;
@@ -3082,6 +3089,15 @@ SOFTWARE.
           ev.preventDefault();
           ev.stopPropagation();
           close(true);
+          return;
+        }
+        // HX-92: a favourite by its number. Where he writes to search it takes Alt: "5" may be a version.
+        var nth = !ev.ctrlKey && !ev.metaKey && !ev.shiftKey && (ev.altKey || !ev.target.closest("input, select, textarea")) && /^(?:Digit|Numpad)([1-9])$/.exec(ev.code || "");
+        var fav = nth && popover.querySelector('[data-fav="' + nth[1] + '"]:not(:disabled)');
+        if (nth && (fav || ev.altKey)) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          if (fav) fav.click();
           return;
         }
         var optsList = Array.from(popover.querySelectorAll(".cc-pop-opt:not(:disabled), .cc-pop-mode:not(:disabled)"));

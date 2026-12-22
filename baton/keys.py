@@ -39,7 +39,7 @@ COMMANDS: dict[str, Command] = {
     "undo": Command("chats", ("Ctrl+Z",)),
     "send": Command("write", ("Enter",), True), "other": Command("write", ("Ctrl+Enter",), True), "next": Command("write", ("Alt+Enter",), True),
     "line": Command("write", ("Shift+Enter",), True), "keep": Command("write", ("Ctrl+S",)), "before": Command("write", ("ArrowUp",), True),
-    "model": Command("write", ("Ctrl+Shift+M",)), "more": Command("write", ("Ctrl+Shift+.",)), "less": Command("write", ("Ctrl+Shift+,",)),
+    "model": Command("write", ("Ctrl+Shift+M",)), "fav": Command("write", ("1 … 9",), True), "more": Command("write", ("Ctrl+Shift+.",)), "less": Command("write", ("Ctrl+Shift+,",)),
     "dictate": Command("write", ("Ctrl+Shift+D",)), "paste_text": Command("write", ("Ctrl+Shift+V",), True),
     "mode": Command("write", ("Shift+Tab",), True), "stop": Command("write", ("Escape",), True),
     "changes": Command("panel", ("Ctrl+D",)), "branch": Command("panel", ("Ctrl+Shift+G",)), "files": Command("panel", ("Ctrl+P",)),

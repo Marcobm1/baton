@@ -529,7 +529,7 @@
 .is-dragged { opacity: .45; }
 .is-drop { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--radius-sm); }
 .ls-drop-line { flex: none; height: 2px; margin: -1px .4rem; border-radius: 999px; background: var(--accent); pointer-events: none; }
-.ls-drops { flex: none; display: flex; gap: .4rem; padding: 0 .65rem .5rem; }
+.ls-drops { flex: none; display: flex; gap: .4rem; padding: .5rem .65rem; }
 .ls-drop { flex: 1; display: flex; align-items: center; justify-content: center; gap: .4rem; min-height: 38px; border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); color: var(--muted); font-size: var(--fs-sm); }
 .ls-drop .icon { width: 14px; height: 14px; }
 .ls-filter { position: fixed; inset: auto; margin: 0; width: min(19rem, calc(100vw - 1rem)); max-height: min(26rem, 70dvh); padding: .35rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--ink); box-shadow: var(--shadow); }
@@ -549,7 +549,7 @@
 .ls-past-one { display: flex; align-items: center; gap: .55rem; width: 100%; min-height: 32px; padding: .2rem .4rem; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink); font: inherit; font-size: var(--fs-base); text-align: left; cursor: pointer; }
 .ls-past-one:hover { background: var(--panel-2); } .ls-past-one .icon { flex: none; width: 14px; height: 14px; color: var(--muted); }
 .ls-past-one span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ls-dialog form { display: grid; gap: .8rem; } .ls-dialog form > :is(p, h3) { margin: 0; }
+.ls-dialog form { display: grid; gap: .8rem; padding: 1.1rem; } .ls-dialog form > :is(p, h3) { margin: 0; }
 .ls-field { display: grid; gap: .3rem; font-size: var(--fs-sm); color: var(--muted); } .ls-field input { min-height: 40px; }
 .ls-icons { display: flex; flex-wrap: wrap; gap: .3rem; margin: 0; padding: 0; border: 0; } .ls-icons legend { padding: 0 0 .3rem; font-size: var(--fs-sm); color: var(--muted); }
 .ls-icon { position: relative; display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--muted); cursor: pointer; }

@@ -87,6 +87,7 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .row-menu button > .icon:last-child:not(:first-child) { margin-left: auto; }
 .huo-menu-line { border: 0; border-top: 1px solid var(--line); margin: .25rem .3rem; }
 .row-menu button.danger { border-top: 1px solid var(--line); border-radius: 0 0 var(--radius-sm) var(--radius-sm); margin-top: .25rem; }
+.row-menu .huo-menu-line + button.danger { border-top: 0; border-radius: var(--radius-sm); margin-top: 0; }
 
 @media (min-width: 960px) {
   .chat-shell { grid-template-columns: clamp(264px, 22vw, 320px) minmax(0, 1fr); align-items: stretch; }

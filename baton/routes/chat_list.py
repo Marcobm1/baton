@@ -11,7 +11,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 
-from .. import chat_continue, chat_given, chat_handover, chat_list, own_settings, projects, snooze
+from .. import chat_continue, chat_given, chat_handover, chat_list, diagnostics, own_settings, projects, snooze
 from ..agent_chat import CHAT_AGENTS
 from ..agents import repo_key
 from ..pulls import PullError
@@ -22,7 +22,7 @@ from .workers import _loop_call
 
 _log = logging.getLogger(__name__)
 router = APIRouter()
-_REPO = re.compile(r"[\w.-]+/[\w.-]+")
+_REPO = re.compile(r"[A-Za-z0-9][\w.-]*/[\w.-]+")       # "_local/x" is a folder of this computer
 _TRUNKS = ("main", "master")        # what is on them came from somewhere else
 
 
@@ -62,6 +62,12 @@ async def order(request: Request, ctx: AppContext = CTX):
     except chat_list.ListError as exc:
         raise _no(ctx, exc) from exc
     return private({"ok": True})
+
+
+@router.get("/api/chat-weight")
+async def weight(ctx: AppContext = CTX):
+    """The conversations and tasks that hold most memory now, for the warning of the list."""
+    return private({"programs": await asyncio.to_thread(diagnostics.heaviest, ctx)})
 
 
 @router.get("/api/chat-projects/used")

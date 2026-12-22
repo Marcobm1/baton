@@ -145,6 +145,18 @@ def _sum(family: list[psutil.Process]) -> tuple[float, int]:
     return busy, memory
 
 
+def heaviest(ctx: Any, most: int = 5) -> list[dict[str, Any]]:
+    """HX-91: the tasks and chats that hold most memory. Only these are asked about: every program of a Windows takes seconds."""
+    found = []
+    for pid, owner in _agents(ctx).items():
+        try:
+            memory = _sum(_family(psutil.Process(pid)))[1]
+        except psutil.Error:
+            continue                            # it ended meanwhile
+        found.append({**owner, "memory": memory})
+    return sorted(found, key=lambda one: -one["memory"])[:most]
+
+
 def programs(ctx: Any) -> dict[str, Any]:
     """What Huo runs, each with all it opened, and what uses most of the PC now. It takes a moment."""
     me, owners = psutil.Process(), _owners(ctx)

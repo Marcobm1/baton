@@ -47,7 +47,7 @@
         ...(all.some(Boolean) ? [{text: t("group_out"), icon: "x", run: () => act(() => send("/api/chat-groups", {do: "add", group: "", threads: rows.map(th => th.id)}))}] : [])];
     }
     function dialog(title, body, okText, run) {
-      const box = el("dialog", "worker-dialog ls-dialog"), form = el("form"), head = el("h3", "", title), foot = el("div", "worker-dialog-actions"), wrong = el("p", "ls-wrong small");
+      const box = el("dialog", "worker-dialog ls-dialog"), form = el("form"), head = el("h3", "", title.replace(/…$/, "")), foot = el("div", "worker-dialog-actions"), wrong = el("p", "ls-wrong small");
       const stop = el("button", "btn ghost", T.sn_cancel), ok = el("button", "btn", okText);
       head.id = "ls-title"; box.setAttribute("aria-labelledby", head.id);
       stop.type = "button"; ok.type = "submit"; wrong.setAttribute("role", "alert"); wrong.hidden = true;
@@ -110,10 +110,11 @@
       let picked = "";
       find.type = "search"; find.placeholder = t("find"); find.setAttribute("aria-label", t("find"));
       got.places.forEach(place => {
+        const name = window.HuoProjects.of(place.key).name || (/^[A-Za-z]:\\|^\//.test(place.label) ? place.label.split(/[/\\]/).filter(Boolean).pop() : place.label);
         const one = el("label", "ls-place"), radio = el("input");
         radio.type = "radio"; radio.name = "place"; radio.value = place.key; radio.required = true;
         radio.addEventListener("change", () => { picked = place.key; });
-        one.append(radio, window.HuoProjects.mark(place.label, place.key), el("span", "", place.label)); one.title = place.key;
+        one.append(radio, window.HuoProjects.mark(name, place.key), el("span", "", name)); one.title = place.label;
         holder.append(one);
       });
       find.addEventListener("input", () => { const q = find.value.trim().toLowerCase(); [...holder.children].forEach(one => { one.hidden = !!q && !`${one.textContent} ${one.title}`.toLowerCase().includes(q); }); });
@@ -216,6 +217,7 @@
         box.addEventListener("change", () => filter([...rows.querySelectorAll("input:checked")].map(b => b.value)));
         row.title = one.key; row.append(box, window.HuoProjects.mark(name(one), one.key), el("span", "", name(one)), n); rows.append(row);
       });
+      mine.addEventListener("keydown", event => { if (event.key === "Escape") { event.preventDefault(); mine.hidePopover(); picker.focus(); } });       // only this: on a phone the list is open under it
       find.addEventListener("input", () => { const q = find.value.trim().toLowerCase(); [...rows.children].forEach(row => { row.hidden = !!q && !`${row.textContent} ${row.title}`.toLowerCase().includes(q); }); });
       all.addEventListener("click", () => { rows.querySelectorAll("input").forEach(b => { b.checked = false; }); filter([]); mine.hidePopover(); });
       mine.append(...(found.length > 7 ? [find] : []), rows, all);
@@ -274,11 +276,11 @@
       const folder = event.target.closest?.(".thread-folder"), row = event.target.closest?.(".thread-item"), drop = event.target.closest?.("[data-drop]"), head = event.target.closest?.(".thread-group");
       if (drag.kind !== "thread") {                           // a folder goes among those of its kind
         if (!folder || !folder.dataset[drag.kind] || folder === drag.node) return null;
-        const after = half(folder.querySelector("summary")) && !folder.open || half(folder) && folder.open;
+        const {kind, id: own} = drag, after = half(folder);
         return {line: [folder, after], run() {
-          const ids = [...list.querySelectorAll(`.thread-folder[data-${drag.kind}]`)].map(n => n.dataset[drag.kind]).filter(id => id !== drag.id);
-          ids.splice(ids.indexOf(folder.dataset[drag.kind]) + after, 0, drag.id);
-          reorder(`${drag.kind}s`, ids);
+          const ids = [...list.querySelectorAll(`.thread-folder[data-${kind}]`)].map(n => n.dataset[kind]).filter(id => id !== own);
+          ids.splice(ids.indexOf(folder.dataset[kind]) + after, 0, own);
+          reorder(`${kind}s`, ids);
         }};
       }
       const th = drag.th;
@@ -323,7 +325,7 @@
         for (const [name, glyph, wanted] of [["pin", "pin", !drag.th.pinned && !rowsOf("pinned").length], ["done", "circle-check", !drag.th.done && !doneN && !ctx.busy(drag.th)]]) if (wanted) {
           const place = el("div", "ls-drop"); place.dataset.drop = name; place.append(icon(glyph), t(name === "pin" ? "drop_pin" : "done")); strip.append(place);
         }
-        if (strip.children.length) list.before(strip);
+        if (strip.children.length) list.after(strip);              // below: nothing he aims at moves under the pointer
       });
     });
     const area = list.parentElement;
@@ -375,7 +377,7 @@
       const from = bell, hush = until => () => { kept.set(QUIET, {until}); drawWeight(); };
       let found = [];
       from.setAttribute("aria-busy", "true");
-      try { found = (await fetch("/api/settings/programs", {cache: "no-store"}).then(r => r.json())).mine.filter(one => one.kind === "chat" || one.kind === "task").sort((a, b) => b.memory - a.memory).slice(0, 5); }
+      try { found = (await fetch("/api/chat-weight", {cache: "no-store"}).then(r => r.json())).programs || []; }
       catch (_error) { /* silent: what is over its limit is said all the same */ }
       from.removeAttribute("aria-busy");
       if (!from.isConnected) return;

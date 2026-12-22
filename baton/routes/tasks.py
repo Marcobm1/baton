@@ -1063,7 +1063,10 @@ async def task_create(
         details_limit += len(ctx.followup_context(original))
     # HX-04: the conversation it came from. A follow-up stays in the one of its original.
     thread_id = await _origin_thread(ctx, original.chat_thread_id if original else from_thread)
-    debate = from_townhall if from_townhall and await asyncio.to_thread(ctx.townhall.store.get, from_townhall) else ""
+    rec = await asyncio.to_thread(ctx.townhall.store.get, from_townhall) if from_townhall else None
+    debate = from_townhall if rec else ""
+    if rec:                     # as much as the form let him send: a long debate ends with its action plan
+        details_limit = max(details_limit, len(townhall_task_draft(rec, repo=repo, lang=ctx.settings.lang)["details"]) + 1000)
     start_from = ""
     if original and not in_folder and where != "cloud":
         start_from, _, _ = await followup_start(ctx, original, repo)

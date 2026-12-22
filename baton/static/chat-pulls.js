@@ -114,7 +114,9 @@
     const stop = () => press({do: "stop"}, t("stopped"));
     async function press(body, said) {
       try {
-        show(await call(path(), body));
+        const data = await call(path(), body);
+        turn++;                                      // a look asked for before this press says how it was then
+        show(data);
         tell(said);
       } catch (error) { tell(error.message, "bad"); }
     }

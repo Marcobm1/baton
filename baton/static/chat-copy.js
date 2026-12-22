@@ -64,16 +64,26 @@
     no.focus();
   }
 
+  // A copy this page did not have: made now, or on another device since the page was drawn.
+  function known(copy, after = option()) {
+    if ([...folder.options].some(each => each.value === copy.key)) return;
+    const one = new Option(copy.label, copy.key);
+    one.dataset.branch = copy.branch;
+    one.dataset.copy = "";
+    if (after) after.after(one); else folder.append(one);
+  }
+
   window.HuoCopy = {
+    known,
     // Before the first message goes: the folder he chose, or a copy of it made now.
-    async ready(hint, waiting) {
+    // `still` says whether that conversation is the one on the screen: a copy can take minutes.
+    async ready(hint, waiting, still) {
       if (!option()?.hasAttribute("data-repo") || !wanted()) return;
       waiting(t("copy_making"));
       const made = await call("/api/workbench/copies", {folder: folder.value, hint});
-      const one = new Option(made.label, made.key);
-      one.dataset.branch = made.branch;
-      one.dataset.copy = "";
-      option().after(one);
+      const from = [...folder.options].find(each => each.value === made.key.split("@")[0]);
+      known(made, from);
+      if (!still()) { window.BatonNotify.toast(t("copy_made"), {kind: "ok"}); return; }
       folder.value = made.key;
       choice.querySelector("input").checked = true;         // the next conversation chooses again
       folder.dispatchEvent(new Event("change", {bubbles: true}));

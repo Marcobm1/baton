@@ -543,16 +543,22 @@ In an empty conversation of a repository Huo asks where it works: "Your folder" 
   and a command there could change his branches. The files are copied, never hard-linked.
 - **What it takes:** the commit his folder is on, in a branch `huo/<words of the message>-<id>`, with
   `origin` pointing at GitHub. **What it does not:** changes without a commit, ignored files (`.env`,
-  `node_modules`), Git LFS contents, any other local branch, and a password written in the address.
+  `node_modules`), Git LFS contents, any other local branch, and a password or token in the address.
   The page says the first two before he sends.
 - It is made with the first message, one at a time, at most 20, and not when the history is over 2 GB.
 - After that it is one more folder of `ctx.chat_folders()` (kind `copy`, key `owner/repo@id`), so the
   side panel, Git, files, terminals and approvals need nothing new. `agents.repo_key` gives the
   repository back for its notes, checks, commands and tasks. A debate cannot choose a copy.
 - **Deleting it** is his, from the ⋯ menu or from an empty conversation in it. Not while an agent
-  or a terminal works there; and with files or commits (stashes too) that neither GitHub nor his
-  folder has, it says how many and asks again. Deleting a conversation leaves its copy.
-- The conversation stays. Going on from it is a new session in his folder, with what was said.
+  or a terminal works there. It says what is in no other place and asks again: files not committed;
+  commits (stashes, tags and other worktrees too) that neither GitHub nor his folder has; and ignored
+  files by name, except dependencies. Deleting a conversation leaves its copy.
+- **Whole or not there.** A copy being made is `<name>.making` and one being deleted `<name>.gone`, so a
+  stop in the middle, or a file open on Windows, never leaves half a copy in use. The start clears them.
+- The conversation stays. Going on from it is a new session in his folder, with what was said. The
+  server decides the folder from the conversation, not the page: one drawn before the copy was made
+  goes on in the copy, and one whose copy is gone goes on in that repository and nowhere else.
+- He can leave while it is made: the message waits as a draft there, and nothing starts elsewhere.
 - agent-guard's audit looks in `copies` as it does in `worktrees`.
 
 Not tried on Windows with a real agent (HX-34): that a deleted copy really goes, since Windows keeps

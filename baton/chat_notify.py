@@ -89,8 +89,9 @@ def attach(chat: Any, on_event: Callable[[dict[str, Any]], None],
             goal = getattr(chat, "goal", None)
             if event_type == "done" and start is not None and not (goal and goal.get("state") == "active"):
                 seconds = clock() - start
-                if seconds >= long_turn and not watched(chat) and data.get("reason") != "cancelled":
-                    fire(info("turn", state["text"], seconds))
+                if not watched(chat) and data.get("reason") != "cancelled":
+                    # HX-59: a short one only goes to the devices that asked for every answer.
+                    fire(info("turn", state["text"], seconds) | ({} if seconds >= long_turn else {"short": True}))
         elif event_type == "goal" and data.get("state") == "ended":
             reason = str(data.get("reason") or "")
             if reason in _GOAL_QUIET or (reason == "error" and state["limit"]):

@@ -57,6 +57,14 @@ def _signing_key(access_key: str) -> bytes:
     return hmac.new(access_key.encode("utf-8"), b"baton-session-v1", hashlib.sha256).digest()
 
 
+def push_seal(access_key: str, generation: int) -> str:
+    """HX-59: what a device that gets notices was added with. Another key, or "Sign out everywhere"
+    (a new generation), gives another seal, and the devices with the old one get nothing more."""
+    if not access_key:
+        return "open"
+    return hmac.new(_signing_key(access_key), f"push.{generation}".encode("ascii"), hashlib.sha256).hexdigest()[:32]
+
+
 def _sign(access_key: str, payload: str) -> str:
     return hmac.new(_signing_key(access_key), payload.encode("ascii"), hashlib.sha256).hexdigest()
 

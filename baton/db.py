@@ -307,6 +307,19 @@ _SCHEMA_SQL = (
         first_seen REAL NOT NULL,
         PRIMARY KEY(machine_id, login_key)
     )""",
+    """CREATE TABLE IF NOT EXISTS push_devices (
+        id TEXT PRIMARY KEY,
+        endpoint TEXT NOT NULL,
+        public TEXT NOT NULL,
+        secret TEXT NOT NULL,
+        name TEXT NOT NULL,
+        every INTEGER NOT NULL DEFAULT 1,
+        seal TEXT NOT NULL,
+        issued REAL NOT NULL DEFAULT 0,
+        added_at REAL NOT NULL,
+        seen_at REAL NOT NULL,
+        failed INTEGER NOT NULL DEFAULT 0
+    )""",
     """CREATE TABLE IF NOT EXISTS chat_threads (
         id TEXT PRIMARY KEY,
         agent TEXT NOT NULL,

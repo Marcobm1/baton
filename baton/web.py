@@ -48,6 +48,7 @@ from .auth import (
     LOGIN_CSRF_TOKEN_FILE,
     LoginRateLimiter,
     SessionGeneration,
+    push_seal,
     read_session_token,
     renew_session_token,
     safe_next_path,
@@ -86,6 +87,7 @@ from .task_inbox import TaskInbox
 from .task_models import catalog
 from .telegram_approvals import TelegramApprovals
 from .terminals import Terminals
+from .web_push import WebPush
 from .web_view import WebViews
 from .townhall_bridge import TownHallService
 from .colleague_transport import contained_adapters
@@ -460,7 +462,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     continued = restart_continue.queue(runner, interrupted, t=strings(settings.lang, settings.title))
     notifier.notify_interrupted(interrupted, continued)
     # GN-153: the /machines switch that keeps the PC awake while tasks run.
-    keep_awake = KeepAwake(settings.data_dir, lambda: runner.running_count() > 0)
+    # HX-59: and while an agent works in a chat, or on its goal between two turns.
+    keep_awake = KeepAwake(settings.data_dir, lambda: runner.running_count() > 0 or agent_chats.working())
     # Town Hall sessions cut the same way say so instead of "running" forever (GN-91),
     # and from now on updates and restarts wait for running ones.
     townhall_svc.recover_interrupted()
@@ -481,6 +484,10 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     auth_enabled = bool(access_key)
     # GN-154: "Sign out every other device" on /machines bumps this number.
     session_generation = SessionGeneration(settings.data_dir)
+    # HX-59: Huo's own notices. A device gets them while the session it was added with holds.
+    notifier.push = WebPush(settings.data_dir, lambda: push_seal(settings.access_key, session_generation.value))
+    notifier.chat_title = lambda thread_id: chat_history.titles([thread_id]).get(thread_id, "")
+    agent_chats.on_permission_unseen = notifier.notify_unseen
     # GN-205: Bearer tokens that may only GET the four status endpoints.
     read_tokens = api_tokens.ApiTokenStore(settings.data_dir)
     t = strings(settings.lang, settings.title)

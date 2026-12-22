@@ -88,6 +88,7 @@ MODES = ("confirm", "full", "host")
 CONTAINER_CONFIRM_AGENTS = ("claude-code", "codex", "gemini", "opencode")
 EFFORTS = ("default", "none", "low", "medium", "high", "xhigh", "max")
 PERMISSION_TIMEOUT = 600          # seconds without an answer -> Deny
+UNSEEN_AFTER = 2.0                # HX-59: an unseen approval reaches his own devices after this
 MAX_PROMPT_CHARS = 20000
 MAX_CHATS = 4                     # agent processes open at once
 IDLE_SECONDS = 1800               # an idle conversation's process is closed after this
@@ -767,6 +768,8 @@ class AgentChats:
         self.git_lines: Any = None              # GN-235, set by web.py
         # TL-19: an approval or question ended (page, Telegram, timer, stop); closes its Telegram message.
         self.on_permission_done = on_permission_done
+        # HX-59: one asked while no page shows the chat: his own devices hear of it at once.
+        self.on_permission_unseen: Callable[[dict[str, Any]], None] | None = None
         self.permission_notify_after = max(0.0, float(permission_notify_after))
         self.quota_left = quota_left            # (agent, model) -> % left of its quota window, if known
         # Opens and closes the egress routes of Confirm's containers (GN-193); created on first use.
@@ -808,6 +811,8 @@ class AgentChats:
 
     def _attach_permission_notifier(self, chat: Any) -> None:
         """Schedule a delayed alert whenever a permission stays unanswered past `permission_notify_after`."""
+        from .chat_notify import watched
+
         cb = self.on_permission_wait
         done_cb = self.on_permission_done
         if cb is None and done_cb is None:
@@ -839,16 +844,17 @@ class AgentChats:
                     # GN-163: a question with options; Telegram shows it, with no Allow button.
                     payload.update(kind="question", questions=list(data.get("questions") or []))
 
-                def _fire() -> None:
-                    with tlock:
-                        timers.pop(pid, None)
+                def _fire(hook: Callable[[dict[str, Any]], None] = cb) -> None:
+                    if hook is cb:
+                        with tlock:
+                            timers.pop(pid, None)
                     with chat.cond:
                         still_waiting = chat.alive and pid in chat.pending
                     if still_waiting:
                         # TL-19: the page sets the thread after the chat starts; read it now.
                         payload["thread_id"] = str(getattr(chat, "_thread_id", "") or "")
                         try:
-                            cb(payload)
+                            hook(payload)
                         except Exception as exc:
                             _log.warning("Approval reminder hook failed (%s)", type(exc).__name__)
 
@@ -860,6 +866,12 @@ class AgentChats:
                 if prev:
                     prev.cancel()
                 timer.start()
+                unseen = self.on_permission_unseen
+                if unseen is not None and not watched(chat):
+                    # A moment, so that one answered by a rule or by the page he just opened says nothing.
+                    soon = threading.Timer(min(UNSEEN_AFTER, delay), lambda: watched(chat) or _fire(unseen))
+                    soon.daemon = True
+                    soon.start()
             elif event_type == "permission_done":
                 pid = str(data.get("id") or "")
                 with tlock:
@@ -989,6 +1001,11 @@ class AgentChats:
             self.permission_timeout = float(seconds)
             for chat in self._chats.values():
                 chat.permission_timeout = float(seconds)
+
+    def working(self) -> bool:
+        """HX-59: whether an agent works for him in any conversation (the PC must not sleep)."""
+        return any(chat.alive and (chat.busy or (getattr(chat, "goal", None) or {}).get("state") == "active")
+                   for chat in self.open_chats())
 
     def open_chats(self) -> list[Any]:
         """The conversations open right now (a snapshot)."""

@@ -839,6 +839,7 @@
         autosize();
       }
       setBusy(false);
+      if (window.HuoNotices) window.HuoNotices.away("done");       // HX-59
       setStatus("");
       renderAll();
       updateContextMeter();
@@ -937,6 +938,7 @@
         autosize();
       }
       setBusy(false);
+      if (window.HuoNotices) window.HuoNotices.away("done");       // HX-59
       setStatus("");
       renderAll();
       updateContextMeter();

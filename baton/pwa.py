@@ -175,9 +175,53 @@ self.addEventListener("fetch", (event) => {
     ),
   );
 });
+
+// HX-59: Huo's own notices. What arrives was encrypted by Huo for this browser alone. With Huo in
+// front of him the page says it instead; Apple asks for a system notice each time, so there always.
+self.addEventListener("push", (event) => {
+  let notice = {};
+  try { notice = event.data ? event.data.json() : {}; } catch (error) { notice = {}; }
+  event.waitUntil((async () => {
+    const pages = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const front = pages.find((page) => page.focused && page.visibilityState === "visible");
+    const own = await self.registration.pushManager.getSubscription().catch(() => null);
+    if (front && !notice.shown && !/\\.push\\.apple\\.com\\//.test(own ? own.endpoint : "")) {
+      front.postMessage({ type: "huo-notice", notice });
+      return;
+    }
+    if (self.navigator.setAppBadge) self.navigator.setAppBadge().catch(() => {});
+    await self.registration.showNotification(String(notice.title || APP_NAME), {
+      body: String(notice.body || ""), icon: "/static/huo-icon-192.png", badge: "/static/huo-badge-96.png",
+      tag: notice.tag || undefined, renotify: !!(notice.tag && notice.again && !notice.silent), silent: !!notice.silent,
+      data: { link: String(notice.link || "/") },
+    });
+  })());
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const wanted = new URL((event.notification.data || {}).link || "/", self.location.origin);
+  const link = wanted.origin === self.location.origin ? wanted.href : self.location.origin + "/";
+  event.waitUntil((async () => {
+    const pages = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const there = pages.find((page) => page.url.split("#")[0] === link.split("#")[0]);
+    if (there) return there.focus();
+    const any = pages.find((page) => new URL(page.url).origin === self.location.origin && page.navigate);
+    if (any) {
+      const moved = await any.navigate(link).catch(() => null);
+      if (moved) return moved.focus();
+    }
+    return self.clients.openWindow(link);
+  })());
+});
+
+// The browser changed this device's address by itself: Huo gets the new one.
+self.addEventListener("pushsubscriptionchange", (event) => {
+  event.waitUntil(self.clients.matchAll({ type: "window" }).then((pages) => pages.forEach((page) => page.postMessage({ type: "huo-again" }))));
+});
 """
 
 
 def service_worker_js(t: dict, title: str, lang: str) -> str:
     # json.dumps makes a valid JS string; "</" cannot matter in a .js file.
-    return SERVICE_WORKER.replace("__PAGE__", json.dumps(offline_document(t, title, lang)))
+    return SERVICE_WORKER.replace("__PAGE__", json.dumps(offline_document(t, title, lang))).replace("APP_NAME", json.dumps(title))

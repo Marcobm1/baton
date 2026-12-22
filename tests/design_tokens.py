@@ -19,6 +19,9 @@ HUO_SHEETS = ("style.css", "daily.css", "quotas.css", "models.css", "machines.cs
               "townhall.css", "answer.css", "task-map.css", "chat-frame.css", "workbench.css", "workbench-web.css", "pages-frame.css")
 ALL_SHEETS = (*HUO_SHEETS, "learn.css")
 
+LOOKS = ("mono", "mist", "plum")          # the values of data-look (theme.js)
+MODES = ("light", "dark", *(f"{look}-{mode}" for look in LOOKS for mode in ("light", "dark")))
+
 RGBA = tuple[float, float, float, float]
 
 
@@ -47,30 +50,29 @@ def blocks() -> dict[str, dict[str, str]]:
         "light": hex_values(_body(css, "\n:root.paper-night")),
         "dark-auto": hex_values(_body(css, ':root.paper-night:not([data-theme="light"])')),
         "dark": hex_values(_body(css, ':root.paper-night[data-theme="dark"]')),
-        # HX-30: the black and white colours, laid over the ones above.
-        "mono-light": hex_values(_body(css, '\n:root.paper-night[data-look="mono"]')),
-        "mono-dark-auto": hex_values(_body(css, ':root.paper-night[data-look="mono"]:not([data-theme="light"])')),
-        "mono-dark": hex_values(_body(css, ':root.paper-night[data-look="mono"][data-theme="dark"]')),
+        # HX-30, HX-93: the other sets of colours, laid over the ones above.
+        **{f"{look}{mode}": hex_values(_body(css, f'{first}:root.paper-night[data-look="{look}"]{when}')) for look in LOOKS
+           for mode, first, when in (("-light", "\n", ""), ("-dark-auto", "", ':not([data-theme="light"])'), ("-dark", "", '[data-theme="dark"]'))},
     }
 
 
 def tokens(mode: str) -> dict[str, str]:
     """Every colour name of a mode ("light" is Paper, "dark" is Night, "mono-light" and
-    "mono-dark" the black and white ones) as a hex value."""
+    "mono-dark" the black and white ones, and so with each look) as a hex value."""
     css = _strip(TOKENS_CSS.read_text(encoding="utf-8"))
     values = dict(blocks()["light"])
     if mode.endswith("dark"):
         values.update(blocks()["dark"])
-    if mode.startswith("mono"):
-        values.update(blocks()["mono-light"])
-    if mode == "mono-dark":
-        values.update(blocks()["mono-dark"])
+    look, _, when = mode.rpartition("-")
+    laid = [f"{look}-light", *([mode] if when == "dark" else [])] if look else []
+    for block in laid:
+        values.update(blocks()[block])
     aliases = _aliases(_body(css, "\n:root.paper-night", 1))
     for name, target in aliases.items():
         if target in values:          # --sans and --mono point at fonts, not colours
             values[name] = values[target]
-    # The black look says a few of Huo's names itself: its buttons are deeper than its accent.
-    for block in {"mono-light": ("mono-light",), "mono-dark": ("mono-light", "mono-dark")}.get(mode, ()):
+    # A look says a few of Huo's names itself: the buttons of the black one are deeper than its accent.
+    for block in laid:
         values.update({k: v for k, v in blocks()[block].items() if k in aliases})
     return values
 

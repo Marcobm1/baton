@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from baton import github, pwa
 from baton.config import Settings
 from baton.web import create_app
-from design_tokens import (ALL_SHEETS, HUO_SHEETS, blocks, colour, contrast, declaration, lightness, over, rgba,
+from design_tokens import (ALL_SHEETS, HUO_SHEETS, LOOKS, MODES, blocks, colour, contrast, declaration, lightness, over, rgba,
                            rules, tokens)
 
 STATIC = Path(__file__).resolve().parents[1] / "baton" / "static"
@@ -106,10 +106,15 @@ def test_night_blocks_match():
     # Night gives a value to every colour Paper has.
     found = blocks()
     assert found["dark"] == found["dark-auto"] and set(found["dark"]) == set(found["light"])
-    # The black and white set (HX-30) only changes roles that exist, the same way.
-    assert found["mono-dark"] == found["mono-dark-auto"]
+    # The other sets (HX-30, HX-93) only change roles that exist, the same way.
     extra = {"bubble", "primary", "on-primary"}      # names of Huo that are aliases in Paper and Night
-    assert set(found["mono-light"]) <= set(found["light"]) | extra and set(found["mono-dark"]) <= set(found["dark"]) | extra
+    for look in LOOKS:
+        assert found[f"{look}-dark"] == found[f"{look}-dark-auto"]
+        assert set(found[f"{look}-light"]) <= set(found["light"]) | extra and set(found[f"{look}-dark"]) <= set(found["dark"]) | extra
+    # And the page, the script and the sheet know the same ones.
+    named = "|".join(LOOKS)
+    assert f"/^({named})$/" in (TEMPLATES / "base.html").read_text(encoding="utf-8")
+    assert f'LOOKS = ["", {", ".join(chr(34) + look + chr(34) for look in LOOKS)}]' in (STATIC / "theme.js").read_text(encoding="utf-8")
 
 
 # The colours a text may have, and what is drawn under it where no rule sets a background.
@@ -121,7 +126,7 @@ DECOR = ("track", "line", "line-strong", "outline", "seen", "gemini", "opencode"
 UNDER = {".chip[aria-current] .count": "primary"}
 
 
-@pytest.mark.parametrize("mode", ["light", "dark", "mono-light", "mono-dark"])
+@pytest.mark.parametrize("mode", MODES)
 def test_every_text_colour_reaches_4_5_to_1_on_every_ground(mode):
     values = tokens(mode)
     failing = [(fg, bg, round(contrast(rgba(values[fg]), rgba(values[bg])), 2))
@@ -135,7 +140,7 @@ def test_every_text_colour_reaches_4_5_to_1_on_every_ground(mode):
     assert not failing, failing
 
 
-@pytest.mark.parametrize("mode", ["light", "dark", "mono-light", "mono-dark"])
+@pytest.mark.parametrize("mode", MODES)
 def test_every_rule_with_a_text_and_a_background_reaches_4_5_to_1(mode):
     # Every rule of every Huo stylesheet that sets both: its text over its background
     # (a see-through background over what lies under it, a card unless UNDER says).
@@ -160,6 +165,22 @@ def test_every_rule_with_a_text_and_a_background_reaches_4_5_to_1(mode):
     assert checked > 150 and not failing, failing
 
 
+@pytest.mark.parametrize("mode", MODES)
+def test_more_contrast_is_more_in_every_look(mode):
+    # HX-93: asked for by him or by the system, with the same words; the faint text reaches 7:1 and a line is seen.
+    css = re.sub(r"/\*.*?\*/", "", (STATIC / "paper-night.css").read_text(encoding="utf-8"), flags=re.S)
+    his = re.search(r':root\.paper-night\[data-type-contrast="more"\]\[data-type-contrast\] \{(.*?)\}', css, re.S)[1]
+    system = re.search(r"@media \(prefers-contrast: more\) \{\s*:root\.paper-night:root\.paper-night \{(.*?)\}", css, re.S)[1]
+    assert his.split() == system.split()
+    values = tokens(mode)
+    more = {name: colour(value, values) for name, value in re.findall(r"--([a-z-]+): ([^;]+);", his) if not value.startswith("var(")}
+    for ground in ("bg", "panel", "panel-2", "sidebar"):
+        under = rgba(values[ground])
+        for name in ("text-secondary", "text-muted"):
+            assert contrast(more[name], under) >= 7 and contrast(more[name], under) > contrast(rgba(values[name]), under), (name, ground)
+        assert contrast(more["outline"], under) >= 3 and contrast(more["line"], under) > contrast(rgba(values["line"]), under), ground
+
+
 def test_text_and_background_use_the_right_kind_of_token():
     # A text colour is a text role, a background is a ground or a tint: a new colour
     # cannot slip past the two lists above. Plain accent never sits on its own tint.
@@ -176,7 +197,7 @@ def test_text_and_background_use_the_right_kind_of_token():
                 assert declaration(body, "color") != "var(--accent)", (name, selector)
 
 
-@pytest.mark.parametrize("mode", ["light", "dark", "mono-light", "mono-dark"])
+@pytest.mark.parametrize("mode", MODES)
 def test_both_pairs_of_colours_of_a_diff_are_read_on_their_tint(mode):
     # HX-89: green and red, or blue and amber; a line lies on 11 % of its own colour, over a card (chat.css).
     css = (STATIC / "paper-night.css").read_text(encoding="utf-8")
@@ -191,7 +212,7 @@ def test_both_pairs_of_colours_of_a_diff_are_read_on_their_tint(mode):
 def test_the_states_differ_in_lightness_not_hue_alone():
     # Done, running, failed (and alerts) and queued: every pair at least 5 CIE L* apart in
     # both modes, so they still read apart in grey or for colour-blind eyes (docs/design.md).
-    for mode in ("light", "dark", "mono-light", "mono-dark"):
+    for mode in MODES:
         values = tokens(mode)
         states = {name: lightness(values[name]) for name in ("ok", "warn", "bad", "queued")}
         names = sorted(states)

@@ -42,6 +42,7 @@
 {% macro panel(id, name) -%}
 <section class="st-panel" id="s-{{ id }}" data-panel="{{ id }}" aria-labelledby="s-{{ id }}-name"><h3 id="s-{{ id }}-name" tabindex="-1">{{ name }}</h3>{{ caller() }}</section>
 {%- endmacro %}
+{% set looks = ('huo', 'mono', 'mist', 'plum') %}
 {% set sizes = [('s', t.st_size_s), ('', t.st_size_m), ('l', t.st_size_l), ('xl', t.st_size_xl)] %}
 <section class="st" data-settings{% if open_section %} data-open="{{ open_section }}"{% endif %}>
   <div class="page-head"><h2>{{ t.st_title }}</h2></div>
@@ -137,7 +138,10 @@
         <button type="button" data-theme-choice="auto">{{ icon('auto') }}{{ t.theme_auto }}</button><button type="button" data-theme-choice="light">{{ icon('light') }}{{ t.theme_light }}</button><button type="button" data-theme-choice="dark">{{ icon('dark') }}{{ t.theme_dark }}</button></div></div></div>
     <div class="set-row" id="look-colours"><div class="set-text"><h4 id="look-colours-name">{{ t.look }}</h4></div>
       <div class="set-control"><div class="st-choice" role="group" aria-labelledby="look-colours-name">
-        <button type="button" data-look-choice="">{{ t.look_huo }}</button><button type="button" data-look-choice="mono">{{ t.look_mono }}</button></div></div></div>
+        {% for value in looks %}<button type="button" data-look-choice="{{ value if value != 'huo' }}">{{ t['look_' ~ value] }}</button>{% endfor %}</div></div></div>
+    <div class="set-row" id="look-night"><div class="set-text"><h4 id="look-night-name">{{ t.st_look_night }}</h4></div>
+      <div class="set-control"><div class="st-choice" role="group" aria-labelledby="look-night-name">
+        <button type="button" data-look-night data-look-choice="">{{ t.st_look_night_same }}</button>{% for value in looks %}<button type="button" data-look-night data-look-choice="{{ value }}">{{ t['look_' ~ value] }}</button>{% endfor %}</div></div></div>
     {{ device_row('ui', sizes) }}
     {{ device_row('chat', sizes) }}
     {{ device_row('code', sizes) }}
@@ -146,6 +150,7 @@
     {{ device_row('font', [('', 'Inter'), ('own', t.st_font_own)]) }}
     {{ device_row('mono', [('', t.st_font_own), ('plex', 'IBM Plex Mono')]) }}
     {{ device_row('diff', [('', t.st_diff_usual), ('blue', t.st_diff_blue)]) }}
+    {{ device_row('contrast', [('', t.st_still_system), ('more', t.st_contrast_more)]) }}
     {{ device_row('still', [('', t.st_still_system), ('yes', t.st_still_yes)]) }}
     {{ device_row('awake', [('', t.st_awake_no), ('yes', t.st_awake_yes)]) }}
     {{ device_row('buzz', [('', t.st_buzz_yes), ('no', t.st_buzz_no)]) }}

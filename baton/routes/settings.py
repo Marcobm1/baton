@@ -35,7 +35,7 @@ SECTIONS = (("general", "st_general", "settings"), ("look", "st_look", "look"), 
 _ROWS = (
     ("language", "general", "st_language", "st_language_hint"), ("device-language", "general", "st_tongue", "st_tongue_hint"), ("keep-awake", "general", "ka_title", "ka_hint"),
     ("restart-continue", "general", "rc_switch", "rc_hint"), ("places", "general", "pl_title", "pl_hint"),
-    ("look-mode", "look", "theme", ""), ("look-colours", "look", "look", ""), ("look-ui", "look", "st_look_ui", "st_look_ui_hint"),
+    ("look-mode", "look", "theme", ""), ("look-colours", "look", "look", ""), ("look-night", "look", "st_look_night", ""), ("look-contrast", "look", "st_look_contrast", ""), ("look-ui", "look", "st_look_ui", "st_look_ui_hint"),
     ("look-chat", "look", "st_look_chat", ""), ("look-code", "look", "st_look_code", "st_look_code_hint"),
     ("look-wide", "look", "st_look_wide", "st_look_wide_hint"), ("look-lines", "look", "st_look_lines", ""),
     ("look-font", "look", "st_look_font", ""), ("look-mono", "look", "st_look_mono", ""), ("look-diff", "look", "st_look_diff", "st_look_diff_hint"), ("look-still", "look", "st_look_still", ""),

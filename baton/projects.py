@@ -25,7 +25,7 @@ import unicodedata
 from pathlib import Path
 from typing import Any
 
-from . import agent_prefs, chat_copies, db, workbench
+from . import agent_prefs, chat_copies, db, own_settings, workbench
 from .chat_rules import LEVELS
 from .config import Settings, work_folder_slug
 from .folder_changes import SKIP_DIRS
@@ -76,7 +76,7 @@ def _read(raw: str) -> dict[str, Any]:
 def rows(data_dir: Path) -> dict[str, dict[str, Any]]:
     """What he decided about each project, by its key."""
     with db.connect(data_dir) as conn:
-        return {r["key"]: {"key": r["key"], "path": r["path"], "name": r["name"], "icon": _read(r["icon"]), "start": _read(r["start"]),
+        return {r["key"]: {"key": r["key"], "path": r["path"], "name": r["name"], "icon": _read(r["icon"]), "start": _read(r["start"]), "texts": _read(r["texts"]),
                            "prefix": r["prefix"], "hidden": bool(r["hidden"]), "follow": bool(r["follow"])}
                 for r in conn.execute("SELECT * FROM own_projects ORDER BY added_at, key")}
 
@@ -332,6 +332,14 @@ def start(raw: Any) -> dict[str, str]:
     model = model if agent else ""
     found = {"agent": agent, "model": model, "effort": effort if model else "", "mode": mode, "asks": asks if mode != "full" else "", "place": where}
     return {k: v for k, v in found.items() if v}
+
+
+def texts(raw: Any) -> dict[str, str]:
+    """HX-89: how the commits and pull requests of this project are written, checked; what is left out is as in general."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("rules", ""), str) or raw.get("conventional", "") not in ("", "on", "off"):
+        raise ProjectError("asked", 400)
+    rules = own_settings.SETTINGS["git_rules"].read(raw.get("rules", ""))
+    return {k: v for k, v in (("rules", rules), ("conventional", raw.get("conventional", ""))) if v}
 
 
 def freer(new: dict[str, str], old: dict[str, str], usual: str) -> list[str]:

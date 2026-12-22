@@ -41,6 +41,7 @@
       return data;
     }
     const path = () => "/api/chat-threads/" + encodeURIComponent(thread()) + "/pull";
+    window.HuoPullFollowed = () => now ? `https://github.com/${now.repo}/pull/${now.number}` : "";       // HX-89: its key (workbench-loader.js)
 
     // ---------------------------------------------------------------- cards
     function draw(id, content) {

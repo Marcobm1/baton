@@ -136,7 +136,37 @@
     return once;
   }
 
+  // HX-89: who the login of GitHub is and what it can do, as GitHub says it.
+  function github() {
+    const box = $("[data-github]"), said = $("[data-github-said]"), button = $("[data-github-again]");
+    box.hidden = false;
+    async function ask(body) {
+      button.disabled = true;
+      said.setAttribute("aria-busy", "true");
+      try {
+        const got = await api("github", body), who = make("p", "st-github-who" + (got.ok ? "" : " set-warn"));
+        who.append(window.HuoIcon.el(got.ok ? "circle-check" : "warn"), make("strong", "", got.text), ...(got.about ? [make("span", "", got.about)] : []));
+        const nodes = [who];
+        if (got.can.length) { const list = make("ul"); list.append(...got.can.map(text => make("li", "", text))); nodes.push(list); }
+        if (got.note) nodes.push(make("p", "", got.note));
+        if (got.command) {
+          const row = make("div", "out-copy"), text = make("pre"), copy = make("button", "btn ghost small", T.stj_copy);
+          text.append(make("code", "", got.command));
+          copy.type = "button";
+          copy.addEventListener("click", () => window.BatonNotify.copyAndTell(got.command));
+          row.append(text, copy);
+          nodes.push(row);
+        }
+        said.replaceChildren(...nodes);
+      } catch (error) { said.replaceChildren(make("p", "set-warn", T.stj_failed + " " + error.message)); }
+      finally { button.disabled = false; said.removeAttribute("aria-busy"); }
+    }
+    button.addEventListener("click", () => ask({}));
+    ask();
+  }
+
   const starts = {
+    git() { github(); },
     keys() { shortcuts(); },
     projects() { window.HuoProjects.mount($("[data-projects]")); },
     mcp() {

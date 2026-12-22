@@ -13,6 +13,13 @@ Rows marked NO or PARTLY in the morning tables, judged against `/home/claude/w11
 | e-phone-remote | 24 | 8 | 13 | 3 | 0 | 48 |
 | **all** | 238 | 55 | 83 | 65 | 2 | 443 |
 
+## Closed since
+
+The tables below are kept as they were counted. What was built after:
+
+- HX-88: c117, a53, b18 and the other rows of answers, in [the handoff](../huo-2-handoff.md).
+- HX-89: c13, c15, c16, c17, c18, c31, c32, c38, c39, c41, c43 (without saving a token), c53, c69, d58. Left out with the reason in the handoff: c42, c44, c45, c65.
+
 ## Missing and half, most useful for Marco first
 
 The order is my judgment. Row ids are table letter + position among that table's NO/PARTLY rows. T3 paths are from the T3 clone; the line is the first keyword match, a pointer rather than a verified anchor (no line = not located). Huo paths are relative to `baton/`. S under an hour, M half a day, L more.

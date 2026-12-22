@@ -1006,8 +1006,8 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: var(-
 .c-repo:hover { color: var(--accent); }
 .diff-chip { display: inline-flex; align-items: center; gap: .3rem; font: 600 .78rem var(--mono);
   font-variant-numeric: tabular-nums; white-space: nowrap; }
-.diff-ins { color: var(--ok); }
-.diff-del { color: var(--bad); }
+.diff-ins { color: var(--diff-add); }
+.diff-del { color: var(--diff-del); }
 .diff-files { margin: .55rem 0; }
 .diff-files summary { cursor: pointer; font-weight: 550; color: var(--muted); }
 .diff-file-list { list-style: none; padding: .45rem .65rem; margin: .35rem 0 0; border-radius: var(--radius-sm);
@@ -1056,8 +1056,8 @@ pre.patch code { display: block; font: inherit; background: none; padding: 0; bo
 @media (max-width: 899px) { pre.patch { max-height: none; overflow: visible; } }   /* GN-120: no nested scroller */
 /* Wrapped, not scrolled sideways: a 360 px phone reads the whole line. The +/- sign stays in the text. */
 .pl { display: block; min-height: 1.45em; padding: 0 .55rem; white-space: pre-wrap; overflow-wrap: anywhere; }
-.pl-add { background: color-mix(in srgb, var(--ok) 13%, transparent); }
-.pl-del { background: color-mix(in srgb, var(--bad) 13%, transparent); }
+.pl-add { background: color-mix(in srgb, var(--diff-add) 13%, transparent); }
+.pl-del { background: color-mix(in srgb, var(--diff-del) 13%, transparent); }
 .pl-hunk { color: var(--info); background: color-mix(in srgb, var(--info) 8%, transparent); }
 .pl-meta { color: var(--muted); font-style: italic; }
 /* GN-159: new-side line numbers in a gutter; tapping one opens a review note under the line. */

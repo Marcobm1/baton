@@ -280,3 +280,34 @@ def test_a_closed_chat_takes_nothing():
     with pytest.raises(QueueError) as refused:
         chat.submit("hello")
     assert refused.value.key == "ag_err_closed"
+
+
+@pytest.mark.parametrize("agent", ["opencode", "claude-code", "codex"])
+def test_a_stop_that_comes_before_the_agent_has_the_message_is_not_lost(agent, env, tmp_path, monkeypatch):  # noqa: F811
+    # The picture of the files goes first, and in a big repository it takes a while: Stop was forgotten when the turn
+    # began after it, and the whole turn ran (seen as a flaky wait of test_hx78_outside in CI).
+    if agent == "opencode":
+        app, client, headers = env["client"].app, env["client"], env["headers"]
+        cid = create(env).json()["id"]
+    else:
+        app, scratch = _make_app(tmp_path / "other", monkeypatch)
+        scratch.mkdir(parents=True)
+        client = TestClient(app)
+        headers = {"X-Baton-CSRF": client.get("/chat?agent=" + agent).text.split('data-csrf="')[1].split('"')[0]}
+        model = {"claude-code": "claude-sonnet-4-6", "codex": "gpt-6.2-sol"}[agent]
+        cid = client.post("/api/agents", headers=headers, json={"agent": agent, "model": model, "effort": "low", "folder": "scratch", "mode": "host"}).json()["id"]
+    pictures, taken, go = app.state.ctx.checkpoints, threading.Event(), threading.Event()
+    begin = pictures.begin
+    monkeypatch.setattr(pictures, "begin", lambda *a: (taken.set(), go.wait(20), begin(*a))[2])
+    chat = app.state.agent_chats.get(cid)
+    assert client.post(f"/api/agents/{cid}/prompt", headers=headers, json={"text": "first of all"}).status_code == 202
+    assert taken.wait(10) and chat.busy
+    assert client.post(f"/api/agents/{cid}/cancel", headers=headers).status_code == 200
+    go.set()
+    _wait(lambda: not chat.busy)
+    assert [e["reason"] for e in chat.events if e["type"] == "done"] == ["cancelled"] and not [e for e in chat.events if e["type"] in ("text", "tool", "error")]
+    # That stop was of that turn: the next one runs whole.
+    assert client.post(f"/api/agents/{cid}/prompt", headers=headers, json={"text": "and now"}).status_code == 202
+    _wait(lambda: not chat.busy)
+    assert [e["type"] for e in chat.events if e["type"] == "text"] and [e["reason"] for e in chat.events if e["type"] == "done"][-1] != "cancelled"
+    app.state.agent_chats.close(cid)

@@ -72,6 +72,7 @@ from .plain_report import PlainReports
 from .ping import Scheduler, find_agy, find_claude, find_codex, refresh as refresh_quota_reading
 from .routes import AppContext, register_routes
 from .routes import agent_tools as agent_tools_routes
+from .routes import learn_session as learn_session_routes
 from .routes import race as race_routes
 from .routes import shift_left as shift_left_routes
 from .routes import workers as workers_routes
@@ -100,6 +101,7 @@ from .keep_awake import KeepAwake
 from .learn_correct import Corrector
 from .learn_order import OptionOrder
 from .learn_pages import CourseCache
+from .learn_reminder import LearnReminder
 from .learn_run import LearnRunner
 from .task_checks import TaskChecks
 from .race import Judging, checks as race_checks
@@ -679,6 +681,10 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
 
     agent_chats.on_named = lambda chat, text: ctx.namer.answered(chat, text)      # HX-57
 
+    # LE-19: once a day, what today's session in Learn has for him.
+    ctx.learn_reminder = LearnReminder(notifier, settings.data_dir, lambda: learn_session_routes.waiting(ctx),
+                                       clock=lambda: ctx.learn_clock())
+
     async def update_loop():
         while not updater.restarting:
             update_requested.clear()
@@ -720,6 +726,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         steps.run("agent-guard", guard_watch.tick)
         steps.run("worktree cleanup", worktree_cleanup.tick)
         steps.run("old chats", _tidy_chats)
+        steps.run("Learn reminder", ctx.learn_reminder.tick)
         if time.monotonic() - pruned["at"] > 86400:
             pruned["at"] = time.monotonic()
             steps.run("chat checkpoints", lambda: checkpoints.prune([Path(f["path"]) for f in ctx.chat_folders()]))

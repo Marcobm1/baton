@@ -749,6 +749,9 @@ STRINGS = {
         "ntf_mode_off": "Off",
         "ntf_tasks_env_off": "Task notifications are disabled by BATON_NOTIFY_TASKS.",
         "ntf_chats": "Chats: one line when a turn of 2+ minutes ends with no page open, a goal ends, or the usage limit hits",
+        "ntf_learn": "Learn: remind me once a day of today's session, if it is not done", "ntf_learn_at": "Reminder time",
+        "ntf_learn_hint": "It says nothing when there is nothing to ask, and waits until quiet hours end.",
+        "ntf_invalid_learn": "Enter a valid time for the Learn reminder.",
         "ntf_mute_title": "Mute a repository for a while",
         "ntf_mute_2h": "Mute for 2 h",
         "ntf_mute_tomorrow": "Mute until tomorrow 08:00",
@@ -2420,7 +2423,7 @@ STRINGS = {
         # LE-09: the review queue (docs/learning.md#review-queue-le-09-2026-12-13).
         "learn_review": "Review", "learn_review_due": "%s due today", "learn_review_none": "Nothing due today",
         "learn_review_left": "Questions: %s · Terms: %s", "learn_review_next_on": "Next on %s: %s",
-        "learn_review_how": "A question you miss comes back here after 1, 3, 7, 16 and 35 days, with the terms it names.",
+        "learn_review_how": "A question you miss comes back here after 1, 3, 7, 16, 35, 90 and 180 days, with the terms it names.",
         "learn_review_term": "Term", "learn_review_recall": "Recall the English name and the definition.",
         "learn_review_show": "Show the answer", "learn_review_knew": "I knew it", "learn_review_missed": "I didn't",
         "learn_review_tomorrow": "It comes back tomorrow.", "learn_review_in_days": "It comes back in %s days.",
@@ -2507,6 +2510,7 @@ STRINGS = {
         "learn_session_back": "Comes back tomorrow", "learn_session_day": "1 day this week",
         "learn_session_days": "%s days this week", "learn_session_finish": "Finish",
         "learn_session_more": "Another session", "learn_session_none": "Nothing to ask today.",
+        "learn_reminder_new": "New: %s",
     },
     "es": {
         "create_next": "Crear siguiente tarea",
@@ -3247,6 +3251,9 @@ STRINGS = {
         "ntf_mode_off": "Desactivados",
         "ntf_tasks_env_off": "BATON_NOTIFY_TASKS desactiva los avisos de tareas.",
         "ntf_chats": "Chats: una línea cuando acaba un turno de 2+ minutos sin página abierta, termina un objetivo o salta el límite de uso",
+        "ntf_learn": "Aprender: recordarme una vez al día la sesión de hoy, si no está hecha", "ntf_learn_at": "Hora del recordatorio",
+        "ntf_learn_hint": "No dice nada si no hay nada que preguntar, y espera a que acabe el horario silencioso.",
+        "ntf_invalid_learn": "Escribe una hora válida para el recordatorio de Aprender.",
         "ntf_mute_title": "Silenciar un repositorio un rato",
         "ntf_mute_2h": "Silenciar 2 h",
         "ntf_mute_tomorrow": "Silenciar hasta mañana 08:00",
@@ -4936,7 +4943,7 @@ STRINGS = {
         "learn_ask_widget": "[Aquí va un widget interactivo: %s]",
         "learn_review": "Repaso", "learn_review_due": "%s para hoy", "learn_review_none": "Nada para hoy",
         "learn_review_left": "Preguntas: %s · Términos: %s", "learn_review_next_on": "Próximo el %s: %s",
-        "learn_review_how": "Una pregunta que fallas vuelve aquí a los 1, 3, 7, 16 y 35 días, con los términos que nombra.",
+        "learn_review_how": "Una pregunta que fallas vuelve aquí a los 1, 3, 7, 16, 35, 90 y 180 días, con los términos que nombra.",
         "learn_review_term": "Término", "learn_review_recall": "Recuerda el nombre en inglés y la definición.",
         "learn_review_show": "Ver la respuesta", "learn_review_knew": "Lo sabía", "learn_review_missed": "No lo sabía",
         "learn_review_tomorrow": "Vuelve mañana.", "learn_review_in_days": "Vuelve dentro de %s días.",
@@ -5023,6 +5030,7 @@ STRINGS = {
         "learn_session_back": "Vuelve mañana", "learn_session_day": "1 día esta semana",
         "learn_session_days": "%s días esta semana", "learn_session_finish": "Terminar",
         "learn_session_more": "Otra sesión", "learn_session_none": "Hoy no hay nada que preguntar.",
+        "learn_reminder_new": "Nuevas: %s",
     },
 }
 

@@ -1037,6 +1037,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-22 (baton status compact)
 
 ### Done recently
+- 2026-12-22: HX-04: the Work tab, a timeline of a chat's work with each task's plan, changes, checks and log ([docs](docs/huo-2-handoff.md#hx-04--one-conversation-through-delivery)).
 - 2026-12-22: HX-04, first piece: a chat's tasks, debates and objectives are linked to it, both ways ([docs](docs/huo-2-handoff.md#hx-04--one-conversation-through-delivery)).
 - 2026-12-22: HX-30: the chat's new frame, with black and white as a second set of colours ([docs](docs/design.md#one-quiet-frame-two-sets-of-colours-hx-30-2026-12-22)).
 - 2026-12-22: HX-32: long and growing answers draw only what changed ([docs](docs/huo-2-handoff.md#hx-32--drawing-only-what-is-needed)).
@@ -1046,6 +1047,8 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-21: HX-23: terminals of the PC in the chat, also from the phone; they need the access key ([docs](docs/workbench.md#the-terminal-hx-23)).
 
 ### Log
+- 2026-12-22 (claude-code): HX-30: Marco chose the look; `chat-frame.css`, Inter, Lucide's icons, `code-colour.js`, `thread-card.js`.
+- 2026-12-22 (claude-code): HX-32: `drawMd`, steps filled when seen, old answers in free time, a costly `:has()` out.
 - 2026-12-22 (claude-code): HX-31: `claude_live.py`; a finished turn's notice has the whole last answer.
 - 2026-12-21 (claude-code): HX-24: `web_view.py` drives Edge through pipes, its routes and `workbench-web.js`. HX-20 to HX-25 done.
 - 2026-12-21 (claude-code): HX-25: `chat_commands.py`, `composer-menu.js`; two tests with tight waits no longer fail on a slow computer.

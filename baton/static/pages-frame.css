@@ -44,6 +44,7 @@
   .paper-night main :is(.btn, button.btn, button[type="submit"]) { min-height: 32px; padding-block: 0; font-size: var(--fs-md); font-weight: 500; border-radius: var(--radius-sm); }
   .paper-night main .btn.small { min-height: 28px; padding: 0 .65rem; }
   .paper-night main .needs-bar .btn { min-height: 28px; }
+  .paper-night main .btn.next-step-primary { min-height: 44px; }      /* the one thing a finished task asks for */
 }
 .paper-night main .chip { border-color: transparent; border-radius: var(--radius-sm); background: none; font-weight: 400; }
 .paper-night main .chip:hover { background: var(--row-hover); border-color: transparent; }
@@ -56,7 +57,7 @@
 .paper-night #tasks-live .needs-bar { background: none; border: 1px solid var(--line); }
 .paper-night #tasks-live .needs-bar .btn { color: var(--muted) !important; }
 .paper-night #tasks-live .task-card.is-new { background: none; box-shadow: none; } .paper-night #tasks-live .task-card:hover { background: var(--row-hover); }
-.paper-night main .needs-new { width: 8px; height: 8px; padding: 0; overflow: hidden; border-radius: 50%; color: transparent; font-size: 0; }
+.paper-night main .needs-new { width: 8px; height: 8px; padding: 0; overflow: hidden; border-radius: 50%; font-size: 0; }
 .paper-night .snooze-btn { border-color: transparent; background: none; } .paper-night .snooze-btn:hover { background: var(--row-hover); border-color: transparent; }
 .paper-night .agent-mark { display: inline-block; flex: none; min-width: 0; width: 13px; height: 13px; padding: 0; border: 0; border-radius: 0; opacity: 1; vertical-align: -2px; color: var(--muted); font-size: 0; }
 .paper-night .agent-mark:is([data-mark="Cc"], [data-mark="Cx"], [data-mark="G"], [data-mark="Oc"]) { background: var(--logo-ink); -webkit-mask: var(--logo) center / contain no-repeat; mask: var(--logo) center / contain no-repeat; }
@@ -92,6 +93,7 @@
 @media (max-width: 899px) {
   .paper-night .page-head { min-height: 0; } .paper-night main .page-head > h2:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .paper-night main .page-head-actions { flex: 1; flex-wrap: nowrap; gap: .5rem; } .paper-night main .page-head-actions .live-status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .paper-night main .page-head-actions .live-status.is-failed { overflow: visible; white-space: normal; }     /* its Retry button */
   .paper-night .mobile-top .mark, .paper-night .mobile-top .mark-img { width: 26px; height: 26px; border-radius: var(--radius-xs); }
   .paper-night .tab-bar a[aria-current="page"]::after { content: none; } .paper-night .tab-bar :is(a, summary)[aria-current="page"] { color: var(--ink); font-weight: 500; }
   .paper-night main .btn { font-weight: 500; }

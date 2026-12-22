@@ -266,6 +266,10 @@ class Keeper:
             goal = dict(chat.goal) if (getattr(chat, "goal", None) or {}).get("state") == "active" else None
             memo = {k: v for k, v in getattr(chat, "_goal_memo", {}).items()} if goal else {}
             queue = [dict(q) for q in chat.queue]
+        if marks.over and turn is None:         # it ended just now, after the save above
+            if not last:
+                return                          # what is kept stands until its answer is saved: the next look, at once
+            self._save(chat, True)
         if session and session != marks.session and chat.agent in RESUMABLE:
             marks.session = session             # to go on with, should Huo stop before the first answer
             self.ctx.chat_history.update_session(tid, session)

@@ -20,18 +20,19 @@
     json: "data", jsonc: "data", yaml: "data", yml: "data", toml: "data", ini: "data", cfg: "data", env: "data"
   };
   var TEXT = "\"(?:[^\"\\\\\\n]|\\\\.)*\"?|'(?:[^'\\\\\\n]|\\\\.)*'?";
-  var HASH = "#[^\\n]*", SLASH = "\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?(?:\\*\\/|$)";
+  var END = "(?![\\s\\S])";            // of the text: "$" is the end of each line here
+  var HASH = "#[^\\n]*", SLASH = "\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?(?:\\*\\/|" + END + ")";
   var NUMBER = "\\b(?:0[xX][\\da-fA-F_]+|\\d[\\d_]*(?:\\.\\d+)?(?:[eE][+-]?\\d+)?)\\b";
   var NAME = "[A-Za-z_$][\\w$]*";
   // Each language: comment, text, number, key (a name with ":" or "=" after it, or a tag), name.
   var SHAPE = {
-    py: [HASH, "\"\"\"[\\s\\S]*?(?:\"\"\"|$)|'''[\\s\\S]*?(?:'''|$)|" + TEXT, "@[\\w.]+"],
+    py: [HASH, "\"\"\"[\\s\\S]*?(?:\"\"\"|" + END + ")|'''[\\s\\S]*?(?:'''|" + END + ")|" + TEXT, "@[\\w.]+"],
     js: [SLASH, "`(?:[^`\\\\]|\\\\[\\s\\S])*`?|" + TEXT, "@[\\w.]+"],
     c: [SLASH, TEXT, "@[\\w.]+|^[ \\t]*#[ \\t]*\\w+"],
     sh: ["(?:^|(?<=\\s))#[^\\n]*", TEXT, "\\$\\{?[\\w:]+\\}?|(?<=\\s)--?[A-Za-z][\\w-]*"],
-    sql: ["--[^\\n]*|\\/\\*[\\s\\S]*?(?:\\*\\/|$)", "'(?:[^']|'')*'?", null],
-    css: ["\\/\\*[\\s\\S]*?(?:\\*\\/|$)", TEXT, "--[\\w-]+|[\\w-]{1,60}(?=\\s{0,9}:[^:{}]{0,200}[;}])|@[\\w-]+"],
-    html: ["<!--[\\s\\S]*?(?:-->|$)", TEXT, "<\\/?[\\w:-]+|\\/?>"],
+    sql: ["--[^\\n]*|\\/\\*[\\s\\S]*?(?:\\*\\/|" + END + ")", "'(?:[^']|'')*'?", null],
+    css: ["\\/\\*[\\s\\S]*?(?:\\*\\/|" + END + ")", TEXT, "--[\\w-]+|[\\w-]{1,60}(?=\\s{0,9}:[^:{}]{0,200}[;}])|@[\\w-]+"],
+    html: ["<!--[\\s\\S]*?(?:-->|" + END + ")", TEXT, "<\\/?[\\w:-]+|\\/?>"],
     data: ["(?:^|(?<=\\s))#[^\\n]*|\\/\\/[^\\n]*", "\"(?:[^\"\\\\\\n]|\\\\.)*\"(?!\\s{0,9}:)|'(?:[^'\\\\\\n]|\\\\.)*'(?!\\s{0,9}:)", "\"(?:[^\"\\\\\\n]|\\\\.)*\"(?=\\s{0,9}:)|^[ \\t]{0,60}-?[ \\t]{0,9}[\\w.-]{1,80}(?=\\s{0,9}[:=])|^\\[[^\\]\\n]*\\]"]
   };
   var CLASSES = ["comment", "text", "key", "number"];
@@ -47,9 +48,10 @@
       words: new Set(WORDS[id].split(" ")), any: id === "sql"
     };
   }
-  function paint(code, lang) {
+  function paint(code, lang, most) {
     var id = kin(lang);
-    if (!id || code.length > 20000) return esc(code);
+    // A JSON made only of broken quotes costs its length squared: that kind stops sooner.
+    if (!id || code.length > Math.min(most || 20000, id === "data" ? 60000 : Infinity)) return esc(code);
     var key = id + "\n" + code, had = seen.get(key);
     if (had !== undefined) return had;
     var t = tools(id), out = "", at = 0, m;
@@ -70,7 +72,7 @@
     }
     out += esc(code.slice(at));
     if (seen.size > 300) seen.clear();
-    seen.set(key, out);
+    if (code.length <= 20000) seen.set(key, out);
     return out;
   }
   window.HuoCode = { paint: paint, knows: function (lang) { return !!kin(lang); } };

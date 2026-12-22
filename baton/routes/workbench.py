@@ -17,7 +17,7 @@ import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 
-from .. import chat_commands, chat_mentions, git_actions, same_computer, workbench
+from .. import chat_commands, chat_mentions, file_views, git_actions, same_computer, workbench
 from ..agent_chat import CHAT_AGENTS
 from ..agents import repo_key
 from ..chat_history import text_pattern
@@ -84,9 +84,9 @@ async def editor_path(request: Request, folder: str = FOLDER, path: str = Query(
 
 
 @router.get("/api/workbench/changes")
-async def changes(folder: str = FOLDER, scope: str = "working", thread: str = "", ctx: AppContext = CTX):
-    path = await folder_of(ctx, folder)
-    return private(await answer(ctx, workbench.changes, path, *await _scope(ctx, scope, thread)))
+async def changes(folder: str = FOLDER, scope: str = "working", thread: str = "", spaces: bool = True, ctx: AppContext = CTX):
+    path, over = await folder_of(ctx, folder), await _scope(ctx, scope, thread)
+    return private(await answer(ctx, lambda: workbench.changes(path, *over, spaces=spaces)))
 
 
 @router.get("/api/workbench/git-lines")
@@ -115,9 +115,9 @@ async def git_lines_answer(request: Request, ctx: AppContext = CTX):
 
 @router.get("/api/workbench/patch")
 async def patch(folder: str = FOLDER, path: str = PATH, scope: str = "working", thread: str = "",
-                ctx: AppContext = CTX):
-    where = await folder_of(ctx, folder)
-    return private(await answer(ctx, workbench.patch, where, path, *await _scope(ctx, scope, thread)))
+                spaces: bool = True, ctx: AppContext = CTX):
+    where, over = await folder_of(ctx, folder), await _scope(ctx, scope, thread)
+    return private(await answer(ctx, lambda: workbench.patch(where, path, *over, spaces=spaces)))
 
 
 @router.get("/api/workbench/files")
@@ -177,9 +177,36 @@ async def commands(folder: str = FOLDER, agent: str = Query("", max_length=40), 
 
 
 @router.get("/api/workbench/file")
-async def file(folder: str = FOLDER, path: str = PATH, ctx: AppContext = CTX):
+async def file(folder: str = FOLDER, path: str = PATH, whole: bool = False, ctx: AppContext = CTX):
     where = await folder_of(ctx, folder)
-    return private(await answer(ctx, workbench.read_file, where, path))
+    return private(await answer(ctx, workbench.read_file, where, path, whole))
+
+
+@router.post("/api/workbench/file")
+async def file_save(request: Request, ctx: AppContext = CTX):
+    """HX-56: a file he edited in the panel, saved only over the one he saw."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    if not isinstance(body, dict) or not all(isinstance(body.get(k), str) for k in ("folder", "path", "text", "mark")) or not body["mark"]:
+        raise HTTPException(400, ctx.t["wb_err_path"])
+    where = await folder_of(ctx, body["folder"])
+    return private(await answer(ctx, file_views.write, where, body["path"], body["text"], body["mark"]))
+
+
+@router.get("/api/workbench/raw")
+async def raw(folder: str = FOLDER, path: str = PATH, download: bool = False, ctx: AppContext = CTX):
+    """The file as it is: a PDF, sound or video to show, or any file to keep."""
+    where = await folder_of(ctx, folder)
+    target, mime = await answer(ctx, file_views.raw, where, path)
+    shown = not download and mime != "application/octet-stream"
+    headers = {"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"}
+    if mime != "application/pdf":                  # the browser's own PDF reader does not open under one
+        headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; media-src 'self'; sandbox"
+    return FileResponse(target, media_type=mime, filename=target.name, headers=headers,
+                        content_disposition_type="inline" if shown else "attachment")
 
 
 @router.get("/api/workbench/image")

@@ -33,7 +33,7 @@
       var b = document.createElement("button");
       b.type = "button";
       b.tabIndex = -1;
-      b.setAttribute("role", it.on === undefined ? "menuitem" : "menuitemradio");
+      b.setAttribute("role", it.on === undefined ? "menuitem" : "menuitemcheckbox");
       if (it.on !== undefined) b.setAttribute("aria-checked", String(!!it.on));
       if (it.danger) b.className = "danger";
       if (window.HuoIcon && it.icon) b.appendChild(window.HuoIcon.el(it.icon));

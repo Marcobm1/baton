@@ -227,7 +227,7 @@ def base_of(folder: Path, scope: str) -> tuple[str, str]:
     return fork or "HEAD", main
 
 
-def changes(folder: Path, scope: str = "working", base: str = "", to: str = "") -> dict[str, Any]:
+def changes(folder: Path, scope: str = "working", base: str = "", to: str = "", *, spaces: bool = True) -> dict[str, Any]:
     """What differs in the folder. With `to` the two commits are compared and the folder as it
     is now plays no part (a past turn)."""
     if not is_repo(folder):
@@ -236,7 +236,7 @@ def changes(folder: Path, scope: str = "working", base: str = "", to: str = "") 
     if not base:
         base, name = base_of(folder, scope)
     pair = [base, *([to] if to else [])]
-    diff = ["diff", "--no-ext-diff", "--no-textconv", "--no-renames", SUBMODULES, "-z"]
+    diff = ["diff", "--no-ext-diff", "--no-textconv", "--no-renames", SUBMODULES, "-z", *([] if spaces else ["-w"])]
     pair = [_commit(folder, one) for one in pair]
     with apart(folder) as env:
         numstat = git(folder, [*diff, "--numstat", *pair, "--"], env=env)
@@ -246,9 +246,10 @@ def changes(folder: Path, scope: str = "working", base: str = "", to: str = "") 
     files = [{"path": f["path"], "ins": f["ins"], "del": f["del"], "binary": f["binary"],
               "kind": "added" if f["new"] else kinds.get(f["path"], "modified"), "new": f["new"],
               "locked": secret(f["path"])}
-             for f in sorted(found["paths"], key=lambda f: f["path"].lower())]
+             for f in sorted(found["paths"], key=lambda f: f["path"].lower())
+             if spaces or f["ins"] or f["del"] or f["binary"] or f["new"] or kinds.get(f["path"], "modified") != "modified"]
     return {"git": True, "scope": scope, "base": name, "branch": branch(folder), "files": files,
-            "count": found["files"], "ins": found["insertions"], "del": found["deletions"], "more": found["more"]}
+            "count": found["files"] if spaces else len(files), "ins": found["insertions"], "del": found["deletions"], "more": found["more"]}
 
 
 def branch(folder: Path) -> str:
@@ -261,10 +262,11 @@ def _kinds(name_status: str) -> dict[str, str]:
     return {path: words.get(code[:1], "modified") for code, path in zip(records[::2], records[1::2], strict=False)}
 
 
+HUNK_START = re.compile(r"(?m)^@@ ")
 HUNK = re.compile(r"^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@ ?(.*)$")
 
 
-def patch(folder: Path, path: str, scope: str = "working", base: str = "", to: str = "") -> dict[str, Any]:
+def patch(folder: Path, path: str, scope: str = "working", base: str = "", to: str = "", *, spaces: bool = True) -> dict[str, Any]:
     """One file's lines: [kind, old number, new number, text], kind "+", "-", " " or "@"."""
     if not is_repo(folder):
         raise WorkbenchError("no_git", 404)
@@ -275,8 +277,12 @@ def patch(folder: Path, path: str, scope: str = "working", base: str = "", to: s
         raise WorkbenchError("secret", 403)
     pair = [_commit(folder, one) for one in (base, *([to] if to else []))]
     with apart(folder) as env:
-        out = git(folder, ["diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--no-color", SUBMODULES, "-U3", *pair,
-                           "--", ":(literal)" + path], env=env)
+        def ask(*how: str) -> str:
+            return git(folder, ["diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--no-color", SUBMODULES, "-U3", *how,
+                                *pair, "--", ":(literal)" + path], env=env)
+        out = ask(*([] if spaces else ["-w"]))
+        if not spaces and not HUNK_START.search(out) and HUNK_START.search(ask()):
+            return {"rows": [], "binary": False, "cut": False, "only_spaces": True}
     if not out and not to:
         return _new_file(folder, path)
     return patch_rows(out)
@@ -393,7 +399,7 @@ def _text(target: Path) -> tuple[str, bool] | None:
     return data[:MAX_TEXT].decode("utf-8", "replace").replace("\r\n", "\n"), len(data) > MAX_TEXT
 
 
-def read_file(folder: Path, rel: str) -> dict[str, Any]:
+def read_file(folder: Path, rel: str, whole: bool = False) -> dict[str, Any]:
     target = inside(folder, rel)
     if not target.is_file():
         raise WorkbenchError("gone", 404)
@@ -402,10 +408,16 @@ def read_file(folder: Path, rel: str) -> dict[str, Any]:
     size = target.stat().st_size
     if target.suffix.lower() in IMAGES:
         return {"path": rel, "kind": "image", "size": size, "text": "", "cut": size > MAX_IMAGE}
-    text = _text(target)
+    from . import file_views                 # HX-56: it needs this module
+
+    # A small PDF can be all letters, and it is still a PDF.
+    text = None if file_views.is_media(target.name) else _text(target)
     if text is None:
-        return {"path": rel, "kind": "binary", "size": size, "text": "", "cut": False}
-    return {"path": rel, "kind": "text", "size": size, "text": text[0], "cut": text[1]}
+        return {"path": rel, "size": size, "text": "", "cut": False, **file_views.binary(target)}
+    said = file_views.full(target) if whole and text[1] else text[0]
+    cut = text[1] and not (whole and size <= file_views.MAX_FULL)
+    return {"path": rel, "kind": "text", "size": size, "text": said, "cut": cut, "as": file_views.how(rel),
+            "more": cut and not whole and size > MAX_TEXT, "mark": "" if cut else file_views.editable(target)}
 
 
 def image(folder: Path, rel: str) -> tuple[Path, str]:

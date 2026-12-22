@@ -338,3 +338,29 @@ details.wb-git-more > summary::before, details.wb-git-more > summary::after { co
 .run-each { display: flex; align-items: center; gap: .5rem; min-height: 32px; color: var(--muted); font: 400 var(--fs-sm)/1.4 var(--sans); cursor: pointer; } .run-each[hidden] { display: none; } .run-form .run-each input { width: 16px; min-height: 0; height: 16px; margin: 0; }
 .run-mark { flex: none; display: grid; place-items: center; width: 24px; color: var(--faint); } .run-mark .icon { width: 14px; height: 14px; } @media (max-width: 899px) { .run-each { min-height: 44px; } }
 .wb-row.is-said { background: var(--accent-soft, var(--row-on)); }
+
+/* HX-56: what a file looks like, a comment over several lines, and writing in a file. */
+.wb-row.is-picked { background: var(--accent-soft); }
+.wb-comment-top { display: flex; align-items: center; gap: .1rem; color: var(--muted); font-size: var(--fs-sm); }
+.wb-comment-where { margin-right: auto; }
+.wb-comment-top .wb-icon { width: 1.8rem; height: 1.8rem; }
+.wb-doc { padding: 1rem 1.2rem 2rem; font-size: var(--fs-base); line-height: 1.6; overflow-wrap: anywhere; }
+.wb-doc > .wb-note:first-child { padding-inline: 0; }
+.huo-frame { display: block; width: 100%; height: 100%; min-height: 20rem; border: 0; background: var(--panel); }
+.wb-list:has(> .huo-frame) { overflow: hidden; }
+.wb-table-box { min-width: 100%; width: max-content; }
+.wb-table { border-collapse: collapse; font-size: var(--fs-sm); }
+.wb-table :is(th, td) { max-width: 26rem; padding: .35rem .7rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; white-space: pre-wrap; overflow-wrap: anywhere; }
+.wb-table thead th { position: sticky; top: 0; z-index: 1; background: var(--bg); font-weight: 600; }
+.wb-table .wb-table-n { min-width: 2.4rem; padding-inline: .6rem; color: var(--muted); font-weight: 400; text-align: right; font-variant-numeric: tabular-nums; }
+.wb-table-more { margin: .6rem; }
+.wb-sheet-name { margin: 1rem .8rem .3rem; font-size: var(--fs-md); }
+.wb-player { display: block; width: calc(100% - 2rem); max-height: 80%; margin: 1rem; }
+.wb-cell { margin: 0 0 .8rem; }
+.wb-cell-out { margin: -.3rem 0 .6rem; padding: .6rem .8rem; border: 0; border-left: 2px solid var(--line); background: none; font: var(--fs-sm)/1.5 var(--mono); overflow-x: auto; white-space: pre-wrap; }
+.wb-edit { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.wb-edit textarea { flex: 1; min-height: 12rem; width: 100%; padding: .7rem .9rem; border: 0; border-radius: 0; background: var(--bg); color: var(--ink);
+  font: var(--fs-sm)/1.55 var(--mono); resize: none; tab-size: 4; white-space: pre; overflow: auto; }
+.wb-edit textarea:focus { outline: none; }
+.wb-edit .wb-comment-bar { flex: none; padding: .5rem .7rem; border-top: 1px solid var(--line); }
+.wb-edit-note { flex: none; margin: 0; padding: .5rem .9rem; color: var(--bad); font-size: var(--fs-sm); }

@@ -777,6 +777,21 @@ already refuses to merge twice. Tests: `tests/test_gn238_sent_once.py`.
 - `static/menu.js` (`HuoMenu.open`) is the small menu for scripts from now on.
 - Tests: `tests/test_hx55_named_files.py`.
 
+## HX-56 | The panel shows, edits and gives away files
+
+- A file opens as it is best seen: Markdown (with its header, diagrams, pictures and links from where the file is), a page in a closed frame,
+  CSV and spreadsheets as tables, notebooks with their outputs, the words of docx, pptx, odt and epub, what a zip holds, PDF, sound and
+  video. The eye goes back to the text; it is remembered. `baton/file_views.py` reads them with limits; `static/workbench-views.js` draws.
+- `static/frame.js` (`HuoFrame.make`) shows a page written by somebody else: `sandbox="allow-scripts"`, its own policy first, no network.
+- Code and changes have the chat's colours (`paintLines`, `paintRows`). `code-colour.js` no longer ends a text or a comment of several lines
+  at its first line.
+- The pencil edits a UTF-8 file up to 2 MB: `POST /api/workbench/file` saves only over the version he saw (`mark`, its sha256), keeps CRLF,
+  BOM and permissions, and never a file with keys. If somebody else wrote it meanwhile his text stays and he decides.
+- A comment can take several lines: drag over the numbers, Shift+click, or its + and −.
+- Changes can hide the ones in spaces (`spaces=false`, git's `-w`). Any file downloads (`GET /api/workbench/raw?download=1`). A tab has a menu:
+  close others, those on the right, open the last closed one again.
+- Tests: `tests/test_hx56_file_views.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

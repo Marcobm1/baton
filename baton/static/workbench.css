@@ -23,7 +23,7 @@
   .workbench { position: fixed; inset: 0 0 0 auto; width: min(92vw, 34rem); z-index: 45; box-shadow: var(--shadow);
     padding-bottom: env(safe-area-inset-bottom); }
   .has-panel .wb-backdrop { display: block; position: fixed; inset: 0; z-index: 44;
-    background: color-mix(in srgb, var(--ink) 35%, transparent); }
+    background: var(--scrim); }
   .wb-grip, .workbench .wb-wide-only { display: none; }
 }
 @media (max-width: 599px) { .workbench { width: 100vw; border-left: 0; } }

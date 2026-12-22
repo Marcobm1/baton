@@ -376,6 +376,8 @@
     <script src="/static/chat-common.js?v={{ css_v }}" defer></script>
     <script id="find-strings" type="application/json">{{ find_strings|tojson }}</script>
     <script src="/static/chat-find.js?v={{ css_v }}" defer></script>
+    <script id="keys-strings" type="application/json">{{ keys_strings|tojson }}</script>
+    <script src="/static/chat-keys.js?v={{ css_v }}" defer></script>
     {% if not can_chat and active_thread %}<script src="/static/chat-saved.js?v={{ css_v }}" defer></script>{% endif %}
     {% if is_agent and can_chat %}<script id="wb-strings" type="application/json">{{ wb_strings|tojson }}</script>
     <script src="/static/workbench-loader.js?v={{ css_v }}" defer></script>

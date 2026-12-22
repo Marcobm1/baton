@@ -189,6 +189,7 @@
       add({title: mono ? labels.lookMono : labels.lookHuo, detail: labels.verb,
         run: () => { dialog.close(); theme.applyLook(mono ? "mono" : ""); }});
     }
+    (window.HuoKeys?.commands() || []).forEach(c => add({title: c.title, detail: c.keys, run: () => { dialog.close(); c.run(); }}));
     const needs = window.HuoNeeds;
     if (needs && needs.unseen() > 0) {
       add({title: labels.markAll, detail: labels.verb, run: () => { dialog.close(); needs.markAll(); }});

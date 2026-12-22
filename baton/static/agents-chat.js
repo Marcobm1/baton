@@ -1658,6 +1658,7 @@
     var mine = true, stop = function () { mine = false; };
     ["wheel", "touchstart", "keydown"].forEach(function (kind) { document.addEventListener(kind, stop, { once: true, passive: true }); });
     document.dispatchEvent(new Event("huo:draw-all"));
+    scroller.elsewhere();
     function go() {
       var at = mine && log.querySelector('.worker-card[data-worker="' + CSS.escape(id) + '"]');
       if (!at) return;

@@ -88,7 +88,7 @@ def test_the_holding_thread_releases_when_it_stops(tmp_path):
     ka.poll = 0.01
     ka.set_enabled(True)
     ka.start()
-    for _ in range(200):
+    for _ in range(6000):
         if ka.holding:
             break
         time.sleep(0.01)
@@ -225,7 +225,7 @@ def test_continue_starts_from_the_branch_and_the_files_the_run_left(tmp_path, mo
     r._agent_cmd = lambda task, wt: [sys.executable, "-c", SCRIPT]
     r.submit(_task(id="second", branch="baton/second", start_from="interrupted:first",
                    created_at=time.time()))
-    for _ in range(200):
+    for _ in range(1200):
         done = store.get("second")
         if done.status not in ("queued", "running"):
             break

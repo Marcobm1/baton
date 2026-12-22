@@ -1325,6 +1325,8 @@ The rows of [recount.md](t3code-parity/recount.md) are in brackets.
 - **Moving one** takes its session away (each CLI keeps it by folder): the agent starts again with what was said and a line that says where it was. Only the server writes that line.
 - **The weight** asks only about the programs Huo opened. Asking about all 580 of a Windows took ten seconds.
 - **While he drags nothing moves**: the places to drop on appear under the list. Above it, every row went down 46 px as the drag began and it fell on the wrong one.
+- **A message that waited could be lost:** one written just before its conversation closed was kept as the keeper's last look had it, a look too early. The conversation says now
+  what was left when it closed (`queue_left`). The checks on Linux found it.
 - **Left out:** ordering by hand the active ones (they go by their latest, which is what says what is new); agents that arrange the groups (his list, his order); dragging
   to a time to put one off; choosing the links of the sidebar (b14: there are few, and all in use); bringing in the CLIs' old sessions in bulk (b66: the last fifteen are already offered).
 - **What it does not see:** a pull request whose branch no turn of the conversation was on, as when the agent went back to `main` before the turn ended. He can press Done.

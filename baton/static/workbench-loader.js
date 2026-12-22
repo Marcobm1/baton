@@ -12,9 +12,10 @@
   const where = () => folder.value;
   const wide = () => matchMedia("(min-width: 1100px)").matches;
 
-  async function open(tab) {
+  async function open(tab, what) {
     try {
       if (!panel) ({panel} = await import(url));
+      panel.asked = what || null;
       panel.build(where);
       panel.show(tab);
     } catch (error) {

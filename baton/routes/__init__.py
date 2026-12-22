@@ -6,7 +6,7 @@ from fastapi import FastAPI
 
 from . import (
     api, auth, chat, learn, machines, models, notes, orchestration, projects, quotas, ranking, recurring, shift_left, tasks,
-    terminals, tools, townhall, web_view, workbench, workers, workspace,
+    terminals, tools, townhall, web_view, work, workbench, workers, workspace,
 )
 from .deps import AppContext
 
@@ -22,6 +22,7 @@ ROUTERS = (
     machines.router,
     chat.router,
     workers.router,
+    work.router,
     notes.router,
     workbench.router,
     terminals.router,

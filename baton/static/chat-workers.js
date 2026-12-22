@@ -72,6 +72,13 @@
 
     // ------------------------------------------------------------- cards
     function links(row, w) {
+      // HX-04: its result, plan, changes, checks and log, beside the conversation.
+      if (window.HuoPanel) {
+        var look = el("button", "btn small ghost", T.worker_look || "Details");
+        look.type = "button";
+        look.addEventListener("click", function () { window.HuoPanel.open("work", { kind: "task", id: w.id }); });
+        row.appendChild(look);
+      }
       var task = el("a", "btn small ghost", T.worker_open_task || "Open task");
       task.href = w.url || "/tasks/" + encodeURIComponent(w.id);
       row.appendChild(task);

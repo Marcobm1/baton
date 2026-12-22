@@ -21,7 +21,7 @@ from typing import Any
 
 from . import chat_workers, db
 from .chat_history import ChatHistory, thread_task_draft
-from .task_store import Task, TaskStore
+from .task_store import INTERRUPTED_PREFIX, Task, TaskStore
 
 DEBATE, OBJECTIVE = "debate", "objective"
 MAX_ITEMS = 60
@@ -75,15 +75,15 @@ def draft(thread: dict[str, Any], lang: str) -> dict[str, str]:
             "folder": str(thread.get("folder_key") or "")}
 
 
-def _task(task: Task, t: dict[str, str], continues: dict[str, str]) -> dict[str, Any]:
+def _task(task: Task, t: dict[str, str], before: dict[str, str]) -> dict[str, Any]:
     view = chat_workers.view(task, t)
     return {"kind": "task", "id": task.id, "title": task.title, "agent": task.agent, "who": view["who"],
             "status": task.status, "status_label": view["status_label"], "finished": task.finished,
             "url": view["url"], "pr_url": task.pr_url, "merged": task.merged, "at": task.created_at,
-            "continues": continues.get(task.id, "")}
+            "continues": before.get(task.id, "")}
 
 
-def _continues(tasks: list[Task]) -> dict[str, str]:
+def continues(tasks: list[Task]) -> dict[str, str]:
     """Which earlier task each one goes on from, among the tasks of the conversation."""
     ids = {task.id for task in tasks}
     out: dict[str, str] = {}
@@ -92,8 +92,8 @@ def _continues(tasks: list[Task]) -> dict[str, str]:
         if retry in ids:
             out[retry] = task.id
         before = task.fix_of or task.resumed_from or ""
-        if not before and ":" in (task.start_from or ""):
-            before = task.start_from.split(":", 1)[1]
+        if not before:          # "interrupted:<id>", or the branch of the run it was asked to go on from
+            before = task.start_from.removeprefix(INTERRUPTED_PREFIX).removeprefix("baton/")
         if before in ids:
             out[task.id] = before
     return out
@@ -103,7 +103,7 @@ def of_thread(data_dir: Path, store: TaskStore, thread_id: str, t: dict[str, str
               debates: Any = None, orchestration: Any = None) -> list[dict[str, Any]]:
     """Everything that came out of a conversation, newest first. Reads each store; writes none."""
     tasks = store.for_thread(thread_id)
-    before = _continues(tasks)
+    before = continues(tasks)
     items = [_task(task, t, before) for task in tasks]
     refs = linked(data_dir, thread_id)
     for ref in refs[DEBATE] if debates is not None else ():

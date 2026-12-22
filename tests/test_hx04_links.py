@@ -104,7 +104,7 @@ def test_automatic_rounds_stay_in_the_conversation():
     fix = Task("t-3", "u/lector", "Arregla", "", "codex", "local", 3.0, fix_of="t-2")
     again = Task("t-4", "u/lector", "Sigue", "", "codex", "local", 4.0, start_from="interrupted:t-3")
     lost = Task("t-5", "u/lector", "Sigue", "", "codex", "local", 5.0, fix_of="elsewhere")
-    assert chat_work._continues([task, retry, fix, again, lost]) == {"t-2": "t-1", "t-3": "t-2", "t-4": "t-3"}
+    assert chat_work.continues([task, retry, fix, again, lost]) == {"t-2": "t-1", "t-3": "t-2", "t-4": "t-3"}
 
 
 def test_a_debate_and_an_objective_come_back_to_the_chat(env):

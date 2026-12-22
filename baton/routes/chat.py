@@ -546,7 +546,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
             **{key: t[key] for key in (
                 "worker_btn", "worker_btn_help", "worker_form_title", "worker_where_repo", "worker_where_folder",
                 "worker_f_title", "worker_f_details", "worker_f_agent", "worker_f_model", "worker_f_effort",
-                "worker_f_default", "worker_f_context", "worker_launch", "worker_close", "worker_open_task",
+                "worker_f_default", "worker_f_context", "worker_launch", "worker_close", "worker_look", "worker_open_task",
                 "worker_open_pr", "worker_merged", "worker_result", "worker_give", "worker_give_help",
                 "worker_given", "worker_no_result", "worker_gone")},
             # A worker the agent asks for (AO-08), and "Also cancel N workers".

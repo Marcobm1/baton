@@ -284,6 +284,26 @@ workers, its Town Hall debates and its objectives, and each of them knows the wa
 
 Tests: `tests/test_hx04_links.py`, `tests/test_hx04_links_browser.py`.
 
+**Second piece: the Work tab of the side panel**, the one place to look inside that work.
+
+- **A timeline** of what came out of the conversation, newest first, each with its kind, who does
+  it, when and its state. One press in, a task has Summary, Plan (when it planned first), Changes,
+  Checks and Log; a team, its plan by steps with what each part waits for; a debate, its end.
+- **Read only.** Every address is a GET (`routes/work.py`). Merging, approving, answering and
+  cancelling stay on each page. A terminal inside a worker's copy needs its own permissions design
+  and is not here.
+- **Changes** come from the task's own copy while it exists, then from its pull request at one
+  commit; the same file card as the Changes tab (`fileCard`), so a comment on a line goes to the
+  message of this chat. Files that hold keys are named, never opened.
+- **Checks** says who says each thing: GitHub, Marco's own named checks, the reviewer, the agent.
+- **Each run keeps its evidence.** A retry names the run it goes on from (its automatic round, its
+  retry after a quota stop, its continuation, or the branch it started from) and links to it.
+- **Quiet.** It asks again every 4 s only while something is unfinished and the tab is in sight;
+  the log uses the task page's stream and closes with the view.
+- **Open it** from the card, from a worker's "Details", with `/work`, or from the panel's "+".
+
+Tests: `tests/test_hx04_inspector.py`, `tests/test_hx04_inspector_browser.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

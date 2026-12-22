@@ -27,6 +27,7 @@
     ["notes", "notas", "edit", press('[data-cc-chip="notes"]')],
     ["resume", "retomar session sesion", "undo", press('[data-cc-chip="resume"]')],
     ["changes", "cambios diff git commit push pr", "diff", () => window.HuoPanel && {click: () => window.HuoPanel.open("changes")}],
+    ["work", "trabajo tareas workers debate equipo tasks", "tasks", () => window.HuoPanel && {click: () => window.HuoPanel.open("work")}],
     ["files", "archivos", "file", () => window.HuoPanel && {click: () => window.HuoPanel.open("files")}],
     ["web", "localhost navegador browser preview", "globe", () => window.HuoPanel && {click: () => window.HuoPanel.open("web")}],
     ["terminal", "consola shell", "terminal", press("[data-terminal-toggle]")],

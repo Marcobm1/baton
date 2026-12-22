@@ -190,10 +190,11 @@ def patch(folder: Path, path: str, scope: str = "working", base: str = "", to: s
                        *([to] if to else []), "--", ":(literal)" + path])
     if not out and not to:
         return _new_file(folder, path)
-    return _rows(out)
+    return patch_rows(out)
 
 
-def _rows(diff: str) -> dict[str, Any]:
+def patch_rows(diff: str) -> dict[str, Any]:
+    """The lines of one file's diff, from git here or from a pull request on GitHub."""
     rows: list[list[Any]] = []
     old = new = 0
     started = False

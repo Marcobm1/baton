@@ -26,7 +26,7 @@ def test_runner_and_web_modular_exports():
     assert callable(review_merge.finish_pr)
     assert callable(review_merge.wait_for_tests)
     assert callable(review_merge.run_review)
-    assert len(routes.ROUTERS) == 21   # Includes the daily workspace, Learn (LE-02), Recurring (TL-16) and Shift left (SL) routers.
+    assert len(routes.ROUTERS) == 22   # Includes the daily workspace, Learn (LE-02), Recurring (TL-16), Shift left (SL) and Work (HX-04) routers.
     assert routes.ROUTERS.count(routes.workspace.router) == 1
 
 

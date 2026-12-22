@@ -197,9 +197,9 @@ export function mount(body, {make, iconButton, failure, ask, stats, fileCard, t,
     const wait = note("…");
     place.append(wait, box);
     let lines = [], first = 0;
-    source = new EventSource("/api/tasks/" + encodeURIComponent(one.id) + "/events");
-    source.addEventListener("update", event => {
-      const patch = JSON.parse(event.data).log_patch;
+    source = window.BatonStream("/api/tasks/" + encodeURIComponent(one.id) + "/events", {events: ["update", "done"], onEvent: event => {
+      if (event.type === "done") { shut(); if (!lines.length) wait.textContent = t("w_no_log"); return; }
+      const patch = event.type === "update" ? JSON.parse(event.data).log_patch : null;
       if (!patch) return;
       const end = box.scrollHeight - box.scrollTop - box.clientHeight < 24 || !lines.length;
       lines = lines.slice(patch.start - first, patch.from - first).concat(patch.lines);
@@ -207,8 +207,7 @@ export function mount(body, {make, iconButton, failure, ask, stats, fileCard, t,
       box.textContent = lines.join("\n");
       wait.hidden = lines.length > 0;
       if (end) box.scrollTop = box.scrollHeight;
-    });
-    source.addEventListener("done", () => { shut(); if (!lines.length) wait.textContent = t("w_no_log"); });
+    }});
   }
   function shut() { source?.close(); source = null; }
 

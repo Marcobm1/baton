@@ -59,11 +59,11 @@ def capture(folder: Path, ref: str) -> str:
     _measure(folder)
     parent = workbench.head(folder)
     index = Path(git(folder, ["rev-parse", "--path-format=absolute", "--git-path", "index"]).strip())
-    with tempfile.TemporaryDirectory(prefix="huo-index-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="huo-index-") as tmp, workbench.apart(folder) as own:
         copy = Path(tmp) / "index"
         if index.is_file():
             shutil.copyfile(index, copy)
-        env = {"GIT_INDEX_FILE": str(copy), **WHO}
+        env = {**own, "GIT_INDEX_FILE": str(copy), **WHO}
         git(folder, ["-c", "core.safecrlf=false", "-c", "advice.addEmbeddedRepo=false", "add", "-A", "--", "."],
             env=env, timeout=CAPTURE_TIMEOUT)
         tree = git(folder, ["write-tree"], env=env, timeout=CAPTURE_TIMEOUT).strip()
@@ -74,7 +74,7 @@ def capture(folder: Path, ref: str) -> str:
 
 
 def _measure(folder: Path) -> None:
-    records = iter(git(folder, ["status", "--porcelain", "-z", "--untracked-files=all", "--no-renames"]).split("\0"))
+    records = iter(workbench.status(folder, "--untracked-files=all", "--no-renames").split("\0"))
     size = count = 0
     for record in records:
         if len(record) < 4:

@@ -9,11 +9,16 @@ import pytest
 from test_chat_layout_browser import chat_site, chromium, pytestmark  # noqa: F401
 from test_hx23_terminal import _app
 
+from baton import web
+
 LONG = "\n".join(f"line {i} of what the command printed" for i in range(120))
 
 
 @pytest.fixture
 def huo(tmp_path, monkeypatch):
+    # The conversation is of an agent that is there, whatever this computer has installed.
+    monkeypatch.setattr(web, "find_codex", lambda: "fake-codex")
+    monkeypatch.setattr(web, "catalog", lambda agent: {"gpt-6.2-astra": {"label": "Astra", "efforts": ["high"]}} if agent == "codex" else {})
     app = _app(tmp_path, monkeypatch)
     history = app.state.ctx.chat_history
     tid = history.create_thread(agent="codex", model="gpt-6.2-astra", effort="high", folder_key="scratch", folder_label="scratch", title="Uno")["id"]

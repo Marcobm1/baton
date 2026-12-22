@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% block title %}{{ t.quotas }} · {{ title }}{% endblock %}
 {% block styles %}<link rel="stylesheet" href="/static/quotas.css?v={{ css_v }}">
-<script src="/static/quotas.js?v={{ css_v }}" defer></script>{% endblock %}
+<script src="/static/quotas.js?v={{ css_v }}" defer></script>
+<script src="/static/provider-status.js?v={{ css_v }}" defer></script>{% endblock %}
 {% block main %}
 {% macro logo(provider) -%}
   {% set brand = {'claude': 'anthropic', 'claude-code': 'anthropic', 'codex': 'openai', 'gemini': 'gemini', 'opencode': 'opencode'}.get(provider) %}
@@ -35,6 +36,7 @@
       </strong>
       <span class="q-kind" title="{{ t['source_' ~ pv.source] }}">{{ t.seen }} {{ pv.age_s|dur }} {{ t.ago }}</span>
     </div>
+    {% if pv.provider in ('claude', 'codex') %}<p class="small muted q-says" data-provider-status="{{ {'claude': 'claude-code'}.get(pv.provider, pv.provider) }}" data-always hidden></p>{% endif %}
     {# One countdown per provider: the soonest reset, or the one that ends an exhausted window. #}
     {% set nr = pv.next_reset %}
     {% if nr %}

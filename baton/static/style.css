@@ -1639,3 +1639,5 @@ dialog, .snooze-menu, .tab-more-sheet { overscroll-behavior: contain; }
 .similar-tasks { padding: .5rem .8rem; border-left: 2px solid var(--warn); color: var(--muted); } .similar-tasks[hidden] { display: none; }
 .similar-tasks p { margin: 0; } .similar-tasks ul { margin: .2rem 0 0; padding-left: 1.1rem; }
 @media (max-width: 899px) { .similar-tasks a { display: inline-flex; align-items: center; min-height: 44px; } }
+/* HX-08: what a provider says of itself (provider-status.js). */
+.provider-says:is([data-state="minor"], [data-state="maintenance"]) { color: var(--warn); } .provider-says:is([data-state="major"], [data-state="critical"]) { color: var(--bad); }

@@ -1852,7 +1852,15 @@
       return;
     } else if (ev.type === "error") {
       stopCurrentThink(); current = null;
-      if (ev.limit) showLimit(ev.text).load(); else note("warn", T.error + " " + ev.text);
+      if (ev.limit) showLimit(ev.text).load();
+      else {
+        note("warn", T.error + " " + ev.text);
+        // HX-08: if its provider says it has a problem, that may be why.
+        var failed = log.lastElementChild;
+        if (window.HuoProvider) window.HuoProvider.line(agent).then(function (says) {
+          if (says && failed && failed.isConnected) failed.append(document.createElement("br"), says);
+        });
+      }
     } else if (ev.type === "done") {
       stopCurrentThink();
       finishCurrent();

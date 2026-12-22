@@ -820,6 +820,52 @@ Two mistakes found on the way: the page of the chat never loaded `workspace-even
 
 Read [own-notices.md](own-notices.md). `Notifier.push` is a third channel; `send_async(own=…)` says it otherwise, or `False` for none. `notify_unseen` is the approval told at once. Anything new that tells him something passes by `Notifier`, never by `WebPush` alone, so that his mutes and quiet hours hold.
 
+## HX-60 | Writing: kept for later, into the turn, another at once, suggested, and a key noticed
+
+- **Kept for later:** Ctrl+S (or `/keep`) puts what is in the box, with its pictures and files, in `chat_stash`; Ctrl+S on an empty box, the chip or `/kept` lists them. On the server, so the phone and the PC share them. An upload waits as long as its message (`chat_files.tidy(keep=…)`).
+- **While an agent works:** `chat_busy` on Computers says what Enter does: wait (as before) or go into the turn. Ctrl+Enter does the opposite. "Into the turn" (`queue_steer`) never cuts it: an agent that cannot take it leaves the message waiting; "Now" on a waiting one still interrupts, as before.
+- **Send and start another:** Alt+Enter. "New" used to end the agent of the conversation on the screen even in the middle of a turn; one at work now goes on, as in the list.
+- **A suggested message:** `chat_suggest`, off by default as it uses quota. Asked only when an answer ends in a page he is looking at with an empty box. Tab or a press takes it, Escape or writing drops it. A local conversation is only read by a local model.
+- **A key in the box** is noticed on the page (nothing is sent to look at it), before it goes. He takes it out or leaves it.
+- **Links:** can name the model and an existing conversation; a draft there is never replaced without asking; invisible characters (zero width, direction, tags) are taken out and counted. "Copy as a link" makes one.
+- Holding the send button on a phone, or its right click, opens all of it.
+
+Left out: storing a noticed key to hand it to the agent (a store of secrets is another piece of work and another risk).
+
+## HX-61 | Subagents, each apart
+
+**What he gets.** When Claude or Codex sends subagents, each one is a row in the conversation with its name, what it is
+doing now, its steps and its time. While any works there is a strip above the box ("2 subagents working"); it, or a row,
+opens the panel tab *Subagents*: the list, and inside one what it was asked, everything it says and does, and its answer.
+Stop is on each. An approval says which subagent asks. A subagent in the background goes on after the turn ends, the
+conversation stays "working" in the list and is not closed for being idle, and when it finishes the agent answers by itself.
+
+**How.** `baton/chat_helpers.py` (`Helpers`, a mixin of both live chats) keeps `helpers` with their own log, outside the
+events of the conversation; when one ends it is saved in the table `chat_helpers`, which goes with the conversation.
+Claude: `forwardSubagentText` in `initialize`, messages with `parent_tool_use_id`, `task_started/progress/notification`,
+`stop_task`. Codex: the child threads of `collabAgentToolCall`/`spawn_agent`, `turn/interrupt` to stop. A child's
+`turn/completed` does not end the conversation's turn. The page asks for the progress every 2 s only while one works and
+the tab or the strip shows it: `GET /api/chat-threads/{tid}/helpers`, `/{id}?after=N`, `POST …/stop`.
+
+**Kept on purpose.** Stop (Esc) of the turn stops its subagents too. A subagent's words are no longer mixed into the
+answer, so what a card or a notice reads as "the last answer" is the conversation's own. At most 60 per conversation, and
+400 steps or 200,000 characters of log each; the rest says it was cut.
+
+**Also.** On a phone the buttons of a short message are in one row, the model's name is read before its effort, and the
+working line leaves out the keys.
+
+## HX-73 | Usage by period, with its own history and what it would cost by API
+
+Read [usage.md](usage.md). The logs are read behind, only what is new, into `usage_hours`; the page and `baton usage` read from there, never from the logs.
+
+- **Nothing twice:** each answer has a key and the last 40 days are kept one by one. A reader for another agent gives `Answer`s with a key that is the same in every copy of the log.
+- **Prices:** only in `usage_prices.py`, each with its maker's page and the day it was read; a model that could not be confirmed there has none. His own (`usage_prices` table) wins. A price that changes goes in with `since`, beside the old one.
+- **The page:** all it shows is in the address (`period`, `by`, `agent`, `model`); `usage.js` asks for the new address and changes `#usage`. Each press replaces the entry of the browser's history, so Back and Escape leave the page.
+- **His choices:** how long it is kept is `usage_keep` (Computers); models left out and prices are for every device; "left" or "used" is per device (`huo-limits-as`) and the chip of a chat follows it.
+- **Fixed on the way:** a Codex session taken up again with lower totals counted all of them a second time, and so did a fork; archived Codex sessions were not read. What a fork, a rewound session and `token_usage_record` look like comes from T3 Code's reader, not from a real log of his: compare the first totals on his PC.
+- **Left out:** mapping one model to another (his own price does it), the premium for fast modes (Huo has none), several computers, asking leave to read each agent's logs, and the dialog of one model (its name filters the page by it).
+- Tests: `tests/test_hx73_usage.py`.
+
 ## HX-72 | Search inside the files of a project
 
 Read ["Search in files" in workbench.md](workbench.md#search-in-files-hx-72). A tab of the panel (Ctrl+Shift+F, "/search", Files, Ctrl+K with the words) with

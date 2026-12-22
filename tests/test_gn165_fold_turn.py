@@ -39,8 +39,8 @@ def test_the_page_folds_on_done_and_on_reopen():
     common = (ROOT / "baton" / "static" / "chat-common.js").read_text(encoding="utf-8")
     for mode in ('"all"', '"fold"', '"problems"'):
         assert mode in common
-    # Question cards and approvals are never rows of the fold.
-    assert "turn.add(" in common and common.count("turn.add(") == 1
+    # Question cards and approvals are never rows of the fold: only tools and subagents are.
+    assert common.count("turn.add(") == 2 and "turn.add(row, ev)" in common
 
 
 def test_events_carry_a_time():

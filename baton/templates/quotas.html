@@ -2,7 +2,8 @@
 {% block title %}{{ t.quotas }} · {{ title }}{% endblock %}
 {% block styles %}<link rel="stylesheet" href="/static/quotas.css?v={{ css_v }}">
 <script src="/static/quotas.js?v={{ css_v }}" defer></script>
-<script src="/static/provider-status.js?v={{ css_v }}" defer></script>{% endblock %}
+<script src="/static/provider-status.js?v={{ css_v }}" defer></script>
+<script src="/static/usage.js?v={{ css_v }}" defer></script>{% endblock %}
 {% block main %}
 {% macro logo(provider) -%}
   {% set brand = {'claude': 'anthropic', 'claude-code': 'anthropic', 'codex': 'openai', 'gemini': 'gemini', 'opencode': 'opencode'}.get(provider) %}
@@ -25,6 +26,13 @@
   {% endif %}
 </div>
 {% if providers %}
+<div class="us-row" id="limits">
+  <h3>{{ t.us_limits }}</h3>
+  {# HX-73: what is left or what is used, as he likes it on this device (quotas.js). #}
+  <div class="us-seg" role="group" aria-label="{{ t.us_limits_as }}" data-limits-as hidden>
+    <button type="button" value="left" aria-pressed="true">{{ t.us_as_left }}</button><button type="button" value="used" aria-pressed="false">{{ t.us_as_used }}</button>
+  </div>
+</div>
 <div class="quota-grid">
   {% for pv in providers %}
   {% set provider_name = {'claude': 'Claude', 'codex': 'Codex', 'gemini': 'Gemini', 'opencode': 'OpenCode'}.get(pv.provider, pv.provider|capitalize) %}
@@ -46,10 +54,10 @@
     </div>
     {% endif %}
     {% for kind in ['5h', 'week', 'month'] %}{% set q = pv.windows.get(kind) %}{% if q %}
-    <div class="q-row v-{{ q.verdict }}" title="{{ t['v_' ~ q.verdict] }}">
+    <div class="q-row v-{{ q.verdict }}" data-left="{{ q.left }}" title="{{ t['v_' ~ q.verdict] }}">
       <div class="q-line">
         <span class="q-label">{{ t['short_' ~ kind] }}</span>
-        <span><b>{{ q.left|round|int }}%</b> {{ t.left }} · {{ t.resets_in }} <span{% if q.resets_in_s is not none %} data-resets-at="{{ q.resets_at|int }}"{% endif %}>{{ q.resets_in_s|dur }}</span></span>
+        <span><b data-limit-pct>{{ q.left|round|int }}%</b> <span data-limit-word data-used="{{ t.us_used }}">{{ t.left }}</span> · {{ t.resets_in }} <span{% if q.resets_in_s is not none %} data-resets-at="{{ q.resets_at|int }}"{% endif %}>{{ q.resets_in_s|dur }}</span></span>
       </div>
       {# The bar shows what is left, like the number above it (it used to show what was used). #}
       <div class="bar" role="img" aria-label="{{ q.left|round|int }}% {{ t.left }}">
@@ -79,38 +87,6 @@
 {% if go_error %}<p class="small"><span class="stale">OpenCode Go: {{ go_error|stored }}</span></p>{% endif %}
 {% if gemini_error %}<p class="small"><span class="stale">Gemini: {{ gemini_error|stored }}</span></p>{% endif %}
 
-<h2 id="tokens" title="{{ t.tokens_help }}">{{ t.tokens_title }}</h2>
-{% if usage_error %}<p class="small"><span class="stale">{{ t.usage_failed % usage_error }}</span></p>{% endif %}
-{% if tokens.apps %}
-<div class="tok-grid">
-  {% for a in tokens.apps %}
-  <article class="quota tok" data-app="{{ a.app }}">
-    <div class="q-head"><strong class="q-provider">{{ logo(a.app) }}{{ t['app_' ~ a.app|replace('-', '_')] }}</strong>
-      <span class="q-kind">{{ t.last_days|replace('N', tokens.days|string) }}</span></div>
-    <div class="tok-nums">
-      <div><span class="muted small">{{ t.today }}</span><b>{{ a.today.total|tok }}</b></div>
-      <div><span class="muted small">{{ tokens.days }} {{ t.days }}</span><b>{{ a.week.total|tok }}</b></div>
-    </div>
-    <div class="spark" aria-hidden="true">{% for b in a.bars %}<span style="height: {{ [b.pct, 4]|max if b.total else 0 }}%" title="{{ b.day }}: {{ b.total|tok }}"></span>{% endfor %}</div>
-    <p class="muted small">{{ t.split }}: {{ a.week.fresh|tok }} {{ t.fresh }} · {{ a.week.cache|tok }} {{ t.cache }} · {{ a.week.output|tok }} {{ t.output }}</p>
-    <details class="small"><summary>{{ t.by_model }}</summary>
-      <table class="tok-table">
-        <tr><th>{{ t.model }}</th><th>{{ t.today }}</th><th>{{ tokens.days }} {{ t.days }}</th></tr>
-        {% for name, m in a.models %}<tr><td>{{ name }}</td><td>{{ m.today.total|tok }}</td><td>{{ m.week.total|tok }}</td></tr>{% endfor %}
-      </table>
-    </details>
-  </article>
-  {% endfor %}
-</div>
-{% else %}
-<div class="empty-state is-compact" data-empty-state="tokens">
-  <p class="empty-title">{{ t.empty_tokens_title }}</p>
-  <p class="empty-body">{{ t.empty_tokens_body }}</p>
-  <div class="empty-actions">
-    <a class="btn ghost small" href="/tasks/new">{{ icon('plus') }} {{ t.task_button }}</a>
-    <a class="btn ghost small" href="/chat">{{ icon('chat') }} {{ t.empty_open_chat }}</a>
-  </div>
-</div>
-{% endif %}
+{% include "_usage.html" %}
 </section>
 {% endblock %}

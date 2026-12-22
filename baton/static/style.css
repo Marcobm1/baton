@@ -479,14 +479,6 @@ input[type=radio], input[type=checkbox] { accent-color: var(--accent); }
 .q-nums { display: flex; justify-content: space-between; font-size: var(--fs-md); }
 .verdict { margin: .35rem 0 .1rem; font-size: var(--fs-md); }
 .q-logo { filter: var(--logo-filter); }
-#tokens { margin-top: 2rem; }
-.tok-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: .9rem; }
-.tok-nums { display: flex; gap: 1.6rem; margin: .75rem 0 .45rem; }
-.tok-nums div { display: flex; flex-direction: column; gap: .2rem; }
-.tok-nums .muted { font: 600 var(--fs-sm) var(--sans); color: var(--faint); }
-.tok-nums b { font: 650 1.45rem/1 var(--mono); letter-spacing: -.02em; }
-.spark { display: flex; align-items: flex-end; gap: 3px; height: 44px; margin: .45rem 0 .55rem; }
-.spark span { flex: 1; background: var(--accent); border-radius: var(--radius-xs) var(--radius-xs) var(--radius-xs) var(--radius-xs); opacity: .85; }
 .task-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; margin: .8rem 0; }
 .task-actions:empty { display: none; }
 /* GN-111: the one primary next step, its muted reason beside it (under it on a phone). */
@@ -529,7 +521,6 @@ pre.failed-log { margin: 0; padding: .4rem .5rem; max-height: 50vh; overflow: au
   .task-form { grid-template-columns: 1fr; }
   .page-head h2 { font-size: var(--fs-xl); }
   .detail { padding: 1rem; }
-  .tok-nums b { font-size: var(--fs-xl); }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; scroll-behavior: auto !important; animation: none !important; }
@@ -1222,7 +1213,7 @@ button.pl-n:hover, button.pl-n:focus-visible { color: var(--ink); background: va
 /* Labels read as labels, not as code: sentence case in the text face.
    Uppercase stays for state chips (badges, pills). */
 .task-form label, .th-form label, .th-picker-label, .tm-dp-label, .project-detail h3, h3.group, .eyebrow,
-.label, .q-label, .kpi-label, .tok-table th, .tok-nums .muted, .mach-stat dt, .cc-pop-title, .cc-pop-group {
+.label, .q-label, .kpi-label, .tok-table th, .mach-stat dt, .cc-pop-title, .cc-pop-group {
   font-family: var(--sans); font-size: var(--fs-sm); font-weight: 550; letter-spacing: 0; text-transform: none; color: var(--muted); }
 .attn-tag { white-space: nowrap; flex: none; }
 .sidebar .side-logout { margin: 0; }

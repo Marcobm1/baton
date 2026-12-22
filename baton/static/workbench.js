@@ -552,6 +552,21 @@ surface("work", {title: t("work"), icon: "tasks", mount(body) {
   };
 }});
 
+// ----------------------------------------------------------------- Subagents
+// HX-61: what each subagent of this conversation says and does. Its file loads the first time.
+surface("agents", {title: t("agents"), icon: "bot", mount(body) {
+  let view = null, shown = false;
+  import(new URL("workbench-agents.js" + here.search, here).href).then(({mount}) => {
+    view = mount(body, {make, iconButton, failure, ask, t, thread: () => window.HuoThread?.() || ""});
+    if (shown) view.show(panel.take());
+  }).catch(error => body.append(failure(t("failed"))) || console.warn("Subagents view failed to load:", error?.name));
+  return {
+    show() { shown = true; view?.show(panel.take()); },
+    hide() { shown = false; view?.hide(); },
+    close() { view?.hide(); },
+  };
+}});
+
 // ---------------------------------------------------------------- Context
 // HX-06: what Huo puts before the first message of this conversation. Its file loads the first time.
 surface("context", {title: t("context"), icon: "layers", mount(body) {

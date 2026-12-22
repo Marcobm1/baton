@@ -7,6 +7,7 @@ import json
 import logging
 import os
 import re
+import secrets
 import threading
 import time
 from pathlib import Path
@@ -18,7 +19,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 
 from ..agent_chat import (
     CHAT_AGENTS, CONTAINER_CONFIRM_AGENTS, EFFORTS, MAX_PROMPT_CHARS, MODES, WEB_SWITCH_MODES, ChatError,
-    is_abliterated,
+    helpers_running, is_abliterated,
 )
 from ..chat_context import CompactError
 from ..chat_continue import ContinueError
@@ -26,7 +27,7 @@ from ..chat_fork import ForkError
 from ..chat_notify import viewing
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent
 from ..learn_pages import part_for_chat
-from .. import prompt_links, chat_approvals, chat_compare, chat_context, chat_continue, chat_files, chat_fork, chat_given, chat_handover, chat_limit, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_steps, chat_workers, db, goal_check, quotas, worker_requests
+from .. import prompt_links, chat_approvals, chat_compare, chat_context, chat_continue, chat_files, chat_fork, chat_given, chat_handover, chat_helpers, chat_limit, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_stash, chat_steps, chat_workers, db, goal_check, own_settings, quotas, worker_requests
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..agents import AGENTS, repo_key
 from ..chat_history import MAX_LISTED, VALID_AGENTS
@@ -267,7 +268,7 @@ def _live_state(ctx: AppContext, thread_id: str) -> str:
         return ""
     if chat.pending:            # HX-58: a question with its options is not an approval
         return "question" if set(chat.pending) <= set(getattr(chat, "_questions", {}) or {}) else "approval"
-    return "running" if chat.busy else ""
+    return "running" if chat.busy or helpers_running(chat) else ""
 
 
 def _list_threads(ctx: AppContext, *, limit: int = 60, query: str = "", archived: bool = False,
@@ -281,7 +282,9 @@ def _list_threads(ctx: AppContext, *, limit: int = 60, query: str = "", archived
     threads = ctx.chat_history.list_threads(limit=limit, query=query, archived=archived, snoozed=None if archived else snoozed)
     for thread in threads:
         thread["state"] = _live_state(ctx, thread["id"]) or ("limit" if thread["limited"] else "failed" if thread.get("failed") else "")
-        goal = getattr(ctx.agent_chats.for_thread(thread["id"]), "goal", None) or {}
+        live = ctx.agent_chats.for_thread(thread["id"])
+        thread["at_work"] = bool(live is not None and getattr(live, "alive", True) and getattr(live, "busy", False))      # a turn of its own, not only a subagent
+        goal = getattr(live, "goal", None) or {}
         if goal.get("state") == "active":
             thread["goal"] = f"{goal.get('used', 0)}/{goal.get('max', 0)}"
     return threads
@@ -322,7 +325,7 @@ async def chat_page(
     ctx: AppContext = CTX,
 ):
     # GN-168: a link only fills the composer (cleaned, capped); nothing is sent from here.
-    linked_prompt = prompt_links.clean_prompt(prompt)
+    linked_prompt, linked_hidden = prompt_links.clean_prompt(prompt), prompt_links.hidden_marks(prompt)
     # LE-08: "Ask about this part" names a part; the text and the attached part are built
     # here from the loaded course, never taken from the address. Still nothing is sent.
     linked_docs: list[dict] = []
@@ -419,6 +422,9 @@ async def chat_page(
                 if ag_id != agent and finder():
                     alt_agents.append({"id": ag_id, "label": ctx.t[label_key]})
     chat_js = _chat_strings(ctx.t, ctx.settings.lang, agent)
+    own = await asyncio.to_thread(own_settings.everything, ctx.settings.data_dir)
+    chat_js |= {"steers": own["chat_busy"] == "steer", "sent_on": ctx.t["more_sent_on"], "sent_open": ctx.t["more_sent_open"]}
+    more = {k[5:]: v for k, v in ctx.t.items() if k.startswith("more_")} | {"steers": chat_js["steers"], "suggests": own["chat_suggest"]}
     # AO-13: the named checks a goal may end on, by chat folder (names only).
     goal_checks = await asyncio.to_thread(
         goal_check.checks_by_folder, ctx.settings.data_dir, [f["key"] for f in oc["folders"]]
@@ -426,8 +432,8 @@ async def chat_page(
     return ctx.page(
         request, "chat.html", "chat", view=view, selected=selected, error=error[:300],
         agent=agent, oc=oc, efforts=EFFORTS, threads=threads, active_thread=active_thread,
-        selected_folder=folder, linked_prompt=linked_prompt, linked_docs=linked_docs, local_folders=local_folders, alt_agents=alt_agents, chat_js=chat_js, find_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("find_")},
-        keys_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("keys_")},
+        selected_folder=folder, linked_prompt=linked_prompt, linked_hidden=linked_hidden, linked_model=model[:200] if is_agent else "", linked_docs=linked_docs, local_folders=local_folders, alt_agents=alt_agents, chat_js=chat_js, find_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("find_")},
+        more_strings=more, keys_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("keys_")},
         wb_strings={k: v for k, v in ctx.t.items() if k.startswith("wb_")},
         approval=approval, container_confirm=container_confirm, goal_checks=goal_checks,
         terminal_ready=ctx.terminal_ready, editor_ready=is_agent and await asyncio.to_thread(here, request),
@@ -540,7 +546,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
             # TL-20: the cold-cache chip and the quota chip.
             **{key: t[key] for key in (
                 "cold_text", "cold_compact", "cold_keep", "cold_help", "cold_ttl_long", "cold_ttl_short",
-                "qchip_left", "qchip_resets", "qchip_read", "qchip_title", "quota_exhausted")},
+                "qchip_left", "qchip_used", "qchip_resets", "qchip_read", "qchip_title", "quota_exhausted")},
             "qchip_kinds": {kind: t["short_" + kind] for kind in ("5h", "week", "month")},
             "cold_from": chat_context.COLD_FROM,
             # GN-116: the usage-limit card.
@@ -557,10 +563,11 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
             **{key: t[key] for key in (
                 "rw_btn", "rw_title", "rw_body", "rw_only", "rw_files", "rw_back", "rw_removed", "rw_kept", "rw_same",
                 "rw_cancel", "rw_loading", "rw_more", "rw_done", "rw_done_files", "rw_done_one", "rw_undone", "rw_link", "rw_first",
-                "fork_btn", "fork_btn_title", "fork_from", "fork_to", "fork_first", "fork_native", "ag_forked",
+                "fork_btn", "fork_btn_title", "fork_from", "fork_to", "fork_first", "fork_native", "ag_forked", "ag_helper_woke",
                 "aside_menu", "aside_title", "aside_help", "aside_placeholder", "aside_send", "aside_add",
                 "aside_close", "aside_starting", "aside_quote", "aside_declined", "aside_err_none")},
             **{key: t["wb_" + key] for key in ("cmp_btn", "cmp_from", "cmp_see")},     # HX-06
+            **{key[3:]: t[key] for key in t if key.startswith("wb_h_")},                # HX-61
             **{key: t[key] for key in (
                 "goal", "goal_chip_off", "goal_chip_on", "goal_off", "goal_off_desc", "goal_turns_one", "goal_turns",
                 "goal_help", "goal_count", "goal_end_btn", "goal_continue", "goal_err_busy",
@@ -1025,6 +1032,58 @@ async def chat_threads_name(request: Request, thread_id: str, ctx: AppContext = 
     return JSONResponse({"ok": True, "title": name})
 
 
+def _helpers(ctx: AppContext, thread_id: str) -> list[dict[str, Any]]:
+    """The subagents of a conversation: those kept with it, and the live ones as they are now."""
+    found = {one["id"]: one for one in chat_helpers.saved(ctx.settings.data_dir, thread_id)}
+    chat = ctx.agent_chats.for_thread(thread_id)
+    for ident in list(getattr(chat, "helpers", {})):
+        found[ident] = chat.helper_view(ident)
+    return list(found.values())
+
+
+@router.get("/api/chat-threads/{thread_id}/helpers")
+async def chat_helpers_list(thread_id: str, ctx: AppContext = CTX):
+    """HX-61: the subagents this conversation opened, in order."""
+    return JSONResponse({"helpers": await asyncio.to_thread(_helpers, ctx, thread_id), "now": time.time()}, headers={"Cache-Control": "no-store"})
+
+
+@router.get("/api/chat-threads/{thread_id}/helpers/{ident}")
+async def chat_helper_one(thread_id: str, ident: str, after: int = 0, ctx: AppContext = CTX):
+    """What one of them was asked and has done, from step `after` on."""
+    chat = ctx.agent_chats.for_thread(thread_id)
+    if ident in getattr(chat, "helpers", {}):
+        view, log = chat.helper_view(ident) | {"prompt": chat.helpers[ident].get("prompt", "")}, chat.helper_log(ident, after)
+    else:
+        found = await asyncio.to_thread(chat_helpers.saved_one, ctx.settings.data_dir, thread_id, ident)
+        if found is None:
+            raise HTTPException(404, ctx.t["wb_h_gone"])
+        view, log = found["helper"], found["log"][max(0, after):]
+    return JSONResponse({"helper": view, "log": log, "now": time.time()}, headers={"Cache-Control": "no-store"})
+
+
+@router.post("/api/chat-threads/{thread_id}/helpers/{ident}/stop")
+async def chat_helper_stop(request: Request, thread_id: str, ident: str, ctx: AppContext = CTX):
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    chat = ctx.agent_chats.for_thread(thread_id)
+    if ident not in getattr(chat, "helpers", {}):
+        raise HTTPException(404, ctx.t["wb_h_gone"])
+    if not await asyncio.to_thread(chat.stop_helper, ident):
+        raise HTTPException(409, ctx.t["wb_h_no_stop"])
+    return JSONResponse({"ok": True})
+
+
+@router.post("/api/chat-threads/{thread_id}/suggest")
+async def chat_threads_suggest(request: Request, thread_id: str, ctx: AppContext = CTX):
+    """HX-60: his next message, guessed. Only when he turned it on and a page is there to show it."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    if not await asyncio.to_thread(own_settings.get, ctx.settings.data_dir, "chat_suggest"):
+        return JSONResponse({"text": ""})
+    thread = await asyncio.to_thread(_load_thread, ctx, thread_id)
+    if thread is None:
+        raise HTTPException(404, "Unknown thread")
+    return JSONResponse({"text": await asyncio.to_thread(ctx.namer.suggest, thread)})
+
+
 @router.delete("/api/chat-threads/{thread_id}")
 async def chat_threads_delete(request: Request, thread_id: str, workers: bool = False, ctx: AppContext = CTX):
     ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
@@ -1334,6 +1393,41 @@ async def chat_document(request: Request, ctx: AppContext = CTX):
     return JSONResponse(doc.info())
 
 
+@router.get("/api/chat-stash")
+async def chat_stash_list(ctx: AppContext = CTX):
+    """HX-60: the messages he keeps for later, the newest first."""
+    return JSONResponse({"kept": await asyncio.to_thread(chat_stash.listed, ctx.settings.data_dir)}, headers={"Cache-Control": "no-store"})
+
+
+@router.post("/api/chat-stash")
+async def chat_stash_keep(request: Request, ctx: AppContext = CTX):
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    body = await _json_body(request)
+    try:
+        ident = await asyncio.to_thread(chat_stash.keep, ctx.settings.data_dir, body.get("text"), body.get("images"), body.get("documents"), body.get("files"))
+    except DocumentError as exc:
+        raise _document_error(ctx, exc) from exc
+    except chat_stash.StashError as exc:
+        raise HTTPException(400, ctx.t["chat_" + str(exc)]) from None
+    return JSONResponse({"id": ident})
+
+
+@router.post("/api/chat-stash/{ident}/take")
+async def chat_stash_take(request: Request, ident: str, ctx: AppContext = CTX):
+    """The whole message, for the box. It leaves the list."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    found = await asyncio.to_thread(chat_stash.take, ctx.settings.data_dir, ident)
+    if found is None:
+        raise HTTPException(404, ctx.t["chat_stash_gone"])
+    return JSONResponse(found, headers={"Cache-Control": "no-store"})
+
+
+@router.delete("/api/chat-stash/{ident}")
+async def chat_stash_remove(request: Request, ident: str, ctx: AppContext = CTX):
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    return JSONResponse({"ok": await asyncio.to_thread(chat_stash.remove, ctx.settings.data_dir, ident)})
+
+
 @router.post("/api/chat-files")
 async def chat_file_hold(request: Request, name: str = Query("", max_length=300), ctx: AppContext = CTX):
     """HX-54: any other file, as it is, until the message that takes it is sent."""
@@ -1444,8 +1538,12 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
             outcome = "started"
         else:
             # Starts a turn, or waits in the conversation's queue while one is running.
+            waiting = secrets.token_hex(6)
             outcome = chat.submit(prompt_text, note=saved_note, attachments=len(files),
-                                  flags={"files": files} if files else None)
+                                  flags={"files": files} if files else None, item_id=waiting)
+            # HX-60: into the running turn, when he asked for it and the agent takes it without being cut.
+            if outcome == "queued" and body.get("steer") is True and await asyncio.to_thread(chat.queue_steer, waiting):
+                outcome = "steered"
     except (ChatError, QueueError, GoalError) as exc:
         raise _agent_error(ctx, exc) from exc
     if not command:
@@ -1459,7 +1557,7 @@ async def agents_prompt(request: Request, chat_id: str, ctx: AppContext = CTX):
     if tid and outcome == "started":
         await asyncio.to_thread(
             ctx.chat_history.append_message, tid, "user", saved_note, meta="goal" if cap else "", files=files)
-    return JSONResponse({**_chat_payload(chat), "queued": outcome == "queued"}, status_code=202)
+    return JSONResponse({**_chat_payload(chat), "queued": outcome in ("queued", "steered"), "steered": outcome == "steered"}, status_code=202)
 
 
 STEP_ID = re.compile(r"^[a-z0-9]{1,16}(?:-[0-9]{1,3})?$")

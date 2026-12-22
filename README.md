@@ -463,8 +463,10 @@ side by side, Serve on port 8787 opens the native dashboard.
 
 ## Tokens spent
 
-The Quotas page also counts the tokens each tool spent today and in the last
-7 days, per model, from their own local logs: Claude Code
+The Quotas page also counts the tokens each tool spent, per model and per day or
+hour, and what they would have cost by API ([usage.md](docs/usage.md)). They come
+from the tools' own local logs and stay in Baton's history (a year unless you choose
+otherwise) after the tools delete them: Claude Code
 (`~/.claude/projects/**/*.jsonl`), Codex (`~/.codex/sessions/**/*.jsonl`) and
 OpenCode (`~/.local/share/opencode/opencode.db`, opened read-only). Models
 served by Ollama or LM Studio are grouped as *Local AI*. Only numbers, model
@@ -608,6 +610,7 @@ baton check STATUS.md ... [--base REF]        validate STATUS.md files (strict t
 baton status review [--interactive]            compare open tasks with work in other projects
 baton new "Name" [--path STATUS.md]            create a STATUS.md
 baton quotas                                   quota windows as JSON
+baton usage [--days 7] [--json]                tokens per model and their estimated cost by API
 baton ping [claude|codex|all]                  refresh quota readings now (spends a little quota)
 baton statusline                               Claude Code status line command
 baton delegate -m MODEL [--write|--web] TASK   give a subtask to an OpenCode model

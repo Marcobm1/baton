@@ -4,15 +4,20 @@ import sqlite3
 import time
 from pathlib import Path
 
-from baton import usage
+from baton import usage, usage_history
 
 
 def _iso(d: dt.datetime) -> str:
     return d.astimezone(dt.timezone.utc).isoformat().replace("+00:00", "Z")
 
 
+def _spent(tmp_path: Path, claude: Path, codex: Path, db: Path, days: int = 7) -> dict:
+    """HX-73: the logs go to Huo's own history, and what was spent is read from there."""
+    usage.collect(claude, codex, db, data_dir=tmp_path / "data")
+    return usage_history.view(tmp_path / "data", days)
+
+
 def test_collect_from_the_three_tools(tmp_path: Path):
-    today = dt.date.today()
     now = dt.datetime.now().replace(microsecond=0)
     yesterday = now - dt.timedelta(days=1)
 
@@ -53,17 +58,17 @@ def test_collect_from_the_three_tools(tmp_path: Path):
     con.commit()
     con.close()
 
-    out = usage.collect(tmp_path / "claude", tmp_path / "codex", db, today=today)
-    apps = {a["app"]: a for a in out["apps"]}
+    week = _spent(tmp_path, tmp_path / "claude", tmp_path / "codex", db)
+    apps, today = dict(week["agents"]), week["bars"][-1][1]
     assert set(apps) == {"claude-code", "codex", "opencode", "local"}
-    cc = apps["claude-code"]
-    assert (cc["today"].fresh, cc["today"].cache, cc["today"].output) == (10, 1200, 50)
-    assert cc["week"].total == 1260 + 10
-    cx = apps["codex"]["today"]
-    assert (cx.fresh, cx.cache, cx.output) == (400, 1100, 30)
-    assert apps["opencode"]["models"][0][0] == "opencode/big-pickle"
-    assert apps["local"]["today"].total == 425
-    assert len(cc["bars"]) == 7 and max(b["pct"] for b in cc["bars"]) == 100
+    cc = today["claude-code"]
+    assert (cc.fresh, cc.read, cc.written, cc.output) == (10, 1000, 200, 50)
+    assert apps["claude-code"].total == 1260 + 10
+    cx = today["codex"]
+    assert (cx.fresh, cx.read, cx.output) == (400, 1100, 30)
+    assert ("opencode", "opencode/big-pickle") in dict(week["models"])
+    assert today["local"].total == 425
+    assert len(week["bars"]) == 7
 
 
 def test_human():
@@ -73,7 +78,6 @@ def test_human():
 
 
 def test_claude_streaming_keeps_max_usage_and_ignores_none_collisions(tmp_path: Path):
-    today = dt.date.today()
     now = dt.datetime.now().replace(microsecond=0)
     proj = tmp_path / "claude" / "projects" / "stream"
     proj.mkdir(parents=True)
@@ -93,9 +97,8 @@ def test_claude_streaming_keeps_max_usage_and_ignores_none_collisions(tmp_path: 
         "\n".join(json.dumps(x) for x in (early, final, anon1, anon2)), encoding="utf-8"
     )
 
-    out = usage.collect(tmp_path / "claude", tmp_path / "none", tmp_path / "none.db", today=today)
-    cc = {a["app"]: a for a in out["apps"]}["claude-code"]["today"]
-    assert (cc.fresh, cc.cache, cc.output) == (27, 500, 445)
+    cc = dict(_spent(tmp_path, tmp_path / "claude", tmp_path / "none", tmp_path / "none.db")["agents"])["claude-code"]
+    assert (cc.fresh, cc.read, cc.output) == (27, 500, 445)
 
 
 def test_opencode_sqlite_uri_handles_special_characters(tmp_path: Path):
@@ -112,7 +115,6 @@ def test_opencode_sqlite_uri_handles_special_characters(tmp_path: Path):
     con.commit()
     con.close()
 
-    out = usage.collect(tmp_path / "none", tmp_path / "none2", db)
-    oc = {a["app"]: a for a in out["apps"]}["opencode"]["today"]
+    oc = dict(_spent(tmp_path, tmp_path / "none", tmp_path / "none2", db)["agents"])["opencode"]
     assert (oc.fresh, oc.output) == (50, 25)
 

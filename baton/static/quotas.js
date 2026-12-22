@@ -16,6 +16,31 @@
     el.textContent = (days >= 0 && days < 2 ? new Intl.RelativeTimeFormat(lang, { numeric: "auto" }).format(days, "day")
       : at.toLocaleDateString(lang, { weekday: "long", day: "numeric" })) + ", " + clock;
   });
+  // HX-73: each limit as what is left (as it comes) or what is used, kept on this device ("huo-limits-as").
+  var as = document.querySelector("[data-limits-as]");
+  function limitsAs(how) {
+    as.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.value === how)); });
+    document.querySelectorAll(".q-row[data-left]").forEach(function (row) {
+      var left = Number(row.dataset.left), pct = how === "used" ? 100 - left : left, word = row.querySelector("[data-limit-word]");
+      if (!word.dataset.left) word.dataset.left = word.textContent;
+      word.textContent = how === "used" ? word.dataset.used : word.dataset.left;
+      row.querySelector("[data-limit-pct]").textContent = Math.round(pct) + "%";
+      row.querySelector(".bar").setAttribute("aria-label", Math.round(pct) + "% " + word.textContent);
+      row.querySelector(".fill").style.width = pct + "%";
+    });
+  }
+  if (as) {
+    as.hidden = false;
+    var kept = null;
+    try { kept = localStorage.getItem("huo-limits-as"); } catch (e) { /* silent: with no storage it is what is left, as always */ }
+    if (kept === "used") limitsAs("used");
+    as.addEventListener("click", function (ev) {
+      var b = ev.target.closest("button");
+      if (!b) return;
+      limitsAs(b.value);
+      try { localStorage.setItem("huo-limits-as", b.value); } catch (e) { /* silent: it holds until he leaves the page */ }
+    });
+  }
   var els = Array.prototype.slice.call(document.querySelectorAll("[data-resets-at]"));
   if (!page || !els.length) return;
   var offset = Number(page.dataset.now) - Date.now() / 1000;

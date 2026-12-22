@@ -51,6 +51,7 @@ from . import worker_requests
 from .chat_settings import SETTINGS_TIMEOUT, SettingsChange, SettingsError
 from .chat_commands import OfferedCommands
 from .chat_goal import GoalState
+from .chat_helpers import Helpers
 from .chat_context import ContextState
 from .chat_plan import PlanState
 from .chat_queue import PromptQueue
@@ -129,7 +130,7 @@ def _codex_locations(obj: dict[str, Any]) -> list[str]:
 
 
 @dataclass
-class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange, OfferedCommands):
+class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange, OfferedCommands, Helpers):
     """One interactive Codex conversation over `codex app-server` JSON-RPC 2.0."""
 
     id: str
@@ -156,6 +157,8 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
     fork: bool = False          # GN-164: `resume_id` is forked into a new thread
     read_only: bool = False     # GN-164: an aside; every approval is declined
 
+    helper_rows = True          # HX-61
+
     def __post_init__(self) -> None:
         self.events: list[dict] = []
         self.cond = threading.Condition()
@@ -173,6 +176,8 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
         self._plan_init()
         self._context_init()
         self._goal_init()
+        self._helpers_init()
+        self._child_tools: dict[str, dict[str, dict]] = {}
 
     # ------------------------------------------------------------ events
     def emit(self, event_type: str, /, **data) -> None:
@@ -365,6 +370,8 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
                 self.emit("error", text=str(exc)[:1000])
         finally:
             self._resolve_all("cancelled")
+            if self._cancelled or not self.alive:
+                self.helpers_end()
             self._record_session(self.session_id)
             self._finish_turn()
 
@@ -444,6 +451,7 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
             self.cond.notify_all()
         self._turn_done.set()
         self._resolve_all("cancelled")
+        self.helpers_end()
         if was:
             self.emit("error", text=("Codex stopped. " + stderr).strip()[:1500])
             self.emit("closed")
@@ -453,6 +461,7 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
         method = str(msg.get("method") or "")
         params = msg.get("params") if isinstance(msg.get("params"), dict) else {}
         rid = msg.get("id")
+        child = self._child_of(params)
 
         # Never log, store, or forward account / plan notifications.
         if method.startswith("account/"):
@@ -460,11 +469,14 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
 
         if rid is not None:
             if method in _APPROVAL_METHODS:
-                self._approval(rid, method, params)
+                self._approval(rid, method, params, child)
             else:
                 self.client.respond(rid, error={"code": -32601, "message": f"{method} is not offered by Baton"})
             return
 
+        if child:
+            self._child_message(child, method, params)
+            return
         if method == "item/agentMessage/delta":
             delta = str(params.get("delta") or "")
             if delta:
@@ -519,9 +531,87 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
             self.emit("done", reason="cancelled" if self._cancelled else status)
             self._turn_done.set()
 
+    # --------------------------------------------------------- subagents (HX-61)
+    def _child_of(self, params: dict) -> str:
+        """The thread of a subagent, when the message is about one and not about the conversation."""
+        thread = params.get("thread") if isinstance(params.get("thread"), dict) else {}
+        ident = str(params.get("threadId") or thread.get("id") or "")
+        return ident if ident and self.session_id and ident != self.session_id else ""
+
+    def _child_message(self, child: str, method: str, params: dict) -> None:
+        """What a subagent says and does. The end of its turn is not the end of the conversation's."""
+        if method == "thread/started":
+            source = (params.get("thread") or {}).get("source")
+            spawn = ((source.get("subAgent") or {}).get("thread_spawn") or {}) if isinstance(source, dict) and isinstance(source.get("subAgent"), dict) else {}
+            if spawn:
+                parent = str(spawn.get("parent_thread_id") or "")
+                self.helper_start(child, title=str(spawn.get("agent_nickname") or ""), kind=str(spawn.get("agent_role") or ""), parent=parent if parent in self.helpers else "")
+            return
+        if child not in self.helpers and not (method.startswith(("item/", "turn/")) and self.helper_start(child)):
+            return
+        turn = params.get("turn") if isinstance(params.get("turn"), dict) else {}
+        item = params.get("item") if isinstance(params.get("item"), dict) else {}
+        if method == "turn/started":
+            self.helper_start(child, turn_id=str(turn.get("id") or ""), again=True)
+        elif method == "turn/completed":
+            status = str(turn.get("status") or "completed")
+            error = turn.get("error") if isinstance(turn.get("error"), dict) else {}
+            self.helper_end(child, {"interrupted": "stopped", "failed": "failed"}.get(status, "completed"), str(error.get("message") or self.helpers[child].get("_said") or ""))
+        elif method == "item/agentMessage/delta":
+            self.helper_step(child, "text", text=str(params.get("delta") or ""))
+        elif method in ("item/reasoning/textDelta", "item/reasoning/summaryTextDelta"):
+            self.helper_step(child, "thought", text=str(params.get("delta") or ""))
+        elif method == "item/completed" and item.get("type") == "agentMessage":
+            self.helper_step(child, "text", text="\n\n")
+        elif method == "thread/tokenUsage/updated":
+            usage = params.get("tokenUsage") if isinstance(params.get("tokenUsage"), dict) else {}
+            total = usage.get("total") if isinstance(usage.get("total"), dict) else {}
+            self.helper_moves(child, tokens=total.get("totalTokens") if isinstance(total.get("totalTokens"), int) else 0)
+        elif method in ("item/started", "item/completed"):
+            snap = self._codex_step(item, method, self._child_tools.setdefault(child, {}))
+            if snap:
+                self.helper_step(child, "tool", **snap)
+
+    def _spawned(self, item: dict) -> None:
+        """`collabAgentToolCall` and `subAgentActivity`: the conversation opens subagents, or asks after them."""
+        if item.get("type") == "subAgentActivity":
+            ident, kind = str(item.get("agentThreadId") or ""), item.get("kind")
+            if ident and ident != self.session_id and kind == "started":
+                self.helper_start(ident, title=str(item.get("agentPath") or "").rsplit("/", 1)[-1])
+            elif kind in ("interrupted", "completed"):
+                self.helper_end(ident, {"interrupted": "stopped"}.get(str(kind), "completed"))
+            return
+        threads = [str(x) for x in item.get("receiverThreadIds") or [] if isinstance(x, str)]
+        if item.get("tool") == "spawnAgent":
+            prompt = str(item.get("prompt") or "")
+            for ident in threads:
+                self.helper_start(ident, title="" if self.helpers.get(ident, {}).get("title") else " ".join(prompt.split())[:120], kind=str(item.get("model") or ""), prompt=prompt)
+        states = item.get("agentsStates") if isinstance(item.get("agentsStates"), dict) else {}
+        for ident, state in states.items():
+            status = {"interrupted": "stopped", "completed": "completed", "errored": "failed", "shutdown": "stopped", "notFound": "failed"}.get(str((state or {}).get("status") or ""), "")
+            if status and ident in self.helpers:
+                self.helper_end(ident, status, str(state.get("message") or ""))
+
+    def can_stop_helper(self, one: dict[str, Any]) -> bool:
+        return bool(self.alive and one["status"] == "running" and one.get("turn_id"))
+
+    def stop_helper(self, ident: str) -> bool:
+        one = self.helpers.get(ident)
+        if one is None or not self.can_stop_helper(one) or self.client is None:
+            return False
+        try:
+            self.client.request("turn/interrupt", {"threadId": ident, "turnId": one["turn_id"]}, STEER_TIMEOUT)
+        except AcpError as exc:
+            _log.info("Codex did not stop a subagent (%s)", type(exc).__name__)
+            return False
+        return True
+
     def _handle_item(self, method: str, params: dict) -> None:
         item = params.get("item") if isinstance(params.get("item"), dict) else {}
         itype = str(item.get("type") or "")
+        if itype in ("collabAgentToolCall", "subAgentActivity"):
+            self._spawned(item)
+            return
         if itype == "agentMessage":
             if method == "item/completed" and not self._saw_delta:
                 txt = str(item.get("text") or "")
@@ -533,14 +623,22 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
             if method == "item/completed":
                 self._compacted(after=self.context["used"])
             return
-        if itype not in ("commandExecution", "fileChange", "mcpToolCall", "webSearch", "toolCall"):
-            return
         if itype == "mcpToolCall" and item.get("server") == plan_mcp.SERVER and item.get("tool") == plan_mcp.TOOL:
             # Baton's own plan tool: the steps are in the call Codex reports. Panel, not a row.
             args = item.get("arguments") if isinstance(item.get("arguments"), dict) else {}
             if isinstance(args.get("steps"), list):
                 self.set_plan(args["steps"])
             return
+        snap = self._codex_step(item, method, self.tools)
+        if snap:
+            self.emit("tool", **snap)
+
+    @staticmethod
+    def _codex_step(item: dict, method: str, tools: dict[str, dict]) -> dict | None:
+        """A step as the page draws it, kept in `tools`; None for what is not one."""
+        itype = str(item.get("type") or "")
+        if itype not in ("commandExecution", "fileChange", "mcpToolCall", "webSearch", "toolCall"):
+            return None
         tid = str(item.get("id") or secrets.token_hex(4))
         cmd = _command_text(item.get("command"))
         status = _codex_tool_status(
@@ -550,23 +648,21 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
         locs = _codex_locations(item)
         title = (cmd or (locs[0] if locs else "") or itype)[:300]
         out = str(item.get("aggregatedOutput") or item.get("output") or "")
-        with self.cond:
-            t = self.tools.setdefault(tid, {
-                "id": tid, "name": itype[:300], "title": title, "kind": _codex_tool_kind(itype),
-                "status": status, "input": _clip(cmd, 5000) if cmd else "",
-                "output": "", "locations": locs, "diffs": [],
-            })
-            t["status"] = status
-            if title:
-                t["title"] = title
-            if locs:
-                t["locations"] = locs
-            if out:
-                t["output"] = _clip(out)
-            snap = dict(t)
-        self.emit("tool", **snap)
+        t = tools.setdefault(tid, {
+            "id": tid, "name": itype[:300], "title": title, "kind": _codex_tool_kind(itype),
+            "status": status, "input": _clip(cmd, 5000) if cmd else "",
+            "output": "", "locations": locs, "diffs": [],
+        })
+        t["status"] = status
+        if title:
+            t["title"] = title
+        if locs:
+            t["locations"] = locs
+        if out:
+            t["output"] = _clip(out)
+        return dict(t)
 
-    def _approval(self, rid: Any, method: str, params: dict) -> None:
+    def _approval(self, rid: Any, method: str, params: dict, child: str = "") -> None:
         if not self.alive:
             self.client.respond(rid, {"decision": "cancel"})
             return
@@ -604,6 +700,7 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
                 diffs=[],
                 can_allow=True,
                 expires=perm.expires,
+                **({"helper": self.helpers[child]["title"] or self.helpers[child]["kind"]} if child in self.helpers else {}),
             )
             perm.timer.start()
 
@@ -623,6 +720,7 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
             # Record before answering Codex (GN-77): otherwise `turn/completed` can
             # reach `_finish_turn()` before `permission_done` is in `events`.
             self.emit("permission_done", id=permission_id, outcome=why)
+            self.helpers_answered()
         if perm.timer:
             perm.timer.cancel()
         if self.client:

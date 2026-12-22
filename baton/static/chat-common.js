@@ -2334,6 +2334,19 @@ SOFTWARE.
       // True while a chosen document is still being read: sending now would leave it out.
       busy: function () { return docs.some(function (d) { return d.pending; }); },
       clear: function () { items = []; docs = []; renderBar(); changed(); },
+      // HX-60: all of it, to keep for later, and back.
+      snapshot: function () {
+        return { images: items.slice(), documents: ready().map(function (d) { return { name: d.name, kind: d.kind || "text", text: d.text }; }),
+          files: docs.filter(function (d) { return d.token; }).map(function (d) { return { token: d.token, name: d.name, size: d.size }; }) };
+      },
+      restore: function (was) {
+        items = items.concat(was.images || []).slice(0, MAX_IMAGES);
+        docs = docs.concat((was.documents || []).map(function (d) {
+          return { name: d.name, kind: d.kind || "text", text: d.text, tokens: Math.max(1, Math.round(d.text.length / 4)) };
+        }), (was.files || []).map(function (f) { return Object.assign({ raw: true }, f); }));
+        renderBar();
+        changed();
+      },
       addText: addText,
       setDocs: function (list) {
         docs = (list || []).filter(function (d) { return d && d.name && d.text; }).map(function (d) {
@@ -2999,7 +3012,8 @@ SOFTWARE.
       if (e.key !== "Enter" || e.isComposing || e.shiftKey) return;
       if (isTouch() && !e.ctrlKey && !e.metaKey) return;   // a new line
       e.preventDefault();
-      onSend();
+      // HX-60: Ctrl+Enter does the other thing while the agent works; Alt+Enter sends and starts another.
+      onSend({ other: e.ctrlKey || e.metaKey, next: e.altKey });
     });
     // Tapping send must not blur the field, so the keyboard stays up after every message.
     var form = textarea.form;
@@ -3175,7 +3189,7 @@ SOFTWARE.
       events[ev.id] = ev;
       if (!startedAt) { startedAt = Date.now(); startTs = ev.ts ? ev.ts * 1000 : 0; }
     }
-    function failedIn(top) { return !!top.querySelector(".ag-status.ag-failed"); }
+    function failedIn(top) { return !!top.querySelector(".ag-status.ag-failed, .helper-mark[data-state='failed']"); }
     function totals() {
       var files = {}, added = 0, removed = 0, steps = 0, failed = 0;
       Object.keys(events).forEach(function (id) {
@@ -3211,6 +3225,8 @@ SOFTWARE.
         parts.push(((t.files === 1 && T.turn_file_one) || T.turn_files || "{n} files").replace("{n}", String(t.files))
           + " +" + t.added + " -" + t.removed);
       }
+      var opened = tops.filter(function (top) { return top.classList.contains("helper-row"); }).length;
+      if (opened) parts.push(opened === 1 ? hw("n_one") : hw("n_many", opened));
       btn = el("button", "ag-turn-fold" + (t.failed ? " ag-failed" : ""));
       btn.type = "button";
       btn.appendChild(el("span", "ag-turn-caret"));
@@ -3226,6 +3242,79 @@ SOFTWARE.
     }
     // A turn's rows are in the order of the page, so the first one in the DOM carries the fold.
     return { add: add, finish: finish, size: function () { return tops.length; }, startTs: function () { return startTs; } };
+  }
+
+  // HX-61: a subagent. One row in the conversation, with what it is doing now, that opens its own
+  // list in the panel; and a line over the box while some are at work.
+  var helperViews = {}, words = {};
+  function hw(key, n) { return String(words["h_" + key] || key).replace("{n}", n); }
+  var helperWords = {
+    state: function (h) { return hw(h.status === "in_progress" || h.status === "pending" ? "running" : h.status); },
+    time: function (h, now) { return h.started ? fmtDuration(((h.ended || now || Date.now() / 1000) - h.started) * 1000) : ""; },
+    mark: function (h) {
+      var box = el("span", "helper-mark");
+      box.dataset.state = h.asks ? "asks" : h.status;
+      box.append(icon("bot"));
+      return box;
+    }
+  };
+  function isHelper(ev) { return ev.name === "Task" || ev.name === "Agent"; }
+  function openHelper(id) { if (window.HuoPanel) window.HuoPanel.open("agents", id); }
+  function paintHelper(row) {
+    var h = helperViews[row.dataset.helper] || row._first;
+    var last = h.asks ? hw("asks") : h.status === "running" ? h.last || "" : "";
+    var side = [h.steps === 1 ? hw("step") : h.steps ? hw("steps", h.steps) : "", helperWords.time(h)].filter(Boolean).join(" · ");
+    var text = el("span", "helper-text");
+    text.append(el("span", "helper-name", h.title || hw("nameless")));
+    if (last) text.append(el("span", "helper-last", last));
+    row.replaceChildren(helperWords.mark(h), text, el("span", "helper-side", side || helperWords.state(h)));
+    row.title = hw("open");
+    row.setAttribute("aria-label", [h.title || hw("nameless"), helperWords.state(h), side, hw("open")].filter(Boolean).join(", "));
+  }
+  function helperRow(ev) {
+    var row = el("button", "helper-row"), was = ev.status === "completed" || ev.status === "failed";
+    row.type = "button";
+    row.dataset.helper = ev.id;
+    row._first = { id: ev.id, title: ev.title, status: was ? ev.status : "running", steps: 0, last: "" };
+    row.addEventListener("click", function () { openHelper(ev.id); });
+    paintHelper(row);
+    return row;
+  }
+  function createHelpers(opts) {
+    var box = opts.box, timer = 0, mine = 0;
+    function running() { return Object.keys(helperViews).filter(function (id) { return helperViews[id].status === "running"; }).map(function (id) { return helperViews[id]; }); }
+    function draw() {
+      document.querySelectorAll(".chat-log .helper-row").forEach(paintHelper);
+      var now = running();
+      if (!box) return;
+      box.hidden = !now.length;
+      if (!now.length) { box.replaceChildren(); return; }
+      var head = box.firstElementChild || box.appendChild(el("button", "helpers-open"));
+      head.type = "button";
+      head.onclick = function () { openHelper(now.length === 1 ? now[0].id : ""); };
+      var asks = now.find(function (h) { return h.asks; });
+      head.replaceChildren(helperWords.mark(asks || now[0]), el("span", "helpers-n", now.length === 1 ? hw("one") : hw("many", now.length)),
+        el("span", "helpers-names", now.map(function (h) { return h.title || hw("nameless"); }).join(" · ")), el("span", "helper-side", helperWords.time(now[0])));
+    }
+    function look() {
+      clearTimeout(timer);
+      var id = opts.thread(), turn = ++mine;
+      if (!id) return;
+      fetch("/api/chat-threads/" + encodeURIComponent(id) + "/helpers", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+        if (!d || turn !== mine) return;
+        d.helpers.forEach(function (h) { helperViews[h.id] = h; });
+        draw();
+      }).catch(function () { /* silent: the next look, or the next event, says it */ }).then(function () { if (turn === mine) later(); });
+    }
+    function later() { clearTimeout(timer); if (running().length && !document.hidden) timer = setTimeout(look, 2000); }
+    document.addEventListener("visibilitychange", function () { if (!document.hidden && running().length) look(); });
+    return {
+      set: function (h) { helperViews[h.id] = h; draw(); later(); },
+      // A saved conversation: how long each one took, and which are still at work.
+      look: look,
+      running: function () { return running().length > 0; },
+      clear: function () { mine++; clearTimeout(timer); helperViews = {}; draw(); }
+    };
   }
 
   function createToolsView(container, opts) {
@@ -3304,8 +3393,30 @@ SOFTWARE.
       if ((ev.diffs || []).length && !card._autoOpened) { card.open = true; card._autoOpened = true; }
     }
 
+    function onHelper(ev, toolList) {
+      if (toolList) {
+        var idx = toolList.findIndex(function (x) { return x.id === ev.id; });
+        if (idx >= 0) toolList[idx] = ev; else toolList.push(ev);
+      }
+      var row = toolMap[ev.id];
+      if (!row) {
+        activeGroup = null;
+        if (onInsert) onInsert("tool");
+        container.appendChild(row = toolMap[ev.id] = helperRow(ev));
+      } else {
+        // The call of one sent to the background answers at once: its own events say how it goes.
+        row._first.title = ev.title || row._first.title;
+        if (!helperViews[ev.id] && ev.status === "failed") row._first.status = "failed";
+        else if (!helperViews[ev.id] && ev.status === "completed") row._first.status = "completed";
+        paintHelper(row);
+      }
+      turn.add(row, ev);
+      return row;
+    }
+
     function onTool(ev, toolList) {
       if (ev.name === "step_for_you") return onStepTool(ev, toolList);
+      if (isHelper(ev)) return onHelper(ev, toolList);
       var cat = readToolCategory(ev);
       var card = toolMap[ev.id];
       var grp = card && card._group ? card._group : null;
@@ -3395,6 +3506,11 @@ SOFTWARE.
       if (onInsert) onInsert("permission");
       var box = permMap[ev.id] = el("div", "ag-perm");
       box.appendChild(el("strong", "ag-perm-head", (T.perm_title || "Asks for permission") + ": " + (ev.title || ev.kind)));
+      if (ev.helper) {                    // HX-61: which of its subagents asks
+        var who = el("p", "ag-perm-who", ev.helper);
+        who.prepend(icon("bot"));
+        box.appendChild(who);
+      }
       if (ev.command) box.appendChild(toolBlock(T.command || "Command", ev.command, "ag-cmd"));
       (ev.diffs || []).forEach(function (d) { box.appendChild(diffBlock(d, T.diff_unchanged)); });
       if (!ev.command && !(ev.diffs || []).length && ev.input) box.appendChild(toolBlock(T.input || "Arguments", ev.input));
@@ -4316,6 +4432,7 @@ SOFTWARE.
     foldLong: foldLong,
     createAssistantBubble: createAssistantBubble,
     createToolsView: createToolsView,
+    createHelpers: createHelpers, helperWords: helperWords, words: words, setWords: function (T) { Object.assign(words, T); },
     createTurnFold: createTurnFold,
     stepsMode: stepsMode,
     setStepsMode: setStepsMode,

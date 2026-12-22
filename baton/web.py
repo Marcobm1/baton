@@ -33,7 +33,7 @@ from jinja2 import BytecodeCache
 from markdown_it import MarkdownIt
 from townhall.workflow import ResourceKind
 
-from . import (__version__, alert_snooze, api_tokens, chat_approvals, chat_quota, chat_resend, chat_workers, error_pages, pwa, quotas,
+from . import (__version__, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_quota, chat_resend, chat_workers, error_pages, pwa, quotas,
                restart_continue, stored_text, task_card, task_plan, task_questions, usage, worker_requests)
 from .agent_chat import AgentChats
 from .alerts import AlertEngine, local_gpu_busy
@@ -712,6 +712,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
 
     @contextlib.asynccontextmanager
     async def lifespan(_app):
+        await asyncio.to_thread(chat_copies.sweep, settings.data_dir)       # HX-39
         ctx.loop = asyncio.get_running_loop()        # AO-08: chat turns and Telegram reach the routes
         await asyncio.to_thread(thermal_check)
         await asyncio.to_thread(runner.dispatch)   # the queue left by the last run

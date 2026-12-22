@@ -412,9 +412,10 @@ class ChatHistory:
             if not new_title and role == "user" and clean_content.strip():
                 new_title = _clip_title(clean_content.splitlines()[0])
             # Writing again ends an earlier failure: the thread is no longer "failed" (GN-114).
-            # It also brings an archived one back to the list (HX-10).
+            # It also brings an archived one back to the list (HX-10). The name is only set when it has
+            # none: he or a model may have changed it since it was read above (HX-57).
             conn.execute(
-                "UPDATE chat_threads SET title = ?, updated_at = ?,"
+                "UPDATE chat_threads SET title = CASE WHEN title = '' THEN ? ELSE title END, updated_at = ?,"
                 " failed = CASE WHEN ? = 'user' THEN 0 ELSE failed END,"
                 " archived_at = CASE WHEN ? = 'user' THEN 0 ELSE archived_at END,"
                 " snoozed_until = CASE WHEN ? = 'user' THEN 0 ELSE snoozed_until END WHERE id = ?",
@@ -492,7 +493,7 @@ class ChatHistory:
             new_model = str(model)[:120] if model is not None else row["model"]
             new_effort = str(effort)[:32] if effort is not None else row["effort"]
             conn.execute(
-                "UPDATE chat_threads SET title = ?, model = ?, effort = ?, updated_at = ? WHERE id = ?",
+                "UPDATE chat_threads SET title = CASE WHEN title = '' THEN ? ELSE title END, model = ?, effort = ?, updated_at = ? WHERE id = ?",
                 (title, new_model, new_effort, now, thread_id),
             )
         return self.get_thread(thread_id)

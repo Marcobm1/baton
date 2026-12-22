@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from baton import chat_titles, own_settings
+from baton import chat_history, chat_titles, own_settings
 from baton.chat_history import ChatHistory
 from baton.plain_report import QueueEntry, RewriteError
 from test_agents_phase2 import _wait
@@ -52,6 +52,19 @@ def test_one_he_wrote_is_never_touched(tmp_path):
     history.rename_thread(new, "Mío")
     assert not history.name_thread(new, "Otro") and not history.name_thread(given, "Otro")
     assert history.titled_by(new) == "owner" and history.titled_by("nope") is None
+
+
+def test_a_name_given_while_a_message_is_saved_stays(tmp_path, monkeypatch):
+    history = ChatHistory(tmp_path)
+    tid = history.create_thread(agent="claude-code", folder_key="scratch", folder_label="scratch", title="")["id"]
+    history.append_message(tid, "user", "hola")
+
+    def between(files):                                        # the row was read; nothing is written yet
+        history.name_thread(tid, "Un saludo")
+        return ""
+    monkeypatch.setattr(chat_history.chat_files, "to_db", between)
+    history.append_message(tid, "user", "sigue")
+    assert history.get_thread(tid)["title"] == "Un saludo"
 
 
 def test_the_first_answer_names_it_once(huo):  # noqa: F811

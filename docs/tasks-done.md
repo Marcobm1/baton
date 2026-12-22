@@ -505,3 +505,4 @@ to these IDs; agents do not need to read it.
 - [x] [HX-54] 2026-12-22 Pictures and files stay with their message, open in a viewer and can be marked
 - [x] [HX-55] 2026-12-22 What an answer names can be used
 - [x] [HX-56] 2026-12-22 The panel shows, edits and gives away files
+- [x] [HX-57] 2026-12-22 A model names each conversation

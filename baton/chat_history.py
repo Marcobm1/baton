@@ -309,8 +309,8 @@ class ChatHistory:
             conn.execute(
                 """INSERT INTO chat_threads
                    (id, agent, model, effort, folder_key, folder_label, mode,
-                    session_id, title, created_at, updated_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    session_id, title, created_at, updated_at, title_by)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     tid,
                     agent,
@@ -323,6 +323,7 @@ class ChatHistory:
                     clean_title,
                     now,
                     now,
+                    "given" if clean_title else "",
                 ),
             )
         return {
@@ -473,10 +474,21 @@ class ChatHistory:
             return False
         with db.connect(self.data_dir) as conn:
             cur = conn.execute(
-                "UPDATE chat_threads SET title = ?, updated_at = ? WHERE id = ?",
-                (clean, time.time(), thread_id),
-            )
+                "UPDATE chat_threads SET title = ?, title_by = 'owner' WHERE id = ?", (clean, thread_id))
             return cur.rowcount > 0
+
+    def titled_by(self, thread_id: str) -> str | None:
+        with db.connect(self.data_dir) as conn:
+            row = conn.execute("SELECT title_by FROM chat_threads WHERE id = ?", (thread_id,)).fetchone()
+        return None if row is None else row["title_by"]
+
+    def name_thread(self, thread_id: str, title: str, *, asked: bool = False) -> bool:
+        """HX-57: a name from a model. By itself it never takes the place of one he wrote."""
+        clean = _clip_title(title)
+        with db.connect(self.data_dir) as conn:
+            cur = conn.execute("UPDATE chat_threads SET title = ?, title_by = 'model' WHERE id = ? AND (? OR title_by = '')",
+                               (clean, thread_id, asked))
+            return bool(clean) and cur.rowcount > 0
 
     def update_settings(self, thread_id: str, model: str, effort: str) -> None:
         """The model and effort a conversation uses now (changed between turns, GN-46).

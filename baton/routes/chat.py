@@ -440,7 +440,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         **{key: t["chat_" + key] for key in (
             "group_today", "group_yesterday", "group_earlier", "state_running", "state_approval",
             "state_failed", "state_unread", "mark_unread", "word_running", "word_approval", "word_failed",
-            "group_needs", "group_pinned", "pin", "unpin", "archive", "unarchive", "archived_done", "place_failed",
+            "name_again", "name_none", "group_needs", "group_pinned", "pin", "unpin", "archive", "unarchive", "archived_done", "place_failed",
             "older", "archived_empty", "archived_tag", "row_menu", "time_now", "time_min", "time_hour", "time_day")},
         "perm_title": t["ag_perm_title"], "deny_note": t["ag_deny_note"], "deny_send": t["ag_deny_send"],
         "img_refused": t["img_refused"], "img_max": t["img_max"], "img_open": t["img_open"], "file_max": t["file_max"], "img_too_big": t["img_too_big"], "img_broken": t["img_broken"], "allow": t["ag_allow"], "deny": t["ag_deny"],
@@ -954,6 +954,19 @@ async def chat_threads_rename(request: Request, thread_id: str, ctx: AppContext 
     if not ok:
         raise HTTPException(404, "Unknown thread")
     return JSONResponse({"ok": True, "title": title[:120]})
+
+
+@router.post("/api/chat-threads/{thread_id}/name")
+async def chat_threads_name(request: Request, thread_id: str, ctx: AppContext = CTX):
+    """HX-57: another name for it, written by one of his models for short texts."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    thread = await asyncio.to_thread(_load_thread, ctx, thread_id)
+    if thread is None:
+        raise HTTPException(404, "Unknown thread")
+    name = await asyncio.to_thread(lambda: ctx.namer.write(thread, again=True))
+    if not name or not await asyncio.to_thread(lambda: ctx.chat_history.name_thread(thread_id, name, asked=True)):
+        raise HTTPException(503, ctx.t["chat_name_none"])
+    return JSONResponse({"ok": True, "title": name})
 
 
 @router.delete("/api/chat-threads/{thread_id}")

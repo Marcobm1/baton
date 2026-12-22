@@ -55,6 +55,7 @@ from .auth import (
 )
 from .checkpoints import Checkpoints
 from .chat_history import ChatHistory
+from .chat_titles import Namer
 from .config import Settings, work_folder_slug
 from .github import Hub
 from .i18n import ordinal, strings
@@ -595,6 +596,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         notes=Notes(settings.data_dir),
         shift_left=ShiftLeftLog(settings.data_dir),
         chat_history=chat_history,
+        namer=Namer(chat_history, settings.data_dir, lambda: notifier.plain.queue, notifier.plain.skip_reason),
         checkpoints=checkpoints,
         git_lines=lines,
         terminals=terminals,
@@ -640,6 +642,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     agent_chats.on_answer = lambda chat, text: workers_routes.answered(ctx, chat, text)
     # SL: the SHIFT-LEFT lines of each answer, kept and drawn as cards; nothing is written.
     agent_chats.on_shift_left = lambda chat, text: shift_left_routes.answered(ctx, chat, text)
+
+    agent_chats.on_named = lambda chat, text: ctx.namer.answered(chat, text)      # HX-57
 
     async def update_loop():
         while not updater.restarting:

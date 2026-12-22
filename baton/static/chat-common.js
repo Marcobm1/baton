@@ -1279,6 +1279,7 @@ SOFTWARE.
               : [th.pinned ? T.unpin || "Unpin" : T.pin || "Pin", "pin", function () { place(th, { pinned: !th.pinned }); }],
             [labels.markUnread || "Mark unread", "unread", markUnread],
             [labels.rename || "Rename", "edit", rename],
+            th.msg_count ? [T.name_again || "Another name", "spark", function () { nameAgain(th.id, link); }] : null,
             th.archived ? null : [T.archive || "Archive", "archive", function () { archive(th); }],
             [labels.del || "Delete", "trash", remove, true]
           ].filter(Boolean));
@@ -1436,6 +1437,12 @@ SOFTWARE.
     function still() {
       return document.hidden || pendingDelete || listEl.querySelector(".rename-input") || rowMenu.matches(":popover-open");
     }
+    // HX-57: a conversation changed, here or on another device: the list follows at once.
+    var soon = 0;
+    document.addEventListener("huo:change", function (ev) {
+      if (["chats", "ready"].indexOf(ev.detail) < 0 || soon) return;
+      soon = setTimeout(function () { soon = 0; if (!still()) refresh(); }, 250);
+    });
     var POLL_MS = 5000;
     setInterval(function () {
       if (still()) return;
@@ -1465,6 +1472,18 @@ SOFTWARE.
     };
   }
 
+  // HX-57: a model writes the conversation's name again; it shows on the name itself while it does.
+  function nameAgain(id, node) {
+    var root = document.querySelector("[data-chat-root]"), T = {};
+    try { T = JSON.parse(document.getElementById("chat-strings").textContent) || {}; } catch (_e) { T = {}; } // silent: English words
+    if (node) node.classList.add("is-naming");
+    return fetch("/api/chat-threads/" + encodeURIComponent(id) + "/name", { method: "POST", headers: { "X-Baton-CSRF": root ? root.dataset.csrf : "" } })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.detail || ""); return j.title; }); })
+      .then(function (title) { document.dispatchEvent(new Event("baton-threads-changed")); return title; })
+      .catch(function (e) { window.BatonNotify.toast(e.message || T.name_none || "No model answered.", { kind: "bad" }); return ""; })
+      .then(function (title) { if (node) node.classList.remove("is-naming"); return title; });
+  }
+
   // Slim header controller: conversation title, folder & git branch badges,
   // and the "⋯" overflow menu (Convert to task, Rename, Delete).
   function initHeader(opts) {
@@ -1489,6 +1508,7 @@ SOFTWARE.
     // GN-166 "Continue in…" and GN-164 "Ask aside…": only for a saved chat.
     var continueBtns = Array.from(root.querySelectorAll("[data-continue-in], [data-ask-aside]"));
     var renameBtn = root.querySelector("[data-thread-rename]");
+    var nameBtn = root.querySelector("[data-thread-name]");
     var deleteBtn = root.querySelector("[data-thread-delete]");
     var csrf = opts.csrf || "";
     var labels = opts.labels || {};
@@ -1592,6 +1612,7 @@ SOFTWARE.
       });
       continueBtns.forEach(function (b) { b.hidden = !state.threadId; });
       if (renameBtn) renameBtn.disabled = !state.threadId;
+      if (nameBtn) nameBtn.disabled = !state.threadId;
       if (deleteBtn) deleteBtn.disabled = !state.threadId;
     }
 
@@ -1656,6 +1677,16 @@ SOFTWARE.
         });
       });
     }
+
+    if (nameBtn) nameBtn.addEventListener("click", function () {
+      closeMenu();
+      var id = state.threadId;
+      if (id) nameAgain(id, titleEl).then(function (title) {
+        if (!title || state.threadId !== id) return;
+        setTitle(title);
+        if (opts.onAfterRename) opts.onAfterRename(title);
+      });
+    });
 
     if (deleteBtn) {
       deleteBtn.addEventListener("click", function () {

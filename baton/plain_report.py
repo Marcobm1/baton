@@ -240,6 +240,11 @@ def _opencode_env() -> dict[str, str]:
     return env
 
 
+def is_local(entry: QueueEntry) -> bool:
+    """A model that runs on this computer: what it reads goes nowhere."""
+    return entry.agent == "opencode" and entry.model.startswith("local-")
+
+
 def run_model(entry: QueueEntry, report: str, *, lang: str, timeout: int = TIMEOUT,
               instructions: Callable[[str], str] | None = None) -> str:
     """Ask one model for the rewrite. Returns its answer or raises RewriteError.

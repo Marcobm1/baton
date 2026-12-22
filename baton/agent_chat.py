@@ -761,6 +761,8 @@ class AgentChats:
         self.on_answer: Callable[[Any, str], Any] | None = None
         # SL: the SHIFT-LEFT lines of each answer, read when its turn ends (`shift_left.py`).
         self.on_shift_left: Callable[[Any, str], Any] | None = None
+        # HX-57: every answer that ends, for the conversation's name.
+        self.on_named: Callable[[Any, str], Any] | None = None
         self.checkpoints: Any = None            # HX-22, set by web.py
         self.git_lines: Any = None              # GN-235, set by web.py
         # TL-19: an approval or question ended (page, Telegram, timer, stop); closes its Telegram message.
@@ -798,6 +800,7 @@ class AgentChats:
         worker_requests.attach(chat, lambda c, text: self.on_answer and self.on_answer(c, text))
         worker_requests.attach(chat, lambda c, text: self.on_shift_left and self.on_shift_left(c, text),
                                marker="shift-left")
+        worker_requests.attach(chat, lambda c, text: self.on_named and self.on_named(c, text), marker="")
         if self.checkpoints is not None and not getattr(chat, "read_only", False) and hasattr(chat, "_turn"):
             self.checkpoints.attach(chat)       # HX-22: the folder before and after each turn
         if self.git_lines is not None and getattr(chat, "isolated", False) and not getattr(chat, "read_only", False):

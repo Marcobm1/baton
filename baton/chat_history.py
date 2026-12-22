@@ -327,6 +327,11 @@ class ChatHistory:
                                (json.dumps(plan, ensure_ascii=False) if plan else "", thread_id))
             return cur.rowcount > 0
 
+    def set_asks(self, thread_id: str, asks: str) -> None:
+        """HX-62: what this conversation no longer asks him (`chat_rules.keep`)."""
+        with db.connect(self.data_dir) as conn:
+            conn.execute("UPDATE chat_threads SET asks = ? WHERE id = ?", (asks, thread_id))
+
     def set_failed(self, thread_id: str, failed: bool) -> bool:
         """Remember that the agent's last turn ended with an error (the list shows a red dot).
         Like the plan, it is not activity: the thread keeps its place and its time."""

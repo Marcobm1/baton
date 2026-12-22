@@ -27,7 +27,7 @@ from ..chat_fork import ForkError
 from ..chat_notify import viewing
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent
 from ..learn_pages import part_for_chat
-from .. import prompt_links, chat_approvals, chat_compare, chat_context, chat_continue, chat_files, chat_fork, chat_given, chat_handover, chat_helpers, chat_limit, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_stash, chat_steps, chat_workers, db, goal_check, own_settings, quotas, worker_requests
+from .. import prompt_links, chat_approvals, chat_rules, chat_compare, chat_context, chat_continue, chat_files, chat_fork, chat_given, chat_handover, chat_helpers, chat_limit, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_stash, chat_steps, chat_workers, db, goal_check, own_settings, quotas, worker_requests
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..agents import AGENTS, repo_key
 from ..chat_history import MAX_LISTED, VALID_AGENTS
@@ -82,6 +82,28 @@ def _attach_thread(chat, thread_id: str) -> None:
     chat._persist_lock = threading.Lock()
 
 
+def _set_asks(ctx: AppContext, chat, thread: dict | None, level: str) -> None:
+    """HX-62: what a conversation asks him when its agent starts: what he had allowed in it, in this
+    same place, or what he chose for new ones. An agent without that level asks everything."""
+    saved = chat_rules.kept(str((thread or {}).get("asks") or ""), chat.mode)
+    if saved:
+        chat.restore_asks(saved)
+    level = level or (str(saved.get("level") or "") if saved else own_settings.get(ctx.settings.data_dir, "chat_asks"))
+    if level in chat.levels() and level != chat.level:
+        try:
+            chat.set_level(level)
+        except SettingsError as exc:
+            chat.emit("notice", key=exc.key)
+    if getattr(chat, "_thread_id", "") and (level or saved):
+        _keep_asks(ctx, chat)
+
+
+def _keep_asks(ctx: AppContext, chat) -> None:
+    tid = getattr(chat, "_thread_id", "")
+    if tid:
+        chat_rules.keep(lambda text: ctx.chat_history.set_asks(tid, text), chat)
+
+
 def _chat_payload(chat) -> dict:
     info = dict(chat.info())
     tid = getattr(chat, "_thread_id", "")
@@ -98,6 +120,8 @@ def _chat_payload(chat) -> dict:
     # provider, GitHub and the package registries ("allowlist") unless the owner
     # turned on the chat's "Open web" switch.
     info["open_web"] = bool(getattr(chat, "open_web", False))
+    if hasattr(chat, "asks_state"):
+        info["asks"] = chat.asks_state()             # HX-62: what it asks him, and what it no longer does
     info["egress"] = "allowlist" if getattr(chat, "egress_route", None) is not None else ""
     return info
 
@@ -1289,6 +1313,7 @@ async def agents_create(request: Request, ctx: AppContext = CTX):
             before = (said, "conversation", "")
         if before:
             chat._carry, chat._carry_kind, chat._carry_from = before
+    await asyncio.to_thread(_set_asks, ctx, chat, existing, body["asks"] if body.get("asks") in chat_rules.LEVELS else "")
     # The owner's notes go with the first message of a new conversation (CH-09). One
     # that is taken up again already had its start.
     chat._notes_folder = (folder["key"], folder["label"])
@@ -1721,12 +1746,36 @@ async def agents_permission(request: Request, chat_id: str, ctx: AppContext = CT
         raise HTTPException(400, "This is a question: answer it with its options.")
     note = body.get("note")
     note = note.strip()[:500] if isinstance(note, str) and not allow else ""
+    if allow and body.get("always"):
+        # HX-62: and do not ask it again in this conversation. Only what that card offered.
+        if not await asyncio.to_thread(chat.remember, permission_id, str(body["always"])) and permission_id in chat.pending:
+            raise HTTPException(400, "This card does not offer that.")
+        await asyncio.to_thread(_keep_asks, ctx, chat)
+        if permission_id not in chat.pending:         # what he allowed answered this very card
+            return JSONResponse({"ok": True})
     if not await asyncio.to_thread(lambda: chat.answer(permission_id, allow, note=note)):
         # Checked again (GN-83): answered on another device (409) or no longer pending (404).
         if chat_approvals.state(chat, permission_id) == chat_approvals.ANSWERED:
             raise HTTPException(409, ctx.t["ag_already_answered"])
         raise HTTPException(404, ctx.t["ag_expired"])
     return JSONResponse({"ok": True})
+
+
+@router.post("/api/agents/{chat_id}/asks")
+async def agents_asks(request: Request, chat_id: str, ctx: AppContext = CTX):
+    """HX-62: `{level}` changes what the conversation asks him; `{forget}` takes back one thing he allowed."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    chat = _get_chat(ctx, chat_id)
+    body = await _json_body(request)
+    try:
+        if body.get("forget"):
+            await asyncio.to_thread(chat.forget_rule, str(body["forget"]))
+        else:
+            await asyncio.to_thread(chat.set_level, str(body.get("level") or ""))
+    except SettingsError as exc:
+        raise _agent_error(ctx, exc, 409) from exc
+    await asyncio.to_thread(_keep_asks, ctx, chat)
+    return JSONResponse(_chat_payload(chat))
 
 
 @router.post("/api/agents/{chat_id}/question")
@@ -1869,6 +1918,7 @@ async def agents_mode(request: Request, chat_id: str, ctx: AppContext = CTX):
     await asyncio.to_thread(ctx.agent_chats.close, chat.id)
     if tid:
         _attach_thread(new, tid)
+        await asyncio.to_thread(_set_asks, ctx, new, thread, "")
         if hasattr(new, "restore_plan") and thread:
             new.restore_plan(thread.get("plan"))
     # The next message carries the notes and the step format again, as a first message

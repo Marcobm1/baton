@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [probe]
+        part: [asis, plain, nobar, bymain, notheme]
     runs-on: windows-latest
     timeout-minutes: 20
     permissions:
@@ -46,11 +46,11 @@ jobs:
       # No package runs a script of its own, but the one that gets Electron (its checksums come with the package).
       - run: npm ci --ignore-scripts
       - run: node node_modules/electron/install.js
-      - if: matrix.part == 'real'
+      - if: matrix.part != 'window'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - if: matrix.part == 'real'
+      - if: matrix.part != 'window'
         run: pip install -e .
         working-directory: .
       - name: A screen of a usual size
@@ -58,11 +58,11 @@ jobs:
         run: |
           try { Set-DisplayResolution -Width 1920 -Height 1080 -Force } catch { "It stays as it is: $_" }
       # The installer that will be published, and an older one for it to replace.
-      - if: matrix.part == 'installed'
+      - if: matrix.part == 'none'
         run: |
           npx --no-install electron-builder --win nsis --publish never --config.extraMetadata.version="$VERSION"
           npx --no-install electron-builder --win nsis --publish never --config.extraMetadata.version=0.0.1 --config.directories.output=dist-old
-      - run: node --test --test-force-exit --test-timeout=120000 test/app/${{ matrix.part }}.test.js
+      - run: node --test --test-force-exit --test-timeout=120000 test/app/probe.test.js
         timeout-minutes: 8
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
@@ -70,7 +70,7 @@ jobs:
           name: shots-${{ matrix.part }}
           path: apps/desktop/shots
           retention-days: 14
-      - if: matrix.part == 'installed'
+      - if: matrix.part == 'none'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: installer

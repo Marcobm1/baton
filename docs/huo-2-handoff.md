@@ -1566,6 +1566,11 @@ while something goes on; the usage; the letters and the look. Both were put side
 - A merged pull request has a colour of its own, `--merged`, in every look.
 - What was already there: the rail of ticks beside a long chat (HX-46), "Worked 1m · 5 steps", the terminal and the panel in the bar.
 
+**A real race, found by a test that failed once in the whole suite:** "Go on" with a goal while the page still listened to
+the agent that had closed started a new one, and the end of the old channel then took it for closed too: the agent worked
+and the page showed nothing. The same path served a message sent just after Huo restarts. `leave()` in `agents-chat.js`
+drops the old channel first; `test_hx92_goal.py` holds that channel open on purpose.
+
 **Next:** what the window itself lacks (HX-105, [task-notes.md](task-notes.md#hx-105)), and the logo (HX-106).
 
 ## Update protocol

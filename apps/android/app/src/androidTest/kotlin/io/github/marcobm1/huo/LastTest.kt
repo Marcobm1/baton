@@ -22,7 +22,7 @@ class LastTest {
         phone.shell("pm grant ${phone.app.packageName} android.permission.POST_NOTIFICATIONS")
         phone.fresh(notices = Store.Notices.NOW)
         phone.start()
-        phone.page("/")
+        phone.page("/chat")
         phone.until("the service waits") { phone.world().getJSONArray("asked").toString().contains("wait=50") }
         phone.screen { CookieManager.getInstance().flush() }
     }
@@ -32,7 +32,7 @@ class LastTest {
         phone.shell("appops set ${phone.app.packageName} REQUEST_INSTALL_PACKAGES allow")
         phone.fresh()
         phone.start()
-        phone.page("/")
+        phone.page("/chat")
         Updater.on = true
         Updater.base = phone.OUTSIDE + "/release/"
         Updater.check(phone.app)

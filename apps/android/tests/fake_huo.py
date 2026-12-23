@@ -105,7 +105,7 @@ class Huo(BaseHTTPRequestHandler):
             return self.feed(parse_qs(url.query), signed)
         if url.path == "/enter":
             WORLD.signed = True
-            return self.answer(303, "", Location="/", Set_Cookie=f"{COOKIE}; Path=/; HttpOnly; SameSite=Strict; Max-Age=86400")
+            return self.answer(303, "", Location="/chat", Set_Cookie=f"{COOKIE}; Path=/; HttpOnly; SameSite=Strict; Max-Age=86400")
         if url.path == "/other":
             return self.answer(303, "", Location=f"{self.server.foreign}/there")
         if not signed and url.path != "/login":

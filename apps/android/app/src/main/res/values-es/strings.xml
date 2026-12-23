@@ -29,6 +29,7 @@
     <string name="link_not_huo">Ese enlace no es de Huo.</string>
     <string name="nothing_opens">Ninguna aplicación de este teléfono abre eso.</string>
     <string name="share_nothing">No ha llegado nada.</string>
+    <string name="share_failed">Huo no ha cogido lo que has compartido. Compártelo otra vez.</string>
     <string name="saving">Guardando %1$s en Descargas</string>
     <string name="saved">En Descargas: %1$s</string>
     <string name="not_saved">No se ha podido guardar el archivo.</string>

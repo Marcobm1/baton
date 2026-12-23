@@ -56,7 +56,7 @@ class FeedTest {
 
     @Test fun `a bad link in a notice opens Huo, and one without words is not shown`() {
         val told = news(Feed(Position("1", "a")), answer(4, notice(2).replace("/chat?thread=t2", "//evil.net"), notice(3).replace("T3", "").replace("\"B\"", "\"\""), notice(4)))
-        assertEquals(listOf("/", "/chat?thread=t4"), told.notices.map { it.link })
+        assertEquals(listOf(Links.START, "/chat?thread=t4"), told.notices.map { it.link })
     }
 }
 

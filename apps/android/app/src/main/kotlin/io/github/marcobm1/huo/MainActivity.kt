@@ -162,16 +162,15 @@ class MainActivity : ComponentActivity(), Screen {
     /** The first page, or the question for an address. */
     private fun begin(load: Boolean = true) {
         val address = store.address ?: return setup.launch(Intent(this, SetupActivity::class.java))
-        page?.let { root.removeView(it.view); it.close() }
+        page?.let { shared = shared ?: it.shared; root.removeView(it.view); it.close() }
         back.isEnabled = false
         viewing = ""
         val new = Page(this, address, this)
         page = new
-        new.shared = shared
         root.addView(new.view, 0, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         shortcuts(this)
         if (!load) return
-        new.open(wanted ?: "/")
+        new.open(wanted ?: Links.START)
         wanted = null
     }
 
@@ -186,7 +185,7 @@ class MainActivity : ComponentActivity(), Screen {
 
     override fun deep(url: String) {
         val asks = DeepLink.read(url, BuildConfig.DEBUG) ?: return say(R.string.link_not_huo)
-        if (asks.address == store.address) return go(asks.link)
+        if (asks.address == store.address) return asks.link?.let(::go) ?: Unit
         asking = true
         AlertDialog.Builder(this).setTitle(R.string.other_title)
             .setMessage(getString(if (store.address == null) R.string.other_first else R.string.other_instead, asks.address.origin, store.address?.origin.orEmpty()))
@@ -244,10 +243,8 @@ class MainActivity : ComponentActivity(), Screen {
         away?.let(root::removeView)
         away = null
         moved()
-        val path = link.substringBefore('?').substringBefore('#')
-        if (path == "/chat") page?.shared = null                // it has what another app gave
+        if (Links.door(link)) return                            // nobody is signed in yet
         share()
-        if (path == "/login" || path == "/pair") return         // nobody is signed in yet
         Notices.signedIn(this)
         if (!store.picked && !asked) { asked = true; notices() }
     }
@@ -256,13 +253,17 @@ class MainActivity : ComponentActivity(), Screen {
         back.isEnabled = page?.view?.canGoBack() == true
     }
 
+    /**
+     * Gives the page what another app shares. Huo's chat can change its own address while it opens (to the agent he used
+     * last), and what ran in it before that is lost: so it is given to each page that loads until one opens with it.
+     */
     private fun share() {
-        val given = shared ?: return
         val here = page ?: return
-        if (here.link.isEmpty() || here.view.progress < 100 || away != null) return         // the page that loads next takes it
+        shared?.let { here.shared = it }
         shared = null
-        here.shared = given
-        here.view.evaluateJavascript(given.script(), null)
+        val given = here.shared ?: return
+        if (here.link.isEmpty() || Links.door(here.link) || here.view.progress < 100 || away != null) return         // the page that loads next takes it
+        if (given.again()) here.view.evaluateJavascript(given.script(), null) else { here.shared = null; say(R.string.share_failed) }
     }
 
     /** The bars have the colour of the page's own; before it says one, the paper of the theme. */
@@ -303,7 +304,7 @@ class MainActivity : ComponentActivity(), Screen {
         val now = SystemClock.elapsedRealtime()
         val twice = died != 0L && now - died < 30_000
         died = now
-        wanted = if (twice) "/" else old.last.ifEmpty { "/" }
+        wanted = if (twice) Links.START else old.last.ifEmpty { Links.START }
         begin(load = !twice)
         if (twice) silent(Health.DIED)
     }
@@ -319,7 +320,7 @@ class MainActivity : ComponentActivity(), Screen {
                 Work.screen {
                     if (away == null || isDestroyed) return@screen
                     if (how == Health.GOOD) {
-                        val link = wanted ?: page?.link?.ifEmpty { null } ?: "/"
+                        val link = wanted ?: page?.link?.ifEmpty { null } ?: Links.START
                         wanted = null
                         page?.open(link)                // the notice stays until the page has loaded
                     } else {

@@ -32,6 +32,7 @@
     <string name="link_not_huo">That link is not one of Huo\'s.</string>
     <string name="nothing_opens">No app on this phone opens that.</string>
     <string name="share_nothing">Nothing came with it.</string>
+    <string name="share_failed">Huo did not take what you shared. Share it again.</string>
     <string name="saving">Saving %1$s in Downloads</string>
     <string name="saved">In Downloads: %1$s</string>
     <string name="not_saved">The file could not be saved.</string>

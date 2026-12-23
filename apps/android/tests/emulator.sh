@@ -27,7 +27,11 @@ wrong() { echo "::error::$1"; failed=1; }
 booted() {
   timeout 300 adb wait-for-device
   for _ in $(seq 150); do
-    [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && return 0
+    if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then
+      # "Completed" is when all its apps begin at once: a finger or a window started then can be lost.
+      timeout 120 adb shell am wait-for-broadcast-idle > /dev/null || echo "still busy after two minutes"
+      return 0
+    fi
     sleep 2
   done
   echo "the emulator did not start"; tail -50 "$out/emulator.log"; exit 1

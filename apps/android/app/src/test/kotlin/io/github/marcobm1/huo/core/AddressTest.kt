@@ -59,6 +59,13 @@ class LinksTest {
         for (link in listOf(null, "", "chat", "//evil.net", "/\\evil.net", "https://evil.net", "/a\nb", "/\t/evil.net", "/" + "a".repeat(5000))) assertNull(link, Links.own(link))
     }
 
+    @Test fun `which page took what was shared, and which one signs him in`() {
+        for (link in listOf("/chat?shared=1", "/chat?agent=codex&shared=0", "/chat?prompt=a%20b#x")) assertTrue(link, Links.tookShare(link))
+        for (link in listOf("", "/chat", "/chat?agent=codex", "/chat?thread=shared", "/tasks?shared=1", "/chat#shared=1")) assertFalse(link, Links.tookShare(link))
+        for (link in listOf("/login", "/login?next=%2Fchat", "/pair#abc")) assertTrue(link, Links.door(link))
+        for (link in listOf("", "/", "/chat?x=/login", "/pairs")) assertFalse(link, Links.door(link))
+    }
+
     @Test fun `each link goes its way`() {
         val ways = mapOf(
             "https://pc.example.ts.net/chat" to Links.Way.HERE,
@@ -87,7 +94,8 @@ class DeepLinkTest {
         val asks = DeepLink.read(link("address=https%3A%2F%2Fpc.example.ts.net&path=%2Fpair%23$code"), false)!!
         assertEquals("https://pc.example.ts.net", asks.address.origin)
         assertEquals("/pair#$code", asks.link)
-        assertEquals("/", DeepLink.read(link("address=https%3A%2F%2Fpc.example.ts.net"), false)!!.link)
+        assertEquals("/", DeepLink.read(link("address=https%3A%2F%2Fpc.example.ts.net&path=%2F"), false)!!.link)
+        assertNull("no page said: the one that is open stays", DeepLink.read(link("address=https%3A%2F%2Fpc.example.ts.net"), false)!!.link)
     }
 
     @Test fun `anything else is not one`() {

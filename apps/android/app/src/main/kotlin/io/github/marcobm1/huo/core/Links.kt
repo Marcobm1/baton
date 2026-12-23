@@ -4,6 +4,9 @@ package io.github.marcobm1.huo.core
 object Links {
     private const val LONGEST = 4000
 
+    /** The page that opens when nothing says one. */
+    const val START = "/chat"
+
     /** Where a link that the page follows goes. */
     enum class Way { HERE, OUTSIDE, DEEP, NOWHERE }
 
@@ -11,6 +14,13 @@ object Links {
     fun own(link: String?): String? = link?.takeIf {
         it.length in 1..LONGEST && it[0] == '/' && (it.length == 1 || (it[1] != '/' && it[1] != '\\')) && it.none { c -> c < ' ' || c == '\u007f' }
     }
+
+    /** Whether [link] is where he signs in. */
+    fun door(link: String): Boolean = link.substringBefore('#').substringBefore('?') in setOf("/login", "/pair")
+
+    /** Whether [link] is the new conversation that opens with what another app shared (Shared.kt). */
+    fun tookShare(link: String): Boolean =
+        link.substringBefore('?') == "/chat" && link.substringBefore('#').substringAfter('?', "").split('&').any { it.startsWith("shared=") || it.startsWith("prompt=") }
 
     fun way(url: String, huo: Address): Way = when {
         huo.owns(url) -> Way.HERE

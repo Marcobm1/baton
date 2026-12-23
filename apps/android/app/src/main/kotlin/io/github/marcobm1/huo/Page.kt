@@ -43,7 +43,7 @@ interface Screen {
 @SuppressLint("SetJavaScriptEnabled")
 class Page(private val activity: MainActivity, val address: Address, private val screen: Screen) {
     val view = WebView(activity)
-    var shared: Shared? = null
+    @Volatile var shared: Shared? = null
     private var reply: JavaScriptReplyProxy? = null
 
     init {
@@ -149,6 +149,7 @@ class Page(private val activity: MainActivity, val address: Address, private val
 
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
             failed = false
+            if (Links.tookShare(address.link(url))) shared = null           // here and not at the end: the page cleans its address
             if (url != "about:blank" && !address.owns(url)) {       // a form that ended somewhere else
                 view.stopLoading()
                 if (Links.way(url, address) == Links.Way.OUTSIDE) screen.outside(url)

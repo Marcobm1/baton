@@ -23,6 +23,11 @@ class Shared private constructor(private val title: String, private val text: St
 
     private val folder = "/.huo-app/shared/${UUID.randomUUID()}/"
 
+    private var tries = 0
+
+    /** Whether to give it once more: a page that never takes it must not get it for ever. */
+    fun again(): Boolean = tries++ < 4
+
     /** The answer to a request of the page for one of the files, or null when [link] is not one. */
     fun file(resolver: ContentResolver, link: String): WebResourceResponse? {
         if (!link.startsWith(folder)) return null
@@ -41,7 +46,7 @@ class Shared private constructor(private val title: String, private val text: St
 
     /** Runs in Huo's page. Without a service worker (it needs https) only the words can go, in the address. */
     fun script(): String {
-        val given = JSONObject().put("title", title).put("text", text).put("files", JSONArray(files.mapIndexed { i, one ->
+        val given = JSONObject().put("id", folder).put("title", title).put("text", text).put("files", JSONArray(files.mapIndexed { i, one ->
             JSONObject().put("at", folder + i).put("name", one.name).put("type", one.type)
         }))
         return "($SCRIPT)($given);"
@@ -75,6 +80,8 @@ class Shared private constructor(private val title: String, private val text: St
 
         private val SCRIPT = """
             async function (given) {
+              if (window.huoAppShared === given.id) return;             // this same page already has it in hand
+              window.huoAppShared = given.id;
               const words = [given.title, given.text].filter(Boolean).join("\n\n");
               const without = () => location.assign(given.files.length ? "/chat?shared=0" : "/chat?prompt=" + encodeURIComponent(words));
               try {

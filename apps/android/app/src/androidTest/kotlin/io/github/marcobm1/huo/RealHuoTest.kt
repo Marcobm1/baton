@@ -87,27 +87,53 @@ class RealHuoTest {
 
     @Test fun the_session_is_kept_when_the_app_closes() {
         signIn()
-        val window = phone.front<MainActivity>()!!
-        phone.screen { window.finishAndRemoveTask() }
-        phone.until("it is closed") { phone.resumed() == null }
+        close()
         phone.start()
         val page = phone.page()
         assertTrue(phone.js(page, "location.pathname") != "/login")
     }
 
-    @Test fun what_another_app_shares_is_in_a_new_message() {
-        val page = signIn()
+    private fun close() {
+        val window = phone.front<MainActivity>()!!
+        phone.screen { window.finishAndRemoveTask() }
+        phone.until("it is closed") { phone.resumed() == null }
+    }
+
+    /** As another app does it: words and a file. */
+    private fun share(title: String, words: String, name: String): android.net.Uri {
         val file = app.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply {
-            put(MediaStore.Downloads.DISPLAY_NAME, "notes.md"); put(MediaStore.Downloads.MIME_TYPE, "text/markdown") })!!
+            put(MediaStore.Downloads.DISPLAY_NAME, name); put(MediaStore.Downloads.MIME_TYPE, "text/markdown") })!!
         app.contentResolver.openOutputStream(file)!!.use { it.write("# Notes".toByteArray()) }
         phone.start(Intent(Intent.ACTION_SEND).setClassName(app, "io.github.marcobm1.huo.ShareDoor").setType("text/markdown")
-            .putExtra(Intent.EXTRA_SUBJECT, "A page").putExtra(Intent.EXTRA_TEXT, "https://example.com/a\nand a line").putExtra(Intent.EXTRA_STREAM, file)
+            .putExtra(Intent.EXTRA_SUBJECT, title).putExtra(Intent.EXTRA_TEXT, words).putExtra(Intent.EXTRA_STREAM, file)
             .apply { clipData = ClipData.newRawUri(null, file) }.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
-        phone.until("the words are in the box") { phone.js(page, "document.querySelector('[data-text]')?.value").orEmpty().contains("and a line") }
-        assertTrue(phone.js(page, "document.querySelector('[data-text]').value")!!.startsWith("A page"))
+        return file
+    }
+
+    private fun box(page: Page) = phone.js(page, "document.querySelector('[data-text]')?.value").orEmpty()
+
+    @Test fun what_another_app_shares_is_in_a_new_message() {
+        val page = signIn()
+        val file = share("A page", "https://example.com/a\nand a line", "notes.md")
+        phone.until("the words are in the box") { "and a line" in box(page) }
+        assertTrue(box(page).startsWith("A page"))
         phone.until("and the file beside them") { phone.js(page, "document.body.innerText").orEmpty().contains("notes.md") }
         phone.painted(page)
         phone.photo("light-shared")
+        app.contentResolver.delete(file, null, null)
+    }
+
+    /** The chat then opens for the agent used last, which it does by changing its own address while it loads. */
+    @Test fun what_is_shared_with_the_app_closed_is_not_lost() {
+        val before = signIn()
+        phone.screen { before.open("/chat") }
+        phone.until("the chat") { phone.js(before, "document.readyState + !!document.querySelector('[data-agent-switch]')") == "completetrue" }
+        phone.js(before, "(() => { const s = document.querySelector('[data-agent-switch]'); localStorage.setItem('baton-chat-agent', [...s.options].find((o) => o.value !== s.value).value); })()")
+        close()
+        val file = share("From outside", "with the app closed", "closed.md")
+        val page = phone.page()
+        phone.until("the words are in the box") { "with the app closed" in box(page) }
+        phone.until("and the file beside them") { phone.js(page, "document.body.innerText").orEmpty().contains("closed.md") }
         app.contentResolver.delete(file, null, null)
     }
 }

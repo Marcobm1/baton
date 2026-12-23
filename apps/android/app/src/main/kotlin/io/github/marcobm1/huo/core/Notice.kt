@@ -28,7 +28,7 @@ data class Notice(
             if (title.isBlank() && body.isBlank()) return null
             return Notice(
                 id = from.optLong("id"), at = from.optDouble("at", 0.0), title = title, body = body,
-                link = Links.own(from.optString("link")) ?: "/", tag = from.optString("tag").take(120),
+                link = Links.own(from.optString("link")) ?: Links.START, tag = from.optString("tag").take(120),
                 asks = from.optBoolean("asks"), short = from.optBoolean("short"),
                 silent = from.optBoolean("silent"), again = from.optBoolean("again"),
             )

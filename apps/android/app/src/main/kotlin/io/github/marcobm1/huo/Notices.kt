@@ -86,7 +86,7 @@ object Notices {
         store.stopped = why
         if (why == "out" && before != "out") {
             // Without this he would only find out by the notices that do not come.
-            post(context, SIGNED_OUT, builder(context, ANSWERS, SIGNED_OUT, "/")
+            post(context, SIGNED_OUT, builder(context, ANSWERS, SIGNED_OUT, Links.START)
                 .setContentTitle(context.getString(R.string.signed_out)).setContentText(context.getString(R.string.signed_out_about))
                 .setSilent(true).build())
         }

@@ -76,7 +76,12 @@ class FakeHuoTest {
         phone.photo("fake-question")
         phone.find(By.text(app.getString(R.string.notices_now))).click()
         phone.press(app.getString(R.string.notices_do))
-        if (android.os.Build.VERSION.SDK_INT >= 33) phone.find(By.res(java.util.regex.Pattern.compile(".*permission_allow_button")), "Android's own question").click()
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            val yes = By.res(java.util.regex.Pattern.compile(".*permission_allow_button"))
+            phone.find(yes, "Android's own question")
+            // It takes no finger while it is still opening.
+            phone.until("Android's question is answered") { phone.device.findObject(yes)?.click(); Thread.sleep(500); !phone.device.hasObject(yes) }
+        }
         phone.until("the service asks and waits") { phone.world().getJSONArray("asked").toString().contains("after=100&state=w0&wait=50") }
         assertTrue("it says who it is", phone.world().getJSONArray("asked").getString(0).contains("HuoApp/"))
 
@@ -109,7 +114,7 @@ class FakeHuoTest {
         allow()
         phone.fresh(notices = Store.Notices.NOW)
         phone.start()
-        phone.page("/")
+        phone.page("/chat")
         phone.until("the service waits") { phone.world().getJSONArray("asked").toString().contains("wait=50") }
         phone.device.pressHome()
         phone.tell("set", "signed" to false)
@@ -122,7 +127,7 @@ class FakeHuoTest {
         phone.start()
         val page = phone.page()
         phone.screen { page.open("/enter") }
-        phone.page("/")
+        phone.page("/chat")
         phone.until("it is listening again") { FeedService.alive() }
         phone.until("and does not say it any more") { "app-signed-out" !in phone.notices() }
         phone.device.pressHome()
@@ -166,30 +171,30 @@ class FakeHuoTest {
     @Test fun e_the_bridge_answers_and_paints_the_bars() {
         phone.fresh()
         phone.start()
-        val page = phone.page("/")
+        val page = phone.page("/chat")
         phone.until("the page has the app's state") { phone.js(page, "said.length") != "0" }
         assertEquals("android ${BuildConfig.VERSION_NAME} android off", phone.js(page, "[said[0].shell, said[0].version, said[0].os, said[0].update.state].join(' ')"))
         assertEquals("the object that saves files is out of the page's sight", "undefined", phone.js(page, "typeof window.HuoShellSave"))
         val root = phone.front<MainActivity>()!!.findViewById<View>(R.id.screen)
         phone.until("the bars have the page's colour") { (root.background as? ColorDrawable)?.color == 0xFF123456.toInt() }
-        assertEquals("/", Notices.viewing)
+        assertEquals("/chat", Notices.viewing)
         phone.photo("fake-page")
         phone.press("Options")
         phone.find(By.text(app.getString(R.string.options)))
         phone.until("nothing is in front with the options open") { Notices.viewing.isEmpty() }
         phone.photo("fake-options")
         phone.press(app.getString(R.string.back))
-        phone.page("/")
+        phone.page("/chat")
     }
 
     @Test fun f_back_goes_back_in_the_page_and_then_leaves() {
         phone.fresh()
         phone.start()
-        phone.page("/")
+        phone.page("/chat")
         phone.press("Another page")
         phone.page("/chat?thread=two")
         phone.device.pressBack()
-        phone.page("/")
+        phone.page("/chat")
         phone.device.pressBack()
         phone.until("the app is left") { phone.resumed() == null }
     }
@@ -197,7 +202,7 @@ class FakeHuoTest {
     @Test fun g_a_foreign_link_leaves_and_the_page_stays() {
         phone.fresh()
         phone.start()
-        phone.page("/")
+        phone.page("/chat")
         val browser = phone.run.addMonitor(IntentFilter(Intent.ACTION_VIEW).apply { addCategory(Intent.CATEGORY_BROWSABLE); addDataScheme("http") },
             Instrumentation.ActivityResult(Activity.RESULT_OK, null), true)
         try {
@@ -205,12 +210,12 @@ class FakeHuoTest {
             phone.until("the browser is called") { browser.hits == 1 }
             phone.press("Goes elsewhere")                   // an address of Huo that ends outside
             phone.until("the browser is called again") { browser.hits == 2 }
-            val page = phone.page("/")
+            val page = phone.page("/chat")
             phone.js(page, "location.href = 'intent://x#Intent;scheme=http;end'")
             phone.js(page, "location.href = 'file:///etc/hosts'")
             Thread.sleep(1000)
             assertEquals(2, browser.hits)
-            phone.page("/")
+            phone.page("/chat")
         } finally {
             phone.run.removeMonitor(browser)
         }
@@ -220,7 +225,7 @@ class FakeHuoTest {
         phone.shell("settings put secure show_ime_with_hard_keyboard 1")
         phone.fresh()
         phone.start()
-        val page = phone.page("/")
+        val page = phone.page("/chat")
         val high = phone.js(page, "innerHeight")!!.toInt()
         phone.find(By.clazz("android.widget.EditText")).click()
         val root = phone.front<MainActivity>()!!.findViewById<View>(R.id.screen)
@@ -235,7 +240,7 @@ class FakeHuoTest {
     @Test fun i_files_go_in_and_out() {
         phone.fresh()
         phone.start()
-        val page = phone.page("/")
+        val page = phone.page("/chat")
         val one = app.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply { put(MediaStore.Downloads.DISPLAY_NAME, "given.md") })!!
         app.contentResolver.openOutputStream(one)!!.use { it.write("hello".toByteArray()) }
         val chooser = phone.run.addMonitor(IntentFilter(Intent.ACTION_CHOOSER), Instrumentation.ActivityResult(Activity.RESULT_OK, Intent().setData(one)), true)
@@ -258,7 +263,7 @@ class FakeHuoTest {
         phone.shell("pm grant ${app.packageName} android.permission.RECORD_AUDIO")
         phone.fresh()
         phone.start()
-        val page = phone.page("/")
+        val page = phone.page("/chat")
         phone.js(page, "window.heard = ''; navigator.mediaDevices.getUserMedia({ audio: true }).then(() => heard = 'yes', (e) => heard = e.name)")
         phone.until("an answer about the sound") { phone.js(page, "heard").orEmpty().isNotEmpty() }
         assertTrue("not refused: ${phone.js(page, "heard")}", phone.js(page, "heard") in listOf("yes", "NotFoundError", "NotReadableError"))
@@ -269,13 +274,13 @@ class FakeHuoTest {
 
     // ------------------------------------------------------------------ from outside
 
-    private fun deep(address: String, path: String = "/") =
-        Intent(Intent.ACTION_VIEW, Uri.parse("huo://open?address=${Uri.encode(address)}&path=${Uri.encode(path)}"))
+    private fun deep(address: String, path: String? = null) =
+        Intent(Intent.ACTION_VIEW, Uri.parse("huo://open?address=${Uri.encode(address)}" + path?.let { "&path=${Uri.encode(it)}" }.orEmpty()))
 
     @Test fun k_huo_links_ask_before_another_address() {
         phone.fresh()
         phone.start(deep(phone.HUO))
-        phone.page("/")                                     // the one he has: no question
+        phone.page("/chat")                                     // the one he has: no question
         assertEquals(null, phone.device.findObject(By.text(app.getString(R.string.other_title))))
 
         val other = "http://127.0.0.1:8790"
@@ -313,11 +318,11 @@ class FakeHuoTest {
     @Test fun m_other_apps_cannot_choose_the_page() {
         phone.fresh()
         phone.start(app.packageManager.getLaunchIntentForPackage(app.packageName)!!.putExtra(MainActivity.LINK, "/chat?thread=two"))
-        phone.page("/")
+        phone.page("/chat")
         val info = app.packageManager.getActivityInfo(android.content.ComponentName(app, MainActivity::class.java), 0)
         assertFalse(info.exported)
         phone.start(Intent(app, MainActivity::class.java).putExtra(MainActivity.LINK, "//localhost:8791/there"))
-        phone.page("/")
+        phone.page("/chat")
         phone.start(Intent(app, MainActivity::class.java).putExtra(MainActivity.LINK, "/chat?thread=two"))
         phone.page("/chat?thread=two")
     }
@@ -335,14 +340,14 @@ class FakeHuoTest {
         phone.press(app.getString(R.string.back))
         phone.find(By.text(app.getString(R.string.away_title)))
         phone.tell("set", "down" to false)
-        phone.page("/")
+        phone.page("/chat")
         phone.until("the page is seen again") { phone.device.findObject(By.text(app.getString(R.string.away_title))) == null }
     }
 
     @Test fun o_the_page_s_process_dies_and_another_takes_its_place() {
         phone.fresh()
         phone.start()
-        phone.page("/")
+        phone.page("/chat")
         phone.press("Another page")
         val before = phone.page("/chat?thread=two")
         phone.screen { before.view.loadUrl("chrome://crash") }
@@ -358,7 +363,7 @@ class FakeHuoTest {
         allow()
         phone.fresh()
         phone.start()
-        val page = phone.page("/")
+        val page = phone.page("/chat")
         Updater.on = true
         Updater.base = phone.OUTSIDE + "/broken/"
         Updater.check(app)

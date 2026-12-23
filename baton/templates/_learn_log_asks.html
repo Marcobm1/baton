@@ -1,0 +1,20 @@
+{#- LE-26, LE-29: what he asked about a reading and what it said, oldest first. The page draws it once and
+    static/learn-help.js puts it again after each question (routes/learn_log.py, _panel). Needs asks and base; without can_ask nobody
+    can answer, so there is nothing to send again. -#}
+{% import "_learn_log.html" as G with context %}
+{% for item in asks %}
+<article class="learn-help-item"{% if loop.last %} id="ask-last"{% endif %} tabindex="-1">
+  <div class="learn-help-asked">
+    {% if item.picked %}<blockquote>{{ item.picked|truncate(220) }}</blockquote>{% endif %}
+    <p>{{ item.question }}</p>
+  </div>
+  {% if item.state == 'ready' %}
+  <div class="learn-prose">{{ item.html }}</div>
+  {% if item.evidence %}<details class="learn-log-evidence"><summary>{{ t.learn_log_quotes|format(item.evidence|selectattr('found')|list|length, item.evidence|length) }}</summary>{{ G.quotes(item.evidence, 'quote-' ~ item.id) }}</details>{% endif %}
+  {% elif item.state == 'working' %}<p class="learn-help-status">{{ t.learn_help_wait }}</p>
+  {% else %}
+  <form method="post" action="{{ base }}/ask" class="learn-help-again"><input type="hidden" name="csrf" value="{{ csrf|default('') }}">
+    <span>{{ item.why }}</span>{% if can_ask %}<button type="submit" class="btn ghost small" name="again" value="{{ item.id }}">{{ t.learn_log_try }}</button>{% endif %}</form>
+  {% endif %}
+</article>
+{% endfor %}

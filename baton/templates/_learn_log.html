@@ -2,10 +2,10 @@
     address, and the numbered quotes of a text. -#}
 {% macro pickers(p, fid) -%}
 <div class="learn-log-pick">
-  <label for="{{ fid }}-model">{{ t.learn_log_model }}</label>
-  <select id="{{ fid }}-model" name="model">{% for value, label in p.models %}<option value="{{ value }}"{% if value == p.model %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-  <label for="{{ fid }}-effort">{{ t.learn_log_effort }}</label>
-  <select id="{{ fid }}-effort" name="effort">{% for value in p.efforts %}<option value="{{ value }}"{% if value == p.effort %} selected{% endif %}>{{ t['learn_log_effort_' ~ value] }}</option>{% endfor %}</select>
+  <label class="learn-log-chip" for="{{ fid }}-model"><span>{{ t.learn_log_model }}</span>
+  <select id="{{ fid }}-model" name="model">{% for value, label in p.models %}<option value="{{ value }}"{% if value == p.model %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+  <label class="learn-log-chip" for="{{ fid }}-effort"><span>{{ t.learn_log_effort }}</span>
+  <select id="{{ fid }}-effort" name="effort">{% for value in p.efforts %}<option value="{{ value }}"{% if value == p.effort %} selected{% endif %}>{{ t['learn_log_effort_' ~ value] }}</option>{% endfor %}</select></label>
 </div>
 {%- endmacro %}
 

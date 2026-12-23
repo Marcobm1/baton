@@ -2,24 +2,28 @@
 {% import "_macros.html" as m with context %}
 {% import "_learn_log.html" as G with context %}
 {#- LE-26: one reading: how to read it, the explanation with its quotes, what it ties in with, his
-    questions about it and his own note. While it is being written, static/learn-log.js waits for it. -#}
+    own note; beside it, the helper that answers his questions about it (LE-29, static/learn-help.js). While it
+    is being written, static/learn-log.js waits for it. -#}
 {% set learn_section = 'readings' %}
 {% set base = '/learn/readings/' ~ reading.id %}
 {% set ready = state == 'ready' %}
+{% set can_ask = ready and pickers %}
 {% block refresh %}{% endblock %}
-{% block title %}{{ reading.title or t.learn_readings }} · {{ t.learn_readings }}{% endblock %}
+{% block title %}{{ title or t.learn_readings }} · {{ t.learn_readings }}{% endblock %}
 {% block styles %}<link rel="stylesheet" href="/static/learn.css?v={{ css_v }}">
 <link rel="stylesheet" href="/static/learn-log.css?v={{ css_v }}">
 <script src="/static/learn.js?v={{ css_v }}" defer></script>
-<script src="/static/learn-log.js?v={{ css_v }}" defer></script>{% endblock %}
+<script src="/static/learn-log.js?v={{ css_v }}" defer></script>
+{% if can_ask %}<script src="/static/learn-help.js?v={{ css_v }}" defer></script>{% endif %}{% endblock %}
 {% block main %}
-<section class="learn learn-log-page"{% if ready %} data-learn-study="/learn/study-time"{% endif %}>
+<section class="learn learn-log-page{% if can_ask %} has-help{% endif %}"{% if ready %} data-learn-study="/learn/study-time"{% endif %}>
+<div class="learn-log-text" data-learn-help-text>
 <div class="page-head page-head-back"><a class="back-link" href="/learn/readings">← {{ t.learn_readings }}</a></div>
 {% if failed %}{{ m.notice('bad', failed) }}{% endif %}
 
 <header class="learn-head">
-  {% if n %}<p class="learn-meta">{{ t.learn_log_n|format(n) }}</p>{% endif %}
-  <h1>{{ reading.title or reading.url }}</h1>
+  {% if n or read_on %}<p class="learn-meta">{% if n %}{{ t.learn_log_n|format(n) }}{% endif %}{% if n and read_on %} · {% endif %}{% if read_on %}{{ t.learn_log_read_on|format(read_on) }}{% endif %}</p>{% endif %}
+  <h1>{{ title }}</h1>
   {% if reading.summary %}<p class="learn-lead">{{ reading.summary }}</p>{% endif %}
 </header>
 <div class="learn-log-bar">
@@ -72,36 +76,13 @@
 {% if questions %}
 <h2 class="learn-section-title" id="questions">{{ t.learn_log_questions }}</h2>
 <ol class="learn-log-questions">{% for question in questions %}<li>{{ question }}</li>{% endfor %}</ol>
-<p class="learn-meta">{{ t.learn_log_questions_how }}</p>
+<p class="learn-meta">{% if can_ask %}<a href="#learn-help" data-learn-help-open="write">{{ t.learn_log_questions_how }}</a>{% else %}{{ t.learn_log_questions_how }}{% endif %}</p>
 {% endif %}
 
-<section id="ask" aria-labelledby="ask-title">
-  <h2 class="learn-section-title" id="ask-title">{{ t.learn_log_ask }}</h2>
-  {% for item in asks %}
-  <article class="learn-log-asked"{% if loop.last %} id="ask-last"{% endif %}>
-    <p class="learn-log-question">{{ item.question }}</p>
-    {% if item.state == 'ready' %}
-    <div class="learn-prose">{{ item.html }}</div>
-    {% if item.evidence %}<details class="learn-log-evidence"><summary>{{ t.learn_log_quotes|format(item.evidence|selectattr('found')|list|length, item.evidence|length) }}</summary>{{ G.quotes(item.evidence, 'quote-' ~ item.id) }}</details>{% endif %}
-    {% elif item.state == 'working' %}<p class="learn-log-wait" role="status">{{ t.learn_help_wait }}</p>
-    {% else %}
-    <form method="post" action="{{ base }}/ask" class="learn-sub-status is-waiting"><input type="hidden" name="csrf" value="{{ csrf }}">
-      <span>{{ item.why }}</span><button type="submit" class="btn ghost small" name="again" value="{{ item.id }}">{{ t.learn_log_try }}</button></form>
-    {% endif %}
-  </article>
-  {% endfor %}
-  {% if asking %}<div data-learn-log-state="{{ base }}/state" data-learn-log-ask hidden></div>
-  <p class="learn-check-actions" data-learn-log-done hidden><a class="btn" href="{{ base }}#ask-last" data-learn-log-reload>{{ t.learn_log_see }}</a></p>{% endif %}
-  {% if ready and pickers %}
-  <form method="post" action="{{ base }}/ask" class="learn-log-ask">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <label class="learn-sr" for="ask-question">{{ t.learn_help_question }}</label>
-    <textarea id="ask-question" name="question" rows="3" maxlength="{{ max_question }}" placeholder="{{ t.learn_log_ask_hint }}"></textarea>
-    <p class="learn-check-actions"><button type="submit">{{ t.learn_help_send }}</button>
-      {% for key in quick %}<button type="submit" class="btn ghost" name="quick" value="{{ key }}">{{ t['learn_log_quick_' ~ key] }}</button>{% endfor %}</p>
-  </form>
-  {% endif %}
-</section>
+{% if asks and not can_ask %}
+<h2 class="learn-section-title">{{ t.learn_log_asked }}</h2>
+{% include "_learn_log_asks.html" %}
+{% endif %}
 
 {% if after %}
 <h2 class="learn-section-title" id="next">{{ t.learn_log_next }}</h2>
@@ -150,5 +131,37 @@
       <p class="learn-check-actions"><button type="submit" class="btn ghost">{{ t.learn_log_remove_yes }}</button></p></form></details>
   {% endif %}
 </footer>
+</div>
+
+{% if can_ask %}
+{# LE-29: the same helper as beside a part (LE-24). On a PC it is there from the start; on a phone a button opens it. #}
+<a class="btn learn-help-open" href="#learn-help" data-learn-help-open>{{ t.learn_help }}</a>
+<dialog class="learn-help" id="learn-help" open aria-labelledby="learn-help-title" data-learn-help-stay{% if asking %} data-learn-help-wait="{{ base }}/asked"{% endif %}
+        data-msg-wait="{{ t.learn_help_wait }}" data-msg-failed="{{ t.learn_help_why_failed }}" data-msg-picked="{{ t.learn_help_picked }}">
+  <header class="learn-help-head">
+    <h2 id="learn-help-title" tabindex="-1">{{ t.learn_help }}</h2>
+    <button type="button" class="learn-help-close" data-learn-help-close aria-label="{{ t.learn_close }}">{{ icon('x') }}</button>
+  </header>
+  <div class="learn-help-scroll">
+    <p class="learn-help-lead"{% if asks %} hidden{% endif %}>{{ t.learn_log_help_lead }}</p>
+    <div class="learn-help-log" data-learn-help-log>{% include "_learn_log_asks.html" %}</div>
+    <p class="learn-help-status" role="status"></p>
+  </div>
+  <form method="post" action="{{ base }}/ask" data-learn-help-form>
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <p class="learn-help-about" data-learn-help-about hidden><span></span>
+      <button type="button" class="learn-help-drop" aria-label="{{ t.learn_help_drop }}">{{ icon('x') }}</button></p>
+    <p class="learn-help-quick">
+      {% for key in quick %}<button type="submit" name="quick" value="{{ key }}" class="btn ghost small">{{ t['learn_log_quick_' ~ key] }}</button>{% endfor %}
+    </p>
+    <div class="learn-help-write">
+      <label class="learn-sr" for="learn-help-question">{{ t.learn_help_question }}</label>
+      <textarea id="learn-help-question" name="question" rows="2" maxlength="{{ max_question }}" placeholder="{{ t.learn_help_question }}"></textarea>
+      <button type="submit" class="learn-help-send">{{ t.learn_help_send }}</button>
+    </div>
+    <p class="learn-help-foot">{{ t.learn_help_foot }}</p>
+  </form>
+</dialog>
+{% endif %}
 </section>
 {% endblock %}

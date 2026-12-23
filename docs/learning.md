@@ -75,7 +75,7 @@ An id is `[a-z0-9-]+`. Any other file or folder is ignored (his has `import/`).
 
 **`course.yml`**: `title`, `language`, `subjects` (ordered list of folders), optional `reader`: one or
 two sentences on who studies and what they know, for [the helper](#the-helper-le-24-2026-12-22); and
-optional `reads_for`: what they read papers and posts for, in a sentence, for [the readings](#readings-le-26-2026-12-22).
+optional `reads_for`: what they read papers and posts for, in a sentence, for the questions about [a reading](#readings-le-26-2026-12-22).
 
 **`subject.yml`**: `title`, `goal`, `status` (`active`, `planned`, `blocked`,
 `done`), `requires` (subject folders), optional `started`, `book`, `closes_when`,
@@ -797,7 +797,8 @@ a list and explained it. `/learn/readings` is that, in Learn: he gives an addres
 agent explains it with its figures, its weak points and how it ties in with what he had read; and it stays
 in the log with a number. `baton/learn_source.py` (the download and the text), `baton/learn_log.py` (the
 log, the prompts, the checks, the tables `learn_log`, `learn_log_texts` and `learn_log_asks`),
-`routes/learn_log.py`, `templates/learn_readings.html` and `learn_reading.html`, `static/learn-log.js`.
+`routes/learn_log.py`, `templates/learn_readings.html`, `learn_reading.html` and `_learn_log_asks.html`,
+`static/learn-log.js`.
 
 **The log is two places drawn as one** (`log_of`): the entries of `library/papers.yml` with a number or a
 status, and the table, where everything he gives here goes, because Huo never writes in the content
@@ -808,10 +809,33 @@ without explaining it, for what he read before. Something noted for later has no
 he starts it. What an earlier log kept about a reading goes in its `record`: its page here and in the
 library shows it, and it is not in the prompt.
 
-**Explained is not read.** An explanation puts a reading in "Reading now"; "Read" is a button only he
+**The page of all of them** (LE-28, 2026-12-23). It was one column of 136 rows, and he said it was ugly.
+Now, from 900 px: the box to give one, under it "Ready to read" (first what has its explanation here,
+then what an earlier log began) and "Pending" folded; beside them, quiet, the titles of what he has
+read, the last one first. A phone has the same in one column, with the read ones at the end. The first 6
+to read and the first 12 read are in sight, and "See all" is a `<details>` that `learn-log.css` looks at
+with `:has()`: no script, and a browser without `:has()` shows them all. The search looks in the three
+lists, also in what is folded, and the server answers `?q=` too, so Back and a page without scripts keep
+it. The address he pasted is the title only until its text is downloaded. Not taken: tabs (one more
+press, and a search in one tab hides what is in another); a column with its own scroll (two bars on one
+page); a page for the read ones (they would be out of sight, and he asked for them beside).
+
+**Explained is not read.** An explanation puts a reading in "Ready to read"; "Read" is a button only he
 presses. The page starts with how to read the original and links to it, ends with three questions that
-only the original answers, and offers no answer to them: he writes his in the question box and is told
+only the original answers, and offers no answer to them: he writes his to the helper and is told
 what is missing. His note is in his own words and is never sent.
+
+**The helper beside it** (LE-29, 2026-12-23). His questions were a form at the end of a long page, with the
+right half of a PC empty. Now they are in the panel of [the helper](#the-helper-le-24-2026-12-22), with the
+same `static/learn-help.js`, and three differences. It is open from the start from 1176 px, a column that
+goes along with the text, because nothing else is there; closing it is remembered. While it is open, what he
+selects goes with the question, with a cross to take it off. And an answer takes longer than a page should
+wait (the whole document, with `high` effort, and a search when it needs one), so `POST .../ask` returns at
+once and the panel asks `GET .../asked` until it is there, also after a reload. From 900 to 1175 px a button
+opens it and the text makes room; a phone has the bottom sheet; without scripts it is a form at the end. It
+answers freely, with no hints: nothing here is graded. The prompt is this section's own, with quotes that
+are checked. Not taken: the quick model of a part's helper (a paper can be 100 pages, and the answer has to
+find the place).
 
 **Huo downloads, the agent does not.** The agent gets the whole text (up to 400,000 characters a
 document) and one tool, web search: it cannot open an address, read a file or run a command, and has no
@@ -841,9 +865,11 @@ reports 1 min 45 s, with 25 of 25 quotes found in each. One is explained at a ti
 the page waits by itself and never reloads over something he is typing. What was cut by a restart, or
 failed, can be sent again, and a new explanation that fails leaves the one there was.
 
-**What it knows about him**: `reader` and the optional `reads_for` of `course.yml`, the log in one line
-each and the titles of the topics. None of it may go in a search, which is asked for in the prompt and
-not enforced. His progress, his answers and his notes are not in the prompt.
+**What it knows about him**: `reader` of `course.yml`, the log in one line each and the titles of the
+topics. An explanation is about the document: until LE-29 it also got `reads_for` and wrote what the
+document changed for his own work, in every reading, and he had wanted that for a few. Now that sentence
+goes only with a question, to be used if he asks how something bears on his work. None of it may go in a
+search, which is asked for in the prompt and not enforced. His progress, his answers and his notes are not in the prompt.
 
 Alternatives not taken: the agent writing in `papers.yml` (a second writer in a folder he and other
 agents edit, and a commit per reading); letting it fetch pages itself (above); an instant summary with a

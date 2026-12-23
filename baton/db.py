@@ -1051,6 +1051,8 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     conn.execute("CREATE INDEX IF NOT EXISTS idx_finished_activity ON tasks(finished_at DESC)")
     if "session" not in {row[1] for row in conn.execute("PRAGMA table_info(push_devices)")}:
         conn.execute("ALTER TABLE push_devices ADD COLUMN session TEXT NOT NULL DEFAULT ''")      # HX-77: its device
+    if "picked" not in {row[1] for row in conn.execute("PRAGMA table_info(learn_log_asks)")}:
+        conn.execute("ALTER TABLE learn_log_asks ADD COLUMN picked TEXT NOT NULL DEFAULT ''")      # LE-29: the text he had selected
     cols = {row[1] for row in conn.execute("PRAGMA table_info(tasks)")}
     if "diff_stat" not in cols:
         conn.execute("ALTER TABLE tasks ADD COLUMN diff_stat TEXT")

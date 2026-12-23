@@ -1,32 +1,102 @@
-/* Learn: his readings (LE-26; docs/learning.md#readings-le-26-2026-12-22). Loaded after learn.css,
+/* Learn: his readings (LE-26, LE-28; docs/learning.md#readings-le-26-2026-12-22). Loaded after learn.css,
    whose lists, fields and prose it uses. Colours only from the Paper and Night roles. */
 
 .learn-log, .learn-log-page { max-width: 700px; }
 
-/* The box to give a reading. */
-.learn-log-give { display: grid; gap: 12px; margin: 0 0 26px; padding: 16px; background: var(--surface); border: 1px solid var(--line-strong);
+/* The page of all of them. A phone: the box, the filter, what is ready, what waits, what he has read.
+   From 900 px what he has read is a column on the right, with the filter over it. */
+.learn-log { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
+.learn-log .page-head { margin: 0; padding: 0; border: 0; }
+.learn-log .learn-filter { margin: 0; }
+.learn-log .learn-count { margin: 6px 0 0; }
+.learn-log-lists { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 28px; }
+.learn-log .learn-lib-group { max-width: none; margin: 0; }
+.learn-log .learn-lib-list { max-width: none; }
+.learn-log-lists .learn-lib-group-head { color: var(--text); font-size: 17px; }
+.learn-log .learn-lib-archive { padding: 4px 16px; }
+.learn-log .learn-lib-archive > summary { color: var(--text-secondary); font-size: 15px; }
+.learn-log-lists > p { margin: 0 !important; }
+
+/* The box to give a reading: the address and its button in one field, and under it how to read it. */
+.learn-log-give { display: grid; gap: 12px; margin: 0; padding: 18px; background: var(--surface); border: 1px solid var(--line-strong);
   border-radius: 16px; }
-.learn-log-give > input[type=text] { min-height: 48px; padding: 0 14px; font-size: 16px; }
+.learn-log-page .learn-log-give { margin: 0 0 26px; }
+.learn-log-give h2 { margin: 0; font: 600 17px/1.3 var(--font-ui); }
 .learn-log-give .learn-check-actions { margin-top: 2px !important; }
-.learn-log-pick { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px 12px; }
-.learn-log-pick label { color: var(--text-muted); font-size: 14px; }
-.learn-log-pick select { width: 100%; min-height: 44px; padding: 0 10px; font-size: var(--fs-field); }
+.learn-log-address { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 10px; }
+.learn-log-address .icon { margin-left: 14px; color: var(--text-muted); grid-area: 1 / 1; z-index: 1; }
+.learn-log-give .learn-log-address input { grid-area: 1 / 1 / 2 / 3; width: 100%; min-height: 50px; padding: 0 14px 0 42px; font-size: 16px;
+  background: var(--ground); text-overflow: ellipsis; }
+.learn-log-address button { grid-column: 1 / 3; margin-top: 10px; }
+.learn-log-tools, .learn-log-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.learn-log-tools > .learn-log-pick { display: contents; }
+.learn-log-chip { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding-left: 12px; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--text-muted); font: 14px/1.2 var(--font-ui); }
+.learn-log-chip:hover { box-shadow: inset 0 0 0 1px var(--outline); }
+.learn-log-tools .learn-log-own > summary:hover { border-color: var(--outline); }
+.learn .learn-log-chip select { width: auto; min-width: 0; min-height: 44px; padding: 0 8px; border: 0; background-color: transparent; font-size: 14px;
+  font-weight: 500; field-sizing: content; }
+.learn .learn-log-chip option { background: var(--surface); }
 .learn-log-own > summary, .learn-log-facts > summary, .learn-log-evidence > summary, .learn-log-foot summary { display: flex; align-items: center;
   gap: 8px; min-height: 44px; color: var(--text-secondary); font: 500 14px/1.3 var(--font-ui); cursor: pointer; list-style: none; }
 .learn-log-own label { display: block; margin: 8px 0 4px; color: var(--text-secondary); font-size: 14px; }
 .learn-log-own input[type=file] { width: 100%; min-height: 44px; font-size: 14px; }
-.learn-log-own textarea, .learn-log-ask textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; resize: vertical; font-size: 16px; line-height: 1.5; }
+.learn-log-own textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; resize: vertical; font-size: 16px; line-height: 1.5; }
+.learn-log-tools .learn-log-own > summary { padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 12px; }
+.learn-log-tools .learn-log-own[open] { flex: 1 1 100%; }                          /* its fields take the row; the rest goes under them */
+.learn-log-tools .learn-log-own[open] > summary { width: max-content; background: var(--surface-strong); }
+.learn-log-tools > .btn { margin-left: auto; }
 
-/* The log. */
-.learn-log-row { display: grid; grid-template-columns: 2.4em minmax(0, 1fr); gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); }
+/* A row: a title he can press anywhere, what it is in two lines, and where it stands. */
+.learn-log-row { position: relative; display: grid; grid-template-columns: 2em minmax(0, 1fr); gap: 12px; padding: 14px 0; border-top: 1px solid var(--line); }
 .learn-log-row[hidden] { display: none; }
-.learn-log-row:first-child { border-top: 0; }
 .learn-log-row p { margin: 4px 0 0; }
-.learn-log .learn-lib-blurb { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }   /* the rest is on its page */
 .learn-log-n { color: var(--text-muted); font: 13px/1.7 var(--font-code); font-variant-numeric: tabular-nums; text-align: right; }
-.learn-log .learn-lib-pill { margin-left: 4px; white-space: nowrap; }
+.learn-log .learn-lib-title { color: var(--text); font: 600 16px/1.4 var(--font-ui); text-decoration: none; }
+.learn-log .learn-log-row a::after { content: ""; position: absolute; inset: 0; border-radius: 10px; }
+.learn-log .learn-log-row a:hover { color: var(--accent-text); }
+.learn-log .learn-log-row a:focus-visible { outline: none; }
+.learn-log .learn-log-row a:focus-visible::after { outline: 2px solid var(--focus); outline-offset: -2px; }
+.learn-log .learn-lib-blurb { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }   /* the rest is on its page */
+.learn-log .learn-log-row .learn-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 6px; }
+.learn-log .learn-lib-pill { white-space: nowrap; }
+.learn-log .learn-lib-pill.is-working { background: var(--accent-tint); color: var(--accent-text); }
 .learn-log .learn-lib-pill.is-failed { background: transparent; border: 1px dashed var(--outline); color: var(--text-secondary); }
-.learn-log-row:target { background: var(--accent-tint); border-radius: 8px; }
+.learn-log-row:target { background: var(--accent-tint); border-radius: 10px; }
+
+/* "See all": the rows past the first ones wait for it, unless he is filtering or came for one of them.
+   A browser without :has() shows them all. */
+.learn-log:has(.learn-filter input:placeholder-shown) .learn-lib-group:has(> .learn-log-more:not([open])) [data-more]:not(:target) { display: none; }
+.learn-log:has(.learn-filter input:not(:placeholder-shown)) .learn-log-more,
+.learn-log:has(.learn-filter input:placeholder-shown) .learn-count { display: none; }
+.learn-log-more > summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent-text); font: 500 14px/1.3 var(--font-ui);
+  cursor: pointer; list-style: none; }
+.learn-log-more > summary:hover { text-decoration: underline; }
+.learn-log-more > summary::-webkit-details-marker { display: none; }
+.learn-log details.learn-log-more > summary::before { content: none; }
+.learn-log-more[open] > summary > :first-child, .learn-log-more:not([open]) > summary > :last-child { display: none; }
+
+/* What he has read: titles only, quiet. */
+.learn-log-read .learn-log-row { gap: 10px; padding: 7px 0; border: 0; }
+.learn-log-read .learn-log-n { font-size: 12px; line-height: 20px; }
+.learn-log .learn-log-read a { color: var(--text-secondary); font: 14px/20px var(--font-ui); text-decoration: none; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.learn-log-read .learn-log-more > summary { color: var(--text-secondary); }
+
+@media (min-width: 900px) {
+  .learn-log { max-width: 740px; }
+  .learn-log.has-read { max-width: none; grid-template: "title find" auto "new read" auto "lists read" 1fr / minmax(0, 1fr) clamp(240px, 27vw, 300px);
+    gap: 28px 44px; }
+  .has-read > .page-head { grid-area: title; }
+  .has-read > .learn-log-new { grid-area: new; }
+  .has-read > .learn-log-find { grid-area: find; align-self: center; position: relative; }
+  .has-read .learn-count { position: absolute; top: 100%; margin-top: 4px !important; }      /* it comes and goes: nothing moves */
+  .has-read > .learn-log-lists { grid-area: lists; }
+  .has-read > .learn-log-read { grid-area: read; }
+  .learn-log-give { padding: 20px; }
+  .learn-log-address button { grid-area: 1 / 2 / 2 / 3; justify-self: end; z-index: 1; margin: 0 5px 0 0; font-size: 15px; border-radius: 9px; }
+  .learn-log-give .learn-log-address input { min-height: 54px; padding-right: 150px; }
+}
 
 /* One reading. */
 .learn-log-page .learn-head h1 { font: 600 28px/1.2 var(--font-reading); }
@@ -47,7 +117,7 @@
 .learn-log-facts .learn-fields { margin: 4px 0 8px; font-size: 15px; }
 .learn-log-body { margin: 22px 0 10px; }
 .learn-log-page .learn-lib-row form { margin: 10px 0 0; }
-.learn-cite { font: 600 11px/1 var(--font-ui); vertical-align: super; }
+.learn-cite { font: 600 11px/1 var(--font-ui); vertical-align: super; user-select: none; }
 .learn-cite a { position: relative; margin-left: 2px; padding: 1px 4px; border-radius: 6px; background: var(--surface-strong); color: var(--text-secondary); text-decoration: none; }
 .learn-cite a::after { content: ""; position: absolute; inset: -9px -5px; }        /* a finger's width around a small number */
 .learn-cite a:hover { background: var(--accent-tint); color: var(--accent-text); }
@@ -58,16 +128,29 @@
 .learn-log-quotes a { color: inherit; text-decoration-color: var(--outline); }
 .learn-log-questions { margin: 0; padding-left: 1.4em; line-height: 1.55; }
 .learn-log-questions li { margin: 8px 0; }
-.learn-log-asked { margin: 0 0 22px; scroll-margin-top: 80px; }
-.learn-log-question { margin: 0 0 10px; padding: 10px 14px; background: var(--surface-strong); border-radius: 12px; white-space: pre-line; overflow-wrap: anywhere; }
-.learn-log-asked .learn-prose { font-size: 16px; }
-.learn-log-ask { margin: 0; }
 .learn-log-foot { margin: 34px 0 0; padding: 14px 0 0; border-top: 1px solid var(--line); }
 .learn-log-foot ul { margin: 0; padding-left: 1.2em; }
 .learn-log-foot details form { padding: 0 0 12px; }
 .learn-log-fresh { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; color: var(--text-secondary); }
 
+
+/* The helper (LE-29): learn.css has its looks. Here it is a column beside the text, there from the start
+   where both fit; narrower, a button opens it and the text makes room. On a phone it is learn.css's sheet. */
+.learn-log-text { min-width: 0; }
+.learn-help .learn-log-evidence > summary { font-size: 13px; }
+.learn-help-item .learn-help-again { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 0; border: 0; background: none; color: var(--text-secondary);
+  font-size: 14px; }
+.learn-help-item > .learn-help-status { padding: 0; }
+@media (max-width: 899.98px) {
+  .js .learn-shell .has-help > .learn-help-open { position: fixed; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 19; display: inline-flex;
+    align-items: center; min-height: 46px; padding: 0 20px; border-radius: 999px; }
+  .learn-log-page.has-help .learn-log-foot { padding-bottom: 60px; }              /* the button is not over the last line */
+}
 @media (min-width: 900px) {
   .learn-log-page .learn-head h1 { font-size: 34px; }
-  .learn-log-pick { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); }
+  .learn-helping .learn-log-page.has-help { display: grid; grid-template-columns: minmax(0, 700px) minmax(298px, 1fr); gap: 0 32px; max-width: none; }
+  .learn-log-page .learn-help.is-live[open] { position: sticky; inset: auto; top: 84px; align-self: start; width: auto; max-width: none;
+    max-height: calc(100vh - 142px); }                       /* what is above it and main's padding below: at the end of the page it stays under the header */
 }
+@media (min-width: 1176px) { .learn-helping .learn-log-page.has-help { column-gap: 44px; } }
+@media (min-width: 1280px) { .learn-log-page .learn-help.is-live[open] { margin-right: -80px; } }     /* wider than the header: the answers are long */

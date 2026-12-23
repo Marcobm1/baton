@@ -1,4 +1,4 @@
-# Helpers (HX-108 to HX-120)
+# Helpers (HX-108 to HX-121)
 
 A helper is an agent with a job of its own: "review my pull requests", "look after the docs". It has a name, a job, an
 agent with its model and its project, what it asks him, what it remembers and its conversations. The page is `/helpers`
@@ -32,6 +32,19 @@ Marco asked on 2026-12-23 whether the bots of [Orca](https://github.com/stablyai
 
 `GET /api/aides?id=` gives all of them and the whole of one; `POST /api/aides`, `/{id}/memory`, `/{id}/look`, `/{id}/proposals/{one}`, `/{id}/times`, `/{id}/times/{one}` and `/{id}/delete` need the token.
 A memory is saved with the hash of what he read, so an older page never writes over a newer line. At most 20 helpers.
+
+## Its skills (HX-121)
+
+How a thing is done, apart from what its job is: up to six, each with a name and up to 12,000 characters, 24,000 among them. In the form, "Write one" or
+"Copy one of yours", from the ones Claude Code and Codex have on this computer.
+
+- **A copy, not a link.** What he reads in the form is what the helper has. If the skill of his folder changes, or a project brings another of the same
+  name, the helper keeps what he chose. One that is too long is not cut: it says so, and he writes the part he needs.
+- **They go whole, after the job** (`aides.block`), in front of the first message of each conversation, those that begin by themselves and its looks included. The Context tab counts
+  them apart ("Skills"). They work with the four agents, because they are text and not the skills of one program.
+- **A skill that calls scripts of its own folder** does not work as a copy: only its text comes. For that the agent has its own skills, which it still uses.
+- **The six to begin from bring one each**, and the cards of the chat up to three, written for that job. A card shows them, folded, before "Create".
+- They give no permission: the helper asks him what it asked before.
 
 ## By itself (HX-109)
 

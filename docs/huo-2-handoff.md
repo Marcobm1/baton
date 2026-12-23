@@ -1715,6 +1715,11 @@ Marco: "recomiéndame un par de helpers" in the chat should give him a button, c
 gathers his projects and makes the one he presses; `static/aide-cards.js` draws the cards. Tried with two cheap models over invented projects: both answered with a valid block.
 With it, the line "Filled from a link… nothing has been sent" goes when the message does; it stayed. **Next of it:** HX-121, skills of a helper, and HX-122, more events that wake one.
 
+## HX-121 | The skills of a helper (2026-12-23)
+
+The second of the three ([how it works](helpers.md#its-skills-hx-121)). A column more in `aides` (`skills`, JSON), `aides.block` puts them after the job, `static/aide-skills.js` is the
+part of the form, and the templates and the cards bring theirs. They are copies he has read, never read again from the folder: a project must not change what a helper is told.
+
 **Next:** LE-11 is done (2026-12-23, [the format](learning.md)); LE-21 for an agent. What waits for Marco: HX-34, HX-101 and HX-99.
 
 ## Update protocol

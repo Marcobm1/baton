@@ -22,6 +22,9 @@
   <button type="submit" class="us-act" aria-label="{{ label|replace('{model}', one.name) }}" title="{{ label|replace('{model}', one.name) }}">{{ text }}</button>
 </form>
 {%- endmacro %}
+{% macro mark(agent) -%}
+{% set brand = {'claude-code': 'anthropic', 'codex': 'openai', 'gemini': 'gemini', 'opencode': 'opencode'}.get(agent) %}{% if brand %}<img class="q-logo us-logo" src="/static/{{ brand }}.svg" width="14" height="14" alt="">{% endif %}
+{%- endmacro %}
 <section id="usage" class="us" data-offline="{{ t.chat_place_failed }}" aria-labelledby="us-title" data-us data-us-reading="{{ '1' if u.reading and u.empty else '' }}">
 <h2 id="us-title" title="{{ t.tokens_help }}">{{ t.us_title }}</h2>
 {% if usage_error %}<p class="small"><span class="stale">{{ t.usage_failed % usage_error }}</span></p>{% endif %}
@@ -49,27 +52,22 @@
     <p class="us-note">{% if u.ask.by == 'cost' %}{{ t.us_estimate }}{% else %}{{ u.answers }} · {{ t.us_cost_line.format(cost=u.cost) }}{% endif %}</p>
     <ul class="us-agents">
       {% for a in u.agents %}
-      <li><a href="{{ a.url }}" data-us-go data-agent="{{ a.agent }}" title="{{ t.us_only.format(model=a.name) }}"><i class="us-dot" aria-hidden="true"></i><span class="us-name">{{ a.name }}</span><b>{{ a.value }}</b>
+      <li><a href="{{ a.url }}" data-us-go data-agent="{{ a.agent }}" title="{{ t.us_only.format(model=a.name) }}"><i class="us-dot" aria-hidden="true"></i><span class="us-name">{{ mark(a.agent) }}{{ a.name }}</span><b>{{ a.value }}</b>
         <small>{{ t.us_share.format(share=a.share) }}{% if a.other %} · {{ a.other }}{% if u.ask.by == 'cost' %} {{ t.us_tokens|lower }}{% endif %}{% endif %}</small></a></li>
       {% endfor %}
     </ul>
   </div>
   <figure class="us-chart">
     <figcaption id="us-chart-title">{{ u.chart.title }}</figcaption>
-    <div class="us-plot{% if u.chart.dense %} is-dense{% endif %}" tabindex="0" role="group" aria-labelledby="us-chart-title" aria-describedby="us-chart-help" data-us-plot>
+    <div class="us-plot{% if u.chart.dense %} is-dense{% endif %}{% if u.chart.lines %} is-lines{% endif %}" tabindex="0" role="group" aria-labelledby="us-chart-title" aria-describedby="us-chart-help" data-us-plot>
       <div class="us-grid" aria-hidden="true">{% for m in u.chart.marks %}<span style="bottom: {{ m.at }}%"><i>{{ m.label }}</i></span>{% endfor %}</div>
+      {% if u.chart.lines %}<svg class="us-lines" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">{% for one in u.chart.lines %}<path class="us-area" data-agent="{{ one.agent }}" d="{{ one.area }}"/>{% endfor %}{% for one in u.chart.lines %}<path data-agent="{{ one.agent }}" d="{{ one.line }}"/>{% endfor %}</svg>{% endif %}
       <div class="us-cols" aria-hidden="true">
-        {% for c in u.chart.columns %}<div class="us-col" data-label="{{ c.label }}" data-total="{{ c.total }}" data-tip="{{ c.tip|tojson|forceescape }}"><div class="us-stack" style="height: {{ c.pct }}%">{% for p in c.parts %}<span data-agent="{{ p.agent }}" style="flex-grow: {{ p.size }}"></span>{% endfor %}</div>{% if c.peak %}<em style="bottom: {{ c.pct }}%">{{ c.peak }}</em>{% endif %}{% if c.short %}<small>{{ c.short }}</small>{% endif %}</div>{% endfor %}
+        {% for c in u.chart.columns %}<div class="us-col" data-label="{{ c.label }}" data-total="{{ c.total }}" data-tip="{{ c.tip|tojson|forceescape }}">{% if u.chart.lines %}{% for p in c.parts %}<i data-agent="{{ p.agent }}" style="bottom: {{ p.at }}%"></i>{% endfor %}{% else %}<div class="us-stack" style="height: {{ c.pct }}%">{% for p in c.parts %}<span data-agent="{{ p.agent }}" style="flex-grow: {{ p.size }}"></span>{% endfor %}</div>{% endif %}{% if c.peak %}<em style="bottom: {{ c.pct }}%">{{ c.peak }}</em>{% endif %}{% if c.short %}<small>{{ c.short }}</small>{% endif %}</div>{% endfor %}
       </div>
       <div class="us-tip" role="status" data-us-tip data-total-word="{{ t.us_total }}" hidden></div>
     </div>
     <p id="us-chart-help" class="us-sr">{{ t.us_chart_help }}</p>
-    <details class="us-as-table" data-us-fold="table"><summary>{{ t.us_table }}</summary>
-      <div class="us-scroll" tabindex="0" role="region" aria-labelledby="us-chart-title"><table class="us-table">
-        <thead><tr><th scope="col">{{ t.us_when }}</th>{% for h in u.table.heads %}<th scope="col">{{ h }}</th>{% endfor %}<th scope="col">{{ t.us_total }}</th></tr></thead>
-        <tbody>{% for row in u.table.rows %}<tr><th scope="row">{{ row.label }}</th>{% for v in row.agents %}<td>{{ v or '–' }}</td>{% endfor %}<td>{{ row.total }}</td></tr>{% endfor %}</tbody>
-      </table></div>
-    </details>
   </figure>
 </div>
 <dl class="us-stats">{% for key, number, help in u.stats %}<div{% if help %} title="{{ t[help] }}"{% endif %}><dt>{{ t[key] }}</dt><dd>{{ number }}</dd></div>{% endfor %}</dl>
@@ -80,12 +78,19 @@
   <ul aria-labelledby="us-kinds-title">{% for k in u.kinds %}<li><i data-kind="{{ k.kind }}" aria-hidden="true"></i>{{ k.label }} <b>{{ k.value }}</b> <span>{{ k.share }}</span></li>{% endfor %}</ul>
 </div>
 {% endif %}
-<h3 class="us-h" id="us-models">{{ t.us_models }}</h3>
-<div class="us-scroll"><table class="us-table us-models" aria-labelledby="us-models">
+<div class="us-row us-h"><h3 id="us-models">{{ t.us_breakdown }}</h3>
+  {# HX-104: the same money by model or by day, as he likes it on this device (usage.js); without scripts, both. #}
+  <div class="us-seg" role="group" aria-label="{{ t.us_breakdown }}" data-us-rows hidden><button type="button" value="model" aria-pressed="true">{{ t.us_model }}</button><button type="button" value="time" aria-pressed="false">{{ u.table.by }}</button></div>
+</div>
+<div class="us-scroll" data-us-by="time" tabindex="0" role="region" aria-labelledby="us-chart-title"><table class="us-table">
+  <thead><tr><th scope="col">{{ u.table.by }}</th>{% for h in u.table.heads %}<th scope="col">{{ h }}</th>{% endfor %}<th scope="col">{{ t.us_total }}</th></tr></thead>
+  <tbody>{% for row in u.table.rows %}<tr><th scope="row">{{ row.label }}</th>{% for v in row.agents %}<td>{{ v or '–' }}</td>{% endfor %}<td>{{ row.total }}</td></tr>{% endfor %}</tbody>
+</table></div>
+<div class="us-scroll" data-us-by="model"><table class="us-table us-models" aria-labelledby="us-models">
   <thead><tr><th scope="col">{{ t.us_model }}</th><th scope="col">{{ t.us_cost }}</th><th scope="col" class="us-wide">{{ t.us_of_total }}</th><th scope="col" class="us-wide" title="{{ t.us_hit_help }}">{{ t.us_cached }}</th><th scope="col">{{ t.us_tokens }}</th><td></td></tr></thead>
   <tbody>
     {% for m in u.models %}
-    <tr data-agent="{{ m.agent }}"><th scope="row"><a href="{{ m.url }}" data-us-go title="{{ t.us_only.format(model=m.name) }}"><i class="us-dot" aria-hidden="true"></i>{{ m.name }}</a>{% if m.bar %}<i class="us-line" aria-hidden="true" style="--part: {{ m.bar }}"></i>{% endif %}</th>
+    <tr data-agent="{{ m.agent }}"><th scope="row"><a href="{{ m.url }}" data-us-go title="{{ t.us_only.format(model=m.name) }}">{{ mark(m.agent) or '<i class="us-dot" aria-hidden="true"></i>'|safe }}{{ m.name }}</a>{% if m.bar %}<i class="us-line" aria-hidden="true" style="--part: {{ m.bar }}"></i>{% endif %}</th>
       <td>{% if m.free %}<span class="muted">{{ t.us_local_free }}</span>{% elif m.cost %}{{ m.cost }}{% else %}<span class="muted">{{ t.us_no_price }}</span>{% endif %}</td>
       <td class="us-wide">{{ m.share or '–' }}</td><td class="us-wide">{{ m.hit or '–' }}</td><td>{{ m.tokens }}</td>
       <td>{{ count_again(m, true, icon('eye-off'), t.us_leave_out) }}</td></tr>

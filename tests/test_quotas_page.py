@@ -54,12 +54,14 @@ def test_quotas_page_shows_countdowns_and_one_bar_colour(tmp_path, monkeypatch, 
     page = TestClient(create_app(Settings(data_dir=tmp_path, lang=lang, self_update=False))).get("/quotas").text
 
     assert "/static/quotas.js" in page and re.search(r'data-now="\d+"', page)
-    # One big counter per provider with a reset time (Gemini has none here).
-    assert page.count('class="q-count"') == 2
+    # The big counter is for the one that cannot be used (HX-104); each window says its reset beside its bar.
+    assert page.count('class="q-count"') == 1 and page.count('class="q-when"') == 3
     assert page.count("q-next blocked") == 1 and label in page
-    # The bar shows what is left (80 % for Claude's 5-hour window), with no elapsed-time tick.
+    # The bar shows what is left (80 % for Claude's 5-hour window), and a mark where an even spend would be: two
+    # hours of five are left. Gemini does not say when it resets, so it has no mark.
     assert re.search(r'class="fill" style="width: 80(\.0)?%"', page)
-    assert 'class="tick"' not in page
+    assert re.search(r'class="q-even" style="left: 40(\.0)?%"', page) and page.count('class="q-even"') == 2
+    assert re.findall(r'data-pace="(\w+)"', page) == ["down", "out"]
 
 
 def test_bars_share_one_colour_and_lose_their_stripes():
@@ -69,7 +71,6 @@ def test_bars_share_one_colour_and_lose_their_stripes():
     assert not [line for line in quota_rules
                 if re.search(r"var\(--(claude|openai|gemini|opencode)\)", line)]
     assert "border-left" not in "".join(line for line in quota_rules if line.startswith(".q-row"))
-    assert ".bar .tick" not in css
 
 
 def test_countdown_script_never_reloads_in_a_loop():

@@ -11,17 +11,23 @@ The conversation list in both chats (local model `chat.js`, agents `agents-chat.
   windows). The list is already newest first, so each group is contiguous.
 - **Relative time** (`<time>`, right of the title): `now`, `5m`, `3h`, `2d` from `updated_at`.
   Redrawn once a minute so it does not go stale on an open page.
-- **State dot** (left of the title; the colour is never the only cue, each dot has an
-  `aria-label`/`title` and a different shape):
+- **State** (HX-104, what Marco likes most of T3 Code's list): a drawing, a word and, while something goes on, for how long. It takes the place
+  of the time. The colour is never the only cue: each state has its own drawing, with a name.
 
-| `state` | Dot | Meaning |
-| --- | --- | --- |
-| `approval` | amber ring | a live agent waits for the owner to allow or deny something |
-| `running` | blue, pulsing (still under `prefers-reduced-motion`) | a live agent is in a turn |
-| `failed` | red square | the agent's last turn ended in an error and nobody has written since |
-| (none) | no dot | quiet |
+| `state` | Word | Drawing | Meaning |
+| --- | --- | --- | --- |
+| `approval`, `question` | Needs you, Asks | amber shield, amber question mark | a live agent waits for the owner |
+| `running` | Working 43s | blue dashed ring, turning slowly (still under `prefers-reduced-motion`) | a live agent is in a turn; the time is that of the turn |
+| `waiting` | Waiting 4m | grey dashed ring with a dot | its agent is still, and something it started goes on (`waits`): a subagent, a task, or the checks of the pull request it follows. The time is since its last answer |
+| `limit`, `failed` | Limit, Failed | amber, red mark | the last turn ended so and nobody has written since |
+| (unread) | Done | green check | it answered and this device has not opened it (GN-157) |
+| (none) | the time | none | quiet |
 
-Precedence: approval, then running, then failed (an agent that works again is running, not failed).
+Precedence: what asks him, running, limit or failed (until he has opened it), waiting, unread. *Waiting* wins over *Done* on purpose: "Done" says there is
+nothing left but to read it.
+
+What works or waits steps back (grey title, its logo softer); what has something for him is in full ink and a bit bolder. It is done with colours that pass the
+contrast, not with the opacity of the row: at 74 % the words of Paper were 3.8:1.
 
 ## Where the data comes from
 
@@ -30,6 +36,8 @@ Precedence: approval, then running, then failed (an agent that works again is ru
 
 - **Live agents:** `ctx.agent_chats.for_thread(id)`: `pending` permissions → `approval`, `busy` → `running`.
   This is in memory: a Baton restart ends the agent, so the dot goes away with it.
+- **Waiting** (HX-104): `helpers_running(chat)`, `TaskStore.chats_with_work()` and `pull_watch.checking()`, which reads what the last look at GitHub saw: the list
+  asks nobody anything. A conversation he put away as done comes back for its own agent or a subagent, not for a check or a task.
 - **Failed:** the new column `chat_threads.failed` (migrated in `db.py`, default 0). `_sync_agent_thread`
   sets it when a turn's events contain an `error`; `ChatHistory.append_message` clears it when the
   owner's message is saved (and the sync clears it for an error followed by a queued message).
@@ -43,7 +51,7 @@ Precedence: approval, then running, then failed (an agent that works again is ru
 
 ## Freshness
 
-While any listed thread is `running` or `approval`, the sidebar refetches every 5 s (skipped in
+While any listed thread is `running` or `approval`, or waits for a subagent, the sidebar refetches every 5 s; the rest, once a minute (skipped in
 a hidden tab, while a delete waits for its Undo, and while a name is being typed, so the list is
 never redrawn under the owner).
 
@@ -71,6 +79,7 @@ asks GitHub about at most a few of those branches, and stops when the hour's all
 
 ## Checks
 
+- `tests/test_hx104_his_favourites.py`: what waits and since when, the words, the drawings and the contrast in both looks, light and dark, computer and phone.
 - `tests/test_hx91_list.py` and `tests/test_hx91_pages.py` (with a browser).
 
 - `tests/test_gn114_chat_list.py`: states for live fakes, failed set/cleared, sync of an error,

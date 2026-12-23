@@ -240,8 +240,8 @@ means an agent worked on it and forgot the update.
 
 Subscription plans count usage in a rolling **5-hour window** and a **weekly
 window** (OpenCode Go adds a **monthly** allowance). The panel shows, for each window, how much is used, when it resets,
-and your pace compared with an even spread (the tick on the bar is how much of
-the window has passed). "Quota to spare" means you will probably reach the
+and your pace compared with an even spread (the mark on the bar is where an even
+spend would be). "Quota to spare" means you will probably reach the
 reset with quota left over.
 
 ![Example quota windows in the dark theme. Claude is on pace for its five-hour window, while Codex is using quota faster than an even spread.](docs/screenshots/quotas.png)

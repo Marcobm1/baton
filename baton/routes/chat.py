@@ -295,13 +295,14 @@ def _load_thread(ctx: AppContext, thread_id: str) -> dict | None:
 
 
 def _live_state(ctx: AppContext, thread_id: str) -> str:
-    """"approval" or "running" while the conversation's agent waits for him or works, else ""."""
+    """What the conversation's agent is at: "approval" or "question" (it waits for him), "running" (a
+    turn), "waiting" (its turn is over and a subagent of its goes on: HX-104), else ""."""
     chat = ctx.agent_chats.for_thread(thread_id)
     if chat is None:
         return ""
     if chat.pending:            # HX-58: a question with its options is not an approval
         return "question" if set(chat.pending) <= set(getattr(chat, "_questions", {}) or {}) else "approval"
-    return "running" if chat.busy or helpers_running(chat) else ""
+    return "running" if chat.busy else "waiting" if helpers_running(chat) else ""
 
 
 def turn_since(chat: Any) -> float:
@@ -315,25 +316,37 @@ def turn_since(chat: Any) -> float:
     return began
 
 
+def _going_on(ctx: AppContext) -> dict[str, str]:
+    """HX-104: what goes on for a conversation whose agent is still: the checks of the pull request
+    it follows, or a task it started."""
+    return {**dict.fromkeys(pull_watch.checking(ctx.settings.data_dir), "checks"), **dict.fromkeys(ctx.store.chats_with_work(), "tasks")}
+
+
 def _list_threads(ctx: AppContext, *, limit: int = 60, query: str = "", archived: bool = False,
                   snoozed: bool | None = False, done: bool | None = False, folders: tuple[str, ...] = ()) -> list[dict]:
     """The saved conversations, each with what it is doing now (GN-114).
 
-    `state` is "approval" (a live agent waits for the owner), "running" (a live agent is
-    in a turn), "failed" (its last turn ended in an error and nobody wrote since) or "".
+    `state` is what its live agent is at (`_live_state`), "limit" or "failed" (its last turn
+    ended so and nobody wrote since), "waiting" (nobody is asked anything, and something it
+    started goes on: `waits` says what) or "".
     Only agent threads can be live on the server; a local model's turn lives in the page.
     """
     threads = ctx.chat_history.list_threads(limit=limit, query=query, archived=archived, snoozed=None if archived or done else snoozed,
                                             done=None if archived or snoozed else done, folders=folders)
-    starters = outside.starters(ctx.settings.data_dir)
+    starters, going = outside.starters(ctx.settings.data_dir), _going_on(ctx) if threads else {}
     for thread in threads:
         if thread["id"] in starters:
             thread["by"] = starters[thread["id"]]         # HX-78: another agent asked for it
-        thread["state"] = _live_state(ctx, thread["id"]) or ("limit" if thread["limited"] else "failed" if thread.get("failed") else "")
+        at = _live_state(ctx, thread["id"])
+        if waits := "helpers" if at == "waiting" else "" if at else going.get(thread["id"], ""):
+            thread["waits"] = waits
+        thread["state"] = at or ("limit" if thread["limited"] else "failed" if thread.get("failed") else "waiting" if waits else "")
         live = ctx.agent_chats.for_thread(thread["id"])
         thread["at_work"] = bool(live is not None and getattr(live, "alive", True) and getattr(live, "busy", False))      # a turn of its own, not only a subagent
         if thread["at_work"] and (since := turn_since(live)):
             thread["since"] = since                         # HX-95: the row counts it
+        elif waits and thread.get("answered_at"):
+            thread["since"] = thread["answered_at"]         # HX-104: since its last answer
         goal = getattr(live, "goal", None) or {}
         if goal.get("state") == "active":
             thread["goal"] = f"{goal.get('used', 0)}/{goal.get('max', 0)}"
@@ -553,7 +566,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         # GN-114: time and state in the conversation list.
         **{key: t["chat_" + key] for key in (
             "group_today", "group_yesterday", "group_earlier", "state_running", "state_approval",
-            "state_failed", "state_unread", "mark_unread", "word_running", "word_approval", "word_failed", "pull_open", "pull_draft", "pull_merged", "pull_closed",
+            "state_failed", "state_unread", "state_waiting", "waits_helpers", "waits_tasks", "waits_checks", "mark_unread", "word_running", "word_waiting", "word_done", "word_approval", "word_failed", "pull_open", "pull_draft", "pull_merged", "pull_closed",
             "name_again", "name_none", "sn_hour", "sn_tonight", "sn_tomorrow", "sn_day", "sn_done", "sn_pick", "sn_title", "sn_ok", "sn_cancel", "sn_menu", "sn_wake", "bulk", "bulk_n", "bulk_delete", "bulk_sure", "bulk_archived", "bulk_stop", "bulk_select", "gl_you", "gl_merged",
             "gl_messages", "new_in", "new_here", "new_window", "pin_project", "open_project", "only_this", "only_off", "copy_menu", "copy_link", "copy_branch", "copy_all", "copy_id", "group_away", "word_question", "word_limit", "word_draft", "word_back", "state_question", "state_limit",
             "group_needs", "group_pinned", "pin", "unpin", "archive", "unarchive", "archived_done", "place_failed",
@@ -752,7 +765,7 @@ def _whole_list(ctx: AppContext, q: str, limit: int, archived: bool, done: int, 
     counts = ctx.chat_history.count_threads(folders)
     over = _list_threads(ctx, limit=max(done, chat_list.LIVE), done=True, folders=folders) if plain and counts["done"] else []
     # One that works or asks is not away, nor done, whatever he said before.
-    at_work = [t for t in (*away, *over) if t["state"] in ("approval", "question", "running")]
+    at_work = [t for t in (*away, *over) if t["state"] in ("approval", "question", "running") or t.get("waits") == "helpers"]
     away = [t for t in away if t not in at_work]
     over = [t for t in over if t not in at_work]
     return {"threads": [*at_work, *threads], "snoozed": away, "archived": counts["archived"],

@@ -18,7 +18,7 @@ links:
 ---
 
 ## Done recently
-- 2026-12-23: HX-100: no test starts a program of his PC ([why](docs/testing.md)); Ctrl+C in a terminal, "Send now" at the start of an answer
+- 2026-12-23: HX-100: no test starts a program of his PC ([why](docs/testing.md)); Ctrl+C in a terminal, "Send now" at the start of an answer, a drawing that hangs
 - 2026-12-23: HX-97: Huo for Android ([its README](apps/android/README.md)): notices with nothing open, "share to Huo", the QR code and its own updates
 - 2026-12-23: HX-96: Huo for Windows ([its README](apps/desktop/README.md)): a window of its own, notices with no browser, the system tray and its own updates
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).

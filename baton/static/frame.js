@@ -179,7 +179,7 @@
     const frame = document.createElement("iframe"), {themed, fit, said = () => {}} = options;
     const grow = follower(options.most || 4000), one = {asked: 0, answered: 0, loud: 0, ready: false, sent: false, paused: false, over: false};
     const send = what => frame.contentWindow?.postMessage(what, "*");            // it has no origin to name
-    const end = one.close = why => { if (one.over) return; one.over = true; live.delete(frame); said(why); };
+    const end = one.close = (why, hung) => { if (one.over) return; one.over = true; live.delete(frame); said(why, hung); };
     frame.className = "huo-frame" + (fit ? " is-fit" : "");
     frame.setAttribute("sandbox", "allow-scripts");
     frame.setAttribute("referrerpolicy", "no-referrer");
@@ -223,7 +223,7 @@
     one.check = () => {
       one.loud = 0;
       if (!one.sent || one.paused) return;
-      if (one.asked - one.answered >= MISSED) { end("stopped"); return; }
+      if (one.asked - one.answered >= MISSED) { end("stopped", true); return; }
       one.asked++;
       send({ask: one.asked});
     };

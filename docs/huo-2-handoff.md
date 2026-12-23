@@ -1507,11 +1507,14 @@ Left out, and why:
 
 ## HX-100 | What only his PC showed (2026-12-23)
 
-The whole suite was run on the owner's PC and each failure was explained. Three were faults of Huo:
+The whole suite was run on the owner's PC and each failure was explained. Four were faults of Huo:
 
 - **A page that left before its answer** wrote a long "No response returned" in the log, the only error that came back in his: `require_auth` in `web.py` now answers 499 to nobody.
 - **Ctrl+C in his terminal** did nothing if whatever started Huo had it off (a service, a background shell): Windows hands that on. `WindowsPty` turns it on again.
 - **"Send now" in the first moments of an answer** cut it and began again, instead of joining it: it did not know its number yet. Now it waits for the number (`steer` in `chat.js`).
+
+- **A drawing of an agent that never ends** was closed, but on Windows its process went on for ever with a whole core, and the drawings beside it were not seen again: the
+  browser takes ten seconds to end a process, and Huo drew in it again after two and a half. Now it waits (`REST` in `visuals.js`), and those out of sight let go of it too.
 
 The rest was the suite using his programs, his GitHub token and his graphics card: [testing.md](testing.md#the-programs-of-the-computer-hx-100-2026-12-23).
 

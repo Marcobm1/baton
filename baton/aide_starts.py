@@ -13,7 +13,7 @@ from dataclasses import dataclass
 @dataclass(frozen=True)
 class Start:
     id: str
-    icon: str               # one of `aides.ICONS`
+    icon: str               # one of `aides.FACES`
     name: dict[str, str]
     line: dict[str, str]    # what it does, for the card
     job: dict[str, str]
@@ -23,7 +23,7 @@ class Start:
 
 
 STARTS = (
-    Start("pr", "pr", {"en": "PR reviewer", "es": "Revisor de PR"},
+    Start("pr", "owl", {"en": "PR reviewer", "es": "Revisor de PR"},
           {"en": "Reads the open pull requests and says what can break.", "es": "Lee las pull requests abiertas y dice qué puede romperse."},
           {"en": """Review the open pull requests of this project that nobody has reviewed yet.
 
@@ -41,7 +41,7 @@ De cada una, lee el cambio entero contra el código que lo rodea y dime:
 - Si la fusionarías, en una frase.
 
 Separa lo que has comprobado de lo que solo sospechas, y deja fuera las cuestiones de estilo. No comentes, apruebes ni fusiones en GitHub si no te lo pido."""}),
-    Start("ci", "activity", {"en": "CI failures", "es": "Fallos de CI"},
+    Start("ci", "frog", {"en": "CI failures", "es": "Fallos de CI"},
           {"en": "Tells a real mistake from a test that fails now and then.", "es": "Distingue un error real de una prueba que falla a ratos."},
           {"en": """Look at the checks that fail in this project, on the main branch and on the open pull requests.
 
@@ -59,7 +59,7 @@ De cada fallo:
 - Propón el arreglo más pequeño, y espera a que te diga que sí para hacerlo.
 
 Nunca hagas pasar una comprobación saltándola, dándole más tiempo o aflojando lo que pide. Cuando una prueba resulte fallar a ratos, propón recordarlo."""}),
-    Start("docs", "book", {"en": "Docs", "es": "Documentación"},
+    Start("docs", "bear", {"en": "Docs", "es": "Documentación"},
           {"en": "Finds what the docs say and the code no longer does.", "es": "Encuentra lo que la documentación dice y el código ya no hace."},
           {"en": """Keep the documentation of this project true.
 
@@ -71,7 +71,7 @@ Correct only what is wrong, in the tone and the format it already has. Do not wr
 Compara el README y los documentos con el código, empezando por lo que ha cambiado hace poco. De cada frase que ya no sea cierta, dime el archivo, la línea y lo que hace ahora el código.
 
 Corrige solo lo que está mal, con el tono y el formato que ya tiene. No escribas páginas nuevas ni alargues las que hay sin preguntarme."""}),
-    Start("deps", "shield", {"en": "Dependencies", "es": "Dependencias"},
+    Start("deps", "hedgehog", {"en": "Dependencies", "es": "Dependencias"},
           {"en": "Lists what is unsafe or old, and updates it a group at a time.", "es": "Lista lo inseguro o antiguo, y lo actualiza por grupos."},
           {"en": """Look after the dependencies of this project.
 
@@ -83,7 +83,7 @@ Say where you read each thing: do not trust your memory for versions or advisori
 Lista primero las que tienen un problema de seguridad conocido y después las que van una versión mayor por detrás. De cada una: la versión de aquí, la que lo resuelve, si la usa lo que se ejecuta o solo el desarrollo, y qué puede romperse según sus notas.
 
 Di dónde has leído cada cosa: no te fíes de tu memoria para versiones ni avisos. Actualiza un grupo cada vez cuando te diga que sí, con las pruebas pasando antes del siguiente, y fija las versiones como lo hace este proyecto. No instales nada fuera del proyecto, ni añadas una dependencia o cambies una por otra sin preguntarme."""}),
-    Start("brief", "chart", {"en": "Project briefing", "es": "Resumen del proyecto"},
+    Start("brief", "chick", {"en": "Project briefing", "es": "Resumen del proyecto"},
           {"en": "What changed, what is stuck and what waits for you.", "es": "Qué ha cambiado, qué está atascado y qué te espera."},
           {"en": """Tell me how this project stands, in what fits on the screen of a phone:
 - What changed since the last time, and what it means for whoever uses it.
@@ -97,7 +97,7 @@ Take it from the history of git, the pull requests, the issues and the status fi
 - Qué espera una decisión mía, con lo que tú recomiendas.
 
 Sácalo del historial de git, las pull requests, las issues y los archivos de estado, no de lo que recuerdes. Si no ha pasado nada que merezca contarse, dilo y nada más. No cambies nada."""}),
-    Start("loose", "search", {"en": "Unreviewed work", "es": "Trabajo sin revisar"},
+    Start("loose", "raccoon", {"en": "Unreviewed work", "es": "Trabajo sin revisar"},
           {"en": "Finds what was finished and nobody looked at.", "es": "Encuentra lo que se terminó y nadie ha mirado."},
           {"en": """Find the work of this project that was finished and nobody has looked at:
 - Branches with commits that are in no pull request.

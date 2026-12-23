@@ -687,7 +687,7 @@
       if (!aide) return;
       a.href = "/helpers?id=" + encodeURIComponent(aide.id);
       a.title = T.aide_open.replace("{name}", function () { return aide.name; });
-      a.replaceChildren(window.HuoIcon.el(aide.icon), el("span", "", aide.name));
+      a.replaceChildren(window.HuoIcon.face(aide.icon), el("span", "", aide.name));
       // HX-112: beside the conversation, where there is room for both.
       a.onclick = function (ev) {
         if (ev.ctrlKey || ev.metaKey || ev.shiftKey || !window.HuoPanel || !matchMedia("(min-width: 1100px)").matches) return;

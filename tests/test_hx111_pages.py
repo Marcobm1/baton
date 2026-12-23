@@ -27,7 +27,7 @@ def test_he_begins_from_one_and_nothing_is_saved_until_he_says(desk, huo):  # no
     name, job = page.get_by_label(EN["hp_f_name"], exact=True), page.get_by_label(EN["hp_f_job"])
     expect(name).to_have_value(STARTS["ci"]["name"])
     expect(job).to_have_value(STARTS["ci"]["job"])
-    expect(page.get_by_role("radio", name=EN["hp_i_activity"])).to_be_checked()
+    expect(page.get_by_role("radio", name=EN["hp_i_frog"])).to_be_checked()
     expect(page.locator('.hp-begin [aria-pressed="true"]')).to_have_text(STARTS["ci"]["name"])
     assert not aides.every(data)
     # He has written nothing yet, so leaving asks nothing, and "back" is the page he came from.
@@ -39,7 +39,7 @@ def test_he_begins_from_one_and_nothing_is_saved_until_he_says(desk, huo):  # no
     page.get_by_role("button", name=EN["hp_save"]).click()
     expect(page.get_by_role("heading", name="Vigilante")).to_be_visible()
     one, = aides.every(data)
-    assert (one.name, one.icon, one.job) == ("Vigilante", "activity", STARTS["ci"]["job"])
+    assert (one.name, one.icon, one.job) == ("Vigilante", "frog", STARTS["ci"]["job"])
 
 
 def test_another_one_changes_only_what_he_has_not_written(desk, huo):  # noqa: F811
@@ -54,7 +54,7 @@ def test_another_one_changes_only_what_he_has_not_written(desk, huo):  # noqa: F
     begin.get_by_role("button", name=STARTS["docs"]["name"]).click()
     expect(name).to_have_value(STARTS["docs"]["name"])
     expect(job).to_have_value("Look only at the ones of the login.")
-    expect(page.get_by_role("radio", name=EN["hp_i_book"])).to_be_checked()
+    expect(page.get_by_role("radio", name=EN["hp_i_bear"])).to_be_checked()
     expect(begin.locator('[aria-pressed="true"]')).to_have_text(STARTS["docs"]["name"])
     job.fill("")                                                             # emptied, it is filled again
     begin.get_by_role("button", name=STARTS["deps"]["name"]).click()

@@ -977,6 +977,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     # TL-01: a browser that meets a refusal gets a page of Huo's, not {"detail": ...}.
     error_pages.install(app)
     mimetypes.add_type("text/javascript", ".mjs")    # Windows' registry may say otherwise
+    mimetypes.add_type("image/webp", ".webp")
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     # Text responses travel compressed (CSS and JS shrink ~4x); compresslevel=5 cuts CPU
     # ~3x vs level 9 with <2% size difference. Starlette leaves SSE streams uncompressed.

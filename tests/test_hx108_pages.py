@@ -47,7 +47,7 @@ def test_he_makes_one_and_begins_to_work_with_it(desk, huo):  # noqa: F811
     name = page.get_by_label(EN["hp_f_name"], exact=True)
     expect(name).to_be_focused()
     name.fill("Revisor de PR")
-    page.get_by_role("radio", name=EN["hp_i_pr"]).check()
+    page.get_by_role("radio", name=EN["hp_i_owl"]).check()
     page.get_by_label(EN["hp_f_job"]).fill(JOB)
     page.locator("main").get_by_label(EN["hp_f_agent"]).select_option("claude-code")
     page.locator("main").get_by_label(EN["hp_f_model"]).select_option("claude-sonnet-4-6")
@@ -136,7 +136,7 @@ def test_his_words_stay_while_the_page_looks_again(desk, huo):  # noqa: F811
 
 def test_editing_asks_before_it_is_lost_and_back_works(desk, huo):  # noqa: F811
     one = new(huo[0].state.ctx.settings.data_dir)
-    new(huo[0].state.ctx.settings.data_dir, name="Otro", icon="book", job="Otra cosa")
+    new(huo[0].state.ctx.settings.data_dir, name="Otro", icon="bear", job="Otra cosa")
     page, expect = desk(path="/helpers")
     expect(page.get_by_role("heading", name="Revisor")).to_be_visible()                    # the first one, on a wide screen
     page.locator(".fl-list a", has_text="Otro").click()
@@ -164,8 +164,8 @@ def full(huo):  # noqa: F811
     ctx = huo[0].state.ctx
     data, history = ctx.settings.data_dir, ctx.chat_history
     one = new(data, name="Revisor de PR", job="Revisa las pull requests abiertas de este proyecto. Señala lo arriesgado y por qué.\nNo comentes en GitHub sin preguntarme.")
-    two = new(data, name="Vigía de CI", icon="activity", job="Mira por qué fallan las pruebas y dime la causa.")
-    new(data, name="Documentación", icon="book", job="Mantén los documentos al día.")
+    two = new(data, name="Vigía de CI", icon="frog", job="Mira por qué fallan las pruebas y dime la causa.")
+    new(data, name="Documentación", icon="bear", job="Mantén los documentos al día.")
     away, = own(huo, one, "PR 88: esperar a que Marta conteste", snoozed_until=time.time() + 7200)
     done = own(huo, one, "PR 84: sin riesgos", "PR 80: falta una prueba del inicio de sesión que además es muy larga para una línea")
     own(huo, two, "Fallo de Windows en la rama de los ayudantes")

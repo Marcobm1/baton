@@ -22,8 +22,8 @@ def busy(huo):  # noqa: F811
     ctx = huo[0].state.ctx
     data = ctx.settings.data_dir
     one = new(data, name="PR reviewer", job="Review the open pull requests of this project that nobody has reviewed yet.\nDo not comment on GitHub unless I ask you to.")
-    two = new(data, name="CI failures", icon="activity", job="Say why the checks fail.")
-    new(data, name="Docs", icon="book", job="Keep the docs true.")
+    two = new(data, name="CI failures", icon="frog", job="Say why the checks fail.")
+    new(data, name="Docs", icon="bear", job="Keep the docs true.")
     rows = own(huo, one, "PR 88: wait for the answer of Marta", "PR 84: nothing to fear", "PR 80: a test of the login is missing", "PR 79", "PR 78", "PR 77", "PR 76", "PR 75")
     failed, = own(huo, two, "Windows fails in the branch of the helpers")
     with db.connect(data) as conn:

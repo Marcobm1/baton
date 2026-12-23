@@ -20,6 +20,7 @@ export function button(text, run, cls = "btn ghost small") {
   if (run) node.addEventListener("click", run);
   return node;
 }
+export const face = name => window.HuoIcon.face(name);
 // A button that is only its icon. `key` is what tells it apart when its place is drawn again.
 export function mark(name, title, key = "", cls = "hp-icon") {
   const node = button("", null, cls);
@@ -75,10 +76,10 @@ export function server(csrf, t) {
   };
 }
 
-// Its mark, with how it stands on the corner: what waits for him, or that it is at work.
+// Its picture, with how it stands on the corner: what waits for him, or that it is at work.
 export function tile(aide) {
   const box = make("span", "hp-tile"), how = aide.looking && aide.stands !== "needs" ? "working" : aide.stands;
-  box.append(icon(aide.icon));
+  box.append(face(aide.icon));
   if (how === "needs" || how === "working") box.append(make("i", how === "needs" ? "is-asks" : "is-going"));
   return box;
 }

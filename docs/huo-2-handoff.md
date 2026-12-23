@@ -1671,6 +1671,14 @@ Marco: "quiero que la app tenga un estilo muy profesional y corporativo, al esti
 - Learn keeps its own shell; there only today's card and an empty review lost their colour.
 - Not changed: the chat, which already was the model of the frame.
 
+## HX-115 | A picture for each helper (2026-12-23)
+
+Marco: "haz como en orca y ponle a los agentes imágenes así monas" ([how](helpers.md#its-picture-hx-115)).
+
+- **Decided:** a set of Huo's own and not Orca's files. ChatGPT's image tool drew the twelve on one sheet, so that the line, the eyes and the colours are the same in all; a script cut the sheet and took the ground away.
+- The twelve icons a helper could have are gone: a picture and an icon to choose would be two answers to one question. One that had an icon shows the flame until he chooses.
+- Verified: at 390 and 1440 px, light and dark, with the keyboard; the twelve weigh 81 KB together, and a page loads only those it shows.
+
 **Next:** HX-114, for an agent. What waits for Marco: HX-34, HX-101 and HX-99.
 
 ## Update protocol

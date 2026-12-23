@@ -113,7 +113,7 @@ def _texts(ctx: AppContext) -> dict[str, str]:
 
 @router.get(PAGE, response_class=HTMLResponse)
 async def aides_page(request: Request, id: str = "", ctx: AppContext = CTX):
-    return ctx.page(request, "aides.html", "helpers", first=await asyncio.to_thread(_all, ctx, id), icons=aides.ICONS, starts=aide_starts.every(ctx.lang), most={"name": aides.MAX_NAME, "job": aides.MAX_JOB},
+    return ctx.page(request, "aides.html", "helpers", first=await asyncio.to_thread(_all, ctx, id), icons=aides.FACES, starts=aide_starts.every(ctx.lang), most={"name": aides.MAX_NAME, "job": aides.MAX_JOB},
                     texts=_texts(ctx))
 
 

@@ -18,9 +18,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-23: HX-115: each helper has a picture of its own, twelve animals drawn for Huo ([how](docs/helpers.md#its-picture-hx-115))
 - 2026-12-23: HX-113: one frame for every page: the same bar at the top, one width, one filled button, no box inside a box ([rules](docs/design.md))
 - 2026-12-23: HX-112: the helpers with the layout of Orca: how each stands in the side list, and its home beside its conversation ([how](docs/helpers.md#how-it-looks-hx-112))
-- 2026-12-23: HX-111: six helpers to begin from, each with its job written; choosing one saves nothing ([how](docs/helpers.md#six-to-begin-from-hx-111))
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -149,9 +149,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-23 (claude-code): HX-115: static/faces, `aides.FACES`, `HuoIcon.face`, aides.css, chat-list.js, agents-chat.js; tests/test_hx115_faces.py
 - 2026-12-23 (claude-code): HX-113: `.page-head`, `.page-tabs`, `.empty-state` in pages-frame.css, `m.up`, the heads of 14 templates, `marks` of a debate; tests/test_hx113_frame.py
 - 2026-12-23 (claude-code): HX-112: aide-parts.js, aide-home.js, workbench-aide.js, aides.css, chat-list.js (`dressAide`), `/api/aides?words=1`; tests/test_hx112_look.py
 - 2026-12-23 (claude-code): HX-111: aide_starts.py, aides.js (`write`, the empty page), routes/aides.py (`usual`); tests/test_hx111_starts.py, test_hx111_pages.py
 - 2026-12-23 (claude-code): HX-110: aide_looks.py, routes/looks.py, routes/aides.py (look, proposals), `aide_proposals`, `recurring_templates.look`, aides.js; tests/test_hx110_proposals.py, test_hx110_pages.py
 - 2026-12-23 (claude-code): HX-109: `recurring_templates.aide_id`, recurring.py (`_careful`), hooks.py (`opened`, `settled`), routes/aides.py (times), aides.js; tests/test_hx109_by_themselves.py, test_hx109_pages.py
-- 2026-12-23 (claude-code): HX-108: aides.py, routes/aides.py, aides.js, `chat_threads.aide_id`, note scope `aide:`; tests/test_hx108_aides.py, test_hx108_pages.py

@@ -93,7 +93,7 @@ with a job, a memory and its threads. No code was copied; some words of what a l
 | All permissions when it is made | "Everything" is asked when it is made | The same as any new chat |
 | Looks around by itself every four hours, on when it is made | Off until he gives it a time | It spends his quota and reads things from outside |
 
-Left out: Slack, Linear and mail, rooms where several bots talk, mascots and avatars.
+Left out: Slack, Linear and mail, rooms where several bots talk, and a picture of his own for a bot.
 
 ## How it looks (HX-112)
 
@@ -107,7 +107,19 @@ panel (`BotPanelHeader`, `BotPanelSection`, `BotItemRow`, `BotUpNextSection`) an
 - **Rows** are one line of 32 px: how it stands, the title, the pull request, the time. **Colour is only for a state**; the one filled button is "New conversation".
 - **What is written has a page**: the job and a schedule open `/helpers`, so that a form is never squeezed beside a conversation.
 
-Instead of its mascots, an icon with a mark on the corner: a dot when it needs him, a ring while it works.
+On the corner of its picture, a dot when it needs him and a ring while it works.
+
+## Its picture (HX-115)
+
+Marco asked for pictures as cute as those of Orca's bots. Huo has a family of its own, twelve animals drawn as one set, and the first is
+a flame, as the logo. None is Orca's: its sea animals are part of how that app is known, even if their licence allows copying them.
+
+- `aides.FACES` has the names and `baton/static/faces/<name>.webp` the pictures: 192 px, transparent, about 7 KB each. They were
+  drawn on one sheet by ChatGPT's image tool from a written brief, and cut from it. The column of the
+  database is still `icon`; a name it does not know (an icon of before) reads as the first picture.
+- `HuoIcon.face(name)` draws one, in the list, on its page, in the form, over a new chat and in the top bar. Its text for a screen
+  reader is empty because its name is always written beside it; in the form each choice says which animal it is.
+- **Only a helper has one.** The agents (Claude, Codex, Gemini) keep their logo, so a picture always means "one of your helpers".
 
 ## Six to begin from (HX-111)
 

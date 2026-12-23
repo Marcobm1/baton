@@ -1,7 +1,7 @@
 // HX-108: the page of his helpers (baton/routes/aides.py): the list, the one that is open (aide-home.js) and the form of one.
 // The address says which one is open and whether it is being written, so Back works.
 const from = new URL(import.meta.url), use = name => import(new URL(name + from.search, from).href);
-const {make, icon, button, field, choose, named, tell, tile, standing, brief, words, server} = await use("aide-parts.js"), {home} = await use("aide-home.js");
+const {make, icon, face, button, field, choose, named, tell, tile, standing, brief, words, server} = await use("aide-parts.js"), {home} = await use("aide-home.js");
 const root = document.querySelector("[data-aides]"), fresh = document.querySelector("[data-new-aide]");
 const read = id => JSON.parse(document.getElementById(id).textContent), t = words(read("hp-strings")), api = server(root.dataset.csrf, t);
 const wide = matchMedia("(min-width: 900px)"), SOON = 5000, LATER = 20000;
@@ -147,7 +147,7 @@ async function write(aide) {
     holder.title = t("i_" + one);
     pick.setAttribute("aria-label", holder.title);
     pick.addEventListener("change", () => { now.icon = one; });
-    holder.append(pick, icon(one));
+    holder.append(pick, face(one));
     return holder;
   }));
   const begin = aide ? null : make("fieldset", "hp-begin");
@@ -159,7 +159,7 @@ async function write(aide) {
       marks.querySelector(`[value="${CSS.escape(now.icon)}"]`).checked = true;
       begin.querySelectorAll("button").forEach(other => other.setAttribute("aria-pressed", String(other === press)));
     });
-    press.prepend(icon(one.icon));
+    press.prepend(face(one.icon));
     press.title = one.line;
     press.setAttribute("aria-pressed", String(one === from));
     return press;

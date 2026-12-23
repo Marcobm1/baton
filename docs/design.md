@@ -28,7 +28,8 @@ with a blue accent, one press away. This part wins over the ones below.
   code; code elsewhere uses the system's (Consolas on Windows). Body 14 px. Weight says what is
   open or new: 400 for a chat already read, 500 for the one that is open.
 - **Icons.** Lucide's shapes, 1.75 px lines, 16 px in the chat
-  ([dependencies](dependencies.md#icons-hx-30-2026-12-22)).
+  ([dependencies](dependencies.md#icons-hx-30-2026-12-22)). The one place with drawings is a helper's
+  face ([HX-115](helpers.md#its-picture-hx-115)): they say who it is, and nothing else on a page is a picture.
 - **The chat's frame** (`chat-frame.css`, after `chat.css`): a list of 272 px with a search
   row and icons, no boxes; rows of three lines (project and time, title, branch and whose
   model it is); a header of 52 px with "project / title"; a reading column of 46 rem; his

@@ -20,7 +20,7 @@ from baton.config import Settings
 from test_chat_browser import ARTIFACTS, chromium  # noqa: F401  (module-scoped Chromium, skipped when missing)
 from test_learn_log import ANSWER, HOME, PAPER, RESULT, with_reader
 from test_learn_pages import ES, EXAMPLE
-from test_learn_reading_browser import _box, _context, _fits, _sweep
+from test_learn_reading_browser import _context, _fits, _sweep
 from test_live_updates_browser import _serve_on, _stop_server
 
 
@@ -99,7 +99,7 @@ def test_from_an_address_to_its_explanation(chromium, client, base, width, schem
         page.fill("#ask-question", "¿Y qué significa?")
         page.click(".learn-log-ask button:not([name])")
         expect(page.locator("#ask-last .learn-prose")).to_contain_text("It means they stayed", timeout=15000)
-        assert _box(page, "#ask-last")["y"] < page.viewport_size["height"]
+        expect(page.locator("#ask-last")).to_be_in_viewport()                    # the page goes down to it once its styles are here
 
         # Read is his to say.
         page.click('.learn-log-status button[value="read"]')

@@ -75,7 +75,7 @@ def test_shared_stream_daily_and_reconnect(chromium, tmp_path, monkeypatch, widt
         expect(first.locator("#daily-detail")).to_have_text("Fresh report")
         first.keyboard.press("Escape")
         first.select_option("#daily-focus", "x/demo")
-        assert first.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert first.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         first.keyboard.press("Control+k")
         first.fill("#workspace-jump input", "dmeo")
         expect(first.locator("#jump-list a").first).to_contain_text("Demo")
@@ -211,7 +211,7 @@ def test_planner_and_chat_review(chromium, tmp_path, monkeypatch):
         assert page.evaluate("window.copies") == []
         copy.click()
         assert page.evaluate("window.copies") == [editor.input_value()]
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         assert not errors
     finally:
         context.close()
@@ -289,7 +289,7 @@ def test_return_to_spanish_mobile_view(chromium, tmp_path, monkeypatch):
         summary.click()
         page.locator(".daily-row").first.click()
         expect(page.locator("#daily-detail")).to_have_text("Probar móvil")
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
     finally:
         context.close()
         server.should_exit = True

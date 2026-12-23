@@ -43,6 +43,7 @@ def test_without_a_title_the_first_line_names_the_task():
     title, details = pwa.shared_draft("", "\n  Fix the   login redirect \nmore", "")
     assert title == "Fix the login redirect"
     assert details.endswith("more")
+    assert pwa.shared_draft("", " Fix the  login ", "") == ("Fix the login", "")          # HX-102: all of it is in the title
     long_title, _ = pwa.shared_draft("", "x" * 300, "")
     assert len(long_title) == pwa.FALLBACK_TITLE and long_title.endswith("…")
 

@@ -48,7 +48,7 @@ def test_worktree_cleanup_card_without_scripts(chromium, tmp_path, monkeypatch, 
         days = settings.get_by_role("spinbutton")
         expect(enabled).not_to_be_checked()
         expect(days).to_have_value("7")
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         assert card.evaluate("card => card.scrollWidth <= card.clientWidth")
         if mobile:
             for control in [*settings.locator(".set-switch, input[type=number], button").all(), card.get_by_role("button")]:
@@ -109,7 +109,7 @@ def test_a_switch_is_saved_when_it_is_pressed(chromium, tmp_path, width):
         days.press("Tab")
         page.wait_for_url("**/settings?cleanup=saved#worktrees")
         expect(days).to_have_value("9")
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth") and faults == []
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth") and faults == []
     finally:
         context.close()
         server.should_exit = True

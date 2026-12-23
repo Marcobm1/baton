@@ -83,7 +83,7 @@ def test_the_widget_loads_in_its_frame_and_fits(chromium, served, width):  # noq
         reported = frame.evaluate(CONTENT)
         assert height == max(MIN_HEIGHT, min(MAX_HEIGHT, reported)), (height, reported)
         assert height < 240                  # smaller than the block's starting height: it can shrink
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         assert frame.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         frame_box = page.locator(FRAME).bounding_box()
         prose_box = page.locator(".learn-part").bounding_box()

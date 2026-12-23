@@ -144,7 +144,7 @@ def test_pin_archive_undo_and_the_archive_view(chromium, server, width):  # noqa
         _menu(page, b, "Volver al historial")
         page.locator("[data-thread-search]").fill("")
         expect(titles).to_have_text(["Uno", "Tres", "Dos"])
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         # From the keyboard: the menu opens on its first item, arrows move, Escape gives the focus back.
         button = page.locator(f'.thread-item[data-thread-id="{c}"] .thread-act')
         button.focus()

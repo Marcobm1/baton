@@ -24,7 +24,7 @@ def fits(page):
     """Nothing makes a phone's page wider than its screen."""
     was = page.viewport_size
     page.set_viewport_size({"width": 390, "height": 844})
-    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
     page.set_viewport_size(was)
 
 

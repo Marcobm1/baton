@@ -96,7 +96,7 @@ def test_files_of_another_app_go_to_a_message_and_to_another_conversation(chromi
         expect(page.locator(".attach-thumb")).to_have_count(1)
         expect(page.locator(".attach-doc")).to_contain_text("log.txt")
         expect(page.locator("[data-text]")).to_have_value("Error al guardar\n\nSale esto\n\nhttps://x.test/9")
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth") and faults == []
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth") and faults == []
         assert page.evaluate("caches.keys().then(k => k.length)") == 0
         page.wait_for_function("fetch('/api/chat-stash').then(r => r.json()).then(j => !j.kept.length)")      # it was only on its way
         page.goto(f"{base}/chat?agent=codex")

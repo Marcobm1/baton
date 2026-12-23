@@ -181,7 +181,7 @@ def test_the_context_tab_leaves_a_note_out_for_one_chat(chromium, server, width)
         page.locator(".gv-profile select").select_option("revisor")
         expect(page.locator(".gv-piece", has_text="revisor")).to_have_count(1)
         assert page.evaluate("window.HuoNotes.choice()") == {"skip": ["everywhere"], "profile": "revisor"}
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         page.reload()                                                    # only for that conversation
         page.wait_for_function("window.HuoNotes")
         assert page.evaluate("window.HuoNotes.choice()") == {"skip": [], "profile": ""}

@@ -56,6 +56,8 @@ def shared_draft(title: str, text: str, url: str) -> tuple[str, str]:
         first = next((line.strip() for line in details.splitlines() if line.strip()), "")
         first = " ".join(first.split())
         title = first if len(first) <= FALLBACK_TITLE else first[: FALLBACK_TITLE - 1].rstrip() + "…"
+        if details.split() == title.split():        # HX-102: one short line is all of it, not a title and the same again
+            details = ""
     return title[:TITLE_LIMIT], details[:DETAILS_LIMIT]
 
 

@@ -111,6 +111,6 @@ def test_he_brings_a_conversation_a_pull_request_and_a_file(chromium, huo, monke
             expect(bar).to_contain_text("nota.txt")
             page.evaluate(drop, ["text/uri-list", "https://example.com/chat?thread=x", False])
             expect(bar.locator(".attach-doc")).to_have_count(2)
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth") and not errors
+            assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth") and not errors
         finally:
             page.close()

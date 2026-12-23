@@ -42,7 +42,7 @@ def test_watch_log_on_phone(chromium, tmp_path, lang, theme):  # noqa: F811
         expect(log).to_be_visible()
         expect(page.locator("#task-details")).not_to_have_attribute("open", "")
         expect(controls.locator("[data-log-latest]")).to_have_text("Jump to latest" if lang == "en" else "Ir al final")
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         assert log.evaluate("e => getComputedStyle(e).overflowY") == "clip"
         assert log.evaluate("e => e.scrollHeight === e.clientHeight")
         assert all(button.bounding_box()["height"] >= 44 for button in controls.locator("button").all())
@@ -51,7 +51,7 @@ def test_watch_log_on_phone(chromium, tmp_path, lang, theme):  # noqa: F811
 
         controls.locator("[data-log-wrap]").click()
         expect(log).to_have_class("log task-watch-log is-unwrapped")
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         controls.locator("[data-log-copy]").click()
         expect(controls.locator("[data-log-feedback]")).to_have_text("Copied" if lang == "en" else "Copiado")
         assert page.evaluate("navigator.clipboard.readText()").splitlines() == lines

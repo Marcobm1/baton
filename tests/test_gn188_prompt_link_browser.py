@@ -70,6 +70,6 @@ def test_prompt_link_fills_the_box_and_sends_nothing(chromium, local_server, lay
         # The permission mode is untouched: the harness switch keeps its default (off).
         expect(page.locator('[data-harness-mode][value="off"]')).to_be_checked()
         expect(page.locator('[data-harness-mode][value="on"]')).not_to_be_checked()
-        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
     finally:
         context.close()

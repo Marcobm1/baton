@@ -135,6 +135,6 @@ def test_an_answer_is_read_with_a_voice_of_the_device(chromium, server, width): 
         expect(page.locator(".notify")).to_contain_text("no tiene una voz propia")
         assert page.evaluate("said.length") == 0
         expect(read.first).to_have_attribute("aria-label", "Leer en voz alta")
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth") and page.faults == []
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth") and page.faults == []
     finally:
         context.close()

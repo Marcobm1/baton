@@ -155,7 +155,7 @@ def test_reading_aloud_has_a_bar_and_shows_where_it_is(chromium, server, width):
         bar.get_by_role("button", name="Parar la lectura").click()
         expect(bar).to_have_count(0)
         assert page.evaluate("[CSS.highlights.size, document.documentElement.hasAttribute('data-reading')]") == [0, False]
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth") and page.faults == []
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth") and page.faults == []
     finally:
         context.close()
 
@@ -212,7 +212,7 @@ def test_he_starts_over_from_the_page(chromium, huo):  # noqa: F811
             expect(line).to_have_count(1)
             order = page.locator("[data-log] > .msg-user, [data-log] > .fresh-line").evaluate_all("all => all.map(e => e.className.split(' ').pop())")
             assert order == ["msg-user", "fresh-line", "msg-user"]
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth") and faults == []
+            assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth") and faults == []
         finally:
             page.close()
 

@@ -59,7 +59,7 @@ def test_he_reads_it_and_goes_on_in_another_agent(chromium, no_models, width):  
             expect(page.locator(".msg-assistant strong")).to_have_text("cola")
             expect(page.locator(".msg")).to_have_count(2)
             expect(page.locator(".msg-assistant")).to_contain_text("2 steps")
-            assert page.evaluate("window.bad") is None and page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert page.evaluate("window.bad") is None and page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
             expect(page.locator("[data-thread-list] .thread-item")).not_to_have_count(0)      # HX-93: the list, with no box to start it
             page.locator('[data-saved-continue="claude-code"]').click()
             page.wait_for_url("**/chat?agent=claude-code&thread=*")

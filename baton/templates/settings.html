@@ -593,6 +593,14 @@
   {% call panel('updates', t.st_updates) %}
     <div class="set-card">
     {% if updater and updater.enabled %}{% for key, kind in own_kinds.items() if kind.group == 'updates' %}{{ own_row(key) }}{% endfor %}{% endif %}
+    {# HX-102: where its two apps are. The search answers also before the Android one has a first release. #}
+    <section class="set-row" id="apps" aria-labelledby="apps-title">
+      <div class="set-text"><h4 id="apps-title">{{ t.apps_title }}</h4><p id="apps-hint">{{ t.apps_hint }}</p></div>
+      <div class="set-control st-apps">
+        <a class="btn ghost small" data-app-of="desktop" href="https://github.com/Marcobm1/baton/releases/tag/desktop" target="_blank" rel="noopener" aria-describedby="apps-hint">{{ icon('download') }}Windows</a>
+        <a class="btn ghost small" data-app-of="android" href="https://github.com/Marcobm1/baton/releases?q=android&amp;expanded=true" target="_blank" rel="noopener" aria-describedby="apps-hint">{{ icon('download') }}Android</a>
+      </div>
+    </section>
     {% if updater %}
     <details class="mach-drawer" id="self-update" open>
       <summary>

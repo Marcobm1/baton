@@ -83,7 +83,7 @@ def test_the_limit_card_offers_send_at_reset_and_switch_agent(chromium, chat_ser
         assert card.locator(".limit-switch").first.get_attribute("data-agent") == "codex"
         card.scroll_into_view_if_needed()
         # Nothing spills out of the card or the page, with two switch links and a long button beside it.
-        assert page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth + 1")
+        assert page.evaluate("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1")
         assert card.evaluate("el => el.scrollWidth <= el.clientWidth + 1")
         ARTIFACTS.mkdir(exist_ok=True)
         page.screenshot(path=ARTIFACTS / f"usage-limit-open-{layout}.png", animations="disabled")

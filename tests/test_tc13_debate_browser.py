@@ -59,7 +59,7 @@ def test_a_finished_debate_reads_as_a_conversation(chromium, server, width):  # 
         first.hover()
         first.locator(".th-copy").click()
         assert page.evaluate("window.copied") == turns[0].content       # as it was written, not as it is drawn
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth") and faults == []
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth") and faults == []
     finally:
         context.close()
 

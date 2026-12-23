@@ -100,7 +100,7 @@ def test_he_opens_a_file_and_copies_a_table(chromium, huo, width):  # noqa: F811
             page.wait_for_function("navigator.clipboard.readText().then(t => t.startsWith('Archivo\\tLíneas'))")
             # Read again while it is still being written: the browser says "Clipboard data has changed".
             page.wait_for_function("navigator.clipboard.read().then(i => i[0].getType('text/html')).then(b => b.text()).then(t => t.includes('<table>'), () => false)")
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth") and not errors
+            assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth") and not errors
         finally:
             context.close()
 

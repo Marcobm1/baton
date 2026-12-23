@@ -81,7 +81,7 @@ def test_a_diagram_is_drawn_and_its_code_stays(chromium, server, width):  # noqa
         before = image.get_attribute("src")
         page.evaluate("document.documentElement.setAttribute('data-theme', 'dark')")
         page.wait_for_function("was => document.querySelector('.diagram img').src !== was", arg=before)
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth") and page.faults == []
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth") and page.faults == []
     finally:
         context.close()
 

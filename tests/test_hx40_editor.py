@@ -73,7 +73,7 @@ def test_he_opens_it_from_the_card_and_the_keyboard(chromium, env, width):  # no
                 expect(page.locator(".tc-pair")).to_contain_text("Open in Cursor")
                 page.keyboard.press("Control+/")
                 expect(page.locator(".keys-dialog")).to_contain_text(re.compile("Open in the editor.*Ctrl.*O"))
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth") and faults == []
+            assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth") and faults == []
         finally:
             context.close()
 

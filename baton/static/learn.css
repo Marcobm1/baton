@@ -114,6 +114,7 @@ p.learn-meta { margin: 4px 0; }
   background: var(--accent-tint); border: 1px solid var(--accent); border-radius: 18px; }
 .learn-session-card p, .learn-session-start { margin: 0; }
 .learn-session-label { margin: 0; font: 600 14px/1.3 var(--font-ui); color: var(--accent-text); }
+.learn-session > .learn-session-start { margin-top: 16px; }  /* HX-103 */
 .learn-session-title { margin: 0; font: 600 23px/1.25 var(--font-reading); color: var(--text); }
 .learn-session-line { color: var(--text-secondary); font-size: 14px; overflow-wrap: anywhere; }
 .learn-session-card .btn { width: 100%; margin-top: 8px; min-height: 48px; }

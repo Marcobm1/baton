@@ -54,7 +54,7 @@ def test_notification_preferences_without_scripts(chromium, tmp_path, monkeypatc
         expect(form.locator('[name="quiet_enabled"]')).to_be_checked()
         expect(form.locator('[name="learn_at"]')).to_have_value("20:15")
         expect(form.locator('[name="muted_repos"]')).to_have_value("example/repo")
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         assert form.evaluate("form => form.scrollWidth <= form.clientWidth")
         if mobile:
             for control in form.locator(".ntf-field :is(input, select, textarea), .ntf-check, button").all():

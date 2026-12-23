@@ -38,7 +38,7 @@
 .paper-night .page-head { min-height: 52px; margin-bottom: 1rem; padding-bottom: 0; border-bottom: 0; }
 .paper-night main :is(.page-head h2, h2:first-child, section:first-child > h2:first-child) { font-size: var(--fs-xl); font-weight: 600; letter-spacing: -.02em; }
 .paper-night main :is(h3, h3.group, .eyebrow) { font-size: var(--fs-base); font-weight: 600; letter-spacing: -.01em; } .paper-night h3.group::after { content: none; }
-.paper-night .page-head .btn { min-height: 32px; }
+.paper-night .page-head .btn { min-height: 32px; } .page-head > h2 + .chip { margin-left: auto; }
 
 /* --- controls ------------------------------------------------------------------------ */
 @media (min-width: 900px) {
@@ -153,13 +153,16 @@
 
 /* --- on a phone: the bar at the top already says the page's name ------------------------- */
 @media (max-width: 899px) {
-  .paper-night .page-head { min-height: 0; } .paper-night main .page-head > h2:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .paper-night .page-head { min-height: 0; } .page-head > h2 + .chip { margin-left: 0; } .paper-night main .page-head > h2:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .paper-night main .page-head-actions { flex: 1; flex-wrap: nowrap; gap: .5rem; } .paper-night main .page-head-actions .live-status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .paper-night main .page-head-actions .live-status.is-failed { overflow: visible; white-space: normal; }     /* its Retry button */
   .paper-night .mobile-top .mark, .paper-night .mobile-top .mark-img { width: 26px; height: 26px; border-radius: var(--radius-xs); }
   .paper-night .tab-bar a[aria-current="page"]::after { content: none; } .paper-night .tab-bar :is(a, summary)[aria-current="page"] { color: var(--ink); font-weight: 500; }
   .paper-night main .btn { font-weight: 500; }
 }
+
+/* HX-103: at 320 px the two buttons of Tasks and its "Updated now" do not fit in one line. */
+@media (max-width: 359px) { .paper-night main .page-head-actions { flex-wrap: wrap; } .paper-night main .page-head-actions .live-status { flex: 1 0 100%; } }
 
 /* A page without a head of its own does not start against the edge. */
 @media (min-width: 900px) { .paper-night main > :is(.th-head, .stale, .notice, .next-for-you):first-child { margin-top: 1rem; } }

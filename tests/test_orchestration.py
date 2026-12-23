@@ -645,12 +645,12 @@ def test_mobile_page_has_no_sideways_scroll(tmp_path, monkeypatch):
         out.mkdir(parents=True, exist_ok=True)
         page.goto(f"http://testserver/townhall/orchestrations/{oid}")
         pw.expect(page.locator("#or-worker")).to_be_visible()   # the mandate form fits a phone
-        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1")
         page.screenshot(path=str(out / "orchestration-mandate-mobile.png"), full_page=True)
         approve(client, ctx, oid)
         page.reload()
         pw.expect(page.locator('[data-orch-node="summarise"]')).to_be_visible()
-        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1")
         first = page.locator('[data-orch-node="review"]').bounding_box()
         second = page.locator('[data-orch-node="summarise"]').bounding_box()
         assert second["y"] > first["y"] + first["height"] - 1     # layers stack on a phone

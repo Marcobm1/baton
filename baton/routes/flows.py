@@ -158,6 +158,13 @@ async def flow_start(request: Request, flow_id: str, ctx: AppContext = CTX):
 
 # ------------------------------------------------------------------ writing one
 
+@router.get(API + "/examples")
+async def flow_examples(ctx: AppContext = CTX):
+    """The ones to begin from alone: the first list of models of the agents takes seconds, and these need none (HX-102)."""
+    folders = await asyncio.to_thread(scheduled._folders, ctx)
+    return private({"examples": _examples(ctx, folders, await asyncio.to_thread(_commands, ctx, folders))})
+
+
 @router.get(API + "/options")
 async def flow_options(ctx: AppContext = CTX):
     """What the editor offers: projects with their commands, agents with their models, and the ones to begin from."""
@@ -165,12 +172,16 @@ async def flow_options(ctx: AppContext = CTX):
     usable = await asyncio.to_thread(chats._agent_availability, ctx)
     agents = [a for a in CHAT_AGENTS if not usable.get(a, "missing") and a not in ctx.agent_prefs["off"]]
     offered = await asyncio.gather(*(asyncio.to_thread(ctx.offered_opencode if a == "opencode" else lambda a=a: ctx.offered(a)) for a in agents))
-    names = await asyncio.to_thread(lambda: {f["key"]: [c["name"] for c in commands_of(ctx.settings.data_dir, f["key"])] for f in folders})
+    names = await asyncio.to_thread(_commands, ctx, folders)
     return private({
         "projects": [f | {"commands": names[f["key"]], "copy": _has_git(f["key"])} for f in folders],
         "agents": [{"id": a, "name": AGENTS[a], "asks": [*chat_rules.levels_for(a, "confirm", True), "full"],
                     "models": {m: list((models[m] if isinstance(models, dict) else {}).get("efforts", [])) for m in models}} for a, models in zip(agents, offered, strict=True)],
         "examples": _examples(ctx, folders, names), "asks": {a: ctx.t["ag_full"] if a == "full" else ctx.t["ag_asks_" + a] for a in rc.ASKS}, "terminal": ctx.terminal_ready, "brief": brief(folders, names, agents)})
+
+
+def _commands(ctx: AppContext, folders: list[dict[str, str]]) -> dict[str, list[str]]:
+    return {f["key"]: [c["name"] for c in commands_of(ctx.settings.data_dir, f["key"])] for f in folders}
 
 
 def _has_git(key: str) -> bool:

@@ -71,7 +71,7 @@ def test_task_list_updates_in_place_and_typed_text_survives(chromium, tmp_path, 
         expect(queued.nth(1)).to_have_attribute("data-queue-id", "c")
         assert not page.evaluate("document.body.classList.contains('queue-dragging')")     # its hand and no selection
         assert page.evaluate("window.notReloaded === true")
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         visual.ARTIFACTS.mkdir(exist_ok=True)
         page.screenshot(path=visual.ARTIFACTS / f"live-tasks-{width}.png")
 
@@ -185,7 +185,7 @@ def test_connection_indicator_survives_server_drop_and_recovers_on_visibilitycha
         expect(conn).to_be_visible()
         expect(conn).to_have_attribute("data-state", "connected")
         expect(role_status).to_contain_text("Connected")
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
 
         # Actually drop the server: TCP connections now fail with ECONNREFUSED.
         _stop_server(server, worker, sock)
@@ -201,14 +201,14 @@ def test_connection_indicator_survives_server_drop_and_recovers_on_visibilitycha
         expect(role_status).to_contain_text("Reconnecting")
         expect(conn.locator("[data-conn-detail]")).to_be_visible()
         expect(conn.locator("[data-conn-retry]")).to_be_visible()
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
 
         # Repeated failures + 2 minutes elapsed -> red ("Disconnected") + "Last data 2 min".
         page.clock.run_for(95_000)
         expect(conn).to_have_attribute("data-state", "error")
         expect(role_status).to_contain_text("Disconnected")
         expect(role_status).to_contain_text(re.compile(r"Last data 2 min"))
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         visual.ARTIFACTS.mkdir(exist_ok=True)
         page.screenshot(path=visual.ARTIFACTS / f"conn-lost-{width}.png")
 
@@ -221,7 +221,7 @@ def test_connection_indicator_survives_server_drop_and_recovers_on_visibilitycha
         expect(conn.locator("[data-conn-retry]")).to_be_hidden()
         expect(page.locator("[data-queue-id]")).to_have_count(3)
         assert page.evaluate("window.notReloaded === true")
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         page.screenshot(path=visual.ARTIFACTS / f"conn-recovered-{width}.png")
     finally:
         context.close()
@@ -271,7 +271,7 @@ def test_connection_indicator_on_non_live_page_tracks_visibility_and_streams(chr
         expect(conn).to_have_attribute("data-state", "error")
         expect(role_status).to_contain_text("Disconnected")
         expect(role_status).to_contain_text(re.compile(r"Last data \d+ min"))
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
 
         # Server returns; visibilitychange recovers immediately.
         server, worker, sock = _serve_on(app, port=port)

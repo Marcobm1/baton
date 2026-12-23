@@ -62,7 +62,7 @@ def test_spaces_and_return_to_draft(chromium, spaces, width):
             menu.locator("[data-tab-more] summary").click()
         for link in ("quotas", "machines", "ranking", "models", "tasks/recurring"):
             expect(menu.locator(f'a[href="/{link}"]')).to_be_visible()
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         page.go_back()
         expect(draft).to_have_value("Keep this draft")
         assert page.goto(base + "/tasks/recurring").ok
@@ -76,6 +76,6 @@ def test_spaces_and_return_to_draft(chromium, spaces, width):
             assert page.goto(base + "/learn").ok
             switch.click()
             expect(picker.locator('a[href="/learn"]')).to_have_attribute("aria-current", "page")
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
     finally:
         page.close()

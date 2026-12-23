@@ -42,7 +42,7 @@ def test_project_details_follow_the_project(tmp_path, monkeypatch, chromium, wid
         summary = details.locator("summary")
         summary.press("Enter")
         expect(action).to_be_visible()
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         projects.reverse()
         assert page.evaluate("window.BatonLive.refresh()")
         expect(page.locator(".c-name").first).to_have_text("demo/two")

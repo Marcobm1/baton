@@ -111,6 +111,6 @@ def test_he_marks_it_and_sees_it_run(chromium, tmp_path, monkeypatch, repo, widt
                 card.locator(".setup-head").click()
             card.get_by_role("button", name="See its terminal: Install").click()
             expect(page.locator(".wb-term-bar .wb-tab-name")).to_have_text("Install")
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth") and faults == []
+            assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth") and faults == []
         finally:
             context.close()

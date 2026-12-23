@@ -160,6 +160,7 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .chat-setup:empty { display: none; }
 .chat-setup .empty-state { margin: 0; }
 .chat-setup .warn { margin: 0; width: 100%; }
+@media (max-width: 959px) { .chat-setup .empty-actions .btn { min-height: 44px; } }
 
 .chat-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .6rem 1rem; }
 .chat-controls { display: flex; flex-wrap: wrap; align-items: end; gap: .6rem; }

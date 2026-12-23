@@ -306,7 +306,7 @@ def test_edit_from_here_on_the_page(chromium, env, width):  # noqa: F811
             page.get_by_role("button", name="Edit from here").click()
             dialog = page.locator(".rw-dialog")
             expect(dialog.locator(".rw-files li")).to_have_text(["f.txt"])
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
             dialog.get_by_role("button", name="Go back, files too").click()
             page.wait_for_url(lambda u: started["thread_id"] not in u)
             expect(page.locator("[data-text]")).to_have_value("hello")

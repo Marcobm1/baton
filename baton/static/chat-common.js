@@ -436,6 +436,7 @@ SOFTWARE.
     function scrollToBottom(smooth) {
       if (sc) {
         sc.scrollTo({ top: sc.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+        if (!smooth) lastTop = sc.scrollTop;
       } else if (smooth) {
         window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "smooth" });
       } else {
@@ -518,6 +519,7 @@ SOFTWARE.
         if (btn) btn.hidden = distanceFromBottom() < 180;
         return;
       }
+      if (!force && sc && sc.scrollTop < lastTop - 2) sync();       // he went up, and its event has not come yet (HX-103)
       if (force || pinned) {
         scrollToBottom(false);
         pinned = true;

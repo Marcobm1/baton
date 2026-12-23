@@ -524,7 +524,7 @@ def test_he_is_told_updates_and_has_the_new_model_at_once(chromium, page, width)
             expect(tab.locator(".cc-pop-opt").first).to_contain_text("Haiku")
             expect(tab.locator('[data-star="haiku"]')).to_be_focused()
             expect(tab.locator('[data-star="haiku"]')).to_have_attribute("aria-pressed", "true")
-            assert tab.evaluate("document.documentElement.scrollWidth <= innerWidth") and errors == []
+            assert tab.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth") and errors == []
         finally:
             tab.close()
 
@@ -587,7 +587,7 @@ def test_the_models_are_chosen_and_the_first_one_is_kept(chromium, page, width):
             first.get_by_label("New chats start with").select_option("claude-code|opus")
             tab.wait_for_url("**/settings?start=chat#start-chat")
             expect(first.get_by_label("Effort")).to_be_visible()
-            assert page.ctx.agent_prefs["chat"]["model"] == "opus" and tab.evaluate("document.documentElement.scrollWidth <= innerWidth") and errors == []
+            assert page.ctx.agent_prefs["chat"]["model"] == "opus" and tab.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth") and errors == []
             tab.goto(f"{base}/chat")
             tab.locator('[data-cc-chip="model"]').click()
             fast = tab.get_by_role("group", name="Speed").get_by_role("button", name="Fast, costs more")

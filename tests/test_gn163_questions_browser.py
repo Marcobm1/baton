@@ -89,7 +89,7 @@ def test_the_question_card_answers_with_taps(chromium, claude_server, layout, wi
         expect(card.locator(".ag-outcome")).to_have_text("Answered")
         expect(card.locator(".ag-q-summary dd")).to_have_text(["Blue", "Apple, Pear, kiwi"])
         expect(page.locator(".msg-assistant").last).to_contain_text('"Which fruits do you like?"="Apple, Pear, kiwi"')
-        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         if SHOTS:
             card.screenshot(path=str(SHOTS / f"gn163-answered-{layout}-{theme}.png"))
     finally:

@@ -288,7 +288,7 @@ def test_several_together_search_and_paste(chromium, tmp_path, monkeypatch):  # 
             bar.get_by_role("button", name="End bash 3").click()
             expect(panes).to_have_count(2)
             _until(lambda: len([t for t in every.of("scratch") if not t.ended]) == 3)
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth") and not errors
+            assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth") and not errors
         finally:
             context.close()
             every.close_all()
@@ -333,7 +333,7 @@ def test_on_a_phone_one_at_a_time_and_the_keys_it_has_not(chromium, tmp_path, mo
             page.get_by_role("button", name="New terminal").click()
             expect(page.get_by_role("tab", name="bash 2")).to_have_attribute("aria-selected", "true")
             expect(panes).to_have_count(1)
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
             sizes = page.locator(".wb-term-bar button:visible, .wb-key:visible").evaluate_all("all => all.map(b => b.getBoundingClientRect().height)")
             assert min(sizes) >= 42
         finally:

@@ -52,7 +52,7 @@ def test_one_set_by_day_and_another_by_night(chromium, base, width):  # noqa: F8
         assert page.evaluate(GROUND) == said("dark")
         page.locator('#look-mode [data-theme-choice="light"]').click()
         assert page.evaluate(GROUND) == said("mist-light")
-        assert faults == [] and page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert faults == [] and page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         # What is in the storage is a word from outside: one that is not a set is as if there was none.
         page.evaluate("localStorage.setItem('baton-look', 'x\"] body'); localStorage.setItem('baton-look-dark', 'zz')")
         page.reload()

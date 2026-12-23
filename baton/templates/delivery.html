@@ -10,7 +10,7 @@
   <a class="chip" href="/ranking">{{ t.ranking }}</a>
   <a class="chip" href="/ranking/evidence">{{ t.evidence }}</a>
 </div>
-<form class="card" method="get">
+<form class="card rk-filters" method="get">
   <label>{{ t.dv_repo }}
     <select name="repo"><option value="">{{ t.dv_all_repos }}</option>
     {% for r in repos %}<option value="{{ r }}"{% if r == repo %} selected{% endif %}>{{ r }}</option>{% endfor %}</select>
@@ -19,21 +19,21 @@
 </form>
 {% if rows %}
 <section id="delivery" class="card">
-  <table class="tok-table">
-    <thead><tr><th>#</th><th>{{ t.dv_agent_model }}</th><th>{{ t.dv_tasks }}</th><th>{{ t.dv_merged }}</th>
+  <table class="tok-table rows">
+    <thead><tr><th>#</th><th class="name">{{ t.dv_agent_model }}</th><th>{{ t.dv_tasks }}</th><th>{{ t.dv_merged }}</th>
       <th>{{ t.dv_green }}</th><th>{{ t.dv_reworked }}</th><th>{{ t.dv_said_green }}</th>
       <th>{{ t.dv_time }}</th><th>{{ t.dv_quota }}</th></tr></thead>
     <tbody>
     {% for r in rows %}
-    <tr><td>{{ r.rank or '–' }}</td>
+    <tr><td data-th="#">{{ r.rank or '–' }}</td>
       <th scope="row">{{ agents.get(r.agent, r.agent) }}{% if r.model %} · {{ r.model }}{% endif %}</th>
-      <td>{{ r.n }}</td>
-      <td>{{ share(r.merged) }}</td>
-      <td>{{ share(r.green) }}{% if r.flakes %} <small class="muted">· {{ t.dv_flakes|format(r.flakes) }}</small>{% endif %}</td>
-      <td>{{ share(r.reworked) }}</td>
-      <td>{{ share(r.said_green) }}</td>
-      <td>{% if r.enough %}{{ r.seconds|short_dur }}{% else %}{{ t.dv_not_enough }}{% endif %}</td>
-      <td>{% if r.quota_n >= min_runs %}{{ '%.1f'|format(r.quota) }} % <small class="muted">({{ r.quota_n }})</small>{% elif r.quota_n %}{{ t.dv_not_enough }} <small class="muted">({{ r.quota_n }})</small>{% else %}{{ t.rr_unknown }}{% endif %}</td></tr>
+      <td data-th="{{ t.dv_tasks }}">{{ r.n }}</td>
+      <td data-th="{{ t.dv_merged }}">{{ share(r.merged) }}</td>
+      <td data-th="{{ t.dv_green }}">{{ share(r.green) }}{% if r.flakes %} <small class="muted">· {{ t.dv_flakes|format(r.flakes) }}</small>{% endif %}</td>
+      <td data-th="{{ t.dv_reworked }}">{{ share(r.reworked) }}</td>
+      <td data-th="{{ t.dv_said_green }}">{{ share(r.said_green) }}</td>
+      <td data-th="{{ t.dv_time }}">{% if r.enough %}{{ r.seconds|short_dur }}{% else %}{{ t.dv_not_enough }}{% endif %}</td>
+      <td data-th="{{ t.dv_quota }}">{% if r.quota_n >= min_runs %}{{ '%.1f'|format(r.quota) }} % <small class="muted">({{ r.quota_n }})</small>{% elif r.quota_n %}{{ t.dv_not_enough }} <small class="muted">({{ r.quota_n }})</small>{% else %}{{ t.rr_unknown }}{% endif %}</td></tr>
     {% endfor %}
     </tbody>
   </table>

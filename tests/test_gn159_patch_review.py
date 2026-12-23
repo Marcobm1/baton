@@ -256,7 +256,7 @@ def test_notes_filter_and_follow_up_link_in_a_browser_at_360px(tmp_path, monkeyp
             assert [(n["path"], n["line"], n["note"]) for n in sent] == [
                 ("baton/app.py", 2, "Use a constant"), ("baton/app.py", 3, "Escape this")]
             assert sent[0]["quote"] == "x = 2"
-            assert not page.evaluate("document.documentElement.scrollWidth > innerWidth + 2")
+            assert not page.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth + 2")
 
             # Notes survive a reload and show again once the patch loads.
             page.reload()

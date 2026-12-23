@@ -11,7 +11,7 @@
   <meta name="theme-color" content="{{ theme_colors.light }}" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="{{ theme_colors.dark }}" media="(prefers-color-scheme: dark)">
   <meta name="robots" content="noindex">
-  <title>{{ t.err_title }} · {{ title }}</title>
+  <title>{{ t.err_lost if lost else t.err_title }} · {{ title }}</title>
   <script>
     (function () {
       var d = document.documentElement, theme = "auto";
@@ -35,12 +35,12 @@
       <span class="mark" aria-hidden="true"><img class="mark-img" src="/static/huo-icon.svg?v={{ css_v }}" alt="" width="34" height="34"></span>
       <span class="brand-text"><span class="brand-name">{{ title }}</span><span class="brand-version">v{{ version }}</span></span>
     </div>
-    <h1>{{ t.err_title }}</h1>
-    {{ m.notice('bad', message) }}
+    <h1>{{ t.err_lost if lost else t.err_title }}</h1>
+    {% if lost %}<p>{{ message }}</p>{% else %}{{ m.notice('bad', message) }}{% endif %}
     <p class="muted small">{{ t.err_status.format(code=status_code) }}</p>
     <div class="error-actions">
       <a class="btn ghost" href="{{ back }}" data-history-back>{{ t.err_back }}</a>
-      <a class="btn" href="{{ reload }}">{{ t.err_reload }}</a>
+      {% if lost %}<a class="btn" href="/">{{ t.projects }}</a>{% else %}<a class="btn" href="{{ reload }}">{{ t.err_reload }}</a>{% endif %}
     </div>
   </section>
 </main>

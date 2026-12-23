@@ -114,7 +114,7 @@ def test_jump_browser(tmp_path, monkeypatch, chromium, width):
         expect(field).to_be_focused()
         field.fill("GN-109")
         expect(page.locator("#jump-list a").first).to_contain_text("Build 9")
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         page.keyboard.press("ArrowDown")
         expect(field).to_have_attribute("aria-activedescendant", "jump-1")
         page.keyboard.press("Escape")

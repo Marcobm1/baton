@@ -22,6 +22,8 @@ Huo and a shell; each app has its own README.
    release (a fixed tag, not one per version, so that "the latest" of one app is never the
    other). The shell looks every few hours, and the same round button offers it.
 
+Settings, Updates has the link to both, and hides the one of the app he is in.
+
 ## The feed: `GET /api/app/feed`
 
 Web Push does not exist inside Electron nor in an Android WebView, so a shell asks. It is a

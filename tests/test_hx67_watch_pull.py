@@ -427,7 +427,7 @@ def test_he_follows_it_and_asks_to_fix_it(chromium, chat, width):  # noqa: F811
         expect(page.get_by_role("dialog", name="Write to the agent by itself?").get_by_role("button", name="Cancel")).to_be_focused()
         page.get_by_role("button", name="Turn it on").click()
         expect(line).to_contain_text("By itself")
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1")
         if width < 600:
             assert page.evaluate("[...document.querySelectorAll('[data-pull] button')].every(b => b.getBoundingClientRect().height >= 40)")
         page.reload()

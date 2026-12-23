@@ -24,7 +24,7 @@ def test_every_page_has_the_frame(chromium, server, width):  # noqa: F811
         page.on("pageerror", lambda e: faults.append(str(e)))
         for path in PAGES:
             assert page.goto(base + path).ok, path
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), path
+            assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), path
             assert page.evaluate(SMALL) == [], path
             if width > 1200:
                 side = page.locator(".sidebar")

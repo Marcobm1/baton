@@ -58,6 +58,6 @@ def test_new_task_remembers_and_reuses(chromium, base_url, size):
         expect(page.locator("input[name=title]")).to_have_value("Export CSV")
         expect(page.locator("textarea[name=details]")).to_have_value("Write the CSV export.")
         expect(page.locator("#recent-note")).to_contain_text("Export CSV")
-        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
     finally:
         context.close()

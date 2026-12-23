@@ -120,7 +120,7 @@ async def pair(request: Request, code: str = Form("", max_length=200), csrf: str
     if not ctx.auth_enabled:
         return RedirectResponse("/", status_code=303)
     if not secrets.compare_digest((csrf or "").encode(), ctx.login_csrf.encode()):
-        raise HTTPException(403, "Invalid form token; reload the page.")
+        raise HTTPException(403, ctx.t["err_token"])
     ctx.check_origin(request)
     client = request.client.host if request.client else "unknown"
     if ctx.login_limiter.is_limited(client):

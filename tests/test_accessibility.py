@@ -360,7 +360,7 @@ def test_phone_touch_targets_are_at_least_44px_and_states_not_colour_only(tmp_pa
 
             # Global phone shell: top bar + More sheet + connection states not by colour alone.
             page.goto("http://testserver/")
-            assert not page.evaluate("document.documentElement.scrollWidth > innerWidth + 2")
+            assert not page.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth + 2")
             for sel in (".mobile-brand", ".mobile-top [data-theme-cycle]", "[data-tab-more] > summary"):
                 b = box(page.locator(sel))
                 assert b["h"] >= 44 and b["w"] >= 44, (sel, b)
@@ -395,7 +395,7 @@ def test_phone_touch_targets_are_at_least_44px_and_states_not_colour_only(tmp_pa
 
             # Chat page at 360 px: header controls, drawer, overflow menu, composer chips & popover.
             page.goto(f"http://testserver/chat?agent=gemini&thread={thread_id}")
-            assert not page.evaluate("document.documentElement.scrollWidth > innerWidth + 2")
+            assert not page.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth + 2")
             for sel in (".chat .sidebar-toggle", "[data-panel-toggle]", ".chat-menu-trigger", "[data-attach-btn]", "[data-send]"):
                 b = box(page.locator(sel))
                 assert b["h"] >= 44 and b["w"] >= 44, (sel, b)
@@ -417,13 +417,13 @@ def test_phone_touch_targets_are_at_least_44px_and_states_not_colour_only(tmp_pa
 
             # Task queue at 360 px.
             page.goto("http://testserver/tasks")
-            assert not page.evaluate("document.documentElement.scrollWidth > innerWidth + 2")
+            assert not page.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth + 2")
             b = box(page.locator('[data-queue-id="q-2"] .queue-grip'))
             assert b["h"] >= 44 and b["w"] >= 44, b
 
             # Artifact lightbox close button at 360 px.
             page.goto("http://testserver/tasks/t-art")
-            assert not page.evaluate("document.documentElement.scrollWidth > innerWidth + 2")
+            assert not page.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth + 2")
             page.locator("[data-lightbox-src]").first.click()
             # TL-04: the dialog enters at scale .98; measure the button once it has landed.
             page.locator("#artifact-lightbox").evaluate("d => Promise.all(d.getAnimations().map((a) => a.finished))")
@@ -433,7 +433,7 @@ def test_phone_touch_targets_are_at_least_44px_and_states_not_colour_only(tmp_pa
 
             # Task map at 360 px: toolbar buttons, panel close, menu items.
             page.goto("http://testserver/p/me/demo?tab=map")
-            assert not page.evaluate("document.documentElement.scrollWidth > innerWidth + 2")
+            assert not page.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth + 2")
             for sel in ("#tm-groups", '#tm-bar [data-view="board"]', "#tm-shortcuts"):
                 b = box(page.locator(sel))
                 assert b["h"] >= 44, (sel, b)

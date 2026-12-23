@@ -2,9 +2,6 @@
 {% block title %}{{ t.evidence }} · {{ title }}{% endblock %}
 {% block styles %}
 <style>
-.evidence-filters {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:.8rem;align-items:end}
-.evidence-filters label {min-width:0}
-.evidence-filters select {width:100%;margin-top:.35rem}
 .evidence-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.8rem;margin-block:1rem}
 .evidence-list .kpi {gap:.55rem}
 </style>
@@ -13,7 +10,7 @@
 {% set es = lang == 'es' %}
 {% set unknown = 'Sin datos suficientes' if es else 'Insufficient data' %}
 <div class="page-head"><h2>{{ t.evidence }}</h2><a class="chip" href="/ranking">{{ t.ranking }}</a></div>
-<form class="card evidence-filters" method="get">
+<form class="card rk-filters" method="get">
   <label>{{ 'Permisos' if es else 'Permissions' }}
     <select name="group">
       <option value="review" {% if group == 'review' %}selected{% endif %}>{{ 'Con revisión' if es else 'Reviewed' }}</option>
@@ -47,7 +44,7 @@
 {% else %}<p>{{ unknown }}</p>{% endfor %}
 </div>
 <p class="small muted">{{ 'Tareas locales completadas o fallidas, agrupadas por palabras del título. Un 10 significa que no hubo que retocar la entrega. La dificultad puede variar. Comprueba disponibilidad y permisos en la tarea. Tu selección se mantiene.' if es else 'Completed or failed local tasks, grouped by title keywords. A 10 means no edits needed. Difficulty may vary. Check availability and permissions in the task. Your selection stays unchanged.' }}</p>
-<section class="card">
+<section class="card rk-card">
   <h3>{{ 'Validación histórica del grupo de permisos' if es else 'Historical validation by permission group' }}</h3>
   {% if check %}
   <p>{{ 'Último 20 % · casos evaluados' if es else 'Last 20% · evaluated cases' }} {{ check.n }}/{{ check.held }}</p>
@@ -56,7 +53,7 @@
   {% else %}<p>{{ unknown }}</p>{% endif %}
   <p class="small muted">{{ 'Solo se conoce el resultado del agente que trabajó. Se exigen 20 casos de validación, menor error y al menos dos agentes con cinco tareas cada uno y un líder con intervalo separado.' if es else 'Only the assigned agent’s outcome is known. Requires 20 validation cases, lower error, at least two agents with five tasks each and a leader with a separate interval.' }}</p>
 </section>
-<section class="card">
+<section class="card rk-card">
   <h3>{{ t.quotas }}</h3>
   <p class="small muted">{{ 'Consumo observado y demanda estimada al reinicio si se mantiene el ritmo. Una proyección superior al 100 % indica riesgo de agotamiento.' if es else 'Observed usage and estimated demand at reset at the same pace. Over 100% indicates risk of exhaustion.' }}</p>
   {% for w, estimate in windows %}

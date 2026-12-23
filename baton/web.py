@@ -23,6 +23,7 @@ import re
 import secrets
 import threading
 import time
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import quote
 
@@ -35,11 +36,12 @@ from jinja2 import BytecodeCache
 from markdown_it import MarkdownIt
 from townhall.workflow import ResourceKind
 
-from . import (__version__, agent_guard, agent_prefs, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_kept, chat_quota, chat_resend, chat_visuals, chat_workers, db, error_pages, hooks, keys, maths, next_step, old_files, outside, own_settings, project_commands, project_sources, projects, pull_watch, pwa, quotas,
+from . import (__version__, agent_guard, agent_prefs, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_kept, chat_quota, chat_resend, chat_visuals, chat_workers, db, error_pages, hooks, keys, maths, model_lists, next_step, old_files, outside, own_settings, project_commands, project_sources, projects, pull_watch, pwa, quotas,
                restart_continue, stored_text, task_card, task_plan, task_questions, usage, worker_requests)
 from .agent_chat import AgentChats
 from .agent_health import AgentHealth
 from .agent_updates import AgentUpdates
+from .agents import begin_opencode_models
 from .app_feed import AppFeed
 from .alerts import AlertEngine, local_gpu_busy
 from .devices import Devices, may_look, only_looks
@@ -103,7 +105,7 @@ from .runner import (
 )
 from .self_update import SelfUpdate
 from .task_inbox import TaskInbox
-from .task_models import catalog
+from .task_models import begin as begin_catalogs, catalog
 from .telegram_approvals import TelegramApprovals
 from .terminals import Terminals
 from .update_view import UpdateView, tell as tell_update
@@ -223,6 +225,9 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         codex_home=settings.codex_home,
     )
     store = TaskStore(settings.data_dir)
+    known = model_lists.begin(settings.data_dir)         # HX-102: no page after a start waits for the agents' programs
+    begin_catalogs(known)
+    begin_opencode_models(known.get("opencode", []))
     models = LocalModels(settings.data_dir)
     machines = MachineStore(settings.data_dir)
     notifier = Notifier(
@@ -566,6 +571,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     templates.env.filters["repo_label"] = lambda repo: folder_names.get(
         repo, repo.removeprefix("folder:") if isinstance(repo, str) else repo)
     templates.env.filters["soon"] = lambda ts: next_step.soon(ts, t)
+    templates.env.filters["here"] = lambda iso, form="%Y-%m-%d %H:%M": datetime.fromisoformat(iso).astimezone().strftime(form)   # the core writes UTC (HX-103)
     templates.env.filters["when"] = lambda ts: time.strftime("%Y-%m-%d %H:%M", time.localtime(ts)) if ts else "—"
     # Load every template now and never re-read them. Python code and strings
     # stay in memory until a restart; templates re-read from disk after a

@@ -176,6 +176,6 @@ def test_big_paste_becomes_a_document(chromium, claude_app):  # noqa: F811
         assert len(saved) == 1
         assert saved[0].read_text(encoding="utf-8") == pasted
         expect(page.locator("[data-attach-bar] .attach-doc")).to_have_count(0)
-        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
     finally:
         context.close()

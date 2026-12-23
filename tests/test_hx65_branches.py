@@ -347,7 +347,7 @@ def page(chromium, site, request):  # noqa: F811
         page.on("pageerror", lambda e: page.faults.append(str(e)))
         try:
             yield page
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth") and page.faults == []
+            assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth") and page.faults == []
         finally:
             context.close()
 

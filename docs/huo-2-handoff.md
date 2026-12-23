@@ -1518,6 +1518,40 @@ The whole suite was run on the owner's PC and each failure was explained. Four w
 
 The rest was the suite using his programs, his GitHub token and his graphics card: [testing.md](testing.md#the-programs-of-the-computer-hx-100-2026-12-23).
 
+## HX-102 | Where the apps are, and a look at every page (2026-12-23)
+
+Every page was photographed at 390 and 1440 px in both themes, and looked at. What came out:
+
+- **Settings, Updates** says where the two apps are, and leaves out the one he is in. The QR page sent a phone without the app to an address with nothing until the
+  first Android release; it is now the search of releases, which is always there.
+- **The first page after a start** waited up to 8 s for the agents to say their models: [performance.md](performance.md#the-first-page-after-a-start-hx-102-2026-12-23).
+  The examples of the workflows waited for them too, with an empty space: `/api/workflows/examples` gives them alone.
+- **An address with nothing** says so in his language and offers Projects. It said "Not Found" in red with a Reload that does not help. Programs get the JSON of always.
+- Smaller: a short text shared from another app came twice, two forms of the ranking had a button across the page, a long path went out of its card, the title of a
+  chat with nothing under it was 6 px high, "PR" in a task was hard to press with a finger.
+- Three tests depended on the hour or on being quick: quiet hours "to 23:59" leave a minute out, and the update button goes off before its request arrives.
+
+## HX-103 | The pages once they have data (2026-12-23)
+
+The look of HX-102 was at pages with little in them. With tasks in every state, objectives and finished sessions:
+
+- **Ranking** made the page 437 px wide on a phone as soon as it had costs, and "Who delivers working code" would have been worse. Below 900 px each row of
+  `.tok-table.rows` is a small list, "column: value" (`data-th`).
+- **An objective** showed the journal in UTC beside dates of his clock, and `quota_percent:codex`. The filter `here` writes the core's time in his; the quota has a name.
+  The six limits of a mandate are one group, with room before the boxes.
+- Smaller: the project of a task with a long title was one letter in the bar, "Priority: low" was pale, "Cancel task" and "PR open" were small for a finger, the three
+  things over Tasks did not fit at 320 px, a button of Learn touched its text.
+- **A chat took him back to its end** when something grew in the moment between his scroll up and the event that tells of it (3518 px in the test). `follow()` in
+  `chat-common.js` looks at where he is first. GitHub found it: a drawing up there was never made.
+- **139 checks of "it fits the screen" could not fail** on a phone: they compared with `innerWidth`, which in the emulator grows with the page.
+  They use `documentElement.clientWidth`; `tests/test_hx103_look.py` refuses the other.
+- **A test that held a request sometimes never got it** (`test_hx60_writing.py`, twice on GitHub). Repeated 1,150 times there with a record of the page: Huo sent the
+  request; Chromium had not begun to hold it, because `page.route()` on an open page returns before. `tests/conftest.py` holds from the start in the files that use it: 0 of 250.
+- PowerShell drops what is typed while it deals with a Ctrl+C: the test of the terminal waits for its prompt, not for a quiet second.
+
+**Seen once and not explained:** `test_hx68_projects.py::test_a_new_one_goes_to_github_as_he_chooses[1280]` stayed 20 s on "Put it on GitHub" with six workers here;
+62 more times with eight passed. If it comes back, print `.cp-problem`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

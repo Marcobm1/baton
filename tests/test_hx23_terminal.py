@@ -100,6 +100,8 @@ def test_ctrl_c_stops_a_program_and_closing_stops_all_it_started(every, tmp_path
     first = _until(pid_after(0))
     terminal.write("\x03")
     _until(lambda: not psutil.pid_exists(first))
+    if os.name == "nt":                          # what the program says as it stops can take longer than a quiet second: the prompt comes after it
+        _until(lambda: "PS " in _screen(terminal).partition("KeyboardInterrupt")[2])
     _quiet(terminal)
     at = terminal.end
     terminal.write(run + ENTER)
@@ -282,7 +284,7 @@ def test_he_types_leaves_and_comes_back(chromium, tmp_path, monkeypatch, width):
             page.keyboard.type(SUM)
             page.keyboard.press("Enter")
             expect(rows).to_contain_text("hi-42")
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
             # The last column is inside: the margin counts when the width is turned into columns.
             assert page.evaluate("document.querySelector('.xterm-screen').getBoundingClientRect().right"
                                  " <= document.querySelector('.wb-term').getBoundingClientRect().right")

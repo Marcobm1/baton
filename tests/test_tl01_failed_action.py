@@ -42,8 +42,8 @@ def test_a_bad_form_token_is_a_page_with_a_notice_and_403(tmp_path, monkeypatch,
     assert r.status_code == 403 and r.headers["content-type"].startswith("text/html")
     page = html_lib.unescape(r.text)
     assert 'class="notice notice-bad' in page and 'role="alert"' in page
-    assert "Invalid form token; reload the page." in page
-    assert 'data-error-message="Invalid form token; reload the page."' in page
+    assert t["err_token"] in page
+    assert f'data-error-message="{t["err_token"]}"' in page
     assert f">{t['err_back']}</a>" in page and f">{t['err_reload']}</a>" in page
     # After a POST, Back and Reload both go to the page the form was on (never the POST again).
     assert page.count('href="/tasks/t1"') == 2
@@ -63,14 +63,14 @@ def test_programs_and_scripts_keep_json(tmp_path, monkeypatch):
     assert r.status_code == 405 and r.headers["content-type"].startswith("application/json")
 
 
-def test_a_missing_page_reloads_itself_and_another_sites_referer_is_ignored(tmp_path, monkeypatch):
+def test_an_address_with_nothing_says_so_and_offers_the_way_out(tmp_path, monkeypatch):
     client, _ = merge_app(tmp_path, monkeypatch, FakeGitHub(pr()))
     r = client.get("/tasks/nope", headers=HTML | {"referer": "https://evil.example/tasks"})
     assert r.status_code == 404
     page = html_lib.unescape(r.text)
-    assert 'data-error-message="Unknown task"' in page
+    assert "Unknown task" not in page and "<h1>There is nothing here</h1>" in page          # HX-102: what a route says of it is for programs
     assert 'href="/" data-history-back' in page                 # Back: home, not the other site
-    assert 'href="/tasks/nope">' in page                        # Reload: this page again
+    assert 'href="/">Projects</a>' in page and ">Reload<" not in page                      # asking again does not help
     assert "evil.example" not in page
 
 

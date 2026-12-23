@@ -83,7 +83,7 @@ def test_browser(chromium, tmp_path, monkeypatch, width):
         page.select_option("[name=topic]", "tests")
         page.get_by_role("button", name="Comparar", exact=True).click()
         expect(page.locator(".evidence-list")).to_contain_text("1/1")
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
     finally:
         page.close()
         server.should_exit = True

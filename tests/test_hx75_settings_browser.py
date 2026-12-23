@@ -72,7 +72,7 @@ def test_on_the_phone_first_the_list_and_back_to_it(chromium, site):  # noqa: F8
         tab.locator("[data-st-to=look]").click()
         expect(tab.locator("#s-look")).to_be_visible()
         expect(tab.locator(".st-nav")).to_be_hidden()
-        assert tab.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert tab.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         tab.locator("[data-st-back]").click()
         expect(tab.locator(".st-nav")).to_be_visible()
         expect(tab.locator("#s-look")).to_be_hidden()
@@ -129,7 +129,7 @@ def test_the_log_is_filtered_and_the_programs_are_listed(chromium, site, width):
         expect(tab.get_by_text("Nothing in the log like that.")).to_be_visible()
         expect(tab.locator("[data-programs-huo]")).to_contain_text("of memory")
         expect(tab.locator("[data-programs-top] li").first).to_be_visible()
-        assert tab.evaluate("document.documentElement.scrollWidth <= innerWidth") and tab.errors == []
+        assert tab.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth") and tab.errors == []
     finally:
         tab.close()
 

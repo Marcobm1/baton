@@ -10,6 +10,7 @@ them by default, so a Codex chat goal saw the owner's real quota and stopped
 with "quota" whenever his Codex window was under 10 % (GN-98).
 """
 
+import functools
 import os
 import shutil
 import subprocess
@@ -21,9 +22,9 @@ import pytest
 from baton import agent_chat, agents, config, egress, ping, plain_report, quotas, reach, usage
 
 try:
-    from playwright.sync_api import expect
+    from playwright.sync_api import Browser, expect
 except ImportError:         # silent: the tests that need a browser skip themselves and say so
-    pass
+    Browser = None
 else:
     # HX-100: what a page must come to show has 20 s, not 5. It costs nothing when it comes, and a PC that runs eight
     # tests at once (his, at each update) takes over 5 s to start a program or make a copy of a folder.
@@ -38,6 +39,29 @@ def _host_codex_homes() -> set[Path]:
 
 
 _HOST_CODEX_HOMES = _host_codex_homes()
+
+
+@functools.cache
+def _holds_requests(path: Path) -> bool:
+    return ".route(" in path.read_text(encoding="utf-8")
+
+
+@pytest.fixture(autouse=True)
+def _requests_are_watched_from_the_start(request, monkeypatch):
+    # HX-103: `page.route()` on an open page returns before Chromium has begun to hold its requests: one sent in the next
+    # few milliseconds went past (17 of 900 times with the computer busy), and the test waited for it in vain. A route from
+    # the start, for an address that nobody asks for, has it holding them before the page loads. Only where a test uses
+    # one: a page that is held has no cache, so "back" loads it again.
+    if Browser is None or not _holds_requests(request.path):
+        return
+    def watched(real):
+        def made(self, *args, **kwargs):
+            got = real(self, *args, **kwargs)
+            getattr(got, "context", got).route("**/nobody-asks-for-this", lambda route: route.abort())
+            return got
+        return made
+    for name in ("new_context", "new_page"):
+        monkeypatch.setattr(Browser, name, watched(getattr(Browser, name)))
 
 
 @pytest.fixture(autouse=True)
@@ -314,13 +338,15 @@ def _host_agents_hidden_from_the_lists_of_models(monkeypatch):
     # HX-100: every task asks each agent which models it has, and that started the host's own `codex` and `agy`:
     # 6 of the 8 seconds of each of these tests on the owner's PC, and none on GitHub, which has no agents. It made his
     # updates long, and failed in turn the tests that wait for something.
-    from baton import task_models
+    from baton import model_lists, task_models
 
     for name in ("find_claude", "find_codex", "find_agy"):
         monkeypatch.setattr(task_models, name, _not_the_hosts(getattr(task_models, name)))
     monkeypatch.setattr(agents, "find_opencode", _not_the_hosts(agents.find_opencode))
     monkeypatch.setattr(task_models, "_cache", {})
     monkeypatch.setattr(agents, "_models_cache", None)
+    monkeypatch.setattr(model_lists, "_where", None)
+    monkeypatch.setattr(model_lists, "_kept", {})
 
 
 @pytest.fixture(autouse=True)

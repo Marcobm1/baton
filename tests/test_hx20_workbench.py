@@ -229,7 +229,7 @@ def test_the_panel_shows_a_change_and_a_comment_goes_to_the_message(chromium, si
         page.locator(".wb-entry", has_text="app.py").click()
         expect(page.get_by_role("tab", name="app.py")).to_have_attribute("aria-selected", "true")
         expect(page.locator(".wb-code.is-file .wb-row")).to_have_count(3)
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
 
         # A step of the agent refreshes what is open, without a reload.
         page.get_by_role("tab", name="Changes").click()

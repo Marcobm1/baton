@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Callable
 
-from . import programs
+from . import model_lists, programs
 from .outbox import prompt_rule
 from .ping import _NO_WINDOW, agent_env, find_agy, find_claude, find_codex
 from .project_detail import DEFAULT_OWNER_TAG, normalize_owner_tag
@@ -118,18 +118,43 @@ def find_opencode() -> str | None:
 
 _models_cache: tuple[float, list[str]] | None = None
 _models_lock = threading.Lock()
+_models_due = threading.Lock()      # held while an old list is read again behind
+
+
+def begin_opencode_models(kept: list[str]) -> None:
+    """HX-102: the list of the last time (`model_lists`), as one that is due."""
+    global _models_cache
+    if kept and _models_cache is None:
+        _models_cache = (0.0, kept)
+
+
+def _renew_behind() -> None:
+    try:
+        renew_opencode_models()
+    finally:
+        _models_due.release()
 
 
 def opencode_models() -> list[str]:
-    """Models OpenCode can use right now (`opencode models`), cached 10 minutes."""
-    global _models_cache
+    """Models OpenCode can use right now (`opencode models`), cached 10 minutes. An older list is given at once and
+    read again behind, like `task_models.catalog` (HX-102)."""
     cached = _models_cache
     if cached and time.time() - cached[0] < 600:
         return cached[1]
+    if cached and cached[1]:
+        if _models_due.acquire(blocking=False):
+            threading.Thread(target=_renew_behind, daemon=True, name="catalog-opencode").start()
+        return cached[1]
+    return _read_opencode_models(cached)
+
+
+def _read_opencode_models(before: tuple[float, list[str]] | None) -> list[str]:
+    """Ask OpenCode. `before` is what there is now and is not enough; it stays if OpenCode does not answer."""
+    global _models_cache
     with _models_lock:
         cached = _models_cache
-        if cached and time.time() - cached[0] < 600:
-            return cached[1]
+        if cached and cached is not before and time.time() - cached[0] < 600:
+            return cached[1]                    # another thread has just asked
         exe = find_opencode()
         models: list[str] = []
         if exe:
@@ -141,19 +166,14 @@ def opencode_models() -> list[str]:
                           if re.fullmatch(r"[\w.\-]+/[\w.:\-/]+", ln.strip())]
             except (OSError, subprocess.SubprocessError):
                 models = []
-        _models_cache = (time.time(), models)
-        return models
+        model_lists.keep("opencode", models)
+        _models_cache = (time.time(), models or (before[1] if before else []))
+        return _models_cache[1]
 
 
 def renew_opencode_models() -> list[str]:
     """HX-74: the list read again now, because OpenCode has just changed; the old one if it cannot be."""
-    global _models_cache
-    before, _models_cache = _models_cache, None
-    models = opencode_models()
-    if not models and before and before[1]:
-        _models_cache = (time.time(), before[1])
-        return before[1]
-    return models
+    return _read_opencode_models(_models_cache)
 
 
 def cached_opencode_models() -> list[str]:

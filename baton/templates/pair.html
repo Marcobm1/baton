@@ -66,7 +66,7 @@
     if (/Android/.test(navigator.userAgent) && !window.HuoShell && location.protocol === "https:") {
       var app = form.querySelector("[data-pair-app]");
       app.href = "intent://open?address=" + encodeURIComponent(location.origin) + "&path=" + encodeURIComponent("/pair#" + code)
-        + "#Intent;scheme=huo;S.browser_fallback_url=" + encodeURIComponent("https://github.com/Marcobm1/baton/releases/tag/android") + ";end";
+        + "#Intent;scheme=huo;S.browser_fallback_url=" + encodeURIComponent("https://github.com/Marcobm1/baton/releases?q=android&expanded=true") + ";end";
       app.hidden = false;
     }
     document.addEventListener("huo:tongue", function () { history.replaceState(null, "", "#" + code); });

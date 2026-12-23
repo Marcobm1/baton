@@ -76,7 +76,7 @@ def test_a_long_chat_opens_at_the_end_and_nothing_is_cut(chromium, server):  # n
         expect(last.locator("[data-msg-copy]")).to_be_in_viewport()
         box = page.locator(".chat-scroll")
         assert box.evaluate("e => e.scrollHeight - e.scrollTop - e.clientHeight") < 40
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         # The text of an answer still lines up with the column.
         left = page.locator(".chat-log").evaluate("e => e.getBoundingClientRect().left")
         assert abs(last.locator(".msg-body").evaluate("e => e.getBoundingClientRect().left") - left) < 1.5

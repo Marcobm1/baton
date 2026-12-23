@@ -225,7 +225,7 @@ def test_phone_bar_is_pinned_above_the_tab_bar_and_filters_open_the_chips(make, 
                 const input = document.querySelector('.task-search-input').getBoundingClientRect();
                 const go = document.querySelector('.task-search-go').getBoundingClientRect();
                 return {gap: tab.top - bar.bottom, barTop: bar.top, vh: innerHeight, input: input.height, go: go.height,
-                        sideways: document.documentElement.scrollWidth - innerWidth,
+                        sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
                         size: parseFloat(getComputedStyle(document.querySelector('.task-search-input')).fontSize)};
             }""")
             assert abs(geometry["gap"]) <= 1, geometry                      # sits right on the tab bar

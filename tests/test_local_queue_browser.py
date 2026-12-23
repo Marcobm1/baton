@@ -111,12 +111,13 @@ def test_send_now_joins_the_running_loop(chromium, queue_server, layout, theme):
         page.screenshot(path=ARTIFACTS / f"local-queue-{layout}-{theme}.png", animations="disabled")
         # The page saves the turn when it ends: a reload before that would find nothing.
         with page.expect_response(lambda r: r.url.endswith("/messages") and r.request.method == "POST"):
-            item.get_by_role("button", name="Enviar ahora").click()
-            expect(page.locator(".cc-queue-item.is-steering")).to_contain_text("Entra en la siguiente ronda")
-            if early:
-                waits.pop().continue_()
-                expect(page.locator(".cc-queue-item.is-steering")).to_be_visible()
-            GO.set()
+            with page.expect_response(lambda r: r.url.endswith("/steer")) as told:
+                item.get_by_role("button", name="Enviar ahora").click()
+                expect(page.locator(".cc-queue-item.is-steering")).to_contain_text("Entra en la siguiente ronda")
+                if early:
+                    waits.pop().continue_()
+            assert told.value.ok
+            GO.set()                                    # the server has it: now the first round may end
             # The turn went on: his message sits between the two parts of the answer.
             expect(page.locator(".msg-assistant .msg-body").last).to_have_text("answer to: Answer in one word.",
                                                                               timeout=15_000)

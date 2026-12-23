@@ -361,7 +361,7 @@ made all four cases fail. [Contrast formula](https://www.w3.org/WAI/WCAG22/Techn
 - **Single-source SVG icon (`static/huo-icon.svg`):** replaces the plain `◆`
   glyph in the desktop sidebar, mobile header, `/login`, and `<link rel="icon">`
   favicon, cache-busted by `css_v` (which now hashes `.svg` alongside `.css`
-  and `.js`). Since HX-106 (Marco chose it among seven, 2026-12-23) it is one
+  and `.js`). Since HX-106 (Marco chose it among nine drafts, 2026-12-23) it is one
   green flame with the tail of a message and two eyes, on a near-black tile:
   *huǒ* is fire, and Huo is a place to talk. One path and two colours, so it can
   be read at 16 px, where the first one (Mr. Tail with a talisman) was a stain.

@@ -13,22 +13,57 @@ to 120 seconds for its clone. If Git reports a ref lock conflict or an
 existing lock file, Baton retries after one second, up to three attempts in
 total. The task log records each retry.
 
-Before changing files the updater reserves
+## Tested in a copy apart (HX-99, 2026-12-23)
+
+Marco's decision. Until then the updater pulled the new version into the folder that runs and tested it there. For
+the 15 to 60 minutes of the tests the files on disk were the new ones and the process the old one, a page could get a
+new script with an old answer, and new tasks got a 503. Now:
+
+1. **It is tested apart**, in `<data folder>/update-copy`: `repo`, a clone that knows only the running folder, and `env`,
+   a virtual environment made from its `pyproject.toml`. Huo, its tasks and its chats go on meanwhile.
+2. **The folder that runs moves only when it passed**: `git merge --ff-only <the commit tested>`, the dependencies if they
+   changed, the boot check, the restart. Seconds, and the only step that needs that nothing is at work. If something is,
+   the version waits, tested, and goes in when that ends without being tested again.
+3. **One that fails never touches what runs.** There is nothing to roll back; only step 2 and the boot check after the
+   restart can still need it.
+
+Why a clone and not a linked worktree: a worktree shares the Git folder with the one that runs, so a test that writes a
+reference or a setting would reach it. The clone has no remote, so nothing there can push or fetch from GitHub.
+
+The environment is made again, from nothing, when `pyproject.toml` or Python change, when making it failed, and when
+pytest could not even begin. That also proves that a version installs on its own. Before each run it is asked, from
+outside the copy, which `baton` it would import: testing the old code and calling it the new would be the worst failure.
+Programs left alive there by a run that was cut are ended first; only those whose program is in that environment.
+
+A copy that cannot be made (no network for pip, less than 1 GB free) says nothing of the version: it is recorded as
+`copy apart: …` and tried again two hours later, three times in all, as a run that was too slow. **Update now** tries at once.
+
+Measured on Marco's PC: 33 s to make it the first time, 0.6 s after that, 261 MB (36 the files, 225 the environment).
+Settings > Storage shows it. It can be deleted when no version is being tested: the next one makes it again.
+
+What it costs: that disk, and that the tests share the PC with the tasks. Before, a task waited for them.
+
+## Before the folder that runs moves
+
+The updater reserves
 the local queue under the same lock used to submit and dispatch tasks. It
 checks both persisted tasks and active workers, including cleanup after a
 merge, running Town Hall sessions ([GN-91](townhall.md#updates-and-restarts-wait-for-sessions-gn-91-2026-12-02))
 and agents at work in a chat ([HX-76](chat-goes-on.md)).
-A local task or Town Hall session submitted during validation receives HTTP 503
+A local task or Town Hall session submitted in those seconds receives HTTP 503
 and can be retried. Cloud tasks execute independently on GitHub.
 
 Only a clean main branch whose HEAD still matches the server's startup commit
-can advance. A fast-forward preserves its history. After the pull, Baton
-compares the two actual commits to decide whether to reinstall with the
+can advance. A fast-forward preserves its history. Baton
+compares the two commits to decide whether to reinstall with the
 service interpreter. The development extra includes pytest. A rollback uses
 `git reset --keep` and reinstalls the previous requirements if necessary.
 If the checkout has moved or rollback fails, the error on Machines explains
 which step needs attention. Keep the installation checkout dedicated to
 the service while it is updating.
+
+If the folder changed while the version was tested (a file of his, another branch), the version is not blamed for it:
+it goes in, without more tests, when the folder is as it was.
 
 The updater records validation in `updates.jsonl` before requesting a graceful
 Uvicorn shutdown. On Windows a hidden PowerShell process outside the server
@@ -40,11 +75,10 @@ On other native platforms the process replaces itself with the same serve
 command. At startup the new process records its commit as running, so a
 successful test run and a confirmed restart can be distinguished.
 
-When an update fails validation and rolls back, Baton remembers the failed
+When an update fails validation, Baton remembers the failed
 `origin/main` commit SHA (both in memory and when restoring `updates.jsonl`
 after a restart). Automatic 5-minute checks skip that same SHA (`skipped`) so
-a broken commit does not loop `pytest -q` and block task submission with HTTP
-503 every five minutes. Validation runs again automatically as soon as
+a broken commit does not loop `pytest -q` every five minutes. Validation runs again automatically as soon as
 `origin/main` advances to a new commit, or immediately when you click **Update
 now** (`POST /self-update`).
 
@@ -58,8 +92,7 @@ the fix in [#213](https://github.com/Marcobm1/baton/pull/213). Baton still runs
 the full `pytest -q` suite first. On pytest exit code 1, it reads the failed
 node IDs from a fresh cache created for that update. It passes those IDs to
 one more pytest run, including the exact parametrized cases. Both runs use
-the checkout as the pytest root so the cached paths resolve there. The queue
-stays reserved through both runs. Both runs are parallel (`-n auto` from
+the copy as the pytest root so the cached paths resolve there. Both runs are parallel (`-n auto` from
 `pyproject.toml`, GN-122); pytest-xdist still writes the failed IDs to that
 cache. See [testing.md](testing.md) for how long the suite takes.
 
@@ -69,9 +102,9 @@ that passed on retry. The **Updates** section of `/settings` restores these
 names after restart and shows them until the next update attempt. Test
 parameters and captured output are omitted from both places.
 
-A second failure takes the existing rollback path and records both pytest
-outcomes and the available test names. A timeout, collection error, or missing
-failure IDs also takes the rollback path when validation cannot complete.
+A second failure records both pytest outcomes and the available test names, and
+the version does not go in. A timeout, collection error, or missing
+failure IDs also ends there when validation cannot complete.
 
 `tests/test_self_update.py` uses a fake pytest and a disposable Git checkout to
 verify the retry selection, successful restart handoff, rollback and restored
@@ -95,8 +128,8 @@ is coming, how far it is, and what it brought.
 - `update_view.py` turns what the updater knows into words for the page, the notice and
   [the apps](apps.md): `GET /api/update`. The updater keeps who asked, since when and how long it took,
   and `updates.jsonl` has the time (`took`) for the next one's ring.
-- "Restart to update" is not shown while the new version is tested: the files are new and the process is
-  not, which is what is expected then.
+- "Restart to update" is not shown in the seconds in which the new version goes in: the files are new and the
+  process is not, which is what is expected then.
 
 Not done: a version number for each change. The commit is the version, as it says exactly what runs.
 
@@ -205,6 +238,9 @@ the run in about 3 minutes with its stack in the output.
 
 ## Why new tasks get 503 during verification, and a proposal (GN-212, 2026-12-13)
 
+**Since HX-99 this lasts seconds**, not the length of the tests, because they run in a copy apart. What follows is how it
+was, and why the last step still reserves the queue. The proposal (GN-213) would now save him a retry in those seconds.
+
 **What happens now.** `check()` calls `runner.reserve_update()`, which succeeds
 only when no local task is running or queued and no Town Hall session or
 managed worker is busy. From then until the restart (or the rollback) the
@@ -256,7 +292,8 @@ Passing the tests did not prove the new commit starts: an error at start-up
 someone at the PC noticed. Two steps now guard that, after T3 Code's "an update
 is not committed until the new server proves it started".
 
-**Before the restart: the smoke step.** After `pytest`, `SelfUpdate.smoke()`
+**Before the restart: the smoke step.** After `pytest`, in the copy, and again
+once the files are in the folder that runs (HX-99), `SelfUpdate.smoke()`
 runs a new Python process in the checkout (so it imports the new commit's code)
 that builds the app with `create_app` on an empty temporary data folder, with
 self-update, the Docker watch and the guard watch off, and exits at once

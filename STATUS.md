@@ -18,9 +18,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-23: HX-99: a new version is tested in a copy apart; the folder that runs moves only when it passed, in seconds ([how](docs/self-update.md#tested-in-a-copy-apart-hx-99-2026-12-23))
 - 2026-12-23: HX-124: an update has an hour for its tests, and three tries, before it waits for him ([why](docs/self-update.md))
 - 2026-12-23: HX-123: asked for in the chat, a helper is created with its skills and its hours, up to three ([how](docs/helpers.md))
-- 2026-12-23: LE-29: the helper beside a reading, and an explanation is only about the document ([how](docs/learning.md#readings-le-26-2026-12-22))
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -29,8 +29,6 @@ links:
   [Checks](docs/task-notes.md#hx-34)
 - [ ] [HX-101] (Marco) Install the two apps, and make the key of the Android one
   [Steps](docs/task-notes.md#hx-101)
-- [ ] [HX-99] (Marco) Decide: test each update in a copy apart
-  [Why](docs/task-notes.md#hx-99)
 ### Agents and orchestrator (AO)
 - [ ] [AO-25] (Marco) Live check: Plan first with the real Claude Code and Codex (after: AO-07)
   [Plan](docs/agents-plan.md#ao-07)
@@ -134,6 +132,7 @@ links:
 - "On this computer" (explicit, and the only mode for work folders) still runs approved commands as the host Windows user, by design ([confirm-on-host.md](docs/confirm-on-host.md)).
 
 ## Decisions
+- 2026-12-23 (Marco): a new version is tested in a copy apart, with its own environment; what runs is moved only when it passed ([why](docs/self-update.md#tested-in-a-copy-apart-hx-99-2026-12-23)).
 - 2026-12-23 (Marco): helpers after Orca's bots: Huo works out how their work stands, and they look around only when he turns it on ([why](docs/helpers.md)).
 - 2026-12-23 (Marco): the logo is the green flame with the tail of a message and two eyes; every size comes from `huo-icon.svg` ([design](docs/design.md)).
 - 2026-12-22 (Marco): a desktop app and an Android app, told of each change; they are a shell (Electron, Kotlin) around the same pages ([contract](docs/apps.md)).
@@ -141,12 +140,11 @@ links:
 - 2026-12-20 (Marco): next come new capabilities for the orchestrator and the agents, launched until 01:00 while quota lasts ([plan](docs/agents-plan.md)).
 - 2026-12-16 (Marco): the anti-CSRF form tokens are kept in files in the data folder (`csrf-token`, `login-csrf-token`) so a restart does not break open pages; delete a file to get a new token.
 - 2026-12-16 (Marco): the local AI gets its own folder, Desktop\IA-local, a local git repository (no GitHub token); there write_file and run_command run without asking; its commands get internet only when he turns it on for a conversation.
-- 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-23 (claude-code): HX-99: update_copy.py, `prove`, `apply` and `not_as_it_was` in self_update.py, `update_moving` in the routes; tests/test_hx99_copy_apart.py, tests/test_self_update.py
 - 2026-12-23 (claude-code): HX-124: `PYTEST_TIMEOUT` and `SLOW_TRIES` in self_update.py; tests/test_self_update.py
 - 2026-12-23 (claude-code): HX-123: `wants_hours` and `_plans` in aide_cards.py, routes/aide_cards.py, `asked_before` in chat_history.py, aide-cards.js, aides.js; tests/test_hx123_hours.py, tests/test_hx123_pages.py
 - 2026-12-23 (claude-code): LE-29: `picked` in learn_log_asks, `/asked` in routes/learn_log.py, `RULES` and `ASK_RULES` in learn_log.py, _learn_log_asks.html, learn-help.js; tests/test_learn_log.py, tests/test_learn_log_browser.py
 - 2026-12-23 (claude-code): LE-28: learn_readings.html, learn-log.css, `_group` in routes/learn_log.py, `plain_address` in learn_log.py; tests/test_learn_log.py, tests/test_learn_log_browser.py
 - 2026-12-23 (claude-code): HX-122: `WAKES` in recurring.py, `_look` in routes/flow_steps.py, `Pulls.main`, `TaskStore.ended_in`; tests/test_hx122_wakes.py, tests/test_hx122_pages.py
-- 2026-12-23 (claude-code): HX-121: `skills` in aides.py, aide_cards.py, aide_starts.py and chat_given.py, static/aide-skills.js; tests/test_hx121_skills.py

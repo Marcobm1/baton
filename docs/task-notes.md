@@ -192,10 +192,9 @@ Requires labelled examples of waits and actual loops. Keep raw logs private and 
 
 ## HX-99
 
-While an update is tested, for about 25 minutes, the files on disk are the new ones and the process is the old one, so a page can
-get a new script with an old answer. Testing in a copy apart (its own folder and environment) and then only moving `main` and
-restarting would make it seconds, and a version that fails would never touch what runs. The cost: a second environment on disk
-(about 1 GB), and the updater, which is what must never break, changed at its heart. That is why Marco decides.
+Done on 2026-12-23, when Marco said yes ([how it works](self-update.md#tested-in-a-copy-apart-hx-99-2026-12-23)). While an update was
+tested, for 15 to 60 minutes, the files on disk were the new ones and the process the old one, so a page could get a new script with
+an old answer. The cost was guessed at 1 GB of disk; measured, it is 261 MB.
 
 ## HX-101
 

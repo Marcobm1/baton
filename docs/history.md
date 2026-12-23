@@ -1256,6 +1256,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-23 (baton status compact)
 
 ### Done recently
+- 2026-12-23: LE-29: the helper beside a reading, and an explanation is only about the document ([how](docs/learning.md#readings-le-26-2026-12-22))
 - 2026-12-23: LE-28: Readings in two columns: the box and what is ready to read, and what he has read beside it, quiet ([how](docs/learning.md#readings-le-26-2026-12-22))
 - 2026-12-23: HX-122: a helper also wakes when a pull request is merged, the main branch fails or a task ends ([how](docs/helpers.md))
 - 2026-12-23: HX-121: a helper has its skills, written by him or copied from his; the cards of the chat bring them ([how](docs/helpers.md))
@@ -1290,6 +1291,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-22: HX-92: a goal waits and goes on, a new agent gets the first request and where the rest is, :skill and @model:agent inside a sentence, three models compared, and files from outside the project to read
 
 ### Log
+- 2026-12-23 (claude-code): HX-121: `skills` in aides.py, aide_cards.py, aide_starts.py and chat_given.py, static/aide-skills.js; tests/test_hx121_skills.py
 - 2026-12-23 (claude-code): HX-120: aide_cards.py, routes/aide_cards.py, static/aide-cards.js, `say` in routes/chat.py; tests/test_hx120_cards.py, tests/test_hx120_pages.py
 - 2026-12-23 (claude-code): HX-119: `sweep` and `Browser._listen` in web_view.py, web.py; tests/test_hx24_web_view.py
 - 2026-12-23 (claude-code): HX-118: `rev` in chat_queue.py, `renderQueue` and `landed` in agents-chat.js, drafts.js; tests/test_hx118_order.py

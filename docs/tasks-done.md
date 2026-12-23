@@ -567,3 +567,4 @@ to these IDs; agents do not need to read it.
 - [x] [HX-111] 2026-12-23 Six helpers to begin from (after: HX-110)
 - [x] [HX-114] 2026-12-23 Run the tests with the clock ahead
 - [x] [HX-116] 2026-12-23 Tell him when a helper has proposed something by itself
+- [x] [HX-99] 2026-12-23 Test each update in a copy apart (Marco said yes)

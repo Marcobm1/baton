@@ -1579,6 +1579,7 @@ drops the old channel first; `test_hx92_goal.py` holds that channel open on purp
 - What a page makes itself (a `blob:`) opened an empty window. Nothing in Huo opens one, so it is refused.
 - **Electron 45 falls** when a page closes itself in the same instant that the theme changes. Five ways, three times each, with a real Huo on GitHub: with our bar,
   without it and with the plain one of Windows it falls; closing the window as he does, never. It is not ours, and the test closes it as he does.
+- GitHub found a race of HX-90: the card of a copy's preparation, put away while its thread was ending, was written again and came back (`Setup.hidden`).
 - Left out: a menu bar with Alt (the page has the search of everything), Ctrl+, (the page has it), pasting without format (Ctrl+Shift+V is Chromium's), SSH, WSL,
   accounts, telemetry, release channels, macOS and Linux.
 

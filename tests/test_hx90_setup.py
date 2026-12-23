@@ -201,6 +201,7 @@ def test_hiding_the_card_forgets_it(data, desk, setups):
     desk.end("One", 1)
     _until(lambda: one.phase == "bad" and copy_setup.Setups(data, Desk(), lambda: True, str).of(copy["key"]))
     setups.dismiss(one)
+    setups._keep(one)                       # its thread writes once more as it ends, and may do it now
     assert setups.of(copy["key"]) is None
 
 

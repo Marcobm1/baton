@@ -65,8 +65,11 @@ object Phone {
 
     /** As if it had just been installed, but for what Android was told. */
     fun fresh(address: String? = HUO, notices: Store.Notices? = Store.Notices.OFF) {
-        run.runOnMainSync { all().forEach { it.finishAndRemoveTask() } }
-        until("the app is closed") { all().isEmpty() }
+        // Again and again: a window that Android was making anew (day to night) comes back after being closed.
+        until("the app is closed") {
+            run.runOnMainSync { all().filter { !it.isFinishing }.forEach { it.finishAndRemoveTask() } }
+            all().isEmpty()
+        }
         FeedService.stop(app)
         app.getSystemService(NotificationManager::class.java).cancelAll()
         val clean = CountDownLatch(1)
@@ -78,7 +81,8 @@ object Phone {
             run.runOnMainSync { CookieManager.getInstance().setCookie(address, "baton_session=fake; Path=/; HttpOnly") }
         }
         if (notices != null) Store(app).notices = notices
-        device.pressHome()
+        // Not the key: on a busy phone it is handled after what the test starts next, and covers it.
+        shell("am start -a android.intent.action.MAIN -c android.intent.category.HOME")
     }
 
     private fun all(): List<Activity> {

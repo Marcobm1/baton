@@ -58,8 +58,8 @@ They open from the page, from "Huo does not answer" and from the app's own notic
 ### What "at once" costs
 
 A question to Huo stays open, which Huo answers when there is something or after 50 seconds. That is some 70 short
-exchanges an hour that wake the radio: expect a few per cent of the battery in a day, more with a poor signal. Nobody has
-measured it on a phone yet. Android asks for a permanent notice, which can be hidden in the channel "Connection". Some
+exchanges an hour that wake the radio. A guess, which nobody has measured on a phone yet: a few per cent of the battery in
+a day, more with a poor signal. Android asks for a permanent notice, which can be hidden in the channel "Connection". Some
 makers stop such apps anyway; the options offer to take it out of the battery saving, and the question of every 15
 minutes goes on underneath.
 

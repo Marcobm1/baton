@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import http.server
+import json
 import os
 import threading
 import time
@@ -124,6 +125,71 @@ def test_without_a_browser_it_says_so(monkeypatch, tmp_path):
     monkeypatch.setenv("BATON_BROWSER_BIN", str(tmp_path / "none"))
     with pytest.raises(WebError, match="web_missing"):
         WebViews().open("5173", 390, 800, 1, True)
+
+
+# ------------------------------------------------------------------ what a visit leaves (HX-119)
+
+class Answers:
+    """A browser that says yes to everything, and whose events the test writes."""
+
+    def __init__(self, argv, env):
+        self.read, self.out = os.pipe()
+        self.asked, self.write = os.pipe()
+        self.pid = 2 ** 30                       # nobody's
+        threading.Thread(target=self._answer, daemon=True).start()
+
+    def _answer(self):
+        rest = b""
+        while data := os.read(self.asked, 65536):
+            *whole, rest = (rest + data).split(b"\0")
+            for raw in whole:
+                self.say({"id": json.loads(raw)["id"], "result": {}})
+        os.close(self.asked)
+        os.close(self.out)
+
+    def say(self, msg):
+        os.write(self.out, json.dumps(msg).encode() + b"\0")
+
+    def wait(self):
+        pass
+
+
+def test_an_event_that_fails_does_not_leave_the_visit_behind(monkeypatch):
+    monkeypatch.setattr(web_view, "find_browser", lambda: "browser")
+    monkeypatch.setattr(web_view, "WindowsProcess", Answers)
+    monkeypatch.setattr(web_view, "PosixProcess", Answers)
+    ended, seen = threading.Event(), threading.Event()
+    browser = web_view.Browser(ended.set)
+
+    def closed(method, params):
+        raise WebError("web_ended", 410)         # what `send` says when it is being closed
+
+    browser.listeners.update(closing=closed, odd=lambda method, params: params["not there"], fine=lambda method, params: seen.set())
+    assert browser.profile.is_dir() and browser.profile.name.startswith(f"huo-web-{os.getpid()}-")
+    for session in ("closing", "odd", "fine"):
+        browser.proc.say({"method": "Page.frameStoppedLoading", "params": {}, "sessionId": session})
+    assert seen.wait(20)
+    browser.close()
+    assert ended.wait(20)
+    end = time.time() + 20
+    while browser.profile.exists() and time.time() < end:
+        time.sleep(.05)
+    assert not browser.profile.exists()
+
+
+def test_the_next_huo_deletes_what_one_that_was_ended_left(tmp_path):
+    long_ago = time.time() - 2 * 86400
+    names = {"mine": f"huo-web-{os.getpid()}-abcd1234", "ended": f"huo-web-{2 ** 29}-abcd1234", "reused": f"huo-web-{os.getpid()}-zzzz9999",
+             "old": "huo-web-abcd1234", "new": "huo-web-wxyz_789", "other": "huo-web-notes.of.his", "else": "something"}
+    for name in names.values():
+        (tmp_path / name / "Default").mkdir(parents=True)
+        (tmp_path / name / "Default" / "Cookies").write_text("x", encoding="utf-8")
+    for old in ("reused", "old", "other", "else"):
+        os.utime(tmp_path / names[old], (long_ago, long_ago))
+    (tmp_path / "huo-web-afile123").write_text("x", encoding="utf-8")
+    assert web_view.sweep(tmp_path) == 3
+    left = {key for key, name in names.items() if (tmp_path / name).exists()}
+    assert left == {"mine", "new", "other", "else"} and (tmp_path / "huo-web-afile123").exists()
 
 
 # ------------------------------------------------------------------ the real one

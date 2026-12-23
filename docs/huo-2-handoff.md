@@ -1702,6 +1702,12 @@ A browser check failed once ("Send now" did nothing on a held queue) and it was 
 wrong order. With it came a worse one, that a message landing after he had moved to another conversation wiped what he was writing there
 ([both](agents-chat.md#messages-while-the-agent-works-ch-02-2026-11-29)). `tests/test_hx118_order.py` holds the answers back, so the order is the same in every run.
 
+## HX-119 | What a visit of the web view leaves (2026-12-23)
+
+The profile of the browser behind the web view is deleted when it ends, by the thread that listens to it. An event that came while it was
+being closed ended that thread first, and a Huo that is ended at once deletes nothing: 26 profiles (155 MB) were on Marco's PC. An event that
+fails no longer ends the thread, and Huo deletes as it starts what an earlier one left (`sweep` in `web_view.py`): the name of the folder says which Huo made it.
+
 **Next:** LE-11 is done (2026-12-23, [the format](learning.md)); LE-21 for an agent. What waits for Marco: HX-34, HX-101 and HX-99.
 
 ## Update protocol

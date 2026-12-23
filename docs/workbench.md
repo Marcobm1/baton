@@ -303,7 +303,8 @@ drawn by Huo over the picture, so nothing is added to the page.
   there anyway (going back to a page from before) takes the permission away. What a page loads for itself, a font
   or a map in a frame, is not touched.
 - It has an empty profile, deleted at the end: none of his sessions, no extension, no downloads. Each page
-  has cookies of its own.
+  has cookies of its own. If Huo is ended at once (an update, the power), the next one deletes it as it starts:
+  the folder (`huo-web-<number of the Huo>-…`, with the temporary files) is gone unless that Huo still runs (HX-119).
 - **What a page says is data.** Its text, names and console are cut, freed of invisible characters and of
   what looks like a key (`secret_scrub`), and go in the message in a block of their own that says so,
   which nothing in them can close. They are kept in memory only.

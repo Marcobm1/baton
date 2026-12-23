@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import base64
 import json
 import os
 import queue
@@ -319,6 +320,16 @@ def main() -> None:
         elif text == "settings?":
             send({"type": "assistant", "message": {"model": applied["model"], "content": [
                 {"type": "text", "text": f"Using {applied['model']} at {applied['effort']}."}]}})
+        elif text.startswith("render "):
+            # A tool that answers with a picture and with more text than the page takes (HX-94).
+            tid = f"toolu_{uuid.uuid4().hex[:6]}"
+            picture = base64.b64encode((cwd / text.split(" ", 1)[1].strip()).read_bytes()).decode()
+            send({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": tid, "name": "mcp__scene__render", "input": {"camera": "front"}}]}})
+            send({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": tid, "content": [
+                {"type": "text", "text": "".join(f"frame {n} drawn\n" for n in range(3000))},
+                {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": picture}},
+                {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": base64.b64encode(b"<svg onload=x>").decode()}}]}]}})
+            send({"type": "assistant", "message": {"content": [{"type": "text", "text": "Rendered."}]}})
         elif text.startswith("read "):
             name = text.split(" ", 1)[1].strip()
             tid = f"toolu_{uuid.uuid4().hex[:6]}"

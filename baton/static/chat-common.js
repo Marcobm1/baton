@@ -2623,7 +2623,7 @@ SOFTWARE.
       renderSent: function (container, files) {
         var urls = [], rest = [];
         (files || []).forEach(function (f) {
-          var url = "/api/chat-files/" + f.at.split("/").map(encodeURIComponent).join("/");
+          var url = sentUrl(f.at);
           if (f.kind === "image") urls.push(url); else rest.push({ name: f.name, size: f.size, sent: url, at: f.at });
         });
         shots(container, urls);
@@ -2635,12 +2635,7 @@ SOFTWARE.
           link.target = "_blank";
           link.rel = "noopener";
           link.appendChild(docChip(d, null));
-          // HX-92: seen beside the conversation; with Ctrl or the middle button, on its own as before.
-          link.addEventListener("click", function (ev) {
-            if (!window.HuoPanel || ev.button || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return;
-            ev.preventDefault();
-            window.HuoPanel.attached(d);
-          });
+          beside(link, d);
           row.appendChild(link);
         });
         container.appendChild(row);
@@ -2648,6 +2643,15 @@ SOFTWARE.
     };
   }
 
+  function sentUrl(at) { return "/api/chat-files/" + String(at).split("/").map(encodeURIComponent).join("/"); }
+  // HX-92: seen beside the conversation; with Ctrl or the middle button, on its own as before.
+  function beside(link, file) {
+    link.addEventListener("click", function (ev) {
+      if (!window.HuoPanel || ev.button || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return;
+      ev.preventDefault();
+      window.HuoPanel.attached(file);
+    });
+  }
   function shots(container, urls) {
     if (!container || !urls || !urls.length) return;
     var row = el("div", "msg-imgs");
@@ -3540,7 +3544,7 @@ SOFTWARE.
   }
 
   function readToolCategory(ev) {
-    if ((ev.diffs || []).length) return null;
+    if ((ev.diffs || []).length || (ev.pictures || []).length) return null;
     var k = String(ev.kind || "").toLowerCase();
     var n = String(ev.name || ev.title || "").toLowerCase();
     if (k === "execute" || k === "edit" || k === "write" || k === "delete") return null;
@@ -3780,17 +3784,31 @@ SOFTWARE.
       card._fill = function () { card._fill = null; fillToolCard(card, ev); };
       sum.addEventListener("click", function () { if (card._fill) card._fill(); });
     }
+    function wholeLink(ev) {
+      var link = el("a", "ag-whole", T.whole || "The whole output");
+      link.href = sentUrl(ev.whole);
+      link.target = "_blank";
+      link.rel = "noopener";
+      beside(link, { at: ev.whole, name: T.output || "Result" });
+      return link;
+    }
     function fillToolCard(card, ev) {
       var body = el("div", "ag-tool-body"), tall = card._tall = card._tall || {};
       if (showToolName && ev.name && ev.name !== ev.title) body.appendChild(toolBlock("tool", ev.name));
       var shown = String(ev.title || "").trim();
       if (ev.input && String(ev.input).trim() !== shown) body.appendChild(toolBlock(T.input || "Arguments", ev.input, "", T, tall));
       (ev.diffs || []).forEach(function (d) { body.appendChild(diffBlock(d, T.diff_unchanged)); });
-      if (ev.output) body.appendChild(toolBlock(T.output || "Result", ev.output, "", T, tall));
+      // HX-94: what it answered with besides text, kept beside his own files (step_output.py).
+      shots(body, (ev.pictures || []).map(sentUrl));
+      if (ev.output) {
+        var said = toolBlock(T.output || "Result", ev.output, "", T, tall);
+        if (ev.whole) said.insertBefore(wholeLink(ev), said.children[1]);
+        body.appendChild(said);
+      }
       if (body.childNodes.length) card.appendChild(body);
       // Like Claude Code: an edit shows its diff straight away; reads and commands stay folded.
       // Only once, so a later status update never reopens a diff the user folded.
-      if ((ev.diffs || []).length && !card._autoOpened) { card.open = true; card._autoOpened = true; }
+      if (((ev.diffs || []).length || (ev.pictures || []).length) && !card._autoOpened) { card.open = true; card._autoOpened = true; }
     }
 
     function onHelper(ev, toolList) {

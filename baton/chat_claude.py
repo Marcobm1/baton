@@ -51,10 +51,9 @@ from .agent_chat import (
     Permission,
     _as_text,
     _clip,
-    _clip_output,
 )
 from .chat_documents import own_upload
-from . import chat_fork, chat_questions, claude_own, worker_requests
+from . import chat_fork, chat_questions, claude_own, step_output, worker_requests
 from .chat_commands import OfferedCommands
 from .chat_goal import GoalState
 from .chat_helpers import Helpers
@@ -979,8 +978,7 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
                 "status": status, "input": "", "output": "", "locations": [], "diffs": [],
             })
             t["status"] = status
-            if out:
-                t["output"] = _clip_output(out)
+            step_output.add(getattr(self, "upload_dir", None), t, out, content)
             snap = dict(t)
         self._step(child, "tool", **snap)
 

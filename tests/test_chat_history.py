@@ -196,7 +196,7 @@ def test_tool_rows_survive_reload_and_are_bounded(tmp_path: Path):
     msgs = h.get_thread(t["id"])["messages"]
     saved = msgs[0]["tools"]
     assert [x["id"] for x in saved] == ["1", "2", "3"]
-    assert len(saved[0]["output"]) == 4_000 and "locations" not in saved[0] and "raw" not in saved[0]
+    assert len(saved[0]["output"]) < 4_100 and "(6000 more characters)" in saved[0]["output"] and "locations" not in saved[0] and "raw" not in saved[0]
     assert saved[1]["diffs"] == [{"path": "README.md", "old": "projets", "new": "projects"}]
     assert "output" not in saved[2]  # never keep what came out of an env file
     assert msgs[1]["tools"] == []

@@ -17,7 +17,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from . import chat_files, chat_list, db
+from . import chat_files, chat_list, db, step_output
 from .agents import repo_key
 from .chat_plan import normalize as normalize_plan
 
@@ -88,7 +88,9 @@ def clean_tools(tools: Any) -> list[dict[str, Any]]:
         if ev.get("input"):
             item["input"] = str(ev["input"])[:MAX_TOOL_FIELD_CHARS]
         if ev.get("output") and not secret:
-            item["output"] = str(ev["output"])[:MAX_TOOL_FIELD_CHARS]
+            item["output"] = step_output.clip(str(ev["output"]), MAX_TOOL_FIELD_CHARS)
+        if not secret:
+            item |= step_output.cleaned(ev)
         diffs = []
         for d in (ev.get("diffs") or [])[:5]:
             if not isinstance(d, dict) or secret:

@@ -29,7 +29,7 @@ from ..chat_notify import viewing
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent, seen_path
 from ..learn_pages import part_for_chat
 from .. import agent_prefs, next_step, prompt_links, chat_approvals, chat_rules, chat_compare, chat_context, chat_continue, chat_files, chat_fork, chat_fresh, chat_given, chat_handover, chat_helpers, chat_limit, chat_list, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_stash, chat_steps, chat_workers, db, goal_check, outside, own_settings, projects, pull_watch, quotas, snooze, strain, worker_requests
-from .. import chat_goal
+from .. import chat_goal, step_output
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..agents import AGENTS, repo_key
 from ..chat_history import BY, HOOK, MAX_LISTED, TIMER, VALID_AGENTS, sent_meta
@@ -572,7 +572,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         **{"q_" + key: t["ag_q_" + key] for key in (
             "title", "of", "multi", "other", "other_label", "next", "back", "send", "send_one", "skip",
             "expires", "replied", "skipped", "timeout", "attach")},
-        "input": t["ag_input"], "output": t["ag_output"], "tall": t["ag_tall"], "command": t["ag_command"],
+        "input": t["ag_input"], "output": t["ag_output"], "tall": t["ag_tall"], "whole": t["ag_whole"], "command": t["ag_command"],
         "st_pending": t["ag_st_pending"], "st_in_progress": t["ag_st_in_progress"],
         "st_completed": t["ag_st_completed"], "st_failed": t["ag_st_failed"],
         "grp_read": t["ag_grp_read"], "grp_search": t["ag_grp_search"], "grp_steps": t["ag_grp_steps"],
@@ -1235,6 +1235,7 @@ async def chat_threads_delete(request: Request, thread_id: str, workers: bool = 
     await workers_routes.forget_requests(ctx, thread_id)
     thread = await asyncio.to_thread(ctx.chat_history.get_thread, thread_id)
     folder = await _chat_folder(ctx, thread.get("folder_key") or "") if thread else None
+    left = await asyncio.to_thread(step_output.folders, ctx.settings.data_dir, thread_id)
     ok = await asyncio.to_thread(ctx.chat_history.delete_thread, thread_id)
     if thread and thread["agent"] in CHAT_AGENTS:
         try:                    # HX-22: the pictures of its folder go with it
@@ -1243,7 +1244,7 @@ async def chat_threads_delete(request: Request, thread_id: str, workers: bool = 
             _log.warning("Could not remove the checkpoints of a deleted chat (%s)", exc.key)
     if not ok:
         raise HTTPException(404, "Unknown thread")
-    await asyncio.to_thread(chat_files.forget, ctx.settings.data_dir, chat_files.folders_of(thread["messages"] if thread else []))
+    await asyncio.to_thread(chat_files.forget, ctx.settings.data_dir, chat_files.folders_of(thread["messages"] if thread else []) + left)
     return JSONResponse({"ok": True, "workers_cancelled": cancelled})
 
 

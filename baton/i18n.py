@@ -1121,7 +1121,7 @@ STRINGS = {
         "ag_approval_expired": "That approval expired: it was denied after 10 minutes without an answer, "
                                "the turn stopped or the conversation closed.",
         "ag_st_pending": "pending", "ag_st_in_progress": "running", "ag_st_completed": "done", "ag_st_failed": "failed",
-        "ag_input": "Arguments", "ag_output": "Result", "ag_tall": "Taller or shorter", "ag_command": "Command", "ag_plan": "Plan",
+        "ag_input": "Arguments", "ag_output": "Result", "ag_tall": "Taller or shorter", "ag_whole": "See it whole", "ag_command": "Command", "ag_plan": "Plan",
         "ag_done_reason": "Stopped: {reason}",
         "ag_closed": "The agent of this conversation has closed (idle for 30 minutes, or {app} restarted). Your next message starts it again.",
         "ag_unavailable": "The OpenCode CLI was not found on this computer.",
@@ -4770,7 +4770,7 @@ STRINGS = {
         "ag_approval_expired": "Esa aprobación caducó: se denegó tras 10 minutos sin respuesta, "
                                "el turno se paró o la conversación se cerró.",
         "ag_st_pending": "pendiente", "ag_st_in_progress": "en curso", "ag_st_completed": "hecho", "ag_st_failed": "falló",
-        "ag_input": "Argumentos", "ag_output": "Resultado", "ag_tall": "Más alto o más bajo", "ag_command": "Comando", "ag_plan": "Plan",
+        "ag_input": "Argumentos", "ag_output": "Resultado", "ag_tall": "Más alto o más bajo", "ag_whole": "Verla entera", "ag_command": "Comando", "ag_plan": "Plan",
         "ag_done_reason": "Terminó: {reason}",
         "ag_closed": "El agente de esta conversación se ha cerrado (30 minutos sin uso, o {app} se reinició). Tu próximo mensaje lo arranca otra vez.",
         "ag_unavailable": "No se encontró OpenCode en este PC.",

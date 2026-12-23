@@ -418,6 +418,10 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 
 .ag-block { margin-top: .35rem; }
 .ag-tool-body > .ag-block:first-child { margin-top: 0; }
+/* HX-94: a picture a tool answered with, larger than one he attaches; the whole of an output that was cut. */
+.ag-tool-body > .msg-imgs { margin: .2rem 0; } .ag-tool-body > .msg-imgs img { max-width: min(100%, 26rem); max-height: 15rem; }
+.ag-whole { float: inline-end; color: var(--info); font: 400 var(--fs-sm)/1.4 var(--sans); text-decoration: none; } .ag-whole:is(:hover, :focus-visible) { text-decoration: underline dotted; text-underline-offset: 3px; }
+@media (max-width: 899px) { .ag-whole { padding: .7rem 0 .7rem 1rem; margin-block: -.7rem; } }
 .ag-block pre { margin: .2rem 0 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-sm);
                 padding: .5rem .65rem; overflow: auto; max-height: 20rem; font: .8rem/1.48 var(--mono); white-space: pre-wrap;
                 overflow-wrap: anywhere; }

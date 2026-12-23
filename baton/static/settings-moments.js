@@ -7,7 +7,7 @@
   const t = JSON.parse(row.dataset.t), USUAL = ["in 60", "day 0 20:00", "day 1 09:00", "week 1 09:00"], MOST = 8, UNITS = {minute: 1, hour: 60, days: 1440};
   const el = (tag, cls, text) => { const node = document.createElement(tag); if (cls) node.className = cls; if (text) node.textContent = text; return node; };
   const holder = el("div", "st-moments"), foot = el("div", "st-moments-foot"), said = el("p", "small muted");
-  let lines = JSON.parse(row.dataset.moments), turn = 0;
+  let lines = JSON.parse(row.dataset.moments), going = false, again = false;
   said.setAttribute("role", "status");
   const weekday = n => new Date(2024, 0, n).toLocaleDateString(document.documentElement.lang, {weekday: "long"});      // the first of that January was a Monday
 
@@ -46,14 +46,24 @@
     usual.hidden = lines.join() === USUAL.join();
     if (focus !== undefined) holder.children[focus]?.querySelector("select").focus();
   }
+  // One at a time (HX-107): the time he wrote and the x he presses next are two changes of one click, and of two on their way
+  // the older could arrive last, and stay. It says "saved" when nothing is left to send.
   async function save() {
-    const mine = ++turn;
     usual.hidden = lines.join() === USUAL.join();
-    try {
-      const answer = await fetch("/api/chat-snooze", {method: "POST", headers: {"Content-Type": "application/json", "X-Baton-CSRF": csrf}, body: JSON.stringify({lines})});
-      const got = await answer.json();
-      if (mine === turn) said.textContent = answer.ok ? t.saved : got.detail;
-    } catch (_error) { if (mine === turn) said.textContent = t.failed; }
+    said.textContent = "";
+    if (going) { again = true; return; }
+    going = true;
+    do {
+      again = false;
+      let told = t.failed;
+      try {
+        const answer = await fetch("/api/chat-snooze", {method: "POST", headers: {"Content-Type": "application/json", "X-Baton-CSRF": csrf}, body: JSON.stringify({lines})});
+        const got = await answer.json();
+        told = answer.ok ? t.saved : got.detail;
+      } catch (_error) { /* silent: `told` says it */ }
+      if (!again) said.textContent = told;
+    } while (again);
+    going = false;
   }
   const button = (text, name, run) => { const b = el("button", "btn ghost small", text); b.type = "button"; b.prepend(window.HuoIcon.el(name)); b.addEventListener("click", run); return b; };
   const add = button(t.add, "plus", () => { lines.push("day 1 18:00"); save(); draw(lines.length - 1); });

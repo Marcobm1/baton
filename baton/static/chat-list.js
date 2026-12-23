@@ -15,7 +15,7 @@
 
   function start(ctx) {
     const {T, list} = ctx, t = key => (T.ls || {})[key] || key;
-    let groups = [], order = [], done = [], doneN = 0, doneShown = PAGE, weight = [], only = new Set(kept.get(FILTER, []).filter(k => typeof k === "string"));
+    let groups = [], aides = [], order = [], done = [], doneN = 0, doneShown = PAGE, weight = [], only = new Set(kept.get(FILTER, []).filter(k => typeof k === "string"));
     let doneOpen = kept.get(DONE, false), menuFor = null;
 
     async function send(url, body, method = "POST") {
@@ -165,6 +165,23 @@
       });
       return rows.filter(th => left.has(th));
     }
+    // HX-108: his helpers, each with its conversations; the ones without any too, to begin one from here.
+    function drawAides(rows, append, folder, heading) {
+      if (!aides.length) return rows;
+      const of = new Map(aides.map(one => [one.id, rows.filter(th => th.aide_id === one.id)])), shown = aides.filter(one => !only.size || of.get(one.id).length);
+      if (!shown.length) return rows;
+      heading("aides", t("aides"));
+      shown.forEach(one => {
+        const own = of.get(one.id), page = `/helpers?id=${encodeURIComponent(one.id)}`;
+        const box = folder({key: `aide:${one.id}`, label: one.name, icon: one.icon, rows: own, add: `/chat?aide=${encodeURIComponent(one.id)}`, tools: dots => window.HuoMenu.open(dots, dots.title, [
+          {text: say(t("aide_open"), {name: one.name}), icon: "helpers", run: () => { location.href = page; }},
+          {text: t("aide_edit"), icon: "edit", run: () => { location.href = `${page}&edit=1`; }}])});
+        box.dataset.aide = one.id; box.firstChild.draggable = false; box.querySelector("small").textContent = own.length || "";
+        own.forEach(th => { append(th, box, "aide"); });
+      });
+      return rows.filter(th => !of.has(th.aide_id));
+    }
+    window.HuoAides = {of: id => aides.find(one => one.id === id) || null, thread: id => window.HuoAides.of(ctx.all().find(th => th.id === id)?.aide_id)};
     function drawDone(append, heading, fold) {
       if (!doneN) return;
       const head = heading("done", "");
@@ -396,15 +413,15 @@
 
     return {
       take(d) {
-        groups = d.groups || []; order = d.project_order || []; done = d.done || []; doneN = d.done_n || 0; weight = d.strain || [];
+        groups = d.groups || []; aides = d.aides || []; order = d.project_order || []; done = d.done || []; doneN = d.done_n || 0; weight = d.strain || [];
         if (Array.isArray(d.moments)) T.moments = d.moments;
         drawWeight();
       },
       asks: () => `${[...only].map(key => `&in=${encodeURIComponent(key)}`).join("")}${doneOpen ? `&done=${doneShown}` : ""}`,
-      looks: () => [groups, order, done, doneN, doneOpen, [...only]],
+      looks: () => [groups, aides, order, done, doneN, doneOpen, [...only]],
       has: th => !only.size || only.has(plain(th.folder_key)),
       done: () => done, filtered: () => only.size > 0, dragging: () => Boolean(drag),
-      rowItems, bulk, quick, finish, drawGroups, drawDone, byHand, chip, filter, moves, step, noteSearch, born, stay() { joins = ""; },
+      rowItems, bulk, quick, finish, drawGroups, drawAides, drawDone, byHand, chip, filter, moves, step, noteSearch, born, stay() { joins = ""; },
     };
   }
   function movedLine(content, T) {

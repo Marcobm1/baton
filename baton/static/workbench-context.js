@@ -10,7 +10,7 @@ export function mount(body, {make, failure, ask, t, folder, visit}) {
   const number = n => Number(n).toLocaleString(locale);
   // A rough count, said as one: about four characters a token.
   const tokens = chars => t("g_tokens", {n: number(Math.max(1, Math.round(chars / 4)))});
-  const NAMES = {everywhere: "g_everywhere", here: "g_here", profile: "g_profile", folder: "g_folder", rules: "g_rules"};
+  const NAMES = {everywhere: "g_everywhere", here: "g_here", profile: "g_profile", folder: "g_folder", rules: "g_rules", job: "g_job", memory: "g_memory"};
 
   function piece(one, next) {
     const box = make("details", "gv-piece" + (one.on ? "" : " is-off"));
@@ -39,7 +39,8 @@ export function mount(body, {make, failure, ask, t, folder, visit}) {
     if (one.text) box.append(make("pre", "gv-text", one.text));
     if (one.why === "review" || one.why === "empty") {
       const link = make("a", "gv-link", t(one.why === "review" ? "g_review" : "g_write"));
-      link.href = "/notes?" + new URLSearchParams({folder: folder()}) + (one.id === "profile" ? "#profiles" : "");
+      link.href = one.id === "memory" ? "/helpers?" + new URLSearchParams({id: window.HuoNotes.aide()?.id || ""})
+        : "/notes?" + new URLSearchParams({folder: folder()}) + (one.id === "profile" ? "#profiles" : "");
       link.target = "_blank"; link.rel = "noopener";
       box.append(link);
     }
@@ -83,7 +84,7 @@ export function mount(body, {make, failure, ask, t, folder, visit}) {
     const mine = ++turn, notes = window.HuoNotes, now = notes.choice();
     const thread = window.HuoThread?.() || "";
     try {
-      const got = await ask("context", {agent: notes.agent, folder: folder(), thread, skip: now.skip.join(","), profile: now.profile});
+      const got = await ask("context", {agent: notes.agent, folder: folder(), thread, skip: now.skip.join(","), profile: now.profile, aide: notes.aide?.()?.id || ""});
       if (mine === turn) draw(got);
     } catch (error) { if (mine === turn) root.replaceChildren(failure(error.message, load)); }
   }

@@ -571,6 +571,19 @@ _SCHEMA_SQL = (
         done_at REAL NOT NULL DEFAULT 0,
         rank REAL NOT NULL DEFAULT 0
     )""",
+    # HX-108: his helpers, each with its job (`aides.py`).
+    """CREATE TABLE IF NOT EXISTS aides (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        icon TEXT NOT NULL,
+        job TEXT NOT NULL,
+        agent TEXT NOT NULL,
+        model TEXT NOT NULL,
+        effort TEXT NOT NULL,
+        folder_key TEXT NOT NULL,
+        asks TEXT NOT NULL,
+        created_at REAL NOT NULL
+    )""",
     # HX-91: groups he makes in the list of conversations (`chat_list.py`).
     """CREATE TABLE IF NOT EXISTS chat_groups (
         id TEXT PRIMARY KEY,
@@ -1190,9 +1203,9 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     if project_cols and "texts" not in project_cols:
         # HX-89: his own rules for the commits and pull requests of a project (JSON).
         conn.execute("ALTER TABLE own_projects ADD COLUMN texts TEXT NOT NULL DEFAULT ''")
-    for column in ("group_id", "done_by", "pull_ended", "pull"):
+    for column in ("group_id", "done_by", "pull_ended", "pull", "aide_id"):
         if thread_cols and column not in thread_cols:
-            # HX-91: its group; who said it is done ("" he, "pull"); the last pull request of it that ended. HX-95: the one its row shows.
+            # HX-91: its group; who said it is done ("" he, "pull"); the last pull request of it that ended. HX-95: the one its row shows. HX-108: its helper.
             conn.execute(f"ALTER TABLE chat_threads ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
     if thread_cols and "stays" not in thread_cols:
         # HX-91: this one is never put away by itself.

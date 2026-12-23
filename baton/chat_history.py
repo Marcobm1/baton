@@ -189,13 +189,14 @@ class ChatHistory:
         self.on_away: Callable[[str], None] = lambda folder: None          # HX-90: set by the app
 
     def list_threads(self, *, limit: int = 60, query: str = "", archived: bool | None = False,
-                     snoozed: bool | None = None, done: bool | None = None, folders: tuple[str, ...] = ()) -> list[dict[str, Any]]:
+                     snoozed: bool | None = None, done: bool | None = None, folders: tuple[str, ...] = (), aided: bool = False) -> list[dict[str, Any]]:
         """The conversations, pinned ones first and then the latest (HX-10).
 
         `archived` False leaves the archived ones out, True gives only those, None gives both.
         A search looks in both whatever it says: he archived it, he did not lose it.
         `snoozed` True gives only the ones he put off and are still away, False leaves them out (HX-58).
-        `done` does the same with the ones that are done (HX-91), and `folders` leaves only those of some projects."""
+        `done` does the same with the ones that are done (HX-91), and `folders` leaves only those of some projects.
+        `aided`: only the ones of his helpers (HX-108)."""
         now = time.time()
         limit = max(1, min(int(limit), MAX_LISTED))
         q = (query or "").strip().lower()
@@ -215,6 +216,8 @@ class ChatHistory:
             text, more = _in_folders(folders)
             where.append(text)
             args += more
+        if aided:
+            where.append("t.aide_id != ''")
         # One that is back counts from when it came back. The pinned ones are where he put them; a new one goes first.
         together = "t.group_id != '' DESC, " if done is False and not q else ""            # HX-91: a group shows all it has
         order = ("t.archived_at DESC" if archived and not q else "t.snoozed_until" if snoozed else "t.done_at DESC" if done and not q
@@ -451,6 +454,7 @@ class ChatHistory:
         mode: str = "confirm",
         session_id: str = "",
         title: str = "",
+        aide_id: str = "",
     ) -> dict[str, Any]:
         if agent not in VALID_AGENTS:
             raise ValueError(f"Unknown agent: {agent}")
@@ -461,8 +465,8 @@ class ChatHistory:
             conn.execute(
                 """INSERT INTO chat_threads
                    (id, agent, model, effort, folder_key, folder_label, mode,
-                    session_id, title, created_at, updated_at, title_by)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    session_id, title, created_at, updated_at, title_by, aide_id)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     tid,
                     agent,
@@ -476,6 +480,7 @@ class ChatHistory:
                     now,
                     now,
                     "given" if clean_title else "",
+                    aide_id,
                 ),
             )
         return {

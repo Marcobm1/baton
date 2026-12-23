@@ -1,0 +1,27 @@
+/* HX-108: his helpers. The frame is the one of the workflows (flows.css): the list beside the one that is open, and on a
+   phone one after the other. Here, only what a helper has of its own. */
+.hp-tile { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); color: var(--muted); }
+.hp .fl-list a { min-height: 50px; gap: 0 .7rem; } .hp .fl-list .hp-tile { grid-row: 1 / 3; } .hp .fl-list strong { align-self: end; grid-column: 2 / -1; } .hp .fl-list small { align-self: start; } .hp .fl-list small.is-asks { color: var(--accent-text); }
+.hp .fl-none h3 { color: var(--ink); font: 600 var(--fs-lg)/1.35 var(--sans); }
+.hp-box { grid-template-columns: minmax(14rem, 19rem) minmax(0, 1fr); } .hp-box > .fl-one { grid-template-columns: minmax(0, 1fr); gap: 1.4rem; }
+.hp-head { display: grid; grid-template-columns: minmax(0, 1fr); gap: .55rem; } .hp .fl-title { align-items: center; gap: .7rem; } .hp .fl-title h3 { flex: 1; min-width: 0; }
+.paper-night main .hp-more { display: grid; place-items: center; flex: none; width: 32px; min-height: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); cursor: pointer; } .paper-night main .hp-more:hover { background: var(--row-hover); color: var(--ink); filter: none; }
+.hp .hp-job { display: -webkit-box; max-width: 44rem; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-height: 1.55; overflow-wrap: anywhere; white-space: pre-wrap; } .hp .hp-job.is-whole { display: block; }
+.paper-night main .hp-whole { justify-self: start; min-height: 0; padding: 0; border: 0; background: none; color: var(--accent-text); font: 400 var(--fs-sm)/1.5 var(--sans); cursor: pointer; }
+.hp :is(.hp-work, .hp-memory) { display: grid; grid-template-columns: minmax(0, 1fr); gap: .35rem; max-width: 48rem; } .hp :is(h4, h5) { margin: 0; font: 500 var(--fs-md)/1.6 var(--sans); } .hp h5 { margin-top: .3rem; color: var(--muted); font-size: var(--fs-sm); }
+.hp-rows li + li { border-top: 1px solid var(--line); } .hp-rows a { display: flex; align-items: center; gap: .65rem; min-height: 38px; margin: 0 -.5rem; padding: .3rem .5rem; border-radius: var(--radius-sm); color: var(--ink); text-decoration: none; } .hp-rows a:hover { background: var(--row-hover); }
+.hp-rows strong { flex: 1; min-width: 0; overflow: hidden; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; } .hp-rows small { flex: none; max-width: 42%; overflow: hidden; color: var(--muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; } .hp-rows small.is-asks { color: var(--accent-text); }
+.hp-pull { display: inline-flex; align-items: center; flex: none; gap: .2rem; color: var(--ok); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; } .hp .hp-pull .icon { width: 13px; height: 13px; } .hp-pull[data-how="draft"] { color: var(--faint); } .hp-pull[data-how="merged"] { color: var(--merged); } .hp-pull[data-how="closed"] { color: var(--bad); }
+.hp-memory textarea { width: 100%; min-height: 4.2rem; max-height: 22rem; font: 400 var(--fs-base)/1.6 var(--sans); field-sizing: content; resize: vertical; } .hp-memory .fl-bar { margin-top: .2rem; }
+
+/* ---- writing one ---- */
+.hp-edit { max-width: 40rem; } .hp-edit > h3 { font: 600 var(--fs-lg)/1.35 var(--sans); } .hp-edit > label:has(input) { max-width: 24rem; } .hp-edit textarea { min-height: 8rem; max-height: 60dvh; line-height: 1.55; field-sizing: content; resize: vertical; }
+.hp-icons { display: flex; flex-wrap: wrap; gap: .3rem; min-width: 0; margin: 0; padding: 0; border: 0; } .hp-icons legend { margin-bottom: .3rem; padding: 0; }
+.fl-edit .hp-icons label { position: relative; display: grid; place-content: center; width: 36px; height: 36px; border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--muted); cursor: pointer; } .hp-icons label:hover { background: var(--row-hover); }
+.fl-edit .hp-icons input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; } .fl-edit .hp-icons label:has(:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); } .hp-icons label:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
+.hp-who { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1rem; } .hp .hp-wrong { color: var(--bad); }
+
+@media (max-width: 899px) {
+  .paper-night main .hp-more { width: 44px; height: 44px; } .hp .fl-title { flex-wrap: nowrap; } .hp .fl-title .btn { padding: 0 .8rem; } .hp-rows a { min-height: 48px; } .hp-memory textarea { font-size: var(--fs-field); } .hp .fl-list a { min-height: 60px; }
+  .fl-edit .hp-icons label { width: 44px; height: 44px; } .hp-edit .fl-bar .btn { flex: 1; justify-content: center; }
+}

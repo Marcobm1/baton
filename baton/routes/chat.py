@@ -28,7 +28,7 @@ from ..chat_fork import ForkError
 from ..chat_notify import viewing
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent, seen_path
 from ..learn_pages import part_for_chat
-from .. import agent_prefs, next_step, prompt_links, chat_approvals, chat_rules, chat_compare, chat_context, chat_continue, chat_files, chat_fork, chat_fresh, chat_given, chat_handover, chat_helpers, chat_limit, chat_list, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_stash, chat_steps, chat_workers, db, goal_check, outside, own_settings, projects, pull_watch, quotas, snooze, strain, worker_requests
+from .. import agent_prefs, aides, next_step, prompt_links, chat_approvals, chat_rules, chat_compare, chat_context, chat_continue, chat_files, chat_fork, chat_fresh, chat_given, chat_handover, chat_helpers, chat_limit, chat_list, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_stash, chat_steps, chat_workers, db, goal_check, outside, own_settings, projects, pull_watch, quotas, snooze, strain, worker_requests
 from .. import chat_goal, step_output
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..agents import AGENTS, repo_key
@@ -323,7 +323,7 @@ def _going_on(ctx: AppContext) -> dict[str, str]:
 
 
 def _list_threads(ctx: AppContext, *, limit: int = 60, query: str = "", archived: bool = False,
-                  snoozed: bool | None = False, done: bool | None = False, folders: tuple[str, ...] = ()) -> list[dict]:
+                  snoozed: bool | None = False, done: bool | None = False, folders: tuple[str, ...] = (), aided: bool = False) -> list[dict]:
     """The saved conversations, each with what it is doing now (GN-114).
 
     `state` is what its live agent is at (`_live_state`), "limit" or "failed" (its last turn
@@ -332,7 +332,7 @@ def _list_threads(ctx: AppContext, *, limit: int = 60, query: str = "", archived
     Only agent threads can be live on the server; a local model's turn lives in the page.
     """
     threads = ctx.chat_history.list_threads(limit=limit, query=query, archived=archived, snoozed=None if archived or done else snoozed,
-                                            done=None if archived or snoozed else done, folders=folders)
+                                            done=None if archived or snoozed else done, folders=folders, aided=aided)
     starters, going = outside.starters(ctx.settings.data_dir), _going_on(ctx) if threads else {}
     for thread in threads:
         if thread["id"] in starters:
@@ -375,6 +375,7 @@ async def chat_page(
     prompt: str = "",
     learn: str = "",
     about: str = "",
+    aide: str = "",
     ctx: AppContext = CTX,
 ):
     # GN-168: a link only fills the composer (cleaned, capped); nothing is sent from here.
@@ -399,8 +400,13 @@ async def chat_page(
     kept = await asyncio.to_thread(projects.rows, ctx.settings.data_dir)
     # HX-68: what the project starts with goes before what every new chat starts with.
     own_start = kept.get(repo_key(folder).lower(), {}).get("start") or {} if folder and not active_thread else {}
+    if of_aide := await asyncio.to_thread(aides.get, ctx.settings.data_dir, aide) if aide and not active_thread else None:
+        # HX-108: one of his helpers: with what it has, where it works.
+        folder, own_start = folder or of_aide.folder_key, {"agent": of_aide.agent, "model": of_aide.model, "effort": of_aide.effort}
     start, instead = ({}, "") if agent or active_thread or model else await _start_with(ctx, prefs, own_start)
     agent = agent or start.get("agent")
+    if of_aide and start.get("agent") == of_aide.agent:
+        start = {}          # the page has the helper's own; the next one without a helper starts as usual
     if agent is None:
         if active_thread and active_thread["agent"] in VALID_AGENTS:
             agent = active_thread["agent"]
@@ -418,7 +424,7 @@ async def chat_page(
     start = start or (prefs["chat"] if prefs["chat"].get("agent") == agent else {})
     # HX-74: a hidden model still shows in the conversation that uses it, and where a link names it.
     in_use = [m for m in (active_thread["model"] if active_thread and active_thread["agent"] == agent else "", model,
-                          start.get("model")) if m]
+                          start.get("model"), of_aide.model if of_aide and of_aide.agent == agent else "") if m]
     view: dict = {"models": [], "groups": [], "config": {"path": ""}}
     selected = ""
     local_folders: list = []
@@ -514,8 +520,9 @@ async def chat_page(
         starts=({"model": start["model"], "effort": start["effort"], "note": ctx.t["agp_instead"].format(
             agent=AGENTS[instead], other=" · ".join(filter(None, (AGENTS[agent], readable_model_name(start["model"]))))) if instead else ""}
                 if start else None),
+        aide=of_aide.short() if of_aide and is_agent else None,
         selected_folder=folder, dressed=projects.dressed(kept), pinned_projects=await asyncio.to_thread(projects.pinned, ctx.settings.data_dir),
-        chosen_here=bool(start) and not request.query_params.get("agent") and not active_thread, linked_prompt=linked_prompt, linked_hidden=linked_hidden, linked_model=model[:200] if is_agent else "", linked_docs=linked_docs, local_folders=local_folders, alt_agents=alt_agents, chat_js=chat_js, find_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("find_")},
+        chosen_here=bool(start or of_aide) and not request.query_params.get("agent") and not active_thread, linked_prompt=linked_prompt, linked_hidden=linked_hidden, linked_model=model[:200] if is_agent else "", linked_docs=linked_docs, local_folders=local_folders, alt_agents=alt_agents, chat_js=chat_js, find_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("find_")},
         voice=await asyncio.to_thread(voice_button, ctx), own_enter=own["chat_enter"], own_compact=own["chat_compact"], own_changes=own["chat_changes"], more_strings=more, shared_strings={k[4:]: v for k, v in ctx.t.items() if k.startswith("shr_")}, keys_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("keys_")},
         wb_strings={k: v for k, v in ctx.t.items() if k.startswith("wb_")}, pull_strings={k[3:]: v for k, v in ctx.t.items() if k.startswith("pw_")},
         approval=approval, container_confirm=container_confirm, goal_checks=goal_checks,
@@ -612,7 +619,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         "notes_profile": t["notes_profile"], "notes_no_profile": t["notes_no_profile"], "notes_given": t["notes_given"],
         "notes_include": t["notes_include"], "notes_open": t["notes_open"], "notes_global": t["notes_global"],
         "notes_here": t["notes_here"], "notes_chars": t["notes_chars"], "notes_proposed": t["notes_proposed"],
-        "notes_keep_global": t["notes_keep_global"], "notes_keep_here": t["notes_keep_here"],
+        "notes_keep_global": t["notes_keep_global"], "notes_keep_here": t["notes_keep_here"], "notes_keep_aide": t["notes_keep_aide"], "aide_open": t["hp_open"],
         "notes_discard": t["notes_discard"], "notes_kept": t["notes_kept"],
         **shift_left_routes.strings(t),   # SL: the button's message and the cards
     }
@@ -754,7 +761,7 @@ def _strain(ctx: AppContext) -> list[dict]:
 def _list_facts(ctx: AppContext) -> dict:
     """HX-91: what the list is drawn with besides its conversations."""
     data = ctx.settings.data_dir
-    return {"groups": chat_list.groups(data), "project_order": chat_list.projects(data), "done_n": ctx.chat_history.count_threads()["done"],
+    return {"groups": chat_list.groups(data), "aides": [a.short() for a in aides.every(data)], "project_order": chat_list.projects(data), "done_n": ctx.chat_history.count_threads()["done"],
             "moments": snooze.chosen(own_settings.get(data, "chat_snooze")), "strain": _strain(ctx)}
 
 
@@ -1363,6 +1370,10 @@ async def open_chat(ctx: AppContext, body: dict, *, title: str = "") -> Any:
         if saved is None:
             raise HTTPException(400, ctx.t["ag_err_resume"])
     existing = await asyncio.to_thread(ctx.chat_history.get_thread, thread_id) if thread_id else None
+    # HX-108: the helper it is for. A saved one has its own, whatever the page says.
+    aide_id = str((existing or {}).get("aide_id") or "") if existing else str(body.get("aide") or "")
+    if aide_id and not existing and await asyncio.to_thread(aides.get, ctx.settings.data_dir, aide_id) is None:
+        raise HTTPException(409, ctx.t["hp_err_gone"])
     if existing and existing["agent"] == agent and not resume and not chat_fork.pending(existing):
         # HX-76: it goes on with its own session, whatever the page knew of it: the agent closes after
         # half an hour of silence or a restart. Not in another place: a session lives where it was made.
@@ -1456,6 +1467,7 @@ async def open_chat(ctx: AppContext, body: dict, *, title: str = "") -> Any:
             mode=mode,
             session_id=resume,
             title=title,
+            aide_id=aide_id,
         )
         tid = created["id"]
     _attach_thread(chat, tid)
@@ -1555,7 +1567,7 @@ async def _before(ctx: AppContext, existing: dict, folder: dict, *, as_text: boo
 
 @router.get("/api/workbench/context")
 async def chat_context_view(agent: Literal["claude-code", "codex", "gemini", "opencode"], folder: str = "", thread: str = "",
-                            skip: str = "", profile: str = "", include: bool = True, ctx: AppContext = CTX):
+                            skip: str = "", profile: str = "", include: bool = True, aide: str = "", ctx: AppContext = CTX):
     """HX-06: what Huo puts before the first message of a conversation: what went, or what would go
     now. It is only what Huo adds; the agent's own instructions are not Huo's to see."""
     place = await _chat_folder(ctx, folder)
@@ -1573,6 +1585,8 @@ async def chat_context_view(agent: Literal["claude-code", "codex", "gemini", "op
                             headers={"Cache-Control": "no-store"})
     chosen = chat_given.Choice(include, tuple(s for s in chat_given.SKIPPABLE if s in skip.split(",")), profile)
     pieces = await asyncio.to_thread(chat_given.notes_pieces, ctx.notes, place["key"], place["label"], chosen)
+    its = await asyncio.to_thread(aides.get, ctx.settings.data_dir, existing["aide_id"] if existing else aide)
+    pieces += chat_given.aide_pieces(its, await asyncio.to_thread(ctx.notes.read, its.scope)) if its else []
     said = await asyncio.to_thread(chat_given.folder_piece, Path(place["path"]), agent)
     pieces += [said] if said else []
     before = await _before(ctx, existing, place, as_text=bool(waiting), whole=lambda text: chat_handover.WHOLE_NAME) if existing and not chat_fresh.waiting(existing) else None
@@ -1737,8 +1751,13 @@ async def _with_start(ctx: AppContext, chat: Any, text: str, choice: chat_given.
         # Only what the owner saved himself is in the block; the page shows his message without it.
         key, label = getattr(chat, "_notes_folder", ("", ""))
         block = await asyncio.to_thread(ctx.notes.block, key, label, skip=choice.skip, profile=choice.profile) if choice.notes else ""
-        text = f"{block}\n\n{text}" if block else text
         pieces = await asyncio.to_thread(chat_given.notes_pieces, ctx.notes, key, label, choice)
+        job = ""
+        if aide := await asyncio.to_thread(aides.of, ctx.settings.data_dir, getattr(chat, "_thread_id", "")):
+            memory = await asyncio.to_thread(ctx.notes.read, aide.scope)
+            job = aides.block(aide, memory)          # HX-108: nearest to his words, after what is for every conversation
+            pieces += chat_given.aide_pieces(aide, memory)
+        text = "\n\n".join(filter(None, (block, job, text)))
         said = await asyncio.to_thread(chat_given.folder_piece, Path(chat.folder), chat.agent)
         if said:
             pieces.append(said)

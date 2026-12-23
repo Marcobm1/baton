@@ -9,6 +9,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
+from .. import aides
 from ..chat_given import SKIPPABLE
 from ..chat_notes import GLOBAL, MAX_NOTE_CHARS, MAX_PROFILES, NoteError, profile_name, profile_scope
 from . import shift_left as shift_left_routes
@@ -98,13 +99,18 @@ def _save_profile(ctx: AppContext, name: str, text: str, drop: bool) -> None:
 
 
 @router.get("/api/chat-notes")
-async def chat_notes(folder: str = "", skip: str = "", profile: str = "", ctx: AppContext = CTX):
+async def chat_notes(folder: str = "", skip: str = "", profile: str = "", aide: str = "", ctx: AppContext = CTX):
     """What the chat page shows on its Notes chip, and what a new conversation would start with."""
     chosen = _folder(ctx, folder)
     summary = await asyncio.to_thread(
         ctx.notes.summary, chosen["key"] if chosen else "", chosen["label"] if chosen else "",
         skip=tuple(s for s in SKIPPABLE if s in skip.split(",")), profile=profile)
-    return JSONResponse(summary)
+    return JSONResponse(summary | await asyncio.to_thread(_its_memory, ctx, await asyncio.to_thread(aides.get, ctx.settings.data_dir, aide)))
+
+
+def _its_memory(ctx: AppContext, aide: aides.Aide | None) -> dict:
+    """HX-108: what the helper of this conversation has kept, so that the page does not offer a line twice."""
+    return {"aide": {"text": ctx.notes.read(aide.scope).text}} if aide else {}
 
 
 @router.post("/api/chat-notes/append")
@@ -115,7 +121,7 @@ async def chat_notes_append(request: Request, ctx: AppContext = CTX):
         body = await request.json()
     except ValueError:
         body = None
-    if not isinstance(body, dict) or body.get("scope") not in ("global", "project"):
+    if not isinstance(body, dict) or body.get("scope") not in ("global", "project", "aide"):
         raise HTTPException(400, "A scope and a text are needed.")
     chosen = _folder(ctx, str(body.get("folder") or ""))
     if body["scope"] == "project" and chosen is None:
@@ -123,8 +129,12 @@ async def chat_notes_append(request: Request, ctx: AppContext = CTX):
     # HX-06: the chat it was proposed in, only if there is such a chat; the page's word is not enough.
     thread = await asyncio.to_thread(ctx.chat_history.get_thread, str(body.get("thread") or "")) if body.get("thread") else None
     origin = {"thread": thread["id"], "agent": thread["agent"], "title": thread.get("title") or ""} if thread else None
+    # HX-108: the helper is the one of that conversation, whatever the page says.
+    aide = await asyncio.to_thread(aides.of, ctx.settings.data_dir, thread["id"]) if thread else None
+    if body["scope"] == "aide" and aide is None:
+        raise HTTPException(409, ctx.t["hp_err_gone"])
     try:
-        await asyncio.to_thread(ctx.notes.append, chosen["key"] if body["scope"] == "project" else GLOBAL,
+        await asyncio.to_thread(ctx.notes.append, {"project": chosen and chosen["key"], "aide": aide and aide.scope}.get(body["scope"]) or GLOBAL,
                                 body.get("text"), origin)
     except NoteError as exc:
         raise HTTPException(409 if exc.key == "review_first" else 400, _note_error(ctx, exc)) from exc
@@ -133,4 +143,4 @@ async def chat_notes_append(request: Request, ctx: AppContext = CTX):
         await asyncio.to_thread(shift_left_routes.note_kept, ctx, str(body["shift_left"]), str(body.get("text") or ""))
     summary = await asyncio.to_thread(
         ctx.notes.summary, chosen["key"] if chosen else "", chosen["label"] if chosen else "")
-    return JSONResponse(summary)
+    return JSONResponse(summary | await asyncio.to_thread(_its_memory, ctx, aide))

@@ -1,10 +1,11 @@
 """Notes that carry over between conversations (CH-09).
 
-Three kinds of note, all plain Markdown files the owner can open in any editor:
+Four kinds of note, all plain Markdown files the owner can open in any editor:
 
     <data dir>/notes/global.md                 for every conversation
     <data dir>/notes/projects/<folder>.md      for conversations in one folder
     <data dir>/notes/profiles/<name>.md        for the conversations he chooses it for (HX-06)
+    <data dir>/notes/aides/<id>.md             what one of his helpers remembers (HX-108, `aides.py`)
 
 They are put at the start of a new conversation, so they cost tokens every
 time: each file is limited to a few thousand characters.
@@ -42,6 +43,7 @@ MAX_NOTE_CHARS = 6_000       # one file; about 1,500 tokens at the start of ever
 MAX_LINE_CHARS = 300         # one proposed note
 GLOBAL = "global"
 _PROFILE = "profile:"
+_AIDE = re.compile(r"aide:([0-9a-f]{12})")
 _PROFILE_NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 _RESERVED = re.compile(r"(?:con|prn|aux|nul|com[0-9]|lpt[0-9])")        # not a file name on Windows
 MAX_PROFILES = 20
@@ -106,13 +108,15 @@ class Notes:
             return self.dir / "global.md"
         if scope.startswith(_PROFILE):
             return self.dir / "profiles" / f"{profile_name(scope.removeprefix(_PROFILE)) or 'profile'}.md"
+        if aide := _AIDE.fullmatch(scope):
+            return self.dir / "aides" / f"{aide[1]}.md"
         slug = _SLUG.sub("_", repo_key(scope).lower()).strip("._")[:80] or "folder"
         return self.dir / "projects" / f"{slug}.md"
 
     @staticmethod
     def _key(path: Path) -> str:
         """Its name in accepted.json; a profile and a folder may share a file name."""
-        return f"profiles/{path.name}" if path.parent.name == "profiles" else path.name
+        return f"{path.parent.name}/{path.name}" if path.parent.name in ("profiles", "aides") else path.name
 
     def profiles(self) -> list[str]:
         names = [p.stem for p in (self.dir / "profiles").glob("*.md")] if (self.dir / "profiles").is_dir() else []
@@ -169,8 +173,11 @@ class Notes:
     def drop_profile(self, name: str) -> bool:
         """Remove a profile he no longer wants; its file goes with it."""
         scope = profile_scope(name)
-        path = self.path(scope) if scope else None
-        if path is None or not path.is_file():
+        return bool(scope) and self.drop(scope)
+
+    def drop(self, scope: str) -> bool:
+        path = self.path(scope)
+        if not path.is_file():
             return False
         with self._lock:
             path.unlink()

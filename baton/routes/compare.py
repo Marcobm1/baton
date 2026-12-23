@@ -14,7 +14,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 
-from .. import chat_compare, chat_continue, chat_fork
+from .. import chat_compare, chat_continue, chat_fork, chat_list
 from ..agent_chat import CHAT_AGENTS, EFFORTS, ChatError
 from ..agents import AGENTS
 from ..chat_compare import Compare, Side
@@ -197,6 +197,7 @@ def _go_on(ctx: AppContext, one: Compare, side: Side) -> str:
                                meta=chat_fork.FROM_META)
         history.append_message(source["id"], "system", chat_continue.link_text(side.agent, new_id, title),
                                meta=chat_fork.TO_META)
+        chat_list.along(ctx.settings.data_dir, new_id, source["id"])
     history.append_message(new_id, "system", one.id, meta=chat_compare.META)
     return new_id
 

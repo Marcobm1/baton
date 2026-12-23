@@ -652,11 +652,14 @@
   // LE-08: "Ask about this part" also attaches the part, built by the server.
   if (boot.linked_model) restoreModel(boot.linked_model);
   // HX-74: what he said a new chat starts with goes before what this device remembers.
+  // HX-108: a helper's conversation starts with what the helper has.
+  var aide = null;
   function startAs() {
-    var first = boot.starts;
+    var first = aide && aide.agent === agent ? aide : boot.starts;
     if (!first || !first.model || !restoreModel(first.model)) return;
     effortSel.value = first.effort && effortSel.querySelector('option[value="' + CSS.escape(first.effort) + '"]') ? first.effort : "default";
   }
+  sayAide(boot.aide);
   if (!boot.linked_model && !boot.active_thread) startAs();
   // HX-68: what its project starts a conversation with goes before the usual, and what he has chosen in this one by
   // hand before both. `usual` is what there was before any project's.
@@ -667,17 +670,30 @@
   }
   function startIn() {
     if (chat || threadId || busy) return;
-    var own = window.HuoProjects.of(folderSel.value).start || {}, mode = root.querySelector('[data-mode][value="' + (own.mode || "confirm") + '"]');
+    var own = window.HuoProjects.of(folderSel.value).start || {}, all = aide && aide.asks === "full";
+    if (aide) own = { place: own.place, mode: all ? "full" : "confirm", asks: all ? "" : aide.asks };
+    var mode = root.querySelector('[data-mode][value="' + (own.mode || "confirm") + '"]');
     if (!byHand.model) { applied = own.agent === agent && !!own.model; setModel(applied ? own : usual); }
     if (!byHand.mode && mode) (mode.disabled ? confirmRadio : mode).checked = true;
     if (!asks.byHand()) asks.start("", own.asks);
     if (window.HuoCopy) window.HuoCopy.usual(own.place);
     showPayg(); updateFullMode(); syncHeaderContext(); syncComposer();
   }
+  // Whose conversation this is, or will be: its name over the title and over the question, and the way to its page.
+  function sayAide(next) {
+    aide = next || null;
+    document.querySelectorAll("[data-chat-aide]").forEach(function (a) {
+      a.hidden = !aide;
+      if (!aide) return;
+      a.href = "/helpers?id=" + encodeURIComponent(aide.id);
+      a.title = T.aide_open.replace("{name}", function () { return aide.name; });
+      a.replaceChildren(window.HuoIcon.el(aide.icon), el("span", "", aide.name));
+    });
+  }
   // Another agent is another page: what he had written goes along.
   function startsWithAnother() {
     var own = window.HuoProjects.of(folderSel.value).start || {};
-    if (chat || threadId || busy || byHand.model || !own.agent || own.agent === agent || attachments.list().length || attachments.docs().length || attachments.files().length ||
+    if (aide || chat || threadId || busy || byHand.model || !own.agent || own.agent === agent || attachments.list().length || attachments.docs().length || attachments.files().length ||
         !Array.from(agentSel.options).some(function (o) { return o.value === own.agent; })) return false;
     if (text.value.trim() && window.BatonDrafts) window.BatonDrafts.stash("chat:" + own.agent + ":new", text.value);
     drafts.drop();
@@ -1520,8 +1536,8 @@
     }
     workers.open("", trigger);
   });
-  var notes = BC.createNotes({ csrf: csrf, T: T, thread: function () { return threadId; }, onChange: function () { syncComposer(); } });
-  window.HuoNotes = { choice: notes.choice, choose: notes.choose, agent: agent };   // the Context tab (HX-06)
+  var notes = BC.createNotes({ csrf: csrf, T: T, thread: function () { return threadId; }, aide: function () { return aide; }, onChange: function () { syncComposer(); } });
+  window.HuoNotes = { choice: notes.choice, choose: notes.choose, agent: agent, aide: function () { return aide; } };   // the Context tab (HX-06)
   function queueApi(id, action) {
     // HX-76: they also wait in a conversation whose agent closed: it opens again to take them.
     return ensureChat().then(function () { return api("/api/agents/" + encodeURIComponent(chat.id) + "/queue/" + encodeURIComponent(id) + "/" + action); });
@@ -1779,6 +1795,7 @@
   function left() { return Object.assign(new Error("left"), { left: true }); }
   function clearView(stays) {
     view++;
+    if (stays !== true) sayAide(null);                  // HX-108: sent, and going on with another: of the same helper
     kept.stop();
     more = false;
     if (source) { source.close(); source = null; }
@@ -1864,6 +1881,7 @@
     threadId = th.id || "";
     drafts.switchTo(draftKey(threadId));
     header.setThread(threadId, th.title || "");
+    sayAide(window.HuoAides.of(th.aide_id));
     sidebar.setActive(threadId);
     if (th.model) restoreModel(th.model);
     if (th.effort && effortSel.querySelector('option[value="' + CSS.escape(th.effort) + '"]')) {
@@ -2055,9 +2073,7 @@
     labels: BC.listLabels(T),
     onNew: function () {
       opening++;
-      clearView();
-      history.replaceState(null, "", "/chat?agent=" + encodeURIComponent(agent));
-      text.focus();
+      newChat();              // HX-108: as the button of the bar: with what a new one starts with, and of no helper
     },
     onSelect: function (th) {
       var mine = ++opening;                               // the last one he asked for, whichever comes first
@@ -2430,7 +2446,7 @@
       folder: folderSel.value, mode: mode ? mode.value : "confirm",
       open_web: !!(mode && (mode.value === "confirm" || mode.value === "full") && webOn()),
       resume: resumeSel ? resumeSel.value : "",
-      asks: asks.asked(),
+      asks: asks.asked(), aide: aide ? aide.id : "",
       thread_id: threadId || "", fast: !!speedSel.value && canGoFast()
     });
     if (mine !== view) {
@@ -2664,7 +2680,7 @@
     var saved = null;
     try { saved = JSON.parse(localStorage.getItem(STORE) || "null"); } catch (e) {}
     // What a link or another app brings starts a conversation: it does not go into the last one (HX-85).
-    if (boot.linked_prompt || boot.shared) saved = null;
+    if (boot.linked_prompt || boot.shared || boot.aide) saved = null;
     // The draft belongs to the resumed conversation if there is one, else to a new chat.
     if (!(saved && saved.id)) drafts.switchTo(draftKey(""));
     if (saved && saved.id) {
@@ -2677,6 +2693,7 @@
           if (info.thread_id) {
             threadId = info.thread_id;
             header.setThread(threadId, undefined);
+            sayAide(window.HuoAides.thread(threadId));
             sidebar.refresh(threadId);
             workers.setThread(threadId);
           }

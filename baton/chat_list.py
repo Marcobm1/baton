@@ -125,9 +125,11 @@ def undo(data_dir: Path, group: Any) -> None:
 
 
 def along(data_dir: Path, new: str, source: str) -> None:
-    """One that comes out of another (a fork, a handover) is in its group."""
+    """One that comes out of another (a fork, a handover) is in its group, and of the same helper (HX-108)."""
     with db.connect(data_dir) as conn:
-        conn.execute("UPDATE chat_threads SET group_id = COALESCE((SELECT group_id FROM chat_threads WHERE id = ?), '') WHERE id = ?", (source, new))
+        was = conn.execute("SELECT group_id, aide_id FROM chat_threads WHERE id = ?", (source,)).fetchone()
+        if was:
+            conn.execute("UPDATE chat_threads SET group_id = ?, aide_id = ? WHERE id = ?", (was["group_id"], was["aide_id"], new))
 
 
 # ------------------------------------------------------------------ the order by hand

@@ -169,15 +169,23 @@ async def flow_examples(ctx: AppContext = CTX):
 async def flow_options(ctx: AppContext = CTX):
     """What the editor offers: projects with their commands, agents with their models, and the ones to begin from."""
     folders = await asyncio.to_thread(scheduled._folders, ctx)
+    agents, names = await usable_agents(ctx), await asyncio.to_thread(_commands, ctx, folders)
+    return private({
+        "projects": [f | {"commands": names[f["key"]], "copy": _has_git(f["key"])} for f in folders], "agents": agents,
+        "examples": _examples(ctx, folders, names), "asks": asks_words(ctx), "terminal": ctx.terminal_ready, "brief": brief(folders, names, [a["id"] for a in agents])})
+
+
+async def usable_agents(ctx: AppContext) -> list[dict[str, Any]]:
+    """The agents he can choose, each with its models, the efforts of each and how much it may ask him."""
     usable = await asyncio.to_thread(chats._agent_availability, ctx)
     agents = [a for a in CHAT_AGENTS if not usable.get(a, "missing") and a not in ctx.agent_prefs["off"]]
     offered = await asyncio.gather(*(asyncio.to_thread(ctx.offered_opencode if a == "opencode" else lambda a=a: ctx.offered(a)) for a in agents))
-    names = await asyncio.to_thread(_commands, ctx, folders)
-    return private({
-        "projects": [f | {"commands": names[f["key"]], "copy": _has_git(f["key"])} for f in folders],
-        "agents": [{"id": a, "name": AGENTS[a], "asks": [*chat_rules.levels_for(a, "confirm", True), "full"],
-                    "models": {m: list((models[m] if isinstance(models, dict) else {}).get("efforts", [])) for m in models}} for a, models in zip(agents, offered, strict=True)],
-        "examples": _examples(ctx, folders, names), "asks": {a: ctx.t["ag_full"] if a == "full" else ctx.t["ag_asks_" + a] for a in rc.ASKS}, "terminal": ctx.terminal_ready, "brief": brief(folders, names, agents)})
+    return [{"id": a, "name": AGENTS[a], "asks": [*chat_rules.levels_for(a, "confirm", True), "full"],
+             "models": {m: list((models[m] if isinstance(models, dict) else {}).get("efforts", [])) for m in models}} for a, models in zip(agents, offered, strict=True)]
+
+
+def asks_words(ctx: AppContext) -> dict[str, str]:
+    return {a: ctx.t["ag_full"] if a == "full" else ctx.t["ag_asks_" + a] for a in rc.ASKS}
 
 
 def _commands(ctx: AppContext, folders: list[dict[str, str]]) -> dict[str, list[str]]:

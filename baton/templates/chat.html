@@ -87,6 +87,7 @@
           {{ space_button('chat-exit') }}
           <h2 class="chat-topbar-title" data-chat-title>{{ active_thread.title if active_thread and active_thread.title else t.chat_new }}</h2>
           <div class="chat-topbar-meta">
+            {% if is_agent %}<a class="chat-meta-chip chat-meta-aide" data-chat-aide hidden></a>{% endif %}
             <span class="chat-meta-chip" data-chat-folder-badge hidden></span>
             <span class="chat-meta-chip chat-meta-branch" data-chat-branch-badge hidden></span>
             {% if is_agent %}<span class="ag-full-badge" data-full-badge hidden>{{ t.ag_full_badge }}</span>
@@ -309,6 +310,7 @@
             <div class="chat-empty" data-empty data-empty-state="chat">
               <span class="empty-icon" aria-hidden="true"><img src="/static/huo-icon.svg?v={{ css_v }}" width="48" height="48" alt=""></span>
               {% if is_agent %}
+              <a class="empty-aide" data-chat-aide hidden></a>
               {# HX-15: where it will run is part of the question; pressing it changes it. #}
               {% set before, after = t.empty_chat_where.split('{folder}') %}
               <h3 class="empty-title">{{ before }}<button type="button" class="empty-where" data-empty-folder title="{{ t.empty_chat_change }}">…</button>{{ after }}</h3>
@@ -438,7 +440,7 @@
     <script id="chat-strings" type="application/json">{{ chat_js|tojson }}</script>
     {{ m.viewer() }}
     <script src="/static/review-loader.js?v={{ css_v }}" defer></script>
-    <script id="chat-bootstrap" type="application/json">{{ dict(list_first, **{'threads': threads, 'active_thread': active_thread, 'selected_folder': selected_folder, 'linked_prompt': linked_prompt, 'linked_hidden': linked_hidden, 'linked_model': linked_model, 'shared': 'shared' in request.query_params, 'starts': starts, 'chosen_here': chosen_here, 'projects': dressed, 'pinned_projects': pinned_projects, 'favourites': oc.fav or [], 'fast': oc.fast or [], 'new_models': oc.new or [], 'linked_docs': linked_docs or [], 'goal_checks': goal_checks or {}})|tojson }}</script>
+    <script id="chat-bootstrap" type="application/json">{{ dict(list_first, **{'threads': threads, 'active_thread': active_thread, 'selected_folder': selected_folder, 'aide': aide, 'linked_prompt': linked_prompt, 'linked_hidden': linked_hidden, 'linked_model': linked_model, 'shared': 'shared' in request.query_params, 'starts': starts, 'chosen_here': chosen_here, 'projects': dressed, 'pinned_projects': pinned_projects, 'favourites': oc.fav or [], 'fast': oc.fast or [], 'new_models': oc.new or [], 'linked_docs': linked_docs or [], 'goal_checks': goal_checks or {}})|tojson }}</script>
     <script src="/static/code-colour.js?v={{ css_v }}" defer></script>
     <script src="/static/chat-list.js?v={{ css_v }}" defer></script>
     <script src="/static/chat-common.js?v={{ css_v }}" defer></script>

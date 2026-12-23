@@ -10,6 +10,8 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 
+from .. import restart_continue
+from ..chat_revive import RESUMABLE
 from .chat import _json_body
 from .deps import CTX, AppContext
 from .tasks import needs_items
@@ -21,9 +23,22 @@ LOOK_EVERY = 5.0              # what waits for him and the update are looked at 
 COUNT_EVERY = 3               # and what waits, which reads the disk, one time of these
 
 
+def _stops(ctx: AppContext) -> list[dict[str, Any]]:
+    """HX-94: the conversations at work now, which the restart stops, and whether each goes on by itself (`chat_kept.py`)."""
+    chats = [c for c in ctx.agent_chats.open_chats() if c.alive and c.busy]
+    if not chats:
+        return []
+    names = ctx.chat_history.titles([str(getattr(c, "_thread_id", "")) for c in chats])
+    on = restart_continue.enabled(ctx.store.dir)
+    return [{"name": names.get(thread) or ctx.t["chat_untitled"], "href": f"/chat?agent={c.agent}&thread={thread}" if thread else "",
+             "goes_on": on and c.agent in RESUMABLE} for c in chats for thread in [str(getattr(c, "_thread_id", ""))]]
+
+
 @router.get("/api/update")
 async def update_state(ctx: AppContext = CTX):
-    return JSONResponse(await asyncio.to_thread(ctx.update_view.state) | {"repo": ctx.updater.repo}, headers=PRIVATE)
+    now = await asyncio.to_thread(ctx.update_view.state)
+    stops = await asyncio.to_thread(_stops, ctx) if now["state"] in ("available", "testing") else []
+    return JSONResponse(now | {"repo": ctx.updater.repo, "stops": stops}, headers=PRIVATE)
 
 
 @router.post("/api/update")

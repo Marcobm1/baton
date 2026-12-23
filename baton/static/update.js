@@ -99,6 +99,18 @@
     }
     return [make("h4", "", T.new), list];
   }
+  /** HX-94: the conversations at work, which the restart stops, and what becomes of each. */
+  function stops() {
+    if (!huo.stops?.length || (huo.state !== "available" && huo.state !== "testing")) return [];
+    const list = make("ul", "up-notes");
+    for (const one of huo.stops) {
+      const row = make("li"), name = make(one.href ? "a" : "span", "", one.name);
+      if (one.href) name.href = one.href;
+      row.append(name, make("small", one.goes_on ? "" : "is-cut", one.goes_on ? T.goes_on : T.cut));
+      list.append(row);
+    }
+    return [make("h4", "", T.stops), list];
+  }
   /** He pressed, and the server has not begun yet: at most a few seconds. */
   const waits = () => Date.now() - asked < 15000;
   async function start() {
@@ -133,7 +145,7 @@
       does.append(go(T.go));
     }
     if (state === "reload") does.append(button(T.reload_go, () => location.reload(), true));
-    parts.push(...notes());
+    parts.push(...stops(), ...notes());
     if (state !== "failed") does.append(link(T.all, "/settings#brought"));
     if (does.childElementCount) parts.push(does);
     if (app && app.update.state && app.update.state !== "off") {

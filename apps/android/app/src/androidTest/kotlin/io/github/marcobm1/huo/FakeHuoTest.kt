@@ -245,10 +245,10 @@ class FakeHuoTest {
             phone.run.removeMonitor(chooser)
         }
 
-        phone.press("Get the file")
+        phone.tapWords(page, "Get the file")
         phone.until("Huo gave the file to somebody signed in") { phone.world().getJSONArray("fetched").let { it.length() > 0 && it.getJSONObject(0).getBoolean("signed") } }
         phone.until("it is in Downloads") { phone.shell("ls /sdcard/Download").contains("from-huo") }
-        phone.press("Save the table")
+        phone.tapWords(page, "Save the table")
         phone.until("what the page made is there too") { phone.shell("ls /sdcard/Download").contains("table") }
         phone.shell("rm -f /sdcard/Download/from-huo* /sdcard/Download/table* /sdcard/Download/given*")
     }

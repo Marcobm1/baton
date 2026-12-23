@@ -92,6 +92,10 @@ outside)
   sleep 3
   tests LastTest#asks_through_a_vpn vpn || wrong "the question through a VPN was not made"
   adb logcat -d -s HuoTunnel | tee "$out/vpn-log.txt"
+  # The proof that the test proves something: the same address of the local network answers to Android's own shell.
+  adb shell 'printf "GET /healthz HTTP/1.0\r\n\r\n" | nc -w 5 10.0.2.2 8790' > "$out/vpn-shell.txt" || true
+  grep -q '200 OK' "$out/vpn-shell.txt" || wrong "nobody answers in the local network: the test of the VPN says nothing"
+  grep -q 'the local network is closed' "$out/vpn-log.txt" || wrong "Android did not close the local network: the test of the VPN says nothing"
   grep -q 'sent to 100.100.100.100' "$out/vpn-log.txt" || wrong "Android stopped the app's question to an address of a VPN"
   adb shell am force-stop "$app.test"
   over

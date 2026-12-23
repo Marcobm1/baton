@@ -106,7 +106,7 @@ object Phone {
         var page: Page? = null
         until("the page ${link.orEmpty()}") {
             page = front<MainActivity>()?.page
-            val at = page?.let { js(it, "document.readyState + ' ' + location.pathname + location.search") }
+            val at = page?.let { js(it, "(location.protocol === 'about:' ? 'nothing' : document.readyState) + ' ' + location.pathname + location.search") }
             at != null && at.startsWith("complete ") && (link == null || at == "complete $link")
         }
         return page!!
@@ -123,8 +123,12 @@ object Phone {
     }
 
     /** A finger on something of the page: a page may only ask for files after one. */
-    fun tap(page: Page, what: String) {
-        val at = JSONArray(js(page, "(() => { const e = document.querySelector('$what'); e.scrollIntoView(); const r = e.getBoundingClientRect(); return JSON.stringify([r.left + 20, r.top + r.height / 2]); })()"))
+    fun tap(page: Page, what: String) = touch(page, "document.querySelector('$what')")
+
+    fun tapWords(page: Page, words: String) = touch(page, "[...document.querySelectorAll('a, button')].find((e) => e.textContent.trim() === '$words')")
+
+    private fun touch(page: Page, which: String) {
+        val at = JSONArray(js(page, "(() => { const e = $which; e.scrollIntoView(); const r = e.getBoundingClientRect(); return JSON.stringify([r.left + 20, r.top + r.height / 2]); })()"))
         val corner = IntArray(2)
         screen { page.view.getLocationOnScreen(corner) }
         val dots = app.resources.displayMetrics.density

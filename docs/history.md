@@ -1324,3 +1324,11 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-22 (claude-code): HX-92: chat_goal.py (keep), chat_handover.py, chat_skills.py, elsewhere.py, static/chat-words.js, dictation's microphone and words; tests/test_hx92_*.py
 - 2026-12-22 (claude-code): HX-91: chat_list.py, snooze.py, strain.py, routes/chat_list.py, static/chat-list.js, static/settings-moments.js, docs/chat-list.md; tests/test_hx91_list.py, tests/test_hx91_pages.py
 - 2026-12-22 (claude-code): LE-26: `learn_source.py`, `learn_log.py`, `routes/learn_log.py`, `learn-log.js`, three tables, `BATON_LEARN_READ_MODEL` and `_EFFORT`, optional `reads_for` in `course.yml`
+
+## Archived from STATUS.md on 2026-12-24 (baton status compact)
+
+### Done recently
+- 2026-12-23: HX-123: asked for in the chat, a helper is created with its skills and its hours, up to three ([how](docs/helpers.md))
+
+### Log
+- 2026-12-23 (claude-code): HX-122: `WAKES` in recurring.py, `_look` in routes/flow_steps.py, `Pulls.main`, `TaskStore.ended_in`; tests/test_hx122_wakes.py, tests/test_hx122_pages.py

@@ -196,6 +196,21 @@ Done on 2026-12-23, when Marco said yes ([how it works](self-update.md#tested-in
 tested, for 15 to 60 minutes, the files on disk were the new ones and the process the old one, so a page could get a new script with
 an old answer. The cost was guessed at 1 GB of disk; measured, it is 261 MB.
 
+## HX-126
+
+What the review of 2026-12-24 found missing, in the order it is worth. Marco says which.
+
+1. **One frame.** The chat has its own sidebar (the list of threads) and the other pages have another (13 places), so leaving the chat takes
+   the list away. In the app we look at, the issues, the pull requests, the usage and the settings open beside the same list. The biggest
+   difference that is left, and the biggest piece: every page, the phone and the keyboard.
+2. **One inbox.** What finished, what waits for him and what the helpers found, newest first, read or not, answered there. Today it is in four places
+   (Tasks, Projects, the list of chats, Helpers).
+3. **Writing from Telegram** to a chat or a helper. `telegram_approvals.handle_update` only takes buttons. Only from his own chat number.
+4. **Secrets of a project** kept by Windows and given to its tasks as environment variables. Not the keys of the AI providers, which Huo never touches.
+5. **Sessions begun outside Huo**, in a terminal: to find them and go on with them. It needs reading what the CLIs keep of a conversation, and
+   the rule of `usage.py` is numbers only. His decision before any code.
+6. **Fewer places**: what is scheduled is in four (Scheduled, Tasks, Town Hall, Helpers).
+
 ## HX-101
 
 **Windows.** Open the release [`desktop`](https://github.com/Marcobm1/baton/releases/tag/desktop) and run `Huo-Setup-….exe`. The first time Windows says it does

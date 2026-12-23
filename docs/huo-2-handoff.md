@@ -1748,7 +1748,18 @@ Marco said yes to it. `update_copy.py` makes the copy (`<data folder>/update-cop
 - **The version that brings this is still tested by the old way**, in the folder that runs. The first one tested apart is the next.
 - GN-213 (queue instead of a 503) is his, and is worth little now.
 
-**Next:** LE-11 is done (2026-12-23, [the format](learning.md)); LE-21 for an agent. What waits for Marco: HX-34 and HX-101.
+## HX-125 | One word and one colour for "it works" (2026-12-24)
+
+From a review of Huo beside the app it takes after, and of Orca's repository, both asked for by Marco. The small and clear defects were mended here; the rest is
+[a list for him](task-notes.md#hx-126).
+
+- **Working is blue** in Tasks, the map and the Town Hall, as it was in the list of chats. Amber meant "it works" and "it waits for you" ([colours](design.md)). One word too: `st_running`, `tm_running`.
+- A task that works says so at the right of its row, with its time, instead of when it began.
+- **A wrong time:** "39 % left, comes back in 2 h" joined what is left of the week with the reset of the 5 hours. `quota_lines` gives the reset of the window of its figure.
+- **The history goes by when a task ended**, which is the age a row shows. By when it was made, the ages went up and down.
+- "Execution" of a task was a table full of "not recorded": now what was recorded, and one line for the rest. Its buttons have one height.
+
+**Next:** LE-11 is done (2026-12-23, [the format](learning.md)); LE-21 for an agent. What waits for Marco: HX-34, HX-101 and HX-126.
 
 ## Update protocol
 

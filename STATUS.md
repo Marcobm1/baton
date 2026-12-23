@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Tell him when a helper has proposed something by itself (HX-116)"
+next: "Let a check name its glossary terms (LE-11)"
 updated: 2026-12-23
 updated_by: claude-code
 open_source: true
@@ -18,9 +18,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-23: HX-116: a notice when a helper that looked by itself proposes something new ([when](docs/helpers.md))
 - 2026-12-23: HX-114: once a month the tests run with the clock 40 days ahead; none expires, as was thought ([why](docs/testing.md))
 - 2026-12-23: HX-115: each helper has a picture of its own, twelve animals drawn for Huo ([how](docs/helpers.md#its-picture-hx-115))
-- 2026-12-23: HX-113: one frame for every page: the same bar at the top, one width, one filled button, no box inside a box ([rules](docs/design.md))
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -31,9 +31,6 @@ links:
   [Steps](docs/task-notes.md#hx-101)
 - [ ] [HX-99] (Marco) Decide: test each update in a copy apart
   [Why](docs/task-notes.md#hx-99)
-- [ ] [HX-116] Tell him when a helper has proposed something by itself
-  A look at a time he gave ends with nobody watching: one notice with how many it proposes, by the ways he already chose. Verify: tests with a look that ends, one with nothing new, and one he asked for.
-  Recommended: claude-code, opus, medium
 ### Agents and orchestrator (AO)
 - [ ] [AO-25] (Marco) Live check: Plan first with the real Claude Code and Codex (after: AO-07)
   [Plan](docs/agents-plan.md#ao-07)
@@ -149,9 +146,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-23 (claude-code): HX-116: `Looks.on_news`, notify.py (`notify_aide`), aide_looks.py; tests/test_hx116_told.py
 - 2026-12-23 (claude-code): HX-114: .github/workflows/clock.yml, tests/test_docker_watch.py
 - 2026-12-23 (claude-code): HX-115: static/faces, `aides.FACES`, `HuoIcon.face`, aides.css, chat-list.js, agents-chat.js; tests/test_hx115_faces.py
 - 2026-12-23 (claude-code): HX-113: `.page-head`, `.page-tabs`, `.empty-state` in pages-frame.css, `m.up`, the heads of 14 templates, `marks` of a debate; tests/test_hx113_frame.py
 - 2026-12-23 (claude-code): HX-112: aide-parts.js, aide-home.js, workbench-aide.js, aides.css, chat-list.js (`dressAide`), `/api/aides?words=1`; tests/test_hx112_look.py
 - 2026-12-23 (claude-code): HX-111: aide_starts.py, aides.js (`write`, the empty page), routes/aides.py (`usual`); tests/test_hx111_starts.py, test_hx111_pages.py
-- 2026-12-23 (claude-code): HX-110: aide_looks.py, routes/looks.py, routes/aides.py (look, proposals), `aide_proposals`, `recurring_templates.look`, aides.js; tests/test_hx110_proposals.py, test_hx110_pages.py

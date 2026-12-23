@@ -95,6 +95,10 @@ with a job, a memory and its threads. No code was copied; some words of what a l
 
 Left out: Slack, Linear and mail, rooms where several bots talk, and a picture of his own for a bot.
 
+**What it finds by itself is told once (HX-116).** A look at one of its times ends with nobody watching, so when something new comes of it he
+gets one notice with its name, how many and the first three; pressing it opens its page. It is news of a chat: the same switch, mutes and
+quiet hours. What was already on the list, a look that finds nothing and one he pressed himself say nothing.
+
 ## How it looks (HX-112)
 
 Marco asked for the look of Orca's bots, dressed as the rest of Huo, professional and plain. What was copied is the layout, read from its

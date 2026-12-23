@@ -41,8 +41,8 @@ def _work(ctx: AppContext, aide: Aide) -> list[tuple[str, str]]:
     return [(" ".join(r["title"].split())[:120], aides.stands(r, now)) for r in sorted(rows, key=lambda r: -r["updated_at"])[:MOST_WORK]]
 
 
-async def begin(ctx: AppContext, aide_id: str, *, focus: str = "", here: bool = False) -> None:
-    """Open its session and ask it. `here`: on this computer, because he said so when its container was not ready."""
+async def begin(ctx: AppContext, aide_id: str, *, focus: str = "", here: bool = False, alone: bool = False) -> None:
+    """Open its session and ask it. `here`: on this computer, because he said so when its container was not ready. `alone`: at one of its times."""
     data = ctx.settings.data_dir
     aide = await asyncio.to_thread(aides.get, data, aide_id)
     if aide is None:
@@ -52,7 +52,7 @@ async def begin(ctx: AppContext, aide_id: str, *, focus: str = "", here: bool = 
     folder = await chats._chat_folder(ctx, aide.folder_key)
     if folder is None or folder.get("kind") in CLOSED_FOLDERS:
         raise AideError("folder")
-    look = await asyncio.to_thread(ctx.looks.reserve, aide)
+    look = await asyncio.to_thread(ctx.looks.reserve, aide, alone)
     chat = None
     try:
         mode = "host" if here else "confirm"

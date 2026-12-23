@@ -1685,7 +1685,12 @@ Marco: "haz como en orca y ponle a los agentes imágenes así monas" ([how](help
 `clock.yml` runs the suite once a month 40 days ahead ([testing](testing.md)). The note of this task said that fifteen tests of usage
 expire in a year: they do not. `faketime` leaves the dates of files alone, and a log that looks over a year old is not read.
 
-**Next:** HX-116, for an agent. What waits for Marco: HX-34, HX-101 and HX-99.
+## HX-116 | What a helper finds by itself is told (2026-12-23)
+
+`Looks.on_news` (`aide_looks.py`) and `notify_aide` (`notify.py`), joined in `web.py` ([when](helpers.md)). `Look.alone` is only for a look
+at one of its times; `take` returns the titles that are new, so a list that comes out the same each morning says nothing.
+
+**Next:** LE-11, for an agent. What waits for Marco: HX-34, HX-101 and HX-99.
 
 ## Update protocol
 

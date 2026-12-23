@@ -69,6 +69,7 @@ Huo keeps its own name, logo, colours and words. What is copied is what it does.
 | HX-112 | A helper in the side list and its home in the panel beside its conversation, laid out as Orca's ([how](helpers.md#how-it-looks-hx-112)) | done |
 | HX-113 | Every page with the same bar at the top, one width, one filled button and no box inside a box ([rules](design.md)) | done |
 | HX-115 | A picture for each helper, a set of twelve of Huo, as the bots of Orca have ([how](helpers.md#its-picture-hx-115)) | done |
+| HX-116 | A notice when a helper that looked by itself proposes something new ([when](helpers.md)) | done |
 | HX-105 | A conversation in a window of its own with the drawn bar, and pictures copied or saved with the right button ([apps](apps.md)) | done |
 
 On the evening of the same day somebody who had built none of it went through the rows that were not whole in the morning: of 443, 238 were done, 55 were left

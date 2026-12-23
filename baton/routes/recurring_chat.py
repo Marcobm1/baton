@@ -157,7 +157,7 @@ class Chats:
         ctx, history = self.ctx, self.ctx.chat_history
         if t.look:                  # HX-110: no conversation comes of it; what it proposes is on the helper's page
             try:
-                await looks.begin(ctx, t.aide_id, focus=t.details)
+                await looks.begin(ctx, t.aide_id, focus=t.details, alone=True)
             except aides.AideError as exc:
                 raise Refused("hp_err_" + exc.key) from exc
             return ""

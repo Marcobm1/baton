@@ -1696,6 +1696,12 @@ at one of its times; `take` returns the titles that are new, so a list that come
 The watchdog runs with the code of the new commit, so the first update that brings this already ends an old process that hangs.
 Open: which thread it was. The next time, `baton.log` says it after "still here 10 s after closing".
 
+## HX-118 | Late answers (2026-12-23)
+
+A browser check failed once ("Send now" did nothing on a held queue) and it was the page, not the test: two tellings of the queue in the
+wrong order. With it came a worse one, that a message landing after he had moved to another conversation wiped what he was writing there
+([both](agents-chat.md#messages-while-the-agent-works-ch-02-2026-11-29)). `tests/test_hx118_order.py` holds the answers back, so the order is the same in every run.
+
 **Next:** LE-11 is done (2026-12-23, [the format](learning.md)); LE-21 for an agent. What waits for Marco: HX-34, HX-101 and HX-99.
 
 ## Update protocol

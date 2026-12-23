@@ -383,6 +383,14 @@ saved answer in two, with the message between.
 **The send button** stops the turn while the composer is empty and adds to the
 queue once something is written or attached.
 
+**Answers in any order (HX-118, 2026-12-23).** The page hears of the queue twice: as a `queue`
+event and in the answer to his click, and over a slow line the older one can come last. Each
+telling has a number (`rev`, from `queue_state()`), and the page does not go back to a lower one;
+nor does it draw the same queue again, because his click would fall between the button that goes
+and the one that comes. The same with a message: when its answer comes and he is already in
+another conversation, what is in the box is of that one and stays (`landed` in `agents-chat.js`).
+Before, it was wiped; pictures sent from a phone leave seconds for it to happen.
+
 ### Rejoining a running agent
 
 Opening a saved thread (a reload, or the same thread on the phone) showed the

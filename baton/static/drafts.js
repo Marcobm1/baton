@@ -238,6 +238,8 @@
     stash: function (key, value) { write(key, { text: String(value || "") }); },
     // HX-58: whether something is written there, for the list of conversations.
     has: function (key) { var rec = read(key); return !!rec && String(rec.v.text || "").trim() !== ""; },
+    // HX-118: these words went while he was already in another conversation. Others written there since stay.
+    forget: function (key, value) { var rec = read(key); if (rec && String(rec.v.text || "").trim() === String(value || "").trim()) remove(key); },
     // Keeps one chat textarea; call switchTo("chat:<agent>:<thread or new>") to start.
     field: function (el, options) {
       options = options || {};

@@ -1547,11 +1547,25 @@
   window.HuoNotes = { choice: notes.choice, choose: notes.choose, agent: agent, aide: function () { return aide; } };   // the Context tab (HX-06)
   function queueApi(id, action) {
     // HX-76: they also wait in a conversation whose agent closed: it opens again to take them.
-    return ensureChat().then(function () { return api("/api/agents/" + encodeURIComponent(chat.id) + "/queue/" + encodeURIComponent(id) + "/" + action); });
+    return ensureChat().then(function () {
+      var of = chat.id;
+      return api("/api/agents/" + encodeURIComponent(of) + "/queue/" + encodeURIComponent(id) + "/" + action).then(function (res) { res.of = of; return res; });
+    });
   }
-  function renderQueue(state) {
-    if (!queueBox) return;
-    var items = (state && state.items) || [];
+  // HX-118: the page hears of the queue twice, as an event and in the answer to his click, and in any order. An older
+  // one does not come back over a newer one (`rev`), nor one of a conversation (`of`) he has left; and the same one is
+  // not drawn again: his click would fall between the button that goes and the one that comes.
+  var queueSeen = { of: "", rev: 0 }, queueNow = null, queueDrawn = "";
+  function renderQueue(state, of) {
+    if (!queueBox || (of && !(chat && chat.id === of))) return;
+    if (state && state.rev) {
+      if (chat && queueSeen.of === chat.id && state.rev < queueSeen.rev) return;
+      queueSeen = { of: chat ? chat.id : "", rev: state.rev };
+    }
+    var items = (state && state.items) || [], drawn = items.length ? JSON.stringify([items, !!state.held]) : "";
+    queueNow = state;
+    if (drawn && drawn === queueDrawn) return;
+    queueDrawn = drawn;
     queueBox.replaceChildren();
     queueBox.hidden = !items.length;
     if (!items.length) return;
@@ -1569,13 +1583,15 @@
         b.type = "button";
         b.addEventListener("click", function () {
           actions.querySelectorAll("button").forEach(function (x) { x.disabled = true; });
-          run().catch(function (e) { note("warn", T.error + " " + e.message); renderQueue(state); });
+          queueDrawn = "";                  // what comes next is drawn, the same or not: these buttons are off
+          run().catch(function (e) { note("warn", T.error + " " + e.message); renderQueue(queueNow); });
         });
         actions.appendChild(b);
       }
       button(T.queue_now, "cc-queue-now", function () {
         return queueApi(item.id, "send").then(function (res) {
-          renderQueue(res.queue);
+          renderQueue(res.queue, res.of);
+          if (!chat || chat.id !== res.of) return;
           // A held queue had no turn running: one starts now, so follow it.
           if (res.outcome === "started") { setBusy(true); listen(); }
         });
@@ -1584,13 +1600,13 @@
       // then; nor for the answer to a step, which is not something he wrote.
       if (!item.attachments && !item.step && !item.by && !item.sched) button(T.queue_edit, "", function () {
         return queueApi(item.id, "remove").then(function (res) {
-          renderQueue(res.queue);
+          renderQueue(res.queue, res.of);
           text.value = res.text + (text.value.trim() ? "\n" + text.value : "");
           autosize(); syncSend(); text.focus();
         });
       });
       button(T.queue_remove, "", function () {
-        return queueApi(item.id, "remove").then(function (res) { renderQueue(res.queue); });
+        return queueApi(item.id, "remove").then(function (res) { renderQueue(res.queue, res.of); });
       });
       row.appendChild(actions);
       queueBox.appendChild(row);
@@ -1605,7 +1621,7 @@
       .then(function (a) {
         if (!a.go || target !== chat) return;
         return api("/api/agents/" + encodeURIComponent(target.id) + "/cancel" + (a.workers ? "?workers=1" : ""))
-          .then(function (res) { if (res.queue) renderQueue(res.queue); if (a.workers) workers.refresh(); });
+          .then(function (res) { if (res.queue) renderQueue(res.queue, target.id); if (a.workers) workers.refresh(); });
       })
       .catch(function () {});
   }
@@ -1832,6 +1848,8 @@
     attachments.clear();
     text.disabled = send.disabled = false;
     renderQueue(null);
+    enqueueing = false;
+    sending();
     planView.set([]);
     workers.reset();
     setBusy(false);
@@ -2519,24 +2537,25 @@
     var over = !!(threadId && window.HuoFresh && window.HuoFresh.armed());
     if (!over && offerCompact(content, imgs, docs, files)) return;
     closeChoice();
-    var mine = view;
+    var mine = view, words = text.value;
     setBusy(true);
     sending(text.value.trim() || " ");
     try {
       if (over) await startOver();
       await ensureChat();
+      var key = draftKey(threadId);
       var said = {
         text: content, images: imgs, documents: docs, files: files, notes: notes.choice(), goal: goalTurns || undefined,
         goal_check: (goalTurns && goalChecks().indexOf(goalCheck) >= 0 && goalCheck) || undefined };
       if (outbox) said.once = outbox.mark(draftKey(threadId), content + "|" + imgs.length + "|" + docs.length + "|" + files.length);
       try { await api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt", said); } catch (e) {
         // HX-76: it closed after half an hour of silence, or Huo restarted. It opens again and takes it.
-        if (e.status !== 404 || !threadId) throw e;
+        if (e.status !== 404 || !threadId || mine !== view) throw e;
         leave();
         await ensureChat();
         await api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt", said);
       }
-      if (outbox) outbox.sent(draftKey(threadId));
+      if (!landed(mine, key, words)) return;
       notes.reset();          // HX-06: what he left out, and the profile, were for this conversation
       goalTurns = 0;          // one message, one goal: the next message is ordinary again
       goalCheck = "";
@@ -2549,8 +2568,9 @@
       follow(mine);
       if (next) startAnother();
     } catch (e) {
-      sending();
       if (e.left) return;                      // he is in another conversation: the message waits as a draft in this one
+      if (mine !== view) { missed(e); return; }
+      sending();
       var s2 = log.querySelector(".ag-starting"); if (s2) s2.remove();
       if (e.cancelled) {                       // HX-90: he does not want the copy; his message is still in the box
         empty.hidden = !!log.querySelector(":scope > *:not([data-empty])");
@@ -2582,23 +2602,39 @@
     window.HuoFresh.done();
   }
 
+  // HX-118: the answer to a message can come when he is already in another conversation (pictures from a phone take
+  // seconds). What is in the box now is of that one: only the words that went stop being the draft of theirs.
+  function landed(mine, key, words) {
+    if (outbox) outbox.sent(key);
+    if (mine === view) return true;
+    if (draftKey(threadId) !== key) window.BatonDrafts.forget(key, words);
+    else if (text.value === words) { text.value = ""; autosize(); syncSend(); }        // he came back to it
+    return false;
+  }
+  // It did not go, and he is not there to read it in the conversation.
+  function missed(e) { window.BatonNotify.toast(T.error + " " + e.message, { kind: "bad" }); }
+
   // The agent is working: the message waits in the conversation's queue.
   var enqueueing = false;
   function enqueue(content, imgs, docs, files, steer, next) {
     if (!chat || enqueueing) return;
     enqueueing = true;
+    var mine = view, key = draftKey(threadId), words = text.value;
     api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt", { text: content, images: imgs, documents: docs, files: files, notes: notes.choice(), steer: !!steer,
       once: outbox ? outbox.mark(draftKey(threadId), content + "|" + imgs.length + "|" + docs.length + "|" + files.length) : undefined })
       .then(function (res) {
-        if (outbox) outbox.sent(draftKey(threadId));
+        if (!landed(mine, key, words)) return;
         text.value = ""; attachments.clear(); autosize();
         renderQueue(res.queue);
         if (next) { startAnother(); return; }
         // The turn ended in between and this message started the next one.
         if (!res.queued) { setBusy(true); listen(); }
       })
-      .catch(function (e) { if (!waits(e, { next: next })) note("warn", T.error + " " + e.message); })
-      .then(function () { enqueueing = false; syncSend(); });
+      .catch(function (e) {
+        if (mine !== view) missed(e);
+        else if (!waits(e, { next: next })) note("warn", T.error + " " + e.message);
+      })
+      .then(function () { if (mine === view) { enqueueing = false; syncSend(); } });
   }
 
   // HX-60: sent, and he is at once in an empty one of the same folder. The other goes on by itself.

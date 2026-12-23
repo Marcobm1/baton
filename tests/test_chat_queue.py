@@ -47,7 +47,7 @@ def test_messages_sent_during_a_turn_wait_and_are_delivered_in_order(env):  # no
     wait(lambda: len(users(chat)) == 3)
     finished(chat)
     assert users(chat) == ["run first", "second message", "third"]
-    assert chat.queue == [] and chat.queue_state() == {"items": [], "held": False}
+    assert chat.queue == [] and chat.queue_state()["items"] == [] and not chat.queue_state()["held"]
 
     events = stream(env, cid)
     answers = [e["text"] for e in events if e["type"] == "text"]
@@ -93,7 +93,7 @@ def test_stop_holds_the_queue_until_the_owner_sends_one(env):  # noqa: F811
     wait(lambda: len(users(chat)) == 2)
     finished(chat)
     assert users(chat) == ["write a.txt never", "one"]
-    assert chat.queue_state() == {"items": [], "held": False}
+    assert chat.queue_state()["items"] == [] and not chat.queue_state()["held"]
 
     # An item that is no longer there, and an unknown action.
     gone = post(env, cid, f"queue/{one}/send")

@@ -6,6 +6,7 @@ from __future__ import annotations
 import datetime as dt
 import math
 from dataclasses import dataclass, replace
+from itertools import pairwise
 from typing import Any
 from urllib.parse import urlencode
 
@@ -64,6 +65,18 @@ def scale(peak: float, least: float) -> list[float]:
     return [step * i for i in range(math.ceil(peak / step - 1e-9) + 1)]
 
 
+def smooth(points: list[tuple[float, float]]) -> str:
+    """HX-104: an SVG line through all the points, curved, that never goes over nor under them (so
+    it says no figure that was not there): the slope at each is the harmonic mean of its two sides'."""
+    steps = [(b[1] - a[1]) / (b[0] - a[0]) for a, b in pairwise(points)]
+    slopes = [steps[0], *(2 * a * b / (a + b) if a * b > 0 else 0 for a, b in pairwise(steps)), steps[-1]]
+    path = "M{:.2f},{:.2f}".format(*points[0])
+    for ((x, y), (to_x, to_y)), (out, into) in zip(pairwise(points), pairwise(slopes), strict=True):
+        third = (to_x - x) / 3
+        path += f" C{x + third:.2f},{y + out * third:.2f} {to_x - third:.2f},{to_y - into * third:.2f} {to_x:.2f},{to_y:.2f}"
+    return path
+
+
 def _days(t: dict[str, str]):
     months, days = t["us_months"].split(), t["us_days"].split()
 
@@ -97,21 +110,31 @@ def build(data: dict, ask: Ask, t: dict[str, str], lang: str, *, keep: str, read
     what = t["us_cost"] if cost_by else t["us_tokens"]
 
     sums = [(start, parts, sum(value(one) for one in parts.values())) for start, parts in data["bars"]]
-    marks = scale(max((one[2] for one in sums), default=0), .01 if cost_by else 1)
+    # HX-104: a line for each agent, all of them from zero; with one or two moments there is no line
+    # to draw, and they are columns, one agent over another.
+    lines = len(sums) > 2
+    marks = scale(max((max((value(one) for one in parts.values()), default=0) if lines else high for _, parts, high in sums), default=0), .01 if cost_by else 1)
     top, every = marks[-1] or 1, math.ceil(len(sums) / 6)
     peak = max(range(len(sums)), key=lambda i: sums[i][2]) if whole else -1
     columns, table = [], []
     for i, (start, parts, height) in enumerate(sums):
         long, brief = label(start, data["unit"])
         shown = [(agent, value(one)) for agent, one in parts.items() if value(one) > 0]
+        high = max((n for _, n in shown), default=0) if lines else height
         columns.append({
-            "label": long, "short": brief if (len(sums) - 1 - i) % every == 0 else "", "pct": round(100 * height / top, 2),
-            "total": say(height), "peak": say(height) if i == peak else "",
-            "parts": [{"agent": agent, "size": round(100 * n / height, 2)} for agent, n in shown],
+            "label": long, "short": brief if (len(sums) - 1 - i) % every == 0 else "", "pct": round(100 * high / top, 2),
+            "total": say(height), "peak": say(height) if i == peak and not lines else "",
+            "parts": [{"agent": agent, "size": round(100 * n / height, 2), "at": round(100 * n / top, 2)} for agent, n in shown],
             "tip": [[agent, name(agent), say(n)] for agent, n in shown]})
         if parts:
             table.append({"label": long, "agents": [say(value(parts[agent])) if agent in parts else "" for agent, _ in data["agents"]],
                           "total": say(height)})
+
+    drawn = []
+    for agent, one in sorted(data["agents"], key=lambda kv: -value(kv[1])) if lines else ():
+        if value(one) > 0:
+            line = smooth([(1000 * i / (len(sums) - 1), 100 - 100 * value(parts[agent]) / top if agent in parts else 100) for i, (_, parts, _) in enumerate(sums)])
+            drawn.append({"agent": agent, "line": line, "area": line + " L1000,100 L0,100 Z"})
 
     most = max((value(one) for _, one in data["models"]), default=0)
     models = [{
@@ -146,9 +169,9 @@ def build(data: dict, ask: Ask, t: dict[str, str], lang: str, *, keep: str, read
         "agents": [{"agent": agent, "name": name(agent), "value": say(value(one)), "share": percent(value(one), whole, lang),
                     "other": tokens(one.total) if cost_by else "" if one.unpriced == one.total or agent == "local" and not one.cost else money(one.cost, lang),
                     "url": ask.url(agents=(agent,))} for agent, one in data["agents"]],
-        "chart": {"title": t["us_chart_" + data["unit"]].format(what=what), "columns": columns, "dense": len(columns) > 40,
+        "chart": {"title": t["us_chart_" + data["unit"]].format(what=what), "columns": columns, "dense": len(columns) > 40, "lines": drawn,
                   "marks": [{"at": round(100 * m / top, 2), "label": say(m) if not cost_by else money(m, lang, whole=marks[1] % 1 == 0)} for m in marks]},
-        "table": {"heads": [name(agent) for agent, _ in data["agents"]], "rows": table[::-1]},
+        "table": {"heads": [name(agent) for agent, _ in data["agents"]], "rows": table[::-1], "by": t["us_by_" + data["unit"]]},
         "kinds": [{"kind": kind, "label": t["us_" + kind], "value": say(n), "share": percent(n, sum(kinds), lang),
                    "size": round(100 * n / sum(kinds), 2)} for kind, n in zip(KINDS, kinds, strict=True) if n > 0],
         "stats": [("us_tokens", tokens(total.total), ""), ("us_fresh", tokens(total.fresh), ""), ("us_read", tokens(total.read), ""),

@@ -165,6 +165,33 @@ def test_the_bar_of_a_goal(chromium, huo):  # noqa: F811
             page.context.close()
 
 
+@browser_only
+def test_go_on_while_the_page_still_listens_to_the_agent_that_closed(chromium, huo):  # noqa: F811
+    from test_hx25_composer_menu import _start
+    app, client, headers = huo
+    cid = _start(huo, "claude-code")
+    chat = app.state.agent_chats.get(cid)
+    goal(client, headers, cid, "write yes.txt body: hola", cap=2)
+    _wait(lambda: chat.pending)
+    thread = _tell(client, headers, cid, "pause")["thread_id"]
+    with chat_site(app) as base:
+        # Its channel never says a word: the page does not know that the turn ended.
+        page = new_page(chromium[0], base, "/chat?agent=claude-code")
+        page.route(f"**/api/agents/{cid}/events*", lambda route: None)
+        try:
+            page.goto(f"{base}/chat?agent=claude-code&thread={thread}")
+            go_on = page.locator("[data-goal]").get_by_role("button", name="Go on")
+            go_on.wait_for()
+            _allow(client, headers, cid, chat)
+            _wait(lambda: not chat.busy)
+            app.state.agent_chats.close(cid)
+            go_on.click()
+            chromium[1](page.locator(".msg-auto")).to_have_count(2)
+            chromium[1](page.locator("[data-goal]")).to_contain_text("Goal stopped")
+        finally:
+            page.context.close()
+
+
 @pytest.mark.parametrize("agent", ["claude-code", "codex"])
 def test_claude_and_codex_go_on_too(huo, agent):  # noqa: F811
     from test_hx25_composer_menu import _start

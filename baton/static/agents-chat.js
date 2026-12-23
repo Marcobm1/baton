@@ -1037,7 +1037,7 @@
         .catch(function (e) {
           // It closed after half an hour of silence, and nothing here said so.
           if (e.status !== 404 || !chat || !threadId || what === "pause") throw e;
-          forget();
+          leave();
           return what === "stop" ? tell(what) : ensureChat().then(function () { return tell(what); });
         });
     }
@@ -1050,7 +1050,7 @@
         if (idle && !e.left) setBusy(false);
         throw e;
       }
-      if (idle) follow(mine);
+      if (idle || !source) follow(mine);        // it was listening to the one that closed
     });
     button(T.goal_end_btn, function () { return tell("stop"); });
   }
@@ -2398,6 +2398,14 @@
       }
     });
   }
+  // Its agent is gone and another starts. What still listens to the old one would hear that it closed,
+  // and take the new one for closed too.
+  function leave() {
+    more = false;
+    if (source) source.close();
+    source = null;
+    forget();
+  }
   function forget() {
     chat = null;
     try { localStorage.removeItem(STORE); } catch (e) {}
@@ -2500,7 +2508,7 @@
       try { await api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt", said); } catch (e) {
         // HX-76: it closed after half an hour of silence, or Huo restarted. It opens again and takes it.
         if (e.status !== 404 || !threadId) throw e;
-        forget();
+        leave();
         await ensureChat();
         await api("/api/agents/" + encodeURIComponent(chat.id) + "/prompt", said);
       }

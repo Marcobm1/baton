@@ -42,29 +42,33 @@
         {{ logo(pv.provider) }}
         {{ provider_name }}{% if pv.plan %} <small>{{ pv.plan }}</small>{% endif %}
       </strong>
+      {% if pv.provider in ('claude', 'codex') %}<p class="small muted q-says" data-provider-status="{{ {'claude': 'claude-code'}.get(pv.provider, pv.provider) }}" data-always hidden></p>{% endif %}
       <span class="q-kind" title="{{ t['source_' ~ pv.source] }}">{{ t.seen }} {{ pv.age_s|dur }} {{ t.ago }}</span>
     </div>
-    {% if pv.provider in ('claude', 'codex') %}<p class="small muted q-says" data-provider-status="{{ {'claude': 'claude-code'}.get(pv.provider, pv.provider) }}" data-always hidden></p>{% endif %}
-    {# One countdown per provider: the soonest reset, or the one that ends an exhausted window. #}
+    {# Out of quota: how long until it is of use again, to the second. The others say it in their bar. #}
     {% set nr = pv.next_reset %}
-    {% if nr %}
-    <div class="q-next{% if nr.blocked %} blocked{% endif %}">
-      <span class="q-label">{{ t.q_blocked_until if nr.blocked else t.q_next_reset }} · {{ t['short_' ~ nr.kind] }}</span>
+    {% if nr and nr.blocked %}
+    <div class="q-next blocked">
+      <span class="q-label">{{ t.q_blocked_until }} · {{ t['short_' ~ nr.kind] }}</span>
       <b class="q-count" data-resets-at="{{ nr.resets_at|int }}" data-seconds>{{ nr.resets_in_s|dur }}</b>
     </div>
     {% endif %}
     {% for kind in ['5h', 'week', 'month'] %}{% set q = pv.windows.get(kind) %}{% if q %}
-    <div class="q-row v-{{ q.verdict }}" data-left="{{ q.left }}" title="{{ t['v_' ~ q.verdict] }}">
+    {# HX-104: how it goes against the clock, as a drawing with its words: ahead, on it, or with room. #}
+    {% set how = 'out' if q.verdict == 'exhausted' else '' if q.pace is none else 'up' if q.pace > 5 else 'down' if q.pace < -5 else 'on' %}
+    {% set even = none if q.elapsed_pct is none else (100 - q.elapsed_pct)|round(1) %}
+    <div class="q-row v-{{ q.verdict }}" data-left="{{ q.left }}"{% if even is not none %} data-even="{{ even }}"{% endif %}>
       <div class="q-line">
         <span class="q-label">{{ t['short_' ~ kind] }}</span>
-        <span><b data-limit-pct>{{ q.left|round|int }}%</b> <span data-limit-word data-used="{{ t.us_used }}">{{ t.left }}</span> · {{ t.resets_in }} <span{% if q.resets_in_s is not none %} data-resets-at="{{ q.resets_at|int }}"{% endif %}>{{ q.resets_in_s|dur }}</span></span>
+        <span class="q-much"><b data-limit-pct>{{ q.left|round|int }}%</b> <span data-limit-word data-used="{{ t.us_used }}">{{ t.left }}</span>
+          {% if how %}<span class="q-pace" data-pace="{{ how }}" role="img" aria-label="{{ t['q_pace_' ~ how] }}" title="{{ t['q_pace_' ~ how] }}">{{ icon({'up': 'trending-up', 'down': 'trending-down', 'on': 'quotas', 'out': 'warn'}[how]) }}</span>{% endif %}</span>
       </div>
-      {# The bar shows what is left, like the number above it (it used to show what was used). #}
-      <div class="bar" role="img" aria-label="{{ q.left|round|int }}% {{ t.left }}">
-        <span class="fill" style="width: {{ q.left }}%"></span>
+      {# The bar shows what is left, like the number beside it. The mark is where an even spend would be. #}
+      <div class="q-bar"{% if even is not none %} title="{{ t.q_even_help }}"{% endif %}>
+        <div class="bar" role="img" aria-label="{{ q.left|round|int }}% {{ t.left }}"><span class="fill" style="width: {{ q.left }}%"></span>{% if even is not none %}<i class="q-even" style="left: {{ even }}%"></i>{% endif %}</div>
       </div>
-      {# "On pace" and "it runs out on Thursday" would contradict each other: the date says more. #}
-      {% if not (q.ahead and q.ahead.at and q.verdict == 'ok') %}<p class="verdict small">{{ t['v_' ~ q.verdict] }}</p>{% endif %}
+      <span class="q-when">{% if q.resets_in_s is not none %}{{ t.resets_in }} <span data-resets-at="{{ q.resets_at|int }}">{{ q.resets_in_s|dur }}</span>{% endif %}</span>
+      {% if q.resets_in_s is none %}<p class="q-ahead small muted">{{ t.v_reset if q.verdict == 'reset' else t.v_unknown }}</p>{% endif %}
       {% if q.ahead %}<p class="q-ahead small muted" title="{{ t.q_pace_help }}">{% if q.ahead.at %}{{ t.q_runs_out }}: <time data-moment="{{ q.ahead.at|int }}">{{ q.ahead.at|when }}</time> ({{ t.q_runs_before|replace('{time}', q.ahead.early_s|short_dur) }}){% else %}{{ t.q_lasts|replace('{left}', q.ahead.left) }}{% endif %}</p>{% endif %}
     </div>
     {% endif %}{% endfor %}

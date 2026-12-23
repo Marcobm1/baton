@@ -385,8 +385,16 @@ def test_the_chart_says_its_values(page):
     tab.keyboard.press("Escape")
     expect(tip).to_be_hidden()
     assert tab.url.endswith("period=7")
-    tab.get_by_text("See it as a table").click()
-    expect(tab.get_by_role("region", name="Tokens per day").get_by_role("row")).to_have_count(1 + 7)
+    # HX-104: below, by model or by day; the device keeps which.
+    table = tab.get_by_role("region", name="Tokens per day")
+    expect(table).to_be_hidden()
+    tab.get_by_role("button", name="Day", exact=True).click()
+    expect(table.get_by_role("row")).to_have_count(1 + 7)
+    expect(tab.locator(".us-models")).to_be_hidden()
+    tab.reload()
+    expect(table).to_be_visible()
+    tab.get_by_role("button", name="Model", exact=True).click()
+    expect(table).to_be_hidden()
 
 
 @browser_only

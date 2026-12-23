@@ -1,9 +1,23 @@
-/* Quota page extras. Colours come from the tokens in style.css; every bar
-   uses the same one (--accent), whatever the provider. */
+/* Quota page extras. Colours come from the tokens in style.css; every bar uses the same one (--accent),
+   whatever the provider (Marco, 2026-12-01: a colour for each was tiring to read). */
 .quotas .q-logo { vertical-align: middle; margin-right: .45em; object-fit: contain; }
-.q-says { margin: .2rem 0 0; } .q-says [data-state="ok"] { color: var(--muted); }
+.q-says { margin: 0 auto 0 0; } .q-says a { color: inherit; } .q-says [data-state="ok"] { color: var(--muted); }
 @media (max-width: 899px) { .q-says a { display: inline-flex; align-items: center; min-height: 44px; } }
-.q-ahead { margin: .1rem 0 0; }
+.q-ahead { grid-column: 1 / -1; margin: 0; }
+/* HX-104: a limit is a card: how much, big, with how it goes against the clock, and a tall soft bar. The mark
+   cut in the bar is where an even spend would be. */
+.quotas .quota-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); gap: 1.6rem; }
+.quotas .quota { display: grid; align-content: start; gap: .6rem; padding: 0; border: 0; background: none; }
+.quotas .q-head { margin: 0; } .quotas .q-provider { font-size: var(--fs-base); } .quotas .q-kind { font: 400 var(--fs-sm)/1.4 var(--sans); color: var(--muted); } .quotas .q-next { margin: 0; }
+.q-row { display: grid; grid-template-columns: 9rem minmax(0, 1fr) max-content; align-items: center; gap: .6rem 1.2rem; padding: .85rem 1rem; border: 1px solid var(--line); border-radius: var(--radius-md); }
+.q-line { display: grid; gap: .15rem; font-variant-numeric: tabular-nums; } .q-line .q-label { font: 500 var(--fs-md)/1.4 var(--sans); color: var(--ink); }
+.q-much { display: flex; align-items: baseline; gap: .4rem; color: var(--muted); font-size: var(--fs-md); } .q-much b { color: var(--ink); font: 600 1.75rem/1.15 var(--sans); letter-spacing: -.02em; }
+.q-pace { align-self: center; display: grid; color: var(--muted); } .q-pace .icon { width: 16px; height: 16px; } .q-pace[data-pace="up"] { color: var(--warn); } .q-pace[data-pace="out"] { color: var(--bad); }
+.q-bar { position: relative; min-width: 0; } .q-bar .bar { height: 32px; margin: 0; overflow: hidden; border-radius: var(--radius-sm); }
+.q-bar .fill { background: color-mix(in srgb, var(--accent) 38%, transparent); border-radius: var(--radius-sm); }
+.q-even { position: absolute; top: 0; bottom: 0; width: 8px; margin-left: -4px; background: linear-gradient(var(--ink), var(--ink)) center / 2px calc(100% - 6px) no-repeat, var(--bg); }
+.q-when { color: var(--muted); font-size: var(--fs-sm); line-height: 1.4; text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 599px) { .q-row { grid-template-columns: minmax(0, 1fr) auto; } .q-bar { grid-area: 2 / 1 / 3 / -1; } .q-when { align-self: start; } }
 
 /* --- HX-73: Usage. The page itself, with no boxes: a big number and who spent it at the left, the chart at the
    right, and rows under them, as T3 Code's. Each agent has its colour in the marks; the words keep the text's. */
@@ -35,16 +49,21 @@ details.us-pick > summary::before { content: none; } .us-pick > summary::-webkit
 .us-stack { position: relative; display: flex; flex-direction: column-reverse; gap: 2px; width: min(24px, 68%); min-height: 0; overflow: hidden; border-radius: var(--radius-2xs) var(--radius-2xs) 0 0; } .us-stack:not(:empty) { min-height: 2px; } .is-dense .us-stack { width: 84%; }
 .us-stack span { flex: 1 1 0; min-height: 0; background: var(--who); } .us-col :is(small, em) { position: absolute; left: 50%; transform: translateX(-50%); color: var(--faint); font: 400 var(--fs-xs)/1 var(--sans); white-space: nowrap; } .us-col small { top: calc(100% + .55rem); } .us-col em { margin-bottom: .2rem; padding: .15rem .2rem; background: var(--bg); color: var(--muted); }
 .us-col:last-child :is(small, em) { left: auto; right: 0; transform: none; } .us-col:first-child em { left: 0; transform: none; }
+/* HX-104: a line for each agent with its shade under it; the moment he points at has a rule and a dot on each line. */
+.us-lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; } .us-lines path { fill: none; stroke: var(--who); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; } .us-lines .us-area { fill: var(--who); fill-opacity: .13; stroke: none; }
+.is-lines .us-col:is(:first-child, :last-child) { flex: .5 1 0; } .is-lines .us-col { --at: 50%; } .is-lines .us-col:first-child { --at: 0%; } .is-lines .us-col:last-child { --at: 100%; } .is-lines .us-col:first-child small { left: 0; transform: none; }
+.is-lines .us-col.is-on::before { inset: -.4rem auto 0 var(--at); width: 1px; border-radius: 0; background: var(--faint); } .is-lines .us-col > i { display: none; position: absolute; left: var(--at); width: 8px; height: 8px; margin: 0 0 -4px -4px; border-radius: 50%; background: var(--who); box-shadow: 0 0 0 2px var(--bg); } .is-lines .us-col.is-on > i { display: block; }
 .us-tip { position: absolute; z-index: 5; top: 0; left: 0; min-width: 11rem; padding: .55rem .7rem; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--panel); box-shadow: var(--lift); font-size: var(--fs-sm); pointer-events: none; } .us-tip[hidden] { display: none; }
 .us-tip p { margin: 0 0 .3rem; color: var(--muted); } .us-tip div { display: flex; align-items: center; gap: .5rem; padding: .1rem 0; color: var(--muted); } .us-tip div b { margin-left: auto; padding-left: 1rem; color: var(--ink); font-weight: 500; } .us-tip div i { flex: none; width: 10px; height: 3px; border-radius: 999px; background: var(--who); } .us-tip div:last-child:not(:nth-child(2)) { margin-top: .25rem; padding-top: .3rem; border-top: 1px solid var(--line); }
 .us-sr { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
-.us-as-table > summary { color: var(--muted); font-size: var(--fs-sm); cursor: pointer; } .us-as-table > summary:hover, .us-prices > summary:hover { color: var(--ink); } .us-as-table .us-scroll { max-height: 20rem; margin-top: .5rem; }
+.us-prices > summary:hover { color: var(--ink); }
 .us-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 1.1rem 1.5rem; margin: 2rem 0; } .us-stats div { min-width: 0; } .us-stats dt { color: var(--muted); font-size: var(--fs-sm); } .us-stats dd { margin: .1rem 0 0; font: 500 var(--fs-lg)/1.4 var(--sans); }
 .us-kinds { max-width: 46rem; margin: 0 0 2.2rem; } .us-share { display: flex; gap: 2px; height: 8px; margin: .7rem 0; } .us-share span { min-width: 4px; border-radius: var(--radius-2xs); }
 .us-kinds ul { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: var(--fs-sm); } .us-kinds li { display: flex; align-items: center; gap: .4rem; } .us-kinds li b { color: var(--ink); font-weight: 500; } .us-kinds li i { width: 8px; height: 8px; border-radius: var(--radius-2xs); }
 .us [data-kind] { background: color-mix(in srgb, var(--ink) 60%, var(--bg)); } .us [data-kind="read"] { background: color-mix(in srgb, var(--ink) 26%, var(--bg)); } .us [data-kind="written"] { background: color-mix(in srgb, var(--ink) 42%, var(--bg)); } .us [data-kind="output"] { background: var(--ink); }
 .us-scroll { overflow: auto; } .us-table { width: 100%; border-collapse: collapse; font-size: var(--fs-md); } .us-table :is(th, td) { padding: .55rem 0 .55rem 1.2rem; border-bottom: 1px solid var(--line); color: var(--muted); font-weight: 400; text-align: right; white-space: nowrap; }
 .us-table :is(th, td):first-child { padding-left: 0; text-align: left; } .us-table thead :is(th, td) { padding-block: .4rem; font-size: var(--fs-sm); } .us-table tbody th { color: var(--ink); } .us-table small { display: block; color: var(--faint); font-size: var(--fs-sm); }
+.us-h { margin: 2.2rem 0 .4rem; } .us-scroll[hidden] { display: none; } .quotas .us-logo { width: 14px; height: 14px; margin: 0; } .us-name .us-logo { margin-right: .45em; vertical-align: -.12em; }
 .us-models tbody th { width: 100%; white-space: normal; overflow-wrap: anywhere; } .us-models th a { display: inline-flex; align-items: center; gap: .55rem; color: var(--ink); text-decoration: none; } .us-models th a:hover { text-decoration: underline; } .us-models tbody tr:hover { background: var(--row-hover); } .us-models tbody td:nth-child(2) { color: var(--ink); } .us-line { display: block; width: calc(var(--part) * .12rem); max-width: 100%; height: 2px; margin: .35rem 0 0; border-radius: 999px; background: var(--who); }
 .us-models form { margin: 0; } .us-act { display: inline-grid; place-items: center; min-width: 28px; min-height: 28px; padding: 0 .3rem; border: 0; border-radius: var(--radius-sm); background: none; color: var(--faint); font: 500 var(--fs-sm)/1 var(--sans); cursor: pointer; } .us-act:hover { background: var(--row-hover); color: var(--ink); } .us-act .icon { width: 15px; height: 15px; }
 .us-foot { margin: .9rem 0 0; color: var(--muted); font-size: var(--fs-sm); overflow-wrap: anywhere; } .us-out { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .9rem; } .us-back { display: inline-flex; align-items: center; color: var(--ink); } .us-back form { margin: 0; } .us-back .us-act { color: var(--accent-text); }
@@ -55,11 +74,11 @@ details.us-pick > summary::before { content: none; } .us-pick > summary::-webkit
 @media (min-width: 1000px) { .us-top { grid-template-columns: 17rem minmax(0, 1fr); } }
 @media (max-width: 899px) {
   .us-seg :is(a, button), .us-pick > summary, .us-pick form :is(a, label), .us-act { min-height: 44px; } .us-act { min-width: 44px; } .us-bar .us-seg:first-child { width: 100%; } .us-bar .us-seg:first-child a { flex: 1; padding: 0 .3rem; }
-  .us-picks { margin-left: 0; } .us-pick:first-child > form { left: auto; } .us-pick > summary span { max-width: 32vw; } .us-as-table > summary, .us-prices > summary { min-height: 44px; align-content: center; } .us-wide { display: none; } .us-plot { height: 13rem; margin-left: 2.9rem; } .us-agents a { min-height: 44px; } .us-foot a { display: inline-block; margin-block: -.75rem; padding-block: .75rem; } .us-fields input { min-height: 44px; font-size: 16px; } .us-table :is(th, td) { padding-left: .7rem; } .us-line { width: calc(var(--part) * .06rem); }
+  .us-picks { margin-left: 0; } .us-pick:first-child > form { left: auto; } .us-pick > summary span { max-width: 32vw; } .us-prices > summary { min-height: 44px; align-content: center; } .us-wide { display: none; } .us-plot { height: 13rem; margin-left: 2.9rem; } .us-agents a { min-height: 44px; } .us-foot a { display: inline-block; margin-block: -.75rem; padding-block: .75rem; } .us-fields input { min-height: 44px; font-size: 16px; } .us-table :is(th, td) { padding-left: .7rem; } .us-line { width: calc(var(--part) * .06rem); }
 }
 /* On a phone a model's prices are a small block: its name, the four numbers with theirs, where they come from. */
 @media (max-width: 899px) {
   .us-rates, .us-rates tbody { display: block; } .us-rates thead { display: none; } .us-rates tr { display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(3, minmax(0, 1fr)) 44px; align-items: center; gap: .35rem .5rem; padding: .7rem 0; border-bottom: 1px solid var(--line); }
   .us-rates :is(th, td) { padding: 0; border: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; } .us-rates th { grid-column: 1 / 5; } .us-rates [data-name]::before { content: attr(data-name); display: block; color: var(--faint); font-size: var(--fs-xs); } .us-rates td:nth-last-child(2) { grid-area: 3 / 1 / 4 / 6; } .us-rates td:last-child { grid-area: 1 / 5; align-self: start; }
 }
-@media (forced-colors: active) { .us-stack span, .us-dot, .us-line, .us-share span, .us-kinds li i, .us-tip div i { forced-color-adjust: none; } }
+@media (forced-colors: active) { .us-lines path, .us-col > i, .q-even, .us-stack span, .us-dot, .us-line, .us-share span, .us-kinds li i, .us-tip div i { forced-color-adjust: none; } }

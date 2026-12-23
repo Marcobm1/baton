@@ -137,7 +137,7 @@ def test_another_agent_that_says_it_gets_nothing(huo):  # noqa: F811
 def test_a_card_is_read_with_limits_and_without_what_is_hidden():
     one, two = read(said(ONE | {"name": "Night\u200b reader\n", "picture": "dragon", "project": "SCRATCH", "job": "Use ghp_" + "a" * 36 + " and\u202e go"}, TWO), ["scratch"])
     assert (one.name, one.icon, one.project) == ("Night reader", aides.FACES[0], "scratch") and "ghp_" not in one.job and "\u202e" not in one.job
-    assert one.by_itself == {"starts": "days", "days": ["0", "1", "2", "3", "4"], "at": ["09:00"], "look": False, "text": "What needs me today?"} and two.by_itself is None
+    assert one.by_itself == ({"starts": "days", "days": ["0", "1", "2", "3", "4"], "at": ["09:00"], "look": False, "text": "What needs me today?"},) and two.by_itself == ()
     assert len(read(said(ONE | {"job": "x" * 9000}), [])[0].job) == aides.MAX_JOB and read(said(ONE), ["other"])[0].project == ""
 
 
@@ -146,7 +146,7 @@ def test_a_card_is_read_with_limits_and_without_what_is_hidden():
     ({"days": ["Sunday"], "at": "07:30", "does": "look"}, {"starts": "days", "days": ["6"], "at": ["07:30"], "look": True, "text": ""}),
     ({"opened": "commit"}, None), ({"days": ["mon"], "at": ["25:00"]}, None), ({"days": [], "at": ["09:00"]}, None), ({"days": "mon", "at": ["09:00"]}, None), ("daily", None), (None, None)])
 def test_when_it_would_work_by_itself(raw, plan):
-    assert read(said(ONE | {"by_itself": raw}), [])[0].by_itself == plan
+    assert read(said(ONE | {"by_itself": raw}), [])[0].by_itself == ((plan,) if plan else ())
 
 
 def test_what_is_no_list_is_not_read_and_an_empty_one_is_no_card():
@@ -171,9 +171,9 @@ def talk(huo):  # noqa: F811
 def test_the_cards_say_what_they_are_and_change_nothing(huo, talk):  # noqa: F811
     got = talk().json()
     one, two = got["cards"]
-    assert one | {"hash": ""} == {"hash": "", "name": "Night reader", "icon": "owl", "why": ONE["why"], "job": ONE["job"], "folder": "scratch", "folder_label": one["folder_label"], "when": "Monday to Friday · 09:00",
-                                  "does": "say", "say": "What needs me today?", "skills": [], "made": None}
-    assert (two["when"], two["does"]) == ("", "") and got["agent"] == "Claude Code" and got["asks"] and {"key": "scratch", "label": one["folder_label"]} in got["projects"]
+    assert one | {"hash": ""} == {"hash": "", "name": "Night reader", "icon": "owl", "why": ONE["why"], "job": ONE["job"], "folder": "scratch", "folder_label": one["folder_label"], "skills": [], "made": None,
+                                  "plans": [{"n": 0, "when": "Monday to Friday · 09:00", "days": "Monday to Friday", "at": ["09:00"], "does": "say", "say": "What needs me today?"}]}
+    assert two["plans"] == [] and got["on"] is False and got["agent"] == "Claude Code" and got["asks"] and {"key": "scratch", "label": one["folder_label"]} in got["projects"]
     assert all(got["texts"].values()) and aides.every(huo[0].state.ctx.settings.data_dir) == []
 
 
@@ -192,7 +192,7 @@ def test_a_press_creates_it_once_and_it_asks_him_everything(huo, talk):  # noqa:
 def test_what_he_changed_on_the_card_is_what_is_made_and_its_schedule_only_if_he_says_so(huo, talk):  # noqa: F811
     ctx = huo[0].state.ctx
     which = talk().json()["cards"][0]["hash"]
-    assert talk("/make", hash=which, name="Lector", job="Lee.", alone=True, asks="full", agent="codex").status_code == 200
+    assert talk("/make", hash=which, name="Lector", job="Lee.", plans=[{"n": 0}], asks="full", agent="codex").status_code == 200
     one, = aides.every(ctx.settings.data_dir)
     assert (one.name, one.job, one.asks, one.agent) == ("Lector", "Lee.", "each", "claude-code")
     row, = ctx.recurring.of_aide(one.id)
@@ -203,15 +203,15 @@ def test_with_a_schedule_that_cannot_be_kept_nothing_is_left_half_done(huo, talk
     ctx = huo[0].state.ctx
     which = talk().json()["cards"][0]["hash"]
     monkeypatch.setattr(ctx.recurring, "save", lambda _row: (_ for _ in ()).throw(ValueError("rt_too_many")))
-    no = talk("/make", hash=which, alone=True)
+    no = talk("/make", hash=which, plans=[{"n": 0}])
     assert no.status_code == 400 and no.json()["detail"] == EN["rt_too_many"] and aides.every(ctx.settings.data_dir) == []
 
 
 def test_opened_pull_requests_need_a_project_on_github(huo, talk):  # noqa: F811
     text = said(ONE | {"by_itself": {"opened": "pull_request", "say": "Read it."}})
     card, = talk(text=text).json()["cards"]
-    assert card["when"] == ""                                                  # its project is only here: the card does not offer it
-    no = talk("/make", text=text, hash=card["hash"], alone=True)
+    assert card["plans"] == []                                                  # its project is only here: the card does not offer it
+    no = talk("/make", text=text, hash=card["hash"], plans=[{"n": 0}])
     assert no.status_code == 400 and no.json()["detail"] == EN["hp_err_repo"] and aides.every(huo[0].state.ctx.settings.data_dir) == []
 
 
@@ -231,13 +231,14 @@ def test_it_needs_the_token_of_the_page(huo, talk):  # noqa: F811
 
 def test_one_of_a_project_he_does_not_have_says_when_too_and_waits_for_his_choice(talk):
     card, = talk(text=said(ONE | {"project": "somewhere/else"})).json()["cards"]
-    assert (card["folder"], card["folder_label"], card["when"]) == ("", "", "Monday to Friday · 09:00")
+    assert (card["folder"], card["folder_label"], card["plans"][0]["when"]) == ("", "", "Monday to Friday · 09:00")
 
 
 def test_a_card_for_an_agent_that_cannot_look_begins_a_conversation(huo):  # noqa: F811
     ctx = huo[0].state.ctx
     look = read(said(ONE | {"by_itself": {"days": ["mon"], "at": ["09:00"], "does": "look"}}), ["scratch"])[0]
-    assert routes._view(ctx, look, {}, "claude-code", None)["does"] == "look" and routes._view(ctx, look, {}, "gemini", None)["say"] == EN["hp_t_text_ph"]
+    (sees,), (talks,) = (routes._view(ctx, look, {}, agent, None)["plans"] for agent in ("claude-code", "gemini"))
+    assert sees["does"] == "look" and (talks["does"], talks["say"]) == ("say", EN["hp_t_text_ph"])
 
 
 # ------------------------------------------------------------------ what is kept

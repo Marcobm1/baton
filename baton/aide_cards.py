@@ -7,7 +7,8 @@
 - **What it answers is data** (`read`), a fenced block with a JSON list. It is read here, with limits and without hidden
   characters, and the page draws what this says, so what he reads on a card is what is made.
 - **A card makes nothing.** He presses "Create". What the agent wrote decides neither what the helper may do without asking
-  (it asks everything) nor that it works by itself (the schedule of a card is off until he turns it on).
+  (it asks everything) nor that it works by itself: what a card proposes for that is off until he ticks it, or comes ticked because
+  his own words asked for it (`wants_hours`, HX-123).
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ import hashlib
 import json
 import re
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 from . import aide_looks, recurring_when as when
@@ -27,6 +28,7 @@ FENCE = "huo-helpers"
 MOST = 6                                # cards of one answer
 MAX_WHY, MAX_SAY = 300, 2_000
 SKILLS, MAX_SKILL = 3, 3_000            # HX-121: of one card; a helper can have more, and longer
+PLANS = 3                               # HX-123: how many things a card may propose that it does by itself
 MAX_LINE, MAX_PLACES = 420, 8_000     # characters of one project, and of all of them
 READ = 2_000                            # characters of his message that are looked at
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
@@ -57,6 +59,34 @@ def asked(text: str) -> bool:
     return bool(_ASKS.search(words) or _MAKES.search(words))
 
 
+# HX-123: that they work by themselves. "I waste hours" and "20 hours a week" are about his time, so "hours" needs what goes before a wish.
+_DAY = r"(?:d[ií]as?|ma[nñ]anas?|tardes?|noches?|semanas?|horas?|lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bados?|domingos?)"
+_EACH = r"(?:day|morning|afternoon|evening|night|week|weekday|hour|monday|tuesday|wednesday|thursday|friday|saturday|sunday)s?"
+_HOURS = re.compile("|".join((
+    r"\b(?:y|e|o|con|sus?|qu[eé]|unas|and|or|with|its|their|what|some)\s+(?:las\s+|the\s+)?(?:horas?|hours?)\b", r"\bhorarios?\b", r"\bschedul\w+", r"\bschedule\b",
+    r"\bprogr[aá]m(?:ad[oa]s?|al[oae]s?|en|es|arl[oae]s?)\b", rf"\b(?:cada|tod[oa]s\s+l[oa]s)\s+(?:\w+\s+)?{_DAY}\b", rf"\b(?:every|each)\s+(?:\w+\s+)?{_EACH}\b", r"\bcada\s+vez\s+que\b", r"\b(?:every|each)\s+time\b",
+    r"\b(?:a|sobre)\s+las?\s+\d{1,2}\b", r"\bat\s+\d{1,2}(?::\d{2})?\s*(?:[ap]\.?m\b|o'clock)?", r"\b\d{1,2}:\d{2}\b", r"\bpor\s+(?:su\s+cuenta|s[ií]\s+(?:mism[oa]s?|sol[oa]s?))\b", r"\btrabaj\w+\s+sol[oa]s?\b",
+    r"\b(?:by|on)\s+(?:itself|themselves|(?:its|their)\s+own)\b", r"\bautom[aá]tic\w*", r"\bautomatically\b", r"\b(?:daily|weekly|nightly)\b", r"\bcu[aá]ndo\s+(?:trabaj|act[uú]|se\s+ejecut|empiez|empez|salt)\w*", r"\bwhen\s+(?:they|it)\s+(?:works?|runs?|starts?)\b")), re.I)
+_NOT = re.compile(r"\b(?:sin|no(?!\s+s[eé]\b)|ni|nunca|without|not|never|don['’]?t(?!\s+know\b))(?:\s+(?!pero\b|sino\b|but\b)[\w'’]+){0,4}\s+$", re.I)
+
+
+def hours(text: str) -> bool | None:
+    """Whether these words of his ask that the helpers work by themselves: yes, no ("without a schedule"), or None when they do not speak of it."""
+    words = _FENCED.sub(" ", (text or "")[:READ])
+    found = [m.start() for m in _HOURS.finditer(words)]
+    return any(not _NOT.search(words[:at]) for at in found) if found else None
+
+
+def wants_hours(said: Iterable[str]) -> bool:
+    """The same of what he wrote before an answer, the newest first, back to where he asked for the helpers: the last that he says of it counts."""
+    for words in said:
+        if (told := hours(words)) is not None:
+            return told
+        if asked(words):
+            break
+    return False
+
+
 # ------------------------------------------------------------------ what the agent gets
 
 @dataclass(frozen=True)
@@ -78,7 +108,7 @@ _SHAPE = """\
     "why": "one or two sentences: why this one, for him, now",
     "job": "what it has to do, what it answers and what it must not do without him; several lines are fine",
     "skills": [{"name": "How to read a change", "text": "the steps, the commands and the criteria for one part of the job"}],
-    "by_itself": {"days": ["mon", "tue", "wed", "thu", "fri"], "at": ["09:00"], "does": "talk", "say": "what it is told each time"}
+    "by_itself": [{"days": ["mon", "tue", "wed", "thu", "fri"], "at": ["09:00"], "does": "talk", "say": "what it is told each time"}]
   }
 ]
 ```"""
@@ -123,9 +153,11 @@ def block(places: Iterable[Place], own: Iterable[tuple[Aide, int]] = (), *, read
             '- "job": the message of an owner to whom does it, up to 1500 characters, concrete for that project. Say what it must leave to him: merge, publish, delete, install, spend.',
             f'- "skills": up to {SKILLS}, or [] when the job says it all. Each one is a method it follows for a part of the job, up to 1500 characters: steps in order, exact commands, '
             "what counts as good and as bad. It goes with every conversation, so nothing that any agent knows without it.",
-            f'- "by_itself": null when it is better that he calls it. Otherwise "days" and "at" (at most {MAX_TIMES} times, his local time), or in their place "when", one of '
+            f'- "by_itself": [] when it is better that he calls it. Otherwise up to {PLANS}, one for each different thing that it does by itself. Each has "days" and "at" (at most {MAX_TIMES} times, his local time), or in their place "when", one of '
             f'{", ".join(chr(34) + key + chr(34) for key in list(OPENS)[:5])}: it works each time that happens in its project, that has to be on GitHub ("checks_failed": those of the main branch; '
             '"task_ended": a task he gave to an agent in Huo). ' + looks + " He turns it on himself, and it spends his quota: no more often than it is useful.",
+            '- If he asks for skills, every helper has at least one. If he asks for hours, a schedule or that they work by themselves, every helper has its "by_itself", with the hours he says, '
+            'or with the ones that suit that job when he says none. If he asks you to change what is on the cards, answer with the whole block again.',
             "- Write in the language he writes in. Propose only what those projects need, and say so in \"why\" with what you know of them; do not invent facts.",
         ]),
     ]
@@ -143,11 +175,20 @@ class Card:
     why: str
     job: str
     skills: tuple[dict[str, str], ...] = ()
-    by_itself: dict[str, Any] | None = field(default=None)      # as the page of helpers sends one: {starts, days, at, look, text}
+    by_itself: tuple[dict[str, Any], ...] = ()                  # each as the page of helpers sends one: {starts, days, at, look, text}
+
+
+def _plans(raw: Any) -> tuple[dict[str, Any], ...]:
+    """What it would do by itself. The cards of before HX-123 have one, and no list."""
+    out: list[dict[str, Any]] = []
+    for one in raw if isinstance(raw, list) else [raw]:
+        if (plan := _by_itself(one)) and plan not in out:
+            out.append(plan)
+    return tuple(out[:PLANS])
 
 
 def _by_itself(raw: Any) -> dict[str, Any] | None:
-    """When it would work by itself. One that is not understood is left out: the helper is as good without it."""
+    """One of them. One that is not understood is left out: the helper is as good without it."""
     if not isinstance(raw, dict):
         return None
     say = said(raw.get("say"), MAX_SAY, lines=True)
@@ -185,5 +226,5 @@ def read(answer: str, keys: Iterable[str]) -> list[Card] | None:
         icon = str(raw.get("picture") or "").strip().lower()
         out.append(Card(hash=hashlib.sha256(json.dumps(raw, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12], name=name,
                         icon=icon if icon in FACES else FACES[len(out) % len(FACES)], project=keys.get(str(raw.get("project") or "").strip().casefold(), ""),
-                        why=said(raw.get("why"), MAX_WHY), job=job, skills=_skills(raw.get("skills")), by_itself=_by_itself(raw.get("by_itself"))))
+                        why=said(raw.get("why"), MAX_WHY), job=job, skills=_skills(raw.get("skills")), by_itself=_plans(raw.get("by_itself"))))
     return out[:MOST] if out or not raws else None

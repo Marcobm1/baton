@@ -1,4 +1,4 @@
-# Helpers (HX-108 to HX-122)
+# Helpers (HX-108 to HX-123)
 
 A helper is an agent with a job of its own: "review my pull requests", "look after the docs". It has a name, a job, an
 agent with its model and its project, what it asks him, what it remembers and its conversations. The page is `/helpers`
@@ -157,9 +157,22 @@ project, why, its job, a schedule and "Create". "Recommend me" on the page of he
 - **What it answers is data** (`aide_cards.read`): a block with a JSON list, read on the server with limits and without hidden characters or keys. The page draws what the
   server read, so what is on the card is what is made. A block that is not a list is shown as it came.
 - **A card makes nothing until he presses it**, and then with the rules of the form. The agent decides neither what the helper may do without asking ("Everything", always)
-  nor who does it (the agent of that conversation), and the schedule is off until he ticks it. "Change" edits the name, the project and the job on the card.
+  nor who does it (the agent of that conversation), and what it would do by itself is off until he ticks it or asks for it (below). "Change" edits the name, the project, the job
+  and the hours on the card.
 - **Once each:** the helper keeps the conversation and the card it came from (`aides.origin`), so after a reload, or on another device, the card says "Created" and leads to it. If
   he deletes the helper, he can create it again.
+
+**With its skills and its hours (HX-123).** Marco asked whether he could say "recommend me the skills and the hours too" and get the helper made with them.
+
+- **He says it in his message.** Then every card brings at least one skill and what it does by itself: up to three things, each at its days and hours or when something happens. Hours
+  he says are kept; with none, the agent chooses the ones that suit the job.
+- **They come ticked only because of his own words** (`aide_cards.wants_hours`, read by the server in the messages he wrote before that answer, back to where he asked). The agent, or
+  something it read, cannot tick them. "Without a schedule" leaves them off, and the last that he says of it counts. The card says why they are ticked and that it spends quota, and
+  nothing exists until he presses "Create". Without those words they are there, not ticked, as before.
+- **Missing it costs him a tick**, and a wrong one is a tick he sees, so the patterns ask for a wish: "I waste hours on this" is not one.
+- **In "New helper"**, "Let an agent complete it" under the job takes what he wrote (and the project, if he chose one) to the chat, in the box, and he sends it. It is a way in and not a
+  second machine: the same cards, the same rules. It is not there for a text too long for a link (2,000 characters).
+- **All or nothing:** if one of its schedules cannot be kept, neither the helper nor the others are made.
 
 Left out: the chat with a local model (its answers do not pass through the server in the same way), and a tool with which the agent makes them itself: then what it reads could make one.
 

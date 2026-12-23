@@ -1726,6 +1726,13 @@ The third of the three ([how it works](helpers.md#by-itself-hx-109)): a pull req
 (`recurring.WAKES`; a workflow keeps the first two), read once a minute by `_look` in `routes/flow_steps.py` with one source each. `Pulls.main` asks GitHub for the last commit of the main
 branch; the tasks come from Huo's own table and spend nothing. The cards of the chat can propose them (`"when"`). For later, if he wants it: the same for a workflow.
 
+## HX-123 | A helper made with its skills and its hours (2026-12-23)
+
+Marco: "if I tell it to recommend skills and hours too, can it create the helper with them?" The cards had one schedule, never ticked, and the form could not ask an agent
+([how it works](helpers.md#recommended-in-the-chat-hx-120)). `by_itself` of a card is now a list (`_plans`), `wants_hours` reads his own words from the history (`ChatHistory.asked_before`), the page sends
+`plans: [{n, at}]`, and "Let an agent complete it" in `aides.js` opens the chat with his text. Tried with a cheap model over invented projects: skills and hours on both cards, and it kept to "not in the afternoon".
+With it, the pictures of "Begin from" have a size: since HX-115 they came at 192 px in the form of a new one. Adding skills or hours to a helper that exists, by asking for it in the chat, is not there.
+
 **Next:** LE-11 is done (2026-12-23, [the format](learning.md)); LE-21 for an agent. What waits for Marco: HX-34, HX-101 and HX-99.
 
 ## Update protocol

@@ -61,7 +61,7 @@
 .hp-starts { max-width: 60rem; margin: 0 auto; } .hp .hp-starts h4 { margin: 0; color: var(--muted); font: 600 var(--fs-sm)/1.5 var(--sans); } .hp-starts ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: .6rem; margin: .5rem 0 0; padding: 0; list-style: none; }
 .hp-starts a { display: flex; align-items: center; gap: .75rem; height: 100%; min-height: 62px; padding: .6rem .75rem; border: 1px solid var(--line); border-radius: var(--radius-md); color: var(--ink); text-decoration: none; } .hp-starts a:hover { background: var(--row-hover); }
 .hp-starts .hp-tile { width: 44px; height: 44px; border-radius: 12px; } .hp-starts :is(strong, small) { display: block; } .hp-starts strong { font-weight: 500; } .hp-starts small { color: var(--muted); font-size: var(--fs-sm); line-height: 1.45; }
-.hp-begin { display: flex; flex-wrap: wrap; gap: .4rem; min-width: 0; margin: 0; padding: 0; border: 0; } .hp-begin legend { margin-bottom: .3rem; padding: 0; } .paper-night main .hp-begin [aria-pressed="true"] { border-color: var(--outline); background: var(--row-on); color: var(--ink); }
+.hp-begin { display: flex; flex-wrap: wrap; gap: .4rem; min-width: 0; margin: 0; padding: 0; border: 0; } .hp-begin legend { margin-bottom: .3rem; padding: 0; } .hp-begin .hp-face { flex: none; width: 20px; height: 20px; border-radius: 6px; } .paper-night main .hp-begin [aria-pressed="true"] { border-color: var(--outline); background: var(--row-on); color: var(--ink); }
 
 /* ---- writing one ---- */
 .hp-edit { max-width: 40rem; } .hp-edit > h3 { font: 600 var(--fs-lg)/1.35 var(--sans); } .hp-edit > label:has(input) { max-width: 24rem; } .hp-edit textarea { min-height: 8rem; max-height: 60dvh; line-height: 1.55; field-sizing: content; resize: vertical; }
@@ -69,6 +69,7 @@
 .fl-edit .hp-icons label { position: relative; display: block; aspect-ratio: 1; border-radius: 12px; background: var(--row-on); cursor: pointer; } .hp-icons label:hover { background: var(--line); }
 .fl-edit .hp-icons input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; } .fl-edit .hp-icons label:has(:checked) { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); } .hp-icons label:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
 .hp-who { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1rem; }
+.hp-help { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .7rem; margin: -.35rem 0 0; } .hp-help[hidden] { display: none; } .hp-help small { flex: 1 1 14rem; color: var(--muted); font-size: var(--fs-sm); line-height: 1.45; }
 
 /* ---- the ones an agent recommends in the chat (HX-120) ---- */
 .hp-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; margin: .75rem 0 .3rem; }
@@ -79,7 +80,8 @@
 .hp-card-why { color: var(--ink); font-size: var(--fs-md); line-height: 1.55; overflow-wrap: anywhere; }
 .hp-card-job { display: grid; justify-items: start; gap: .1rem; padding-left: .75rem; border-left: 2px solid var(--line); } .hp-card-job p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; color: var(--muted); font-size: var(--fs-md); line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; } .hp-card-job p.is-whole { display: block; }
 .paper-night main .hp-card-more { min-height: 26px; padding: 0; border: 0; background: none; color: var(--ink); font: 500 var(--fs-sm)/1.5 var(--sans); cursor: pointer; } .hp-card-more[hidden] { display: none; } .hp-card-more:hover { text-decoration: underline; }
-.hp-card-plan { display: flex; align-items: flex-start; gap: .6rem; padding: .55rem .7rem; border: 1px solid var(--line); border-radius: var(--radius-sm); cursor: pointer; } .hp-card-plan:hover { background: var(--row-on); } .hp-card-plan input { flex: none; width: 16px; height: 16px; margin: .15rem 0 0; } .hp-card-plan :is(strong, small) { display: block; overflow-wrap: anywhere; }
+.hp-card-plans { display: grid; grid-template-columns: minmax(0, 1fr); gap: .35rem; } .hp-card-plans > p { color: var(--muted); font-size: var(--fs-sm); line-height: 1.5; }
+.hp-card-plan { border: 1px solid var(--line); border-radius: var(--radius-sm); } .hp-card-plan label { display: flex; align-items: flex-start; gap: .6rem; padding: .55rem .7rem; cursor: pointer; } .hp-card-plan:hover { background: var(--row-on); } .hp-card-at { display: flex; flex-wrap: wrap; gap: .4rem; padding: 0 .7rem .6rem 2.3rem; } .hp-card .hp-card-at input { width: 8.5rem; min-height: 34px; padding-block: .25rem; font-size: var(--fs-md); } .hp-card-plan input[type="checkbox"] { flex: none; width: 16px; height: 16px; margin: .15rem 0 0; } .hp-card-plan :is(strong, small) { display: block; overflow-wrap: anywhere; }
 .hp-card-plan strong { color: var(--ink); font-size: var(--fs-md); font-weight: 500; line-height: 1.5; } .hp-card-plan small { color: var(--muted); font-size: var(--fs-sm); line-height: 1.5; }
 .hp-card-acts { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; } .hp-card-acts small { flex: 1 1 14rem; color: var(--faint); font-size: var(--fs-sm); line-height: 1.45; text-align: right; }
 .hp-card-form { display: grid; gap: .75rem; } .hp-card-form label { display: grid; gap: .3rem; min-width: 0; color: var(--muted); font-size: var(--fs-sm); } .hp-card-form :is(input, select, textarea), .hp-card-pick { width: 100%; min-width: 0; }
@@ -102,5 +104,5 @@
   :is(.hp-memory, .hp-plan) textarea { font-size: var(--fs-field); } .hp-begin .btn { min-height: 44px; }
   :is(.hp-edit, .hp-plan) .fl-bar .btn { flex: 1; justify-content: center; min-height: 44px; }
   .hp-skill summary, .hp-skills .btn { min-height: 44px; }
-  .hp-card-acts .btn { flex: 1; justify-content: center; min-height: 44px; } .hp-card-acts small { flex-basis: 100%; text-align: left; } .paper-night main .hp-card-more { min-height: 44px; } .hp-card-plan { min-height: 44px; } .hp-card-form :is(input, select, textarea), .hp-card .hp-card-pick { min-height: 44px; font-size: var(--fs-field); }
+  .hp-card-acts .btn { flex: 1; justify-content: center; min-height: 44px; } .hp-card-acts small { flex-basis: 100%; text-align: left; } .paper-night main .hp-card-more { min-height: 44px; } .hp-card-plan label { min-height: 44px; } .hp-card .hp-card-at input { width: 9.5rem; min-height: 44px; font-size: var(--fs-field); } .hp-help .btn { min-height: 44px; } .hp-card-form :is(input, select, textarea), .hp-card .hp-card-pick { min-height: 44px; font-size: var(--fs-field); }
 }

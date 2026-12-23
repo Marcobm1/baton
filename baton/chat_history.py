@@ -624,6 +624,13 @@ class ChatHistory:
             row = conn.execute("SELECT id, agent, model FROM chat_threads WHERE id = ?", (thread_id,)).fetchone()
         return dict(row) if row else None
 
+    def asked_before(self, thread_id: str, piece: str, most: int = 6) -> list[str]:
+        """HX-123: what he wrote himself before the answer that has `piece`, the newest first. One that is being written is not kept yet: then, his last words."""
+        with db.connect(self.data_dir) as conn:
+            at = conn.execute("SELECT MAX(id) FROM chat_messages WHERE thread_id = ? AND role = 'assistant' AND instr(content, ?) > 0", (thread_id, piece)).fetchone()[0]
+            return [r["content"] for r in conn.execute("SELECT content FROM chat_messages WHERE thread_id = ? AND role = 'user' AND meta = '' AND (? IS NULL OR id < ?) ORDER BY id DESC LIMIT ?",
+                                                       (thread_id, at, at, most))]
+
     def used(self, since: float) -> dict[str, int]:
         """HX-120: how many conversations of each folder moved since then."""
         with db.connect(self.data_dir) as conn:

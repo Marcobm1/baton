@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Six helpers to begin from (HX-111)"
+next: "Let a check name its glossary terms (LE-11)"
 updated: 2026-12-23
 updated_by: claude-code
 open_source: true
@@ -18,16 +18,13 @@ links:
 ---
 
 ## Done recently
-- 2026-12-23: HX-110: a helper looks around without changing anything and proposes; he starts or dismisses ([how](docs/helpers.md#what-it-proposes-hx-110))
-- 2026-12-23: HX-109: a helper works by itself, at his times or when a pull request or an issue is opened ([how](docs/helpers.md#by-itself-hx-109))
-- 2026-12-23: HX-108: helpers, agents with a job, a memory and their conversations by how they stand ([how](docs/helpers.md))
+- 2026-12-23: HX-117: an old process of Huo that does not end no longer spoils an update ([what happened](docs/self-update.md))
+- 2026-12-23: HX-116: a notice when a helper that looked by itself proposes something new ([when](docs/helpers.md))
+- 2026-12-23: HX-114: once a month the tests run with the clock 40 days ahead; none expires, as was thought ([why](docs/testing.md))
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
 ### Huo 2.0 (HX)
-- [ ] [HX-111] Six helpers to begin from (after: HX-110)
-  [Plan and checks](docs/task-notes.md#hx-111)
-  Recommended: claude-code, sonnet, medium
 - [ ] [HX-34] (Marco) Live check of the night of 2026-12-22, with the real Claude Code and Codex
   [Checks](docs/task-notes.md#hx-34)
 - [ ] [HX-101] (Marco) Install the two apps, and make the key of the Android one
@@ -149,9 +146,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
-- 2026-12-23 (claude-code): HX-110: aide_looks.py, routes/looks.py, routes/aides.py (look, proposals), `aide_proposals`, `recurring_templates.look`, aides.js; tests/test_hx110_proposals.py, test_hx110_pages.py
-- 2026-12-23 (claude-code): HX-109: `recurring_templates.aide_id`, recurring.py (`_careful`), hooks.py (`opened`, `settled`), routes/aides.py (times), aides.js; tests/test_hx109_by_themselves.py, test_hx109_pages.py
-- 2026-12-23 (claude-code): HX-108: aides.py, routes/aides.py, aides.js, `chat_threads.aide_id`, note scope `aide:`; tests/test_hx108_aides.py, test_hx108_pages.py
-- 2026-12-23 (claude-code): HX-107: chat.css and style.css without `:has()` on large elements, agent_guard.py (`_shared_config`), git_lines.py (`_written`), scripts/bench_use.py; tests/test_hx107_use.py
-- 2026-12-23 (claude-code): HX-106: huo-icon.svg, scripts/make_logo.py, huo-mask-512.png, the Android drawables and icon.ico; tests/test_hx106_logo.py
-- 2026-12-23 (claude-code): HX-105: apps/desktop (bar.js, more-windows.js, keys.js, permissions.js); test/app, test/unit
+- 2026-12-23 (claude-code): HX-117: watchdog.py (`end_old`), `LEAVE_SECONDS` in __main__.py; tests/test_tl10_boot_check.py
+- 2026-12-23 (claude-code): HX-116: `Looks.on_news`, notify.py (`notify_aide`), aide_looks.py; tests/test_hx116_told.py
+- 2026-12-23 (claude-code): HX-114: .github/workflows/clock.yml, tests/test_docker_watch.py
+- 2026-12-23 (claude-code): HX-115: static/faces, `aides.FACES`, `HuoIcon.face`, aides.css, chat-list.js, agents-chat.js; tests/test_hx115_faces.py
+- 2026-12-23 (claude-code): HX-113: `.page-head`, `.page-tabs`, `.empty-state` in pages-frame.css, `m.up`, the heads of 14 templates, `marks` of a debate; tests/test_hx113_frame.py
+- 2026-12-23 (claude-code): HX-112: aide-parts.js, aide-home.js, workbench-aide.js, aides.css, chat-list.js (`dressAide`), `/api/aides?words=1`; tests/test_hx112_look.py

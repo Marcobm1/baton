@@ -83,12 +83,12 @@ def test_when_two_are_the_same(a, b, alike):
 def test_a_look_replaces_the_list_and_what_he_decided_does_not_come_back(tmp_path):
     one, other = new(tmp_path), new(tmp_path, name="Otro")
     many = [p(f"Thing {word}") for word in "alpha bravo charlie delta echo foxtrot golf hotel".split()]
-    assert al.take(tmp_path, one, many, now=100) == 5 and titles(tmp_path, one) == [x.title for x in many[:5]]
+    assert len(al.take(tmp_path, one, many, now=100)) == 5 and titles(tmp_path, one) == [x.title for x in many[:5]]
     a, b, c, *_ = al.every(tmp_path, one)
     assert not al.decide(tmp_path, other, a.id, al.DISMISSED)                       # it is not of that one
     assert al.decide(tmp_path, one, a.id, al.DISMISSED, now=200) and al.decide(tmp_path, one, b.id, al.STARTED, now=200) and al.counts(tmp_path) == {one: 3}
     # The same again with other words, and one that was there: it keeps its id and takes its new place.
-    assert al.take(tmp_path, one, [p("Thing alpha!"), p("The thing bravo"), p("Another matter"), p("Thing charlie", why="Now it is worse.")], now=300) == 1
+    assert al.take(tmp_path, one, [p("Thing alpha!"), p("The thing bravo"), p("Another matter"), p("Thing charlie", why="Now it is worse.")], now=300) == ["Another matter"]
     fresh, was = al.every(tmp_path, one)[:2]
     assert (fresh.title, was.id, was.why) == ("Another matter", c.id, "Now it is worse.") and titles(tmp_path, one, al.DISMISSED) == ["Thing alpha"]
     # What he started may be needed again; what he dismissed, never.

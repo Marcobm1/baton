@@ -1,4 +1,4 @@
-# Helpers (HX-108 to HX-110)
+# Helpers (HX-108 to HX-112)
 
 A helper is an agent with a job of its own: "review my pull requests", "look after the docs". It has a name, a job, an
 agent with its model and its project, what it asks him, what it remembers and its conversations. The page is `/helpers`
@@ -93,8 +93,50 @@ with a job, a memory and its threads. No code was copied; some words of what a l
 | All permissions when it is made | "Everything" is asked when it is made | The same as any new chat |
 | Looks around by itself every four hours, on when it is made | Off until he gives it a time | It spends his quota and reads things from outside |
 
-Left out: Slack, Linear and mail, rooms where several bots talk, mascots and avatars.
+Left out: Slack, Linear and mail, rooms where several bots talk, and a picture of his own for a bot.
 
-## What comes next
+**What it finds by itself is told once (HX-116).** A look at one of its times ends with nobody watching, so when something new comes of it he
+gets one notice with its name, how many and the first three; pressing it opens its page. It is news of a chat: the same switch, mutes and
+quiet hours. What was already on the list, a look that finds nothing and one he pressed himself say nothing.
 
-HX-111, six to begin from: [notes](task-notes.md#hx-111).
+## How it looks (HX-112)
+
+Marco asked for the look of Orca's bots, dressed as the rest of Huo, professional and plain. What was copied is the layout, read from its
+panel (`BotPanelHeader`, `BotPanelSection`, `BotItemRow`, `BotUpNextSection`) and its style guide; the code is Huo's.
+
+- **In the chat**, three places at once: the helper with how it stands in the side list, its conversation, and its home in the panel on
+  the right (the **Helpers** tab, `workbench-aide.js`; pressing its name over the title opens it). The panel follows the conversation.
+- **Its home** (`aide-home.js`) is one piece for the panel and for `/helpers`: its mark, its name over how it stands, and parts under small
+  headings that fold: needs you, working, waiting, proposals, done, by itself, its job, what it remembers. What he folds stays folded.
+- **Rows** are one line of 32 px: how it stands, the title, the pull request, the time. **Colour is only for a state**; the one filled button is "New conversation".
+- **What is written has a page**: the job and a schedule open `/helpers`, so that a form is never squeezed beside a conversation.
+
+On the corner of its picture, a dot when it needs him and a ring while it works.
+
+## Its picture (HX-115)
+
+Marco asked for pictures as cute as those of Orca's bots. Huo has a family of its own, twelve animals drawn as one set, and the first is
+a flame, as the logo. None is Orca's: its sea animals are part of how that app is known, even if their licence allows copying them.
+
+- `aides.FACES` has the names and `baton/static/faces/<name>.webp` the pictures: 192 px, transparent, about 9 KB each. They were
+  drawn on one sheet by ChatGPT's image tool from a written brief, and cut from it. A fine cream rim, half clear, keeps the dark line
+  of each one apart from a dark page; on a light one it is not seen. The column of the
+  database is still `icon`; a name it does not know (an icon of before) reads as the first picture.
+- `HuoIcon.face(name)` draws one, in the list, on its page, in the form, over a new chat and in the top bar. Its text for a screen
+  reader is empty because its name is always written beside it; in the form each choice says which animal it is.
+- **Only a helper has one.** The agents (Claude, Codex, Gemini) keep their logo, so a picture always means "one of your helpers".
+
+## Six to begin from (HX-111)
+
+On the empty page and in "New helper": PR reviewer, CI failures, Docs, Dependencies, Project briefing and Unreviewed work.
+They are in `baton/aide_starts.py`, in the two languages: a job is longer than a text of the page, and its reader is an agent.
+
+- **Choosing one saves nothing.** It fills the form in his language, and he changes it and saves it, or leaves without being asked.
+- **Another one changes only what he has not written.** His name stays, and a box he empties is filled again.
+- **Each one says what it is not to do without him** (comment, merge, delete, install). That is a request to the agent; what stops it is what
+  the helper asks him, which is "Everything" when it is made.
+- **None brings a time or a look.** Those are added on its page, so that nothing works by itself because a template said so.
+- A new helper begins with the agent he starts his chats with, and without one, with that of his latest conversation (`usual`). It was the first of the list, OpenCode, which cannot be saved without a model.
+
+The six kinds are after the catalogue of Orca (`bot-template-catalog`, 24 of them); the texts are written for Huo. Of the other eighteen,
+some need Slack, Linear, mail or a calendar; the rest (release notes, triage of issues, a security check) he can write in the same form when he wants one.

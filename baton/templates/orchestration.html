@@ -11,16 +11,7 @@
 {% block main %}
 {% import "_macros.html" as m with context %}
 {% set a = o.actions %}
-<div class="th-head orch-head">
-  <div>
-    <a href="/townhall#orchestrations" class="back-link">← {{ t.th_back }}</a>
-    <h1 class="orch-goal">{{ o.goal }}</h1>
-    <div class="muted small">
-      {{ t.or_workspace }}: <code>{{ o.workspace.label }}</code>
-      · {{ t.get('or_ws_' ~ o.workspace.kind, o.workspace.kind) }}
-      · {{ o.created_at|when }}
-    </div>
-  </div>
+<div class="page-head page-head-back"><a href="/townhall#orchestrations" class="back-link">← {{ t.townhall_nav }}</a>
   <div class="th-head-actions">
     {% if a.resume %}
     <form method="post" action="/townhall/orchestrations/{{ o.id }}/resume">
@@ -36,6 +27,16 @@
     {% endif %}
     {% if chat_origin %}<a class="btn ghost small" data-chat-origin href="{{ m.chat_origin_href(chat_origin) }}" title="{{ t.cw_back }}">{{ t.cw_from }}: {{ chat_origin.title or t.chat_untitled }}</a>{% endif %}
     <a class="btn ghost small" href="/api/townhall/orchestrations/{{ o.id }}">JSON</a>
+  </div>
+</div>
+<div class="th-head orch-head">
+  <div>
+    <h1 class="orch-goal">{{ o.goal }}</h1>
+    <div class="muted small">
+      {{ t.or_workspace }}: <code>{{ o.workspace.label }}</code>
+      · {{ t.get('or_ws_' ~ o.workspace.kind, o.workspace.kind) }}
+      · {{ o.created_at|when }}
+    </div>
   </div>
 </div>
 

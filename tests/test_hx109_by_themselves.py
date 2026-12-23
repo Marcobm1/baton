@@ -33,10 +33,10 @@ def test_what_is_scheduled_for_a_helper_is_that_helpers_as_it_is_now(desk):  # n
     both = lambda: sorted(desk.svc.of_aide(one), key=lambda t: t.timing)  # noqa: E731
     mine, opens = both()
     assert (mine.agent, mine.model, mine.folder, mine.asks, mine.repo) == ("claude-code", MODEL, "u/demo", "edits", "") and opens.repo == "u/demo"
-    aides.save(desk.dir, {"name": "Otro", "icon": "pr", "job": JOB, "agent": "codex", "model": "m", "effort": "", "folder_key": "u/other", "asks": "each"}, one)
+    aides.save(desk.dir, {"name": "Otro", "icon": "owl", "job": JOB, "agent": "codex", "model": "m", "effort": "", "folder_key": "u/other", "asks": "each"}, one)
     mine, opens = both()
     assert (mine.agent, mine.folder, mine.asks, opens.repo) == ("codex", "u/other", "each", "u/other")
-    aides.save(desk.dir, {"name": "Otro", "icon": "pr", "job": JOB, "agent": "codex", "model": "m", "effort": "", "folder_key": "scratch", "asks": "each"}, one)
+    aides.save(desk.dir, {"name": "Otro", "icon": "owl", "job": JOB, "agent": "codex", "model": "m", "effort": "", "folder_key": "scratch", "asks": "each"}, one)
     assert both()[1].repo == "u/demo"                        # without a repository it keeps looking at the last one, and the page says which
     assert desk.tick("2026-12-21 08:30") == 1 == desk.tick("2026-12-21 08:31") and desk.tick("2026-12-22 08:30") == 2
     with db.connect(desk.dir) as conn:

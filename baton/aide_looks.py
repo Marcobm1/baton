@@ -15,6 +15,7 @@ Lovecast Inc.). By itself it looks only at the times he gives it: those are of `
 from __future__ import annotations
 
 import json
+import logging
 import re
 import secrets
 import threading
@@ -30,6 +31,7 @@ from .chat_compare import Side
 from .chat_notes import Note
 from .prompt_links import clean_prompt
 
+_log = logging.getLogger(__name__)
 READERS = ("claude-code", "codex")
 MOST = 5
 MAX_TITLE, MAX_WHY, MAX_ASK, MAX_LINK, MAX_FOCUS = 120, 300, 2_000, 300, 5_000
@@ -179,17 +181,17 @@ def counts(data_dir: Path) -> dict[str, int]:
         return {row["aide_id"]: row["n"] for row in conn.execute("SELECT aide_id, COUNT(*) AS n FROM aide_proposals WHERE state = 'open' GROUP BY aide_id")}
 
 
-def take(data_dir: Path, aide_id: str, found: list[Proposal], now: float | None = None) -> int:
-    """The list of a look that ended well. Returns how many are new."""
+def take(data_dir: Path, aide_id: str, found: list[Proposal], now: float | None = None) -> list[str]:
+    """The list of a look that ended well. Returns the titles of the new ones."""
     now = time.time() if now is None else now
     kept = every(data_dir, aide_id)
     decided = [p for p in remembered(data_dir, aide_id, now) if p.state != OPEN]
-    had, fresh, stay = [p for p in kept if p.state == OPEN], 0, []
+    had, fresh, stay = [p for p in kept if p.state == OPEN], [], []
     with db.connect(data_dir) as conn:
         for p in [p for p in found if not any(same(p, no) for no in decided)][:MOST]:
             was = next((o for o in had if o.id not in stay and same(p, o)), None)
             one = was.id if was else secrets.token_hex(6)
-            fresh += was is None
+            fresh += [] if was else [p.title]
             stay.append(one)
             conn.execute("INSERT INTO aide_proposals (id, aide_id, title, why, ask, link, state, at, rank) VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?) "
                          "ON CONFLICT(id) DO UPDATE SET title = excluded.title, why = excluded.why, ask = excluded.ask, link = excluded.link, rank = excluded.rank",
@@ -221,6 +223,7 @@ class Look:
     aide_id: str
     repo: str
     side: Side
+    alone: bool = False             # at one of its times: he is not waiting for it
     since: float = field(default_factory=time.time)
 
 
@@ -230,14 +233,15 @@ class Looks:
     def __init__(self, data_dir: Path, close: Callable[[str], Any]):
         self.data_dir, self._close = data_dir, close
         self.now: dict[str, Look] = {}
+        self.on_news: Callable[[Aide, list[str]], None] | None = None          # HX-116: tells him what is new
         self._lock = threading.Lock()
 
-    def reserve(self, aide: Aide) -> Look:
+    def reserve(self, aide: Aide, alone: bool = False) -> Look:
         """Its place, before the slow part: two clicks are one look."""
         with self._lock:
             if aide.id in self.now:
                 raise AideError("looking", 409)
-            look = self.now[aide.id] = Look(aide.id, aide.repo, Side(aide.agent, aide.model, aide.effort))
+            look = self.now[aide.id] = Look(aide.id, aide.repo, Side(aide.agent, aide.model, aide.effort), alone)
         with db.connect(self.data_dir) as conn:
             conn.execute("UPDATE aides SET look_note = '' WHERE id = ?", (aide.id,))
         return look
@@ -272,6 +276,10 @@ class Looks:
             said = look.side.read()
             self._close(look.side.chat.id)
             found = parse(said, look.repo)
-            if found is not None:
-                take(self.data_dir, look.aide_id, found)
+            fresh = take(self.data_dir, look.aide_id, found) if found is not None else []
             _ended(self.data_dir, look.aide_id, "" if found is not None else "hp_look_slow" if late else secret_scrub.scrub(look.side.error) or "hp_look_unread")
+            if look.alone and fresh and self.on_news is not None and (aide := aides.get(self.data_dir, look.aide_id)):
+                try:
+                    self.on_news(aide, fresh)
+                except Exception as exc:               # his notice is not worth the other looks
+                    _log.warning("A look of a helper could not be told (%s)", type(exc).__name__)

@@ -1190,6 +1190,17 @@ class Notifier:
         self.send_async(f"{'❓' if asks else '⏸️'} {self.app_name} · {t['fl_told_asks' if asks else 'fl_told_paused']}",
                         f"{run.name}: {said}\n{self.public_url or LOCAL_URL}/tasks/workflows?run={run.id}", severity="warn" if asks else "bad")
 
+    def notify_aide(self, aide: Any, titles: list[str]) -> None:
+        """Hook for `Looks.on_news` (HX-116): a helper that looked around at one of its times proposes something new.
+        News of a chat, so the same switch, mutes and quiet hours. What was already on its list is not told again."""
+        if not self.configured or not self.preferences.chats or not self.preferences.allows_task("done", aide.repo):
+            return
+        t, link = strings(self.lang), f"/helpers?id={aide.id}"
+        said = t["hp_proposed_1"] if len(titles) == 1 else t["hp_proposed_n"].format(n=len(titles))
+        some = [title[:120] for title in titles[:3]]
+        self.send_async(f"💡 {self.app_name} · {aide.name} · {said}", "\n".join([*(f"- {one}" for one in some), (self.public_url or LOCAL_URL) + link]), severity="info",
+                        own={"title": f"{aide.name} · {said}", "body": "\n".join(some), "link": link, "tag": f"aide-{aide.id}", "again": True})
+
     def notify_interrupted(self, tasks: list[Any], continued: dict[str, Any] | None = None) -> None:
         """After a restart, the tasks `Runner.recover()` marked interrupted, in one message,
         with the ones TL-13 continued by itself (`continued`: interrupted id -> continuation)."""

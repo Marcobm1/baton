@@ -28,15 +28,14 @@
 {% macro q(changes) -%}?{{ base|combine(changes)|dictsort|selectattr(1)|list|urlencode }}{%- endmacro %}
 {% macro score(value) -%}{{ '%.1f'|format(value) if value is not none else '—' }}{%- endmacro %}
 
-<div class="page-head ranking-head"><h2>{{ t.ranking }}</h2>
-  <a class="chip" href="/ranking/evidence">{{ t.evidence }}</a>
-  <a class="chip" href="/ranking/delivery">{{ t.dv_title }}</a>
-  <nav class="chips" aria-label="{{ t.origin }}">
+<div class="page-head"><h2>{{ t.ranking }}</h2>
+  <div class="page-links"><a class="chip" href="/ranking/evidence">{{ t.evidence }}</a><a class="chip" href="/ranking/delivery">{{ t.dv_title }}</a></div>
+</div>
+<nav class="chips page-filters" aria-label="{{ t.origin }}">
     {% for value, label in [('all', t.all_origins), ('task', t.baton_task), ('delegation', t.delegation)] %}
     <a class="chip" href="{{ q({'origin': value, 'page': none, 'model': none}) }}"{% if value == origin %} aria-current="true"{% endif %}>{{ label }}</a>
     {% endfor %}
-  </nav>
-</div>
+</nav>
 
 {% if rows %}
 <section class="kpis" aria-label="{{ t.summary_label }}">
@@ -122,7 +121,7 @@
       <a class="btn ghost small" href="/ranking/{{ job.id }}?origin={{ origin }}&amp;view={{ view }}#your-score">{{ t.edit_score }}</a>
       {% else %}
       <details class="quick-rate">
-        <summary class="btn small">{{ t.rate_job }}</summary>
+        <summary class="btn ghost small">{{ t.rate_job }}</summary>
         <form method="post" action="/ranking/{{ job.id }}">
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <input type="hidden" name="origin" value="{{ origin }}"><input type="hidden" name="view" value="{{ view }}">

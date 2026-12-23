@@ -13,8 +13,8 @@
   <select name="{{ name }}"><option value="">{{ all }}</option>{% for value, text in options %}<option value="{{ value }}"{% if value == now %} selected{% endif %}>{{ text }}</option>{% endfor %}</select></label>
 {% endmacro %}
 {% block main %}
-<div class="page-head page-head-back"><a class="back-link" href="/townhall">← {{ t.townhall_nav }}</a></div>
-<div class="page-head"><h2>{{ t.thh_title }}</h2></div>
+{% import "_macros.html" as m with context %}
+<div class="page-head">{{ m.up('/townhall', t.townhall_nav) }}<h2>{{ t.thh_title }}</h2></div>
 <form class="thh-form" method="get" action="/townhall/history" role="search">
   <div class="thh-q">{{ icon('search') }}
     <input type="search" name="q" aria-label="{{ t.thh_q }}" value="{{ request.query_params.get('q', '')[:200] }}" minlength="3" maxlength="200" placeholder="{{ t.thh_q }}"></div>
@@ -28,7 +28,7 @@
   {{ choose('result', t.thh_result, t.thh_all, ns.o, f.result) }}
   <label><span>{{ t.thh_since }}</span><input type="date" name="since" value="{{ f.since }}"></label>
   <label><span>{{ t.thh_until }}</span><input type="date" name="until" value="{{ f.until }}"></label>
-  <span class="thh-go"><button class="btn small">{{ t.thh_search }}</button>
+  <span class="thh-go"><button class="btn ghost small">{{ t.thh_search }}</button>
   {% if f.any %}<a class="btn ghost small" href="/townhall/history">{{ t.empty_clear_filter }}</a>{% endif %}</span>
   </div>
 </form>

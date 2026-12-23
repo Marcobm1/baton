@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import faulthandler
 import json
 import os
 import re
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
 _SAFE_TASK_NAME = re.compile(r"^[A-Za-z0-9 _.-]{1,128}$")
@@ -103,10 +105,36 @@ def _log_config() -> dict:
 SHUTDOWN_GRACE = 5
 
 
-def _server(app, host: str, port: int):
+# HX-117: and how long its process may go on after the server has closed. Python waits for every thread that still works
+# (asyncio, up to 5 minutes), and until the process ends Windows does not start the next one.
+LEAVE_SECONDS = 10
+
+
+def _leave(end) -> None:
+    """The process did not end by itself: say what it was waiting for, and end it."""
+    try:
+        print(f"baton: still here {LEAVE_SECONDS} s after closing; what it waits for:", file=sys.stderr, flush=True)
+        faulthandler.dump_traceback(file=sys.stderr, all_threads=True)
+    except (AttributeError, OSError, ValueError):   # silent: a log that cannot be written must not keep it alive
+        pass
+    end()
+
+
+def _server(app, host: str, port: int, end=None):
+    """`end` leaves the process at once, if it has not ended by itself. All that has to be saved was, when the app closed."""
     import uvicorn
 
-    return uvicorn.Server(uvicorn.Config(app, host=host, port=port, log_level="info", log_config=_log_config(),
+    class Server(uvicorn.Server):
+        async def serve(self, sockets=None) -> None:
+            try:
+                await super().serve(sockets)
+            finally:
+                if end is not None:
+                    last = threading.Timer(LEAVE_SECONDS, _leave, (end,))
+                    last.daemon = True
+                    last.start()
+
+    return Server(uvicorn.Config(app, host=host, port=port, log_level="info", log_config=_log_config(),
                                          timeout_graceful_shutdown=SHUTDOWN_GRACE))
 
 
@@ -141,7 +169,12 @@ def cmd_serve(args) -> int:
         restarting = True
         server.should_exit = True
 
-    server = _server(create_app(s, restart=restart), args.host, args.port)
+    def end():
+        if restarting and os.name != "nt":
+            os.execv(sys.executable, [sys.executable, "-m", "baton", *sys.argv[1:]])
+        os._exit(0)
+
+    server = _server(create_app(s, restart=restart), args.host, args.port, end)
     try:                    # HX-78: where `baton thread` and `baton mcp` find it
         (s.data_dir / "serving.json").write_text(json.dumps({"port": args.port}), encoding="utf-8")
     except OSError as exc:

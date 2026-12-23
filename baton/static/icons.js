@@ -167,5 +167,18 @@
     return drawn[name].cloneNode(true);
   }
 
-  window.HuoIcon = { html: html, el: el, names: Object.keys(PATHS) };
+  // HX-115: the picture of a helper, by its name in `aides.FACES`. Its own name is always written beside it.
+  var here = document.currentScript.src;
+  function face(name) {
+    var img = document.createElement("img");
+    img.className = "hp-face";
+    img.alt = "";
+    img.width = img.height = 192;
+    img.decoding = "async";
+    img.draggable = false;
+    img.src = new URL("faces/" + name + ".webp" + new URL(here).search, here).href;
+    return img;
+  }
+
+  window.HuoIcon = { html: html, el: el, face: face, names: Object.keys(PATHS) };
 })();

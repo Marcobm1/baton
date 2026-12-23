@@ -21,7 +21,7 @@ import secrets
 import time
 from collections import Counter
 from collections.abc import Iterable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -32,7 +32,8 @@ MOST = 20
 MAX_NAME, MAX_JOB = 40, 4_000
 ID = re.compile(r"[0-9a-f]{12}")
 _REPO = re.compile(r"[A-Za-z0-9][\w.-]*/[\w.-]+")        # "_local/x" is a folder of this computer
-ICONS = ("bot", "pr", "activity", "book", "shield", "search", "chart", "flask", "wrench", "rocket", "clock", "trash")      # names of `icons.js`
+# HX-115: its picture, one of `static/faces/<name>.webp`. The first is the one of whoever chooses none.
+FACES = ("ember", "fox", "owl", "frog", "raccoon", "hedgehog", "chick", "axolotl", "cat", "rabbit", "bear", "salamander")
 NEEDS, WORKING, WAITING, DONE = "needs", "working", "waiting", "done"
 STANDS = (NEEDS, WORKING, WAITING, DONE)
 _ASKS = {"approval": NEEDS, "question": NEEDS, "running": WORKING}
@@ -52,7 +53,7 @@ class AideError(ValueError):
 class Aide:
     id: str
     name: str
-    icon: str
+    icon: str               # one of FACES
     job: str
     agent: str
     model: str
@@ -86,7 +87,10 @@ def scope(aide_id: str) -> str:
 
 
 def _one(row: Any) -> Aide | None:
-    return Aide(**{k: row[k] for k in Aide.__dataclass_fields__}) if row else None
+    if not row:
+        return None
+    one = Aide(**{k: row[k] for k in Aide.__dataclass_fields__})
+    return one if one.icon in FACES else replace(one, icon=FACES[0])       # one of before HX-115 has the name of an icon there
 
 
 def every(data_dir: Path) -> list[Aide]:
@@ -118,8 +122,8 @@ def _text(value: Any, most: int, key: str, *, lines: bool = False) -> str:
 
 def said(raw: dict[str, Any]) -> dict[str, str]:
     """The name, the picture and the job of what the page sent. Who does it, and where, is looked at by the route."""
-    icon = raw.get("icon") or ICONS[0]
-    if icon not in ICONS:
+    icon = raw.get("icon") or FACES[0]
+    if icon not in FACES:
         raise AideError("asked")
     return {"name": _text(raw.get("name"), MAX_NAME, "name"), "icon": icon, "job": _text(raw.get("job"), MAX_JOB, "job", lines=True)}
 

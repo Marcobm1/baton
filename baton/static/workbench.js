@@ -68,7 +68,7 @@ const here = new URL(import.meta.url);
 const views = await import(new URL("workbench-views.js" + here.search, here).href);
 const {reading} = await import(new URL("workbench-diff.js" + here.search, here).href);
 const surfaces = new Map();
-const LETTERS = {terminal: "T", web: "B", files: "F", changes: "D", pulls: "P", work: "W", agents: "A", context: "C", find: "S"};
+const LETTERS = {terminal: "T", web: "B", files: "F", changes: "D", pulls: "P", work: "W", agents: "A", context: "C", find: "S", helper: "H"};
 // HX-92: what is not of the folder and is only read: a file that went with a message, or one outside
 // that he opened by hand. Tab -> where it is asked for. They are not kept for the next visit.
 const loose = new Map();
@@ -683,6 +683,21 @@ surface("context", {title: t("context"), icon: "layers", mount(body) {
     hide() { shown = false; view?.hide(); },
     refresh() { view?.refresh(); },
     close() { view?.close(); },
+  };
+}});
+
+// ---------------------------------------------------------------- Helpers
+// HX-112: the home of the helper this conversation is of. Its file loads the first time.
+surface("helper", {title: t("helper"), icon: "helpers", mount(body) {
+  let view = null, shown = false;
+  import(new URL("workbench-aide.js" + here.search, here).href).then(({mount}) => mount(body, {csrf: document.querySelector('meta[name="huo-csrf"]')?.content || ""})).then(its => {
+    view = its;
+    if (shown) view.show();
+  }).catch(error => body.append(failure(t("failed"))) || console.warn("Helpers view failed to load:", error?.name));
+  return {
+    show() { shown = true; view?.show(); },
+    hide() { shown = false; view?.hide(); },
+    close() { view?.hide(); },
   };
 }});
 

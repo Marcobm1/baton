@@ -8,7 +8,7 @@
 <section data-machines>
   <div class="page-head">
     <h2>{{ t.mach_title }}</h2>
-    <div class="mach-ways"><a class="chip" href="/machines/inspection">{{ t.inspection }}</a><a class="chip" href="/settings">{{ t.st_title }}</a></div>
+    <div class="page-links"><a class="chip" href="/machines/inspection">{{ t.inspection }}</a><a class="chip" href="/settings">{{ t.st_title }}</a></div>
   </div>
 
   {% if error %}{{ m.notice('bad', error) }}{% endif %}

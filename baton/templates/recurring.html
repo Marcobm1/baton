@@ -24,9 +24,8 @@
 <form method="post" action="/tasks/recurring/{{ x.id|urlencode }}/{{ what }}"><input type="hidden" name="csrf" value="{{ csrf }}">{% if do %}<input type="hidden" name="do" value="{{ do }}">{% endif %}
   <button type="submit"{% if cls %} class="{{ cls }}"{% endif %}{% if sure %} data-confirm="{{ sure }}"{% endif %}{% if disabled %} disabled title="{{ disabled }}"{% endif %}>{% if icon_name %}{{ icon(icon_name) }}{% endif %}{{ text }}</button></form>
 {%- endmacro %}
-<div class="page-head page-head-back"><a class="back-link" href="/tasks">← {{ t.tasks_nav }}</a></div>
 <div class="page-head rt-head"><h2>{{ t.rt_title }}</h2>{% include "_scheduled_tabs.html" %}{% if not open_form %}<a class="btn ghost small" href="/tasks/recurring?new=1#recurring-form">{{ icon('plus') }}{{ t.rt_new }}</a>{% endif %}</div>
-<p class="small muted recurring-intro">{{ t.rt_intro }}</p>
+<p class="page-lead">{{ t.rt_intro }}</p>
 <details class="inline-help small muted"><summary>{{ t.rt_rules_label }}</summary>
   <ul>{% for line in [t.rt_rules, t.rt_rules_missed, t.rt_rules_fails, t.rt_counts, t.rt_zone|format(zone), t.rt_only_if_help, t.rt_cap_help] %}<li>{{ line }}</li>{% endfor %}</ul></details>
 {% if error %}{{ m.notice('bad', error, true) }}{% endif %}

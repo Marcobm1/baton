@@ -1,2 +1,2 @@
 {# HX-80: Scheduled is two pages, what goes by itself and the workflows; one entry in the menu for both. #}
-<nav class="rt-tabs" aria-label="{{ t.rt_title }}"><a href="/tasks/recurring"{% if not flows_page %} aria-current="page"{% endif %}>{{ t.rt_tab }}</a><a href="/tasks/workflows"{% if flows_page %} aria-current="page"{% endif %}>{{ t.fl_title }}</a></nav>
+<nav class="page-tabs rt-tabs" aria-label="{{ t.rt_title }}"><a href="/tasks/recurring"{% if not flows_page %} aria-current="page"{% endif %}>{{ t.rt_tab }}</a><a href="/tasks/workflows"{% if flows_page %} aria-current="page"{% endif %}>{{ t.fl_title }}</a></nav>

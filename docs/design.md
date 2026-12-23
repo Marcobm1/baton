@@ -28,7 +28,8 @@ with a blue accent, one press away. This part wins over the ones below.
   code; code elsewhere uses the system's (Consolas on Windows). Body 14 px. Weight says what is
   open or new: 400 for a chat already read, 500 for the one that is open.
 - **Icons.** Lucide's shapes, 1.75 px lines, 16 px in the chat
-  ([dependencies](dependencies.md#icons-hx-30-2026-12-22)).
+  ([dependencies](dependencies.md#icons-hx-30-2026-12-22)). The one place with drawings is a helper's
+  face ([HX-115](helpers.md#its-picture-hx-115)): they say who it is, and nothing else on a page is a picture.
 - **The chat's frame** (`chat-frame.css`, after `chat.css`): a list of 272 px with a search
   row and icons, no boxes; rows of three lines (project and time, title, branch and whose
   model it is); a header of 52 px with "project / title"; a reading column of 46 rem; his
@@ -50,6 +51,15 @@ with a blue accent, one press away. This part wins over the ones below.
   (`--selected` and `--accent-soft` point at `--row-on` there); the accent is left for the one
   main action, for links and for what waits for him. An agent is its mark, not two letters; what is
   new is a dot. On a phone the bar at the top says the page's name and the page does not repeat it.
+- **One bar at the top of every page** (HX-113). `.page-head`, 52 px with a line under it, the first thing in `main`: where the
+  page hangs from (`m.up(href, label)`), its name, its tabs (`.page-tabs`) and at the end what can be done. A page whose name is
+  its content (a task, a project, a debate) has only the way back there. It stays while the page moves under it, and it
+  reaches both edges; its words and all that follows share one width (`--page-pad`, 1180 px at most).
+- **One filled button at most** on a page: the thing he most likely came for. What repeats in a row (start a model, rate a
+  job) and what sends a filter is outlined. Steps, tabs, families and "this PC" are grey: colour says a state or an action.
+- **Nothing here yet** (`.empty-state`) has no box: a drawing, what this is and how to begin. Inside a card, `is-compact`.
+  No card goes inside another.
+- `tests/test_hx113_frame.py` puts every page side by side and measures these.
 
 ## Paper and Night on every page (DS-02, 2026-12-13)
 

@@ -16,7 +16,7 @@ from test_hx58_list import make
 
 API, MODEL = "/api/aides", "claude-sonnet-4-6"
 JOB = "Review the open pull requests.\nNever comment on GitHub."
-FIELDS = {"name": "Revisor", "icon": "pr", "job": JOB, "agent": "claude-code", "model": MODEL, "effort": "low", "folder_key": "scratch", "asks": "each"}
+FIELDS = {"name": "Revisor", "icon": "owl", "job": JOB, "agent": "claude-code", "model": MODEL, "effort": "low", "folder_key": "scratch", "asks": "each"}
 
 
 def new(data, **more):
@@ -72,7 +72,7 @@ def test_there_is_a_limit_of_them(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("raw, key", [
     ({}, "name"), ({"name": "  "}, "name"), ({"name": 7}, "name"), ({"name": "x" * 41, "job": "a"}, "name_long"), ({"name": "a"}, "job"), ({"name": "a", "job": "b" * 4001}, "job_long"),
-    ({"name": "a", "job": "b", "icon": "../x"}, "asked"), ({"name": "a", "job": "b", "icon": ["pr"]}, "asked")])
+    ({"name": "a", "job": "b", "icon": "../x"}, "asked"), ({"name": "a", "job": "b", "icon": ["owl"]}, "asked")])
 def test_what_the_page_says_of_one_is_looked_at(raw, key):
     with pytest.raises(AideError) as no:
         aides.said(raw)
@@ -80,7 +80,7 @@ def test_what_the_page_says_of_one_is_looked_at(raw, key):
 
 
 def test_its_name_is_one_line_and_its_job_keeps_its_own():
-    assert aides.said({"name": " Revisor \n de PR ", "job": "uno\r\ndos\x00 "}) == {"name": "Revisor de PR", "icon": "bot", "job": "uno\ndos"}
+    assert aides.said({"name": " Revisor \n de PR ", "job": "uno\r\ndos\x00 "}) == {"name": "Revisor de PR", "icon": "ember", "job": "uno\ndos"}
 
 
 # ------------------------------------------------------------------ how its work stands
@@ -205,7 +205,7 @@ def test_it_is_saved_with_an_agent_a_project_and_a_model_he_has(huo):  # noqa: F
     offers = client.get(API + "/options").json()
     folder = offers["projects"][0]["key"]
     assert offers["names"][MODEL] and offers["efforts"]["xhigh"] != "xhigh" and "claude-code" in [a["id"] for a in offers["agents"]]
-    body = {"name": "Revisor", "job": JOB, "icon": "pr", "folder": folder, "agent": "claude-code", "model": MODEL, "effort": "low", "asks": "edits"}
+    body = {"name": "Revisor", "job": JOB, "icon": "owl", "folder": folder, "agent": "claude-code", "model": MODEL, "effort": "low", "asks": "edits"}
     save = lambda **more: client.post(API, headers=headers, json=body | more)  # noqa: E731
     for wrong in ({"folder": "C:/Windows"}, {"agent": "other"}, {"model": "gpt-1"}, {"asks": "whatever"}, {"name": ""}, {"job": ""}):
         assert save(**wrong).status_code == 400, wrong

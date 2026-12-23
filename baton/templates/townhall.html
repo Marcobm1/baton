@@ -5,15 +5,13 @@
 
 {% block main %}
 {% import "_macros.html" as m with context %}
-<nav class="team-nav" aria-label="{{ t.team_team }}">
-  <a href="#team">{{ icon('chat') }} {{ t.team_team }}</a>
-  <a href="#council">{{ icon('townhall') }} {{ t.th_title }}</a>
-  {% if orch_enabled %}<a href="#orchestrator">{{ icon('tasks') }} {{ t.team_orch }}</a>{% endif %}
-</nav>
+<div class="page-head"><h2>{{ t.townhall_nav }}</h2>
+  <nav class="page-tabs team-nav" aria-label="{{ t.townhall_nav }}"><a href="#team">{{ t.team_team }}</a><a href="#council">{{ t.th_tab }}</a>{% if orch_enabled %}<a href="#orchestrator">{{ t.team_orch }}</a>{% endif %}</nav>
+</div>
 <section id="team" class="team-overview" hidden>
   <h2>{{ t.team_intro }}</h2>
   <div class="team-paths">
-    {% for target, label, title, desc, latest in [('council',t.th_title,t.team_debate,t.team_read,sessions),('orchestrator',t.team_orch,t.team_run,t.team_plan,objectives)] %}
+    {% for target, label, title, desc, latest in [('council',t.th_tab,t.team_debate,t.team_read,sessions),('orchestrator',t.team_orch,t.team_run,t.team_plan,objectives)] %}
     {% if target == 'council' or orch_enabled %}
     <a class="th-card team-path" href="#{{ target }}">
       <b>{{ label }} <span>→</span></b>

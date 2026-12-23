@@ -753,6 +753,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     recurring.chats = recurring_chat_routes.Chats(ctx)       # HX-79: the messages it sends to conversations
     flows.doer, flows.on_waits = flow_steps_routes.Doer(ctx), notifier.notify_flow
     recurring.on_paused = notifier.notify_paused
+    looks.on_news = notifier.notify_aide
     ctx.setups = copies_routes.setups(ctx)                   # HX-90
     chat_history.on_away = lambda folder: terminals_routes.put_away(ctx, folder)
     runner.worktree_commands = lambda repo: [c for c in project_commands.of(settings.data_dir, repo) if c["on_copy"] and c.get("on_task")] if ctx.terminal_ready else []
@@ -977,6 +978,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     # TL-01: a browser that meets a refusal gets a page of Huo's, not {"detail": ...}.
     error_pages.install(app)
     mimetypes.add_type("text/javascript", ".mjs")    # Windows' registry may say otherwise
+    mimetypes.add_type("image/webp", ".webp")
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     # Text responses travel compressed (CSS and JS shrink ~4x); compresslevel=5 cuts CPU
     # ~3x vs level 9 with <2% size difference. Starlette leaves SSE streams uncompressed.

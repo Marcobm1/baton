@@ -106,7 +106,7 @@ def test_he_gives_it_a_time_to_look(desk, huo):  # noqa: F811
 
 
 def test_who_cannot_look_says_it_and_offers_nothing(desk, huo):  # noqa: F811
-    one = aides.save(huo[0].state.ctx.settings.data_dir, {"name": "Gema", "icon": "book", "job": "Docs.", "agent": "gemini", "model": "", "effort": "", "folder_key": "scratch", "asks": "each"})
+    one = aides.save(huo[0].state.ctx.settings.data_dir, {"name": "Gema", "icon": "bear", "job": "Docs.", "agent": "gemini", "model": "", "effort": "", "folder_key": "scratch", "asks": "each"})
     page, expect = desk(path=f"/helpers?id={one}")
     expect(page.locator(".hp-props")).to_contain_text(EN["hp_err_reader"])
     expect(page.get_by_role("button", name=EN["hp_look"])).to_have_count(0)

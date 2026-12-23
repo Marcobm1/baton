@@ -16,7 +16,8 @@
     return node;
   }
   function face(id, name) {
-    var node = el("span", "th-face", (name || "?").trim().charAt(0).toUpperCase());
+    var mark = (S.marks || {})[id], node = el("span", mark ? "th-face is-mark" : "th-face", mark ? "" : (name || "?").trim().charAt(0).toUpperCase());
+    if (mark) node.appendChild(el("i", "agent-mark")).dataset.mark = mark;      // its logo, as everywhere else
     node.dataset.tone = people[id] || 0;
     node.setAttribute("aria-hidden", "true");
     return node;

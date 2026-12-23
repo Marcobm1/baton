@@ -12,7 +12,7 @@
 .mach-badge.st-offline { background: color-mix(in srgb, var(--bad) 15%, var(--panel)); color: var(--bad); }
 .mach-badge.st-pending { background: color-mix(in srgb, var(--warn) 15%, var(--panel)); color: var(--warn); }
 .mach-tag { font: 500 var(--fs-xs) var(--sans); padding: .12rem .42rem; border-radius: 999px; margin-left: .4rem;
-            background: var(--accent-soft); color: var(--accent-text); vertical-align: middle; }
+            background: var(--row-hover); color: var(--muted); vertical-align: middle; }
 .mach-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: .7rem 1rem; margin: 0; }
 .mach-stat dt { font: 400 var(--fs-sm)/1.5 var(--sans); color: var(--muted); }
 .mach-stat dd { margin: 0; font: 500 var(--fs-base)/1.5 var(--sans); color: var(--ink); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
@@ -114,4 +114,4 @@ html.js [data-save] { display: none; }
 .day-chart { min-width: 0; margin: 0; } .day-chart figcaption { display: flex; align-items: baseline; gap: .5rem; margin-bottom: .3rem; font-size: var(--fs-sm); color: var(--muted); } .day-chart strong { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; } .day-chart figcaption > .muted { margin-left: auto; }
 .day-chart svg { display: block; width: 100%; height: 56px; overflow: visible; } .is-small .day-chart svg { height: 28px; } .day-chart path { fill: none; vector-effect: non-scaling-stroke; } .day-ground { stroke: var(--line); stroke-width: 1; } .day-line { stroke: var(--accent); stroke-width: 1.5; stroke-linejoin: round; }
 .day-hours { display: flex; justify-content: space-between; margin-top: .4rem; }
-.day-title { margin: .9rem 0 .4rem; } .mach-ways { display: flex; gap: .3rem; }
+.day-title { margin: .9rem 0 .4rem; }

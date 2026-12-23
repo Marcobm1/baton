@@ -7,7 +7,7 @@
 .m-vram-meta .lv-bad b { color: var(--bad); }
 .m-vram-parts { display: flex; flex-wrap: wrap; gap: .3rem .9rem; margin-top: .35rem; }
 .m-vram-parts b { color: var(--ink); font-variant-numeric: tabular-nums; }
-.m-specs { margin: .45rem 0 .2rem; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.m-specs { margin: .45rem 0 .2rem; font-variant-numeric: tabular-nums; }
 .m-budget { height: 8px; margin: .55rem 0 0; }
 .m-filters { margin: 0 0 1rem; }
 .m-filters button.chip { font: 400 var(--fs-md)/1.5 var(--sans); color: var(--muted) !important; }
@@ -17,17 +17,9 @@
 .m-family-group + .m-family-group { margin-top: 1.4rem; }
 .m-family-group[hidden] { display: none; }
 .m-family-head { margin: 1.1rem 0 .7rem; }
-.m-family-count { font: 600 .72rem var(--mono); color: var(--muted); }
+.m-family-count { font: 400 var(--fs-sm)/1 var(--sans); color: var(--muted); font-variant-numeric: tabular-nums; }
 .m-head-main { display: flex; flex-direction: column; gap: .35rem; min-width: 0; }
 .m-badges { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
-.badge.m-family { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 38%, var(--line));
-                  background: color-mix(in srgb, var(--accent) 9%, var(--panel)); }
-.badge.m-family[data-family="qwen"] { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, var(--line));
-                                      background: color-mix(in srgb, var(--ok) 9%, var(--panel)); }
-.badge.m-family[data-family="deepseek"] { color: var(--openai); border-color: color-mix(in srgb, var(--openai) 45%, var(--line));
-                                          background: color-mix(in srgb, var(--openai) 10%, var(--panel)); }
-.badge.m-family[data-family="llama"] { color: var(--claude); border-color: color-mix(in srgb, var(--claude) 45%, var(--line));
-                                       background: color-mix(in srgb, var(--claude) 10%, var(--panel)); }
 .badge.m-ablit { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, var(--line));
                  background: color-mix(in srgb, var(--warn) 10%, var(--panel)); }
 .badge.m-active-badge { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, var(--line));

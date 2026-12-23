@@ -1644,7 +1644,59 @@ The third of the four ([how and why](helpers.md#what-it-proposes-hx-110)): "Look
 - `aide_looks.Looks` keeps the ones at work in memory. `settle` closes and reads them each minute and whenever the page asks.
 - Not tried with a real Claude Code or Codex: whether what they propose is any good is for Marco to say. The tests have a pretend one that tries to write first.
 
-**Next:** HX-111 ([notes](task-notes.md#hx-111)). The rest of HX is what Marco has to do (HX-34, HX-101, HX-99).
+## HX-111 | Six helpers to begin from (2026-12-23)
+
+The last of the four ([how and why](helpers.md#six-to-begin-from-hx-111)). `baton/aide_starts.py` has the texts; the page gets them with the rest of its first data, and `write()` in `aides.js` fills the form.
+
+- **Decided:** a template brings a name, an icon and a job. No agent, no time and no permissions: those are his, and a new helper asks about everything.
+- **Also fixed:** a new helper began with OpenCode, whose model has to be chosen, so saving was refused at the first press. It begins with the agent he talks to.
+- Not tried with a real agent: whether the six jobs give good work is for Marco to say, and each one can be changed on its page.
+
+## HX-112 | Helpers with the layout of Orca (2026-12-23)
+
+Marco: "los helpers tienen que tener el estilo que tuviera en orca pero adapta a T3 […] muy profesional y corporativo" ([what and why](helpers.md#how-it-looks-hx-112)).
+
+- `aide-parts.js` (small pieces), `aide-home.js` (one helper) and `workbench-aide.js` (its tab in the panel) came out of `aides.js`, which keeps the list, the form and the address.
+- `/api/aides?words=1` gives the texts of the page, so that the chat does not carry them until the tab opens. `huo:aide` says that the conversation is of another helper.
+- The side list gets `proposed` and `looking` of each helper; what waits and what works it counts from its own rows.
+
+## HX-113 | One frame for every page (2026-12-23)
+
+Marco: "quiero que la app tenga un estilo muy profesional y corporativo, al estilo de t3code o orca" ([the rules](design.md)).
+
+- Every page was drawn with data in it and put side by side. What was wrong was always the same: six kinds of head, boxes inside boxes, and the accent on buttons that repeat in each row.
+- The head is one bar (`pages-frame.css`, `m.up` in `_macros.html`); Town Hall, Pull requests, a debate and an objective have it now too. The tab "Town Hall" inside Town Hall is "Sessions": the section keeps its name.
+- A debate shows the logo of each agent: Codex and Claude Code were both a "C".
+- Found on the way: `.pl`, the class of a line of a patch, was also the box of Pull requests, which got its padding and its `pre-wrap`. It is `pre.patch .pl` now.
+- Learn keeps its own shell; there only today's card and an empty review lost their colour.
+- Not changed: the chat, which already was the model of the frame.
+
+## HX-115 | A picture for each helper (2026-12-23)
+
+Marco: "haz como en orca y ponle a los agentes imágenes así monas" ([how](helpers.md#its-picture-hx-115)).
+
+- **Decided:** a set of Huo's own and not Orca's files. ChatGPT's image tool drew the twelve on one sheet, so that the line, the eyes and the colours are the same in all; a script cut the sheet and took the ground away.
+- Marco asked for a better outline: the cut had left a tint of the ground on it, and the dark lines were lost on the dark theme. The edge takes the colour of its own line now, and there is a fine rim.
+- The twelve icons a helper could have are gone: a picture and an icon to choose would be two answers to one question. One that had an icon shows the flame until he chooses.
+- Verified: at 390 and 1440 px, light and dark, with the keyboard; the twelve weigh 113 KB together, and a page loads only those it shows.
+
+## HX-114 | The tests with the clock ahead (2026-12-23)
+
+`clock.yml` runs the suite once a month 40 days ahead ([testing](testing.md)). The note of this task said that fifteen tests of usage
+expire in a year: they do not. `faketime` leaves the dates of files alone, and a log that looks over a year old is not read.
+
+## HX-116 | What a helper finds by itself is told (2026-12-23)
+
+`Looks.on_news` (`aide_looks.py`) and `notify_aide` (`notify.py`), joined in `web.py` ([when](helpers.md)). `Look.alone` is only for a look
+at one of its times; `take` returns the titles that are new, so a list that comes out the same each morning says nothing.
+
+## HX-117 | An update that did not start (2026-12-23)
+
+`164da26` passed its tests on Marco's PC and was rolled back: "failed to start". Nothing was wrong in it ([what happened](self-update.md)).
+The watchdog runs with the code of the new commit, so the first update that brings this already ends an old process that hangs.
+Open: which thread it was. The next time, `baton.log` says it after "still here 10 s after closing".
+
+**Next:** LE-11, for an agent. What waits for Marco: HX-34, HX-101 and HX-99.
 
 ## Update protocol
 

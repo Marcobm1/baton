@@ -275,7 +275,13 @@ works when the new commit's dependencies are broken):
    once more, on Windows only, and says so in `update-restart.log`. On
    2026-12-22 a good commit (`1cf06b5`) was rolled back because the task was
    started and no process ever came; the same code started in 9 s later. While
-   an instance runs, a second `/Run` changes nothing;
+   an instance runs, a second `/Run` changes nothing. On 2026-12-23 it happened
+   again (`164da26`) and the reason was seen: the old process had closed its
+   server and lived on for over two minutes, because Python waits for the
+   threads that still work. Its task counted as running, so Windows started no
+   other. Since HX-117 the watchdog ends that process first, if its number is
+   still a Python's, and the server leaves by itself 10 s after closing
+   (`LEAVE_SECONDS`), writing to `baton.log` what each thread was doing;
 2. if none comes, and only on `main` with a clean tree whose HEAD is still the
    new commit, runs `git reset --keep <old>` and reinstalls (`pip install -e
    .[dev]` plus moved git pins) when `pyproject.toml` changed;

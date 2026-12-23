@@ -6,16 +6,14 @@
   {%- if not r.n %}—{% elif not r.enough %}{{ t.dv_not_enough }} <small class="muted">({{ r.wins }}/{{ r.n }})</small>
   {%- else %}{{ r.pct }} % <small class="muted">{{ r.wins }}/{{ r.n }} · {{ r.lo }}–{{ r.hi }} %</small>{% endif -%}
 {%- endmacro %}
-<div class="page-head"><h2>{{ t.dv_title }}</h2>
-  <a class="chip" href="/ranking">{{ t.ranking }}</a>
-  <a class="chip" href="/ranking/evidence">{{ t.evidence }}</a>
-</div>
+{% import "_macros.html" as m with context %}
+<div class="page-head">{{ m.up('/ranking', t.ranking) }}<h2>{{ t.dv_title }}</h2><div class="page-links"><a class="chip" href="/ranking/evidence">{{ t.evidence }}</a></div></div>
 <form class="card rk-filters" method="get">
   <label>{{ t.dv_repo }}
     <select name="repo"><option value="">{{ t.dv_all_repos }}</option>
     {% for r in repos %}<option value="{{ r }}"{% if r == repo %} selected{% endif %}>{{ r }}</option>{% endfor %}</select>
   </label>
-  <button class="btn" type="submit">{{ t.dv_show }}</button>
+  <button class="btn ghost" type="submit">{{ t.dv_show }}</button>
 </form>
 {% if rows %}
 <section id="delivery" class="card">

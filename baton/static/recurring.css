@@ -1,7 +1,7 @@
 /* HX-52, HX-79: Scheduled. Each one is a row with its switch and its menu, as in T3 Code's settings; the form is the new
    task's box with small buttons under it. What shows in the form comes from the chosen buttons, so it works without scripts. */
-.rt-head { display: flex; align-items: center; gap: .5rem 1rem; } .rt-head > .btn { margin-left: auto; } :is(.rt-head, .recurring-list, .rt-new) { max-width: 56rem; }
-.rt-head .icon, .rt-row .btn .icon { width: 14px; height: 14px; } .recurring-intro { max-width: 46rem; margin: 0 0 .4rem; }
+.rt-head > .btn { margin-left: auto; } :is(.recurring-list, .rt-new) { max-width: 56rem; }
+.rt-head .icon, .rt-row .btn .icon { width: 14px; height: 14px; }
 
 /* ---- the list ---- */
 .recurring-list { margin: 0 0 1.2rem; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); list-style: none; }
@@ -65,7 +65,4 @@
 @media (prefers-reduced-motion: reduce) { .rt-switch > span, .rt-on input { transition: none; } }
 
 /* ---- the two pages of Scheduled (HX-80) ---- */
-.rt-tabs { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--radius-sm); background: var(--row-hover); }
-.rt-tabs a { display: inline-flex; align-items: center; min-height: 28px; padding: 0 .7rem; border-radius: var(--radius-xs); color: var(--muted); font: 400 var(--fs-md)/1 var(--sans); text-decoration: none; white-space: nowrap; }
-.rt-tabs a:hover { color: var(--ink); } .rt-tabs a[aria-current] { background: var(--raised); box-shadow: 0 0 0 1px var(--line); color: var(--ink); font-weight: 500; }
-@media (max-width: 899px) { .rt-head { flex-wrap: wrap; } .rt-tabs a { min-height: 40px; } }
+@media (max-width: 899px) { .rt-head { flex-wrap: wrap; } }

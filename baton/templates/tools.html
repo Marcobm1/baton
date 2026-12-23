@@ -8,13 +8,8 @@
 {% block main %}
 {% import "_macros.html" as m with context %}
 <section class="tools-page">
-<div class="page-head page-head-back"><a class="back-link" href="/models">← {{ t.models_nav }}</a></div>
-<div class="page-head">
-  <div>
-    <h2>{{ t.tools_nav }}</h2>
-    <p class="muted small">{{ t.tools_intro }}</p>
-  </div>
-</div>
+<div class="page-head">{{ m.up('/models', t.models_nav) }}<h2>{{ t.tools_nav }}</h2></div>
+<p class="page-lead">{{ t.tools_intro }}</p>
 {% if error %}{{ m.notice('bad', error) }}{% endif %}
 
 <h3 class="tools-h">{{ t.tools_yours }}</h3>

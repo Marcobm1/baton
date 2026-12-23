@@ -155,7 +155,7 @@ def test_old_drafts_expire(chromium, base_url, page):
 def test_town_hall_forms_keep_their_text(chromium, base_url, page):
     _, expect = chromium
     page.goto(f"{base_url}/townhall")
-    page.locator("#th-sched-new").click()                       # the schedule form is folded
+    page.locator('[data-open-details="th-sched-new"]').click()  # with none yet, its form opens from its button
     page.fill("#th-topic", "Should Huo keep drafts?")
     page.fill("#sc-name", "Weekly")
     page.fill("#sc-topic", "Weekly check")

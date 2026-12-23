@@ -1,9 +1,10 @@
 {% extends "base.html" %}
 {% block title %}{{ t.inspection }} · {{ title }}{% endblock %}
 {% block main %}
+{% import "_macros.html" as m with context %}
 {% set es = lang == 'es' %}
-<div class="page-head"><h2>{{ t.inspection }}</h2><a href="/machines" class="chip">{{ t.mach_title }}</a></div>
-<p class="small muted">{{ 'Instantánea local' if es else 'Local snapshot' }} · {{ snapshot.now|when }} · <a href="/machines/inspection">{{ 'Actualizar' if es else 'Refresh' }}</a></p>
+<div class="page-head">{{ m.up('/machines', t.mach_title) }}<h2>{{ t.inspection }}</h2></div>
+<p class="page-lead">{{ 'Instantánea local' if es else 'Local snapshot' }} · {{ snapshot.now|when }} · <a href="/machines/inspection">{{ 'Actualizar' if es else 'Refresh' }}</a></p>
 <div class="kpis">
   <a class="kpi kpi-action" href="/machines"><span>{{ 'Equipos conectados' if es else 'Online machines' }}</span><strong>{{ online }}/{{ total }}</strong></a>
   <a class="kpi kpi-action" href="/machines"><span>{{ 'Alertas sin atender' if es else 'Unacknowledged alerts' }}</span><strong>{{ alerts }}</strong></a>

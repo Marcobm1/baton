@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import os
 import re
+import time
 
 import pytest
 
+from baton.task_store import Task
 from test_chat_layout_browser import chat_site
 from test_hx25_composer_menu import _start, browser_only, chromium, huo  # noqa: F401
 from test_hx95_update_browser import SHELL
@@ -90,4 +92,49 @@ def test_back_and_forward_only_in_a_window_of_its_own(chromium, huo):  # noqa: F
         # A telephone has its own gesture.
         page.evaluate("HuoShell.run({ data: JSON.stringify({ shell: 'android', version: '1', os: 'android', update: {} }) })")
         expect(page.locator(".lk-steps")).to_be_hidden()
+        page.close()
+
+
+@browser_only
+def test_on_a_phone_a_finger_finds_everything(chromium, huo):  # noqa: F811
+    browser, expect = chromium
+    app = huo[0]
+    now = time.time()
+    app.state.ctx.store.save_many([
+        Task(id="one", repo="me/demo", title="Failed task", details="d", agent="codex", where="local", created_at=now - 600, status="failed", message="Exit code 1.", finished_at=now - 60),
+        Task(id="two", repo="me/demo", title="Done task", details="d", agent="claude-code", where="local", created_at=now - 900, status="done", merged=True,
+             pr_url="https://github.com/me/demo/pull/1", finished_at=now - 300)])
+    with chat_site(app) as base:
+        page = browser.new_context(viewport={"width": 390, "height": 820}, has_touch=True, is_mobile=True).new_page()
+        for path in ("/tasks", "/tasks/new", "/notes", "/ranking", "/settings", "/tasks/two", "/townhall"):
+            page.goto(base + path)
+            low = page.evaluate("""() => [...document.querySelectorAll('main .btn, main button[type="submit"], main .back-link, main details > summary, .mobile-top :is(a, button)')]
+              .filter(e => e.checkVisibility({ visibilityProperty: true }) && e.getBoundingClientRect().height && e.getBoundingClientRect().height < 35.5).map(e => e.outerHTML.slice(0, 120))""")
+            assert low == [], (path, low)
+        # The row opens its task wherever it is pressed; the link in it still goes to its own place.
+        page.goto(base + "/tasks")
+        row = page.locator(".task-card", has_text="Done task")
+        box = row.bounding_box()
+        found = page.evaluate("([x, y]) => document.elementFromPoint(x, y).closest('a').getAttribute('href')", [box["x"] + box["width"] - 12, box["y"] + box["height"] - 6])
+        assert found == "/tasks/two"
+        assert row.get_by_role("link", name="PR").evaluate("e => { const b = e.getBoundingClientRect(); return document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) === e; }")
+        page.touchscreen.tap(box["x"] + box["width"] - 12, box["y"] + box["height"] - 6)
+        expect(page).to_have_url(re.compile("/tasks/two$"))
+        page.context.close()
+
+
+@browser_only
+def test_every_page_tells_the_app_how_it_looks(chromium, huo):  # noqa: F811
+    browser, _ = chromium
+    with chat_site(huo[0]) as base:
+        page = browser.new_page(viewport={"width": 1280, "height": 820}, color_scheme="dark")
+        page.add_init_script(SHELL)
+        page.add_init_script("navigator.mediaDevices.getDisplayMedia ??= () => {}")
+        for path, high in (("/chat?agent=claude-code", 52), ("/tasks", 40), ("/login", 40), ("/pair", 40), ("/no-such-page", 40)):
+            page.goto(base + path)
+            page.wait_for_function("said.some(x => x.do === 'look')")
+            look = page.evaluate("said.find(x => x.do === 'look')")
+            back = page.evaluate("getComputedStyle(document.body).backgroundColor")
+            assert (look["high"], look["dark"]) == (high, True), path
+            assert back == f"rgb({', '.join(str(int(look['bar'][n:n + 2], 16)) for n in (1, 3, 5))})", path        # what is under the window's buttons
         page.close()

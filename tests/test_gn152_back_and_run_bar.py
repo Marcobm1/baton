@@ -118,7 +118,7 @@ def test_back_closes_overlays(phone):
     expect(more).not_to_have_attribute("open", "")
     # Closed another way: the watcher is released, so Back would leave the page again.
     more.locator("summary").click()
-    page.mouse.click(180, 200)
+    page.mouse.click(180, 200)                            # a row of the list is there: it does not open
     expect(more).not_to_have_attribute("open", "")
     assert page.evaluate("__back()") == 0
 

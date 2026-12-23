@@ -35,9 +35,9 @@
   }
   let last = "";
   function look() {
-    const chat = document.body.classList.contains("page-chat"), bar = hex(chat ? "--bg" : "--sidebar"), n = parseInt(bar.slice(1), 16);
+    const chat = !!document.querySelector(".chat-shell"), bar = hex("--bg"), n = parseInt(bar.slice(1), 16);
     const dark = (n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11 < 128;
-    const text = JSON.stringify({ do: "look", dark, bar, ink: hex("--ink"), high: 40 });
+    const text = JSON.stringify({ do: "look", dark, bar, ink: hex("--ink"), high: chat ? 52 : 40 });      // its top bar, or the strip over the page
     if (text !== last) { last = text; say(JSON.parse(text)); }
   }
   new MutationObserver(look).observe(page, { attributes: true, attributeFilter: ["data-theme", "data-look", "class"] });

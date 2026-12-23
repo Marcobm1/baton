@@ -1,4 +1,4 @@
-# Helpers (HX-108 to HX-110)
+# Helpers (HX-108 to HX-111)
 
 A helper is an agent with a job of its own: "review my pull requests", "look after the docs". It has a name, a job, an
 agent with its model and its project, what it asks him, what it remembers and its conversations. The page is `/helpers`
@@ -95,6 +95,17 @@ with a job, a memory and its threads. No code was copied; some words of what a l
 
 Left out: Slack, Linear and mail, rooms where several bots talk, mascots and avatars.
 
-## What comes next
+## Six to begin from (HX-111)
 
-HX-111, six to begin from: [notes](task-notes.md#hx-111).
+On the empty page and in "New helper": PR reviewer, CI failures, Docs, Dependencies, Project briefing and Unreviewed work.
+They are in `baton/aide_starts.py`, in the two languages: a job is longer than a text of the page, and its reader is an agent.
+
+- **Choosing one saves nothing.** It fills the form in his language, and he changes it and saves it, or leaves without being asked.
+- **Another one changes only what he has not written.** His name stays, and a box he empties is filled again.
+- **Each one says what it is not to do without him** (comment, merge, delete, install). That is a request to the agent; what stops it is what
+  the helper asks him, which is "Everything" when it is made.
+- **None brings a time or a look.** Those are added on its page, so that nothing works by itself because a template said so.
+- A new helper begins with the agent he starts his chats with, and without one, with that of his latest conversation (`usual`). It was the first of the list, OpenCode, which cannot be saved without a model.
+
+The six kinds are after the catalogue of Orca (`bot-template-catalog`, 24 of them); the texts are written for Huo. Of the other eighteen,
+some need Slack, Linear, mail or a calendar; the rest (release notes, triage of issues, a security check) he can write in the same form when he wants one.

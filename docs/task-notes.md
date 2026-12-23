@@ -195,13 +195,6 @@ its own copy (HX-39), its editor (HX-40), read aloud (HX-45) and the status of t
 
 Requires labelled examples of waits and actual loops. Keep raw logs private and do not automate intervention.
 
-## HX-111
-
-Six [helpers](helpers.md) to begin from, on the empty page and in "New helper": reviews of pull requests, failures of CI, docs, dependencies, a briefing of the project, work nobody has
-reviewed. Each fills the form in his language and he saves it. Orca has 24 in `src/shared/bots/bot-template-catalog/` (MIT; say so where a text is taken).
-
-Check: each one fits the limits of the form in English and Spanish; choosing one saves nothing.
-
 ## HX-99
 
 While an update is tested, for about 25 minutes, the files on disk are the new ones and the process is the old one, so a page can

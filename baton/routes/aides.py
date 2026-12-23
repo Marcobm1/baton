@@ -18,7 +18,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
-from .. import aide_looks, aides, recurring as rc, recurring_when as when
+from .. import aide_looks, aide_starts, aides, recurring as rc, recurring_when as when
 from ..agent_chat import EFFORTS
 from ..agents import AGENTS
 from ..aides import Aide, AideError
@@ -32,7 +32,7 @@ from . import recurring as scheduled
 from .deps import CTX, AppContext
 from .flows import asks_words, usable_agents
 from .notes import _note_error
-from .pulls import private, sent
+from .pulls import private, sent, usual_agent
 from .tasks import Refused
 
 router = APIRouter()
@@ -106,7 +106,7 @@ def _all(ctx: AppContext, one: str = "") -> dict[str, Any]:
 
 @router.get(PAGE, response_class=HTMLResponse)
 async def aides_page(request: Request, id: str = "", ctx: AppContext = CTX):
-    return ctx.page(request, "aides.html", "helpers", first=await asyncio.to_thread(_all, ctx, id), icons=aides.ICONS, most={"name": aides.MAX_NAME, "job": aides.MAX_JOB},
+    return ctx.page(request, "aides.html", "helpers", first=await asyncio.to_thread(_all, ctx, id), icons=aides.ICONS, starts=aide_starts.every(ctx.lang), most={"name": aides.MAX_NAME, "job": aides.MAX_JOB},
                     texts={k[3:]: v for k, v in ctx.t.items() if k.startswith("hp_")} | {k[5:]: v for k, v in ctx.t.items() if k.startswith(("chat_waits_", "chat_pull_"))}
                     | {k[3:]: ctx.t[k] for k in ("rt_days", "rt_time", "rt_more_times", "rt_less_time", "rt_run_now", "rt_turn_on", "rt_turn_off", "rt_cap",
                                                  *(f"rt_day_{d}" for d in range(7)))})
@@ -119,10 +119,12 @@ async def aides_all(id: str = "", ctx: AppContext = CTX):
 
 @router.get(API + "/options")
 async def aides_options(ctx: AppContext = CTX):
-    """What the form offers: the projects, and the agents with their models."""
+    """What the form offers: the projects, and the agents with their models. `usual`: the agent a new one begins with (HX-111)."""
     folders, agents = await asyncio.gather(asyncio.to_thread(scheduled._folders, ctx), usable_agents(ctx))
     efforts = {e: ctx.t.get("chat_effort_" + e) or ctx.t.get("ag_effort_" + e, e) for e in EFFORTS}
-    return private({"projects": folders, "agents": agents, "asks": asks_words(ctx), "efforts": efforts, "names": {m: readable_model_name(m) for a in agents for m in a["models"]}})
+    his = [ctx.agent_prefs["chat"].get("agent", ""), await asyncio.to_thread(usual_agent, ctx)]
+    usual = next((a for a in his if a in {one["id"] for one in agents}), "")
+    return private({"projects": folders, "agents": agents, "usual": usual, "asks": asks_words(ctx), "efforts": efforts, "names": {m: readable_model_name(m) for a in agents for m in a["models"]}})
 
 
 @router.post(API)

@@ -8,7 +8,7 @@ const wide = matchMedia("(min-width: 900px)"), SOON = 5000, LATER = 20000;
 const MARK = {needs: ["ask", "is-asks"], working: ["circle-dashed", "is-going is-turning"], waiting: ["clock", "is-quiet"], done: ["circle-check", "is-done"]};
 const STANDS = Object.keys(MARK);
 
-const {icons, most, ...started} = read("hp-first");
+const {icons, most, starts, ...started} = read("hp-first");
 let data = started, offers = null, form = null, writing = null, timer = 0, asked = 0;
 let looking = "", wrong = null, unfolded = false;            // HX-110: whose look is being opened, why it was not, and whether he sees what he dismissed
 
@@ -102,7 +102,16 @@ function draw(moved = false) {
     const none = make("div", "fl-none"), first = link({edit: "new"}, "btn");
     first.append(icon("plus"), t("new"));
     none.append(icon("helpers"), make("h3", "", t("none_title")), make("p", "", t("none")), first);
-    root.replaceChildren(none);
+    const some = make("section", "hp-starts"), list = make("ul");
+    list.append(...starts.map(one => {
+      const item = make("li"), a = link({edit: "new", from: one.id}), words = make("span");
+      words.append(make("strong", "", one.name), make("small", "", one.line));
+      a.append(tile(one), words);
+      item.append(a);
+      return item;
+    }));
+    some.append(make("h4", "", t("starts")), list);
+    root.replaceChildren(none, some);
     return;
   }
   let box = root.querySelector(".fl-runs");
@@ -510,7 +519,17 @@ async function write(aide) {
     if (form !== mine) return;
   }
   const now = {id: aide?.id || "", name: aide?.name || "", icon: aide?.icon || icons[0], job: aide?.job || "", folder: aide?.folder_key || offers.projects[0]?.key || "",
-    agent: aide?.agent || offers.agents[0]?.id || "", model: aide?.model || "", effort: aide?.effort || "", asks: aide?.asks || "each"}, was = JSON.stringify(now);
+    agent: aide?.agent || offers.usual || offers.agents[0]?.id || "", model: aide?.model || "", effort: aide?.effort || "", asks: aide?.asks || "each"};
+  // HX-111: one to begin from fills what he has not written himself. Filling it is not writing: leaving then asks nothing.
+  let was = JSON.stringify(now), filled = {name: "", icon: icons[0], job: ""};
+  const from = aide ? null : starts.find(one => one.id === new URLSearchParams(location.search).get("from"));
+  function fill(one) {
+    const clean = JSON.stringify(now) === was;
+    for (const key of Object.keys(filled)) if (!now[key].trim() || now[key] === filled[key]) now[key] = one[key];
+    filled = {name: one.name, icon: one.icon, job: one.job};
+    if (clean) was = JSON.stringify(now);
+  }
+  if (from) fill(from);
   mine.changed = () => JSON.stringify(now) !== was;
   const box = make("form", "fl-edit hp-edit"), name = make("input"), job = make("textarea"), who = make("div", "hp-who"), wrong = make("p", "hp-wrong"), foot = make("div", "fl-bar"), ok = make("button", "btn", t("save"));
   const write = (node, key, words) => { Object.assign(node, words); node.value = now[key]; node.addEventListener("input", () => { now[key] = node.value; }); };
@@ -525,6 +544,20 @@ async function write(aide) {
     pick.addEventListener("change", () => { now.icon = one; });
     holder.append(pick, icon(one));
     return holder;
+  }));
+  const begin = aide ? null : make("fieldset", "hp-begin");
+  begin?.append(make("legend", "", t("starts")), ...starts.map(one => {
+    const press = button(one.name, () => {
+      fill(one);
+      name.value = now.name;
+      job.value = now.job;
+      marks.querySelector(`[value="${CSS.escape(now.icon)}"]`).checked = true;
+      begin.querySelectorAll("button").forEach(other => other.setAttribute("aria-pressed", String(other === press)));
+    });
+    press.prepend(icon(one.icon));
+    press.title = one.line;
+    press.setAttribute("aria-pressed", String(one === from));
+    return press;
   }));
   // The models are the agent's and the efforts the model's: another one of these draws them again.
   function whose(on = "") {
@@ -543,7 +576,7 @@ async function write(aide) {
   wrong.hidden = true;
   ok.type = "submit";
   foot.append(ok, Object.assign(link(aide ? {id: aide.id} : {}, "btn ghost"), {textContent: t("cancel")}));
-  box.append(make("h3", "", aide ? aide.name : t("new")), field(t("f_name"), name), marks, field(t("f_job"), job, "", t("f_job_hint")),
+  box.append(make("h3", "", aide ? aide.name : t("new")), ...(begin ? [begin] : []), field(t("f_name"), name), marks, field(t("f_job"), job, "", t("f_job_hint")),
     field(t("f_project"), choose(offers.projects.map(p => [p.key, named(p.label)]), now.folder, value => { now.folder = value; })), who, wrong, foot);
   box.addEventListener("submit", async event => {
     event.preventDefault();

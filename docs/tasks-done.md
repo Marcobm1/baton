@@ -561,3 +561,4 @@ to these IDs; agents do not need to read it.
 - [x] [HX-106] 2026-12-23 Several versions of a simpler logo, for Marco to choose
 - [x] [HX-109] 2026-12-23 Helpers that work by themselves
 - [x] [HX-110] 2026-12-23 Helpers that propose, and he starts or dismisses (after: HX-109)
+- [x] [HX-111] 2026-12-23 Six helpers to begin from (after: HX-110)

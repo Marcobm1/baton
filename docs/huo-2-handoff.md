@@ -1644,7 +1644,15 @@ The third of the four ([how and why](helpers.md#what-it-proposes-hx-110)): "Look
 - `aide_looks.Looks` keeps the ones at work in memory. `settle` closes and reads them each minute and whenever the page asks.
 - Not tried with a real Claude Code or Codex: whether what they propose is any good is for Marco to say. The tests have a pretend one that tries to write first.
 
-**Next:** HX-111 ([notes](task-notes.md#hx-111)). The rest of HX is what Marco has to do (HX-34, HX-101, HX-99).
+## HX-111 | Six helpers to begin from (2026-12-23)
+
+The last of the four ([how and why](helpers.md#six-to-begin-from-hx-111)). `baton/aide_starts.py` has the texts; the page gets them with the rest of its first data, and `write()` in `aides.js` fills the form.
+
+- **Decided:** a template brings a name, an icon and a job. No agent, no time and no permissions: those are his, and a new helper asks about everything.
+- **Also fixed:** a new helper began with OpenCode, whose model has to be chosen, so saving was refused at the first press. It begins with the agent he talks to.
+- Not tried with a real agent: whether the six jobs give good work is for Marco to say, and each one can be changed on its page.
+
+**Next:** nothing of HX is left for an agent. What waits is for Marco: HX-34, HX-101 and HX-99.
 
 ## Update protocol
 

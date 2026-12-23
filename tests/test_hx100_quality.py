@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import asyncio
+import shutil
+import subprocess
+import sys
 
 import pytest
 from fastapi import Response
@@ -38,3 +41,20 @@ def test_a_page_that_leaves_before_its_answer_is_no_failure(huo, gone):  # noqa:
     else:
         with pytest.raises(RuntimeError):              # with somebody there it is a failure, and it is told
             asyncio.run(asyncio.wait_for(app(scope, receive, send), 5))
+
+
+@pytest.mark.parametrize("name", ["claude", "docker", "gh", "nvidia-smi"])
+def test_no_test_starts_a_program_of_the_computer(name):
+    # tests/conftest.py: with them the suite read his GitHub token and asked his graphics card 1400 times.
+    with pytest.raises(FileNotFoundError):
+        subprocess.run([name, "--version"], capture_output=True, timeout=30)
+    path = shutil.which(name)
+    if path:
+        with pytest.raises(FileNotFoundError):
+            subprocess.run([path, "--version"], capture_output=True, timeout=30)
+
+
+def test_a_pretend_one_starts_as_always(tmp_path):
+    fake = tmp_path / "docker.py"
+    fake.write_text("print('pretend')", encoding="utf-8")
+    assert subprocess.run([sys.executable, str(fake)], capture_output=True, text=True, timeout=30).stdout.strip() == "pretend"

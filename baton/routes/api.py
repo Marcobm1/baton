@@ -134,8 +134,9 @@ async def webmanifest(ctx: AppContext = CTX):
         "background_color": pwa.mode_colours()["dark"]["ground"],
         "theme_color": pwa.theme_colours()["dark"],
         "icons": [
-            {"src": "/static/huo-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
-            {"src": "/static/huo-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"},
+            {"src": "/static/huo-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+            {"src": "/static/huo-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+            {"src": "/static/huo-mask-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},        # the phone cuts its shape
             {"src": "/static/huo-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"},
         ],
         # The share sheet lists the installed app (GN-118), also for pictures and files (HX-85):

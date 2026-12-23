@@ -359,12 +359,16 @@ made all four cases fail. [Contrast formula](https://www.w3.org/WAI/WCAG22/Techn
 - **Single-source SVG icon (`static/huo-icon.svg`):** replaces the plain `◆`
   glyph in the desktop sidebar, mobile header, `/login`, and `<link rel="icon">`
   favicon, cache-busted by `css_v` (which now hashes `.svg` alongside `.css`
-  and `.js`). Designed as mischievous Mr. Tail (spectral jade fox-flame with
-  slanted golden eyes) in front of a golden Taoist talisman carrying the
-  vermilion *Li* trigram (`☲`, Fire) seal — inspired by Huohuo from
-  *Honkai: Star Rail* — inside a dark obsidian-jade squircle so it stays sharp
-  and high-contrast on both light and near-black dark themes at 16 px, 30 px,
-  and 34 px.
+  and `.js`). Since HX-106 (Marco chose it among seven, 2026-12-23) it is one
+  green flame with the tail of a message and two eyes, on a near-black tile:
+  *huǒ* is fire, and Huo is a place to talk. One path and two colours, so it can
+  be read at 16 px, where the first one (Mr. Tail with a talisman) was a stain.
+  The eyes are holes, so the same path serves in one colour. On the black look
+  the tile melts into the page and only the flame is seen, on purpose.
+- **Every size comes from that file:** `python scripts/make_logo.py` draws the
+  PNGs, the one without corners for a phone that cuts its own shape
+  (`huo-mask-512.png`), the badge and the icons of the Windows app. The Android
+  drawables hold the path itself; `tests/test_hx106_logo.py` sees that it is one.
 
 ## Global Claude Code desktop look & mobile PWA (2026-11-27)
 
@@ -396,7 +400,7 @@ made all four cases fail. [Contrast formula](https://www.w3.org/WAI/WCAG22/Techn
   (`application/manifest+json`, using `BATON_TITLE` for `name`/`short_name`,
   exempt from session auth so install prompts work when `BATON_ACCESS_KEY` is
   set), PNG icons rendered from `huo-icon.svg` (`apple-touch-icon.png` 180²,
-  `huo-icon-192.png`, `huo-icon-512.png`), plus `theme-color` light/dark and
+  `huo-icon-192.png`, `huo-icon-512.png`, `huo-mask-512.png`), plus `theme-color` light/dark and
   standalone iOS/Android meta tags on both `base.html` and `login.html`.
 
 ## Visual cleanup (RV-C, 2026-11-29)

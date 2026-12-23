@@ -49,7 +49,8 @@ has each press first, so its terminal keeps Ctrl+R and its own sizes.
 | `test/unit`, `test/app` | The rules, in Node; the app and its installer, in Windows |
 
 Plain JavaScript, no bundler. One dependency goes in the app (`electron-updater`); the rest only builds
-and tests it. The icons come from Huo's own with `scripts/make-icons.py` (Pillow) and are committed.
+and tests it. The icons come from Huo's own with `scripts/make_logo.py` of the repository, the numbers of the taskbar with
+`scripts/make-icons.py` (Pillow), and both are committed.
 
 ## Build, test, release
 

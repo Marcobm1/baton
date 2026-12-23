@@ -1,4 +1,4 @@
-# Helpers (HX-108 to HX-112)
+# Helpers (HX-108 to HX-122)
 
 A helper is an agent with a job of its own: "review my pull requests", "look after the docs". It has a name, a job, an
 agent with its model and its project, what it asks him, what it remembers and its conversations. The page is `/helpers`
@@ -33,6 +33,19 @@ Marco asked on 2026-12-23 whether the bots of [Orca](https://github.com/stablyai
 `GET /api/aides?id=` gives all of them and the whole of one; `POST /api/aides`, `/{id}/memory`, `/{id}/look`, `/{id}/proposals/{one}`, `/{id}/times`, `/{id}/times/{one}` and `/{id}/delete` need the token.
 A memory is saved with the hash of what he read, so an older page never writes over a newer line. At most 20 helpers.
 
+## Its skills (HX-121)
+
+How a thing is done, apart from what its job is: up to six, each with a name and up to 12,000 characters, 24,000 among them. In the form, "Write one" or
+"Copy one of yours", from the ones Claude Code and Codex have on this computer.
+
+- **A copy, not a link.** What he reads in the form is what the helper has. If the skill of his folder changes, or a project brings another of the same
+  name, the helper keeps what he chose. One that is too long is not cut: it says so, and he writes the part he needs.
+- **They go whole, after the job** (`aides.block`), in front of the first message of each conversation, those that begin by themselves and its looks included. The Context tab counts
+  them apart ("Skills"). They work with the four agents, because they are text and not the skills of one program.
+- **A skill that calls scripts of its own folder** does not work as a copy: only its text comes. For that the agent has its own skills, which it still uses.
+- **The six to begin from bring one each**, and the cards of the chat up to three, written for that job. A card shows them, folded, before "Create".
+- They give no permission: the helper asks him what it asked before.
+
 ## By itself (HX-109)
 
 On its page, "Schedule": what he tells it, and when.
@@ -41,6 +54,9 @@ On its page, "Schedule": what he tells it, and when.
 | --- | --- |
 | **At a time** | On the days and at the times he chose, a new conversation of that helper begins with those words. |
 | **A pull request (or an issue) is opened** | The same for each new one in the repository of its project, with what was opened under his words. Looked at once a minute. |
+| **A pull request is merged** (HX-122) | The same for each one that is merged, whoever pressed it. |
+| **The checks of the main branch fail** (HX-122) | One for each commit, with the names and the addresses of the checks that failed. It waits for the others to end, half an hour at most. What he cancelled did not fail. |
+| **A task of its project ends** (HX-122) | One for each task of Huo, done or failed, with its title, its pull request and what its agent said. Not the ones he cancels, nor one that stopped at its limit and will go on. |
 
 There is no second clock: each one is a message of [Scheduled](recurring-tasks.md) with a mark (`recurring_templates.aide_id`), so what holds those holds these.
 A time missed by more than 10 minutes is skipped, one at a time, it waits for quota, three failures in a row switch it off and he is told, and there is a most per
@@ -49,15 +65,16 @@ week. They are on that page too, and "Edit" there leads to the helper. What is i
 - **The helper decides who and how free.** The agent, model, project and what it asks him are read from the helper at each run
   (`_row_template`), never kept apart, so changing the helper changes what it does by itself. Deleting it deletes them.
 - **What somebody else opened is data, and there it asks him about everything**, even if the helper asks nothing (`recurring._careful`). A public repository lets anyone
-  open a pull request, and its text could carry orders. What he opened himself, his agents' pull requests included, goes as free as the helper is.
+  open a pull request, and its text could carry orders. What he opened himself, his agents' pull requests included, goes as free as the helper is. **Merging it does not make it
+  his:** the text is still of who wrote it. A task counts as his unless it came from an issue (`Task.untrusted`), and what is in his main branch is his.
 - **What goes to the agent** (`hooks.opened`): his words, the number and the address, and how to read the commits without changing the branch of the folder. The title, the author,
-  the branch and the text go inside the same mark as the calls from outside. The page shows his words, the number, the title and the address.
+  the branch and the text, or what the agent of a task said and the names of the checks, go inside the same mark as the calls from outside. The page shows his words, the number, the title and the address.
 - **Once each.** What began one, or was left out, is known by its number for seven days. One that could not start is tried again ten minutes later, not every minute.
-- **It does not feed itself.** A pull request that one of its own conversations follows begins nothing (`aides.opened_by`). One it opened from a terminal, which Huo does not
+- **It does not feed itself.** A pull request that one of its own conversations follows, opened or merged, begins nothing (`aides.opened_by`), nor does a task that one asked for (`asked_for`). One it opened from a terminal, which Huo does not
   follow, would: the most per week is what stops that.
 
 Left out: "every so often" (up to twelve times a day are enough here; Scheduled has it for messages), a copy of its own for each pull request
-(they fill the disk, and reading needs none), and starting when checks fail.
+(they fill the disk, and reading needs none), and a look that begins because of something: a look proposes, and here there is one thing to do.
 
 ## What it proposes (HX-110)
 
@@ -125,6 +142,26 @@ a flame, as the logo. None is Orca's: its sea animals are part of how that app i
 - `HuoIcon.face(name)` draws one, in the list, on its page, in the form, over a new chat and in the top bar. Its text for a screen
   reader is empty because its name is always written beside it; in the form each choice says which animal it is.
 - **Only a helper has one.** The agents (Claude, Codex, Gemini) keep their logo, so a picture always means "one of your helpers".
+
+## Recommended in the chat (HX-120)
+
+Marco asked on 2026-12-23 whether he could write "recommend me a couple of helpers" in the chat and get a button that makes them, chosen
+for his projects. He writes it to Claude Code, Codex, Gemini or OpenCode, in any message, and each helper of the answer is a card: its picture, its
+project, why, its job, a schedule and "Create". "Recommend me" on the page of helpers opens a new chat with the question in the box.
+
+- **When:** some patterns over his own words, in the two languages (`aide_cards.asked`). Never those of another agent, a schedule or a call from outside. "A helper
+  function" is code and does not count, and if it still gets it wrong the agent is told to pass over it.
+- **What the agent is told** (`routes/aide_cards.brief`): each project with what its `STATUS.md` says (summary, status, next, tasks left), **how many** pull requests, failing checks
+  and issues are open, how much he has used it in 30 days, and the helpers he has. Titles and texts of GitHub are not there: anyone writes those. It goes to the
+  provider of the agent he is talking to, and the Context tab shows it whole. GitHub has six seconds; after that it goes without its numbers.
+- **What it answers is data** (`aide_cards.read`): a block with a JSON list, read on the server with limits and without hidden characters or keys. The page draws what the
+  server read, so what is on the card is what is made. A block that is not a list is shown as it came.
+- **A card makes nothing until he presses it**, and then with the rules of the form. The agent decides neither what the helper may do without asking ("Everything", always)
+  nor who does it (the agent of that conversation), and the schedule is off until he ticks it. "Change" edits the name, the project and the job on the card.
+- **Once each:** the helper keeps the conversation and the card it came from (`aides.origin`), so after a reload, or on another device, the card says "Created" and leads to it. If
+  he deletes the helper, he can create it again.
+
+Left out: the chat with a local model (its answers do not pass through the server in the same way), and a tool with which the agent makes them itself: then what it reads could make one.
 
 ## Six to begin from (HX-111)
 

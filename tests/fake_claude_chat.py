@@ -374,6 +374,9 @@ def main() -> None:
             if skip_perms or ask_permission("Write", {"file_path": str(target), "content": "x"}, "Write looked.txt", tid, blocked=str(target))[0]:
                 target.write_text("x", encoding="utf-8")
             send({"type": "assistant", "message": {"content": [{"type": "text", "text": (cwd / ".look.json").read_text(encoding="utf-8")}]}})
+        elif "</huo-helpers>" in text and (cwd / ".helpers.txt").exists():
+            # HX-120: he asked which helpers would suit him.
+            send({"type": "assistant", "message": {"content": [{"type": "text", "text": (cwd / ".helpers.txt").read_text(encoding="utf-8")}]}})
         elif text.startswith("write "):
             _, name, body = text.split(" ", 2)
             tid = f"toolu_{uuid.uuid4().hex[:6]}"

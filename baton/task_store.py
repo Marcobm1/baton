@@ -487,6 +487,15 @@ class TaskStore:
             rows = conn.execute(sql, args).fetchall()
         return [_task_from_row(r) for r in rows]
 
+    def ended_in(self, repo: str, since: float) -> list[Task]:
+        """HX-122: the tasks of this computer that ended in a repository, the first one first. Not the ones he cancelled, nor those that
+        stopped at the limit of their agent: they go on when it is over."""
+        with db_connect(self.dir) as conn:
+            self._maybe_migrate(conn)
+            rows = conn.execute("SELECT * FROM tasks WHERE repo = ? COLLATE NOCASE AND where_kind = 'local' AND status IN ('done', 'no-changes', 'failed') "
+                                "AND finished_at >= ? ORDER BY finished_at", (repo, since)).fetchall()
+        return [task for task in map(_task_from_row, rows) if not task.limit_stop]
+
     def for_project(self, pid: str, *, task_id: str = "") -> list[Task]:
         with db_connect(self.dir) as conn:
             self._maybe_migrate(conn)

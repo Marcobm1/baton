@@ -4245,20 +4245,26 @@ SOFTWARE.
   // server saved (baton/worker_requests.py reads the block when the turn ends), so the
   // answer's text leaves it out. While the answer arrives, an unclosed block is hidden.
   var WREQ_OPEN = /^[ \t]*(`{3,}|~{3,})[ \t]*worker-request[ \t]*$/i;
-  function splitWorkerRequests(text, final) {
-    var lines = String(text || "").split("\n"), kept = [], i = 0;
+  function splitWorkerRequests(text, final) { return takeFences(text, final, WREQ_OPEN).text; }
+  // HX-120: the helpers it recommends (baton/aide_cards.py): `blocks` are for the cards, and `open` is one that is arriving.
+  var HELPERS_OPEN = /^[ \t]*(`{3,}|~{3,})[ \t]*huo-helpers[ \t]*$/i;
+  function splitHelpers(text, final) { return takeFences(text, final, HELPERS_OPEN); }
+  function takeFences(text, final, opens) {
+    var lines = String(text || "").split("\n"), kept = [], blocks = [], i = 0;
     while (i < lines.length) {
-      var opened = WREQ_OPEN.exec(lines[i]);
+      var opened = opens.exec(lines[i]);
       if (!opened) { kept.push(lines[i]); i++; continue; }
       var fence = opened[1];
       var close = new RegExp("^[ \\t]*\\" + fence[0] + "{" + fence.length + ",}[ \\t]*$");
-      var closed = false;
+      var closed = false, body = [];
       for (i++; i < lines.length; i++) {
         if (close.test(lines[i])) { closed = true; i++; break; }
+        body.push(lines[i]);
       }
-      if (!closed && !final) break;
+      if (!closed && !final) { var arriving = true; break; }
+      blocks.push(body.join("\n"));
     }
-    return kept.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+    return { text: kept.join("\n").replace(/\n{3,}/g, "\n\n").trim(), blocks: blocks, open: !!arriving };
   }
 
   // ------------------------------------------------------------ steps
@@ -4953,7 +4959,7 @@ SOFTWARE.
   window.BatonChat = {
     soonItems: soonItems, ruleText: ruleText, esc: esc, el: el, md: md, drawMd: drawMd, fmtDuration: fmtDuration, createScroller: createScroller, formatTokens: formatTokens,
     splitSteps: splitSteps, createStepCard: createStepCard, renderStepCards: renderStepCards, settleStep: settleStep, createLimitCard: createLimitCard,
-    createContinueCard: createContinueCard, askCancelWorkers: askCancelWorkers, splitWorkerRequests: splitWorkerRequests,
+    createContinueCard: createContinueCard, askCancelWorkers: askCancelWorkers, splitWorkerRequests: splitWorkerRequests, splitHelpers: splitHelpers,
     initSidebar: initSidebar, listLabels: listLabels, initHeader: initHeader,
     initComposerControls: initComposerControls,
     createAttachments: createAttachments, diffBlock: diffBlock, diffLines: diffLines,

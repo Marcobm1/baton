@@ -6,7 +6,7 @@ Nothing here is another way of doing something Huo did already:
   step says and never on this computer itself, and is saved with who sent it;
 - a command is one that he saved in the project (`project_commands`), typed in a terminal of that folder that he can
   see and stop, and only where he could open one;
-- what is opened on GitHub comes in as a call to the address of its template would (`hooks._take`).
+- what happens in a repository (HX-109, HX-122) comes in as a call to the address of its template would (`hooks._take`).
 """
 
 from __future__ import annotations
@@ -14,8 +14,12 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import textwrap
 import time
+from collections.abc import AsyncIterator, Awaitable, Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +32,7 @@ from ..flow_runs import MAX_RESULT, Line, Message
 from ..pulls import PullError
 from ..recurring import FAILED, LIMIT, OPENED, QUEUED, STOPPED, NotYet, Refused, Run, Said, Template
 from ..secret_scrub import scrub
+from ..task_store import Task
 from ..terminals import TerminalError, ending, printed
 from . import chat as chats
 from .deps import AppContext
@@ -37,6 +42,7 @@ from .workers import _loop_call
 
 _log = logging.getLogger(__name__)
 SINCE = 6 * 86400               # how old something opened while Huo was off may be: less than a delivery is known (`hooks.KEPT_DAYS`)
+OTHERS = 1800                   # seconds the rest of the checks of a commit are waited for, since the last one that failed
 PRINTED = 6000                  # characters of what a command printed that are kept: the end
 
 
@@ -171,7 +177,7 @@ def commands(ctx: AppContext, folder: str, name: str) -> list[dict[str, Any]]:
     return [c for c in project_commands.of(ctx.settings.data_dir, repo_key(folder)) if c["name"].casefold() == name.casefold()]
 
 
-# ------------------------------------------------------------------ what is opened on GitHub
+# ------------------------------------------------------------------ what happens in a repository
 
 def opened(ctx: AppContext) -> None:
     """From the minute's tick, on its thread: the reading happens on the server's loop."""
@@ -186,34 +192,92 @@ def opened(ctx: AppContext) -> None:
         raise
 
 
+@dataclass(frozen=True)
+class Happened:
+    data: dict[str, Any]                    # what goes to it (`hooks.opened`), and what his conditions read
+    about: dict[str, Any]
+    his: bool                               # nobody else wrote it, so there a helper goes as free as it is
+    own: bool = False                       # it comes from one of its own conversations: it begins nothing
+
+
+Found = AsyncIterator[tuple[str, Callable[[], Awaitable[Happened | None]]]]
+
+
+def _stamp(at: float) -> str:
+    return datetime.fromtimestamp(at, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+async def _on_github(ctx: AppContext, t: Template, since: float) -> Found:
+    """What was opened since, or merged (HX-122)."""
+    merged, start = t.opened == "merged", _stamp(since)
+    found = await ctx.pulls.list("pr" if merged else t.opened, "merged" if merged else "open", repo=t.repo, words=f"{'merged' if merged else 'created'}:>={start}")
+
+    async def read(row: dict[str, Any]) -> Happened | None:
+        one = await ctx.pulls.one(row["repo"], row["number"])
+        if merged and one["merged"] < start:
+            return None
+        about = {"kind": one["kind"], "repo": one["repo"], "number": one["number"], "title": one["title"], "url": one["url"], "fork": one.get("fork", "")}
+        data = about | {"text": one["text"], "who": one["who"], "labels": ", ".join(x["name"] for x in one["labels"]), "branch": one.get("head", ""), "base": one.get("base", ""), "merged": merged}
+        own = t.aide_id and one["kind"] == "pr" and await asyncio.to_thread(aides.opened_by, ctx.settings.data_dir, t.aide_id, one["repo"], one["number"])
+        return Happened(data, about, bool(one["mine"]), bool(own))
+
+    for row in sorted(found["items"], key=lambda row: row["number"]):
+        if merged or row["created"] >= start:
+            yield f"{row['repo']}#{row['number']}".lower(), partial(read, row)
+
+
+async def _on_main(ctx: AppContext, t: Template, since: float) -> Found:
+    """HX-122: the last commit of the main branch, if checks of it failed since. It waits for the ones still going, so that it is told of all at once."""
+    main = await ctx.pulls.main(t.repo)
+    failed = [c for c in main["checks"] if c["state"] == "failed"]
+    last = max((c["to"] for c in failed), default="")
+    if not last or last < _stamp(since) or last > _stamp(time.time() - OTHERS) and any(c["state"] == "pending" for c in main["checks"]):
+        return
+
+    async def read() -> Happened:
+        # What is in his main branch is his: a helper that reads it at a time of the day is as free.
+        return Happened({**main, "kind": "checks", "failed": failed}, {"which": main["sha"][:7]}, True)
+    yield f"{main['repo']}@{main['sha']}".lower(), read
+
+
+async def _on_tasks(ctx: AppContext, t: Template, since: float) -> Found:
+    """HX-122: the tasks of its project that ended. One that came from outside is not his, as a pull request of somebody else."""
+    for task in await asyncio.to_thread(ctx.runner.store.ended_in, t.repo, since):
+        async def read(task: Task = task) -> Happened:
+            data = {"kind": "task", "repo": task.repo, "title": task.title, "url": task.pr_url, "branch": task.branch, "who": task.agent, "ended": task.status, "merged": task.merged,
+                    "text": task.summary, "note": task.message}
+            own = await asyncio.to_thread(aides.asked_for, ctx.settings.data_dir, t.aide_id, task.chat_thread_id)
+            return Happened(data, {"which": textwrap.shorten(task.title, 40, placeholder="…")}, not task.untrusted, own)
+        yield f"task:{task.id}", read
+
+
+_WHERE = {"pr": _on_github, "issue": _on_github, "merged": _on_github, "checks": _on_main, "task": _on_tasks}
+
+
 async def _look(ctx: AppContext, templates: list[Template]) -> None:
-    """Begin a run of the workflow, or a conversation of the helper (HX-109), for each one opened since the template was on.
-    An issue is known by its number, as a delivery."""
+    """Begin a run of the workflow, or a conversation of the helper (HX-109), for each thing that happened since the template was on.
+    Each one is known by its number, its commit or its id, as a delivery."""
     svc, now = ctx.recurring, time.time()
     for t in templates:
-        if ctx.hub.rate.paused_until(background=True, resource="graphql"):
-            return                                          # what is left of GitHub's hour is kept for him
+        if t.opened != "task" and ctx.hub.rate.paused_until(background=True, resource="graphql"):
+            continue                                        # what is left of GitHub's hour is kept for him
         # By the hour when it is not the moment he turned it on: the same question is asked once.
-        since = datetime.fromtimestamp(max(t.armed_at, (now - SINCE) // 3600 * 3600), UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        since = max(t.armed_at, (now - SINCE) // 3600 * 3600)
         try:
-            found = await ctx.pulls.list(t.opened, "open", repo=t.repo, words=f"created:>={since}")
-            for one in sorted(found["items"], key=lambda one: one["number"]):
-                ref = f"{one['repo']}#{one['number']}".lower()
-                if one["created"] >= since and not await asyncio.to_thread(svc.calls.settled, t.id, ref):
-                    await _begin(ctx, t, ref, await ctx.pulls.one(one["repo"], one["number"]))
+            async for ref, read in _WHERE[t.opened](ctx, t, since):
+                if not await asyncio.to_thread(svc.calls.settled, t.id, ref) and (one := await read()):
+                    await _begin(ctx, t, ref, one)
         except PullError as exc:
-            _log.info("What was opened in a repository could not be read (%s)", exc.key)
+            _log.info("What happened in a repository could not be read (%s)", exc.key)
             last = await asyncio.to_thread(svc.calls.last, t.id, 1)
             if not last or last[0].reason != "rt_call_github":          # once, not every minute
                 await asyncio.to_thread(svc.calls.add, t.id, hooks.REFUSED, "rt_call_github")
 
 
-async def _begin(ctx: AppContext, t: Template, ref: str, one: dict[str, Any]) -> None:
-    about = {"kind": one["kind"], "repo": one["repo"], "number": one["number"], "title": one["title"], "url": one["url"], "fork": one.get("fork", "")}
-    data = about | {"text": one["text"], "who": one["who"], "labels": ", ".join(x["name"] for x in one["labels"]), "branch": one.get("head", ""), "base": one.get("base", "")}
-    call = hooks.Call({"idempotency-key": ref, "x-event": one["kind"]}, b"", data)
-    if t.aide_id and one["kind"] == "pr" and await asyncio.to_thread(aides.opened_by, ctx.settings.data_dir, t.aide_id, one["repo"], one["number"]):
+async def _begin(ctx: AppContext, t: Template, ref: str, one: Happened) -> None:
+    call = hooks.Call({"idempotency-key": ref, "x-event": one.data["kind"] if t.opened != "merged" else t.opened}, b"", one.data)
+    if one.own:
         await asyncio.to_thread(ctx.recurring.calls.add, t.id, hooks.FILTERED, "hp_call_own", call)
         return
-    outcome, why, _ = await asyncio.to_thread(_take, ctx, t, call, about=about, his=bool(one["mine"]))
-    _log.info("Something opened in a repository: %s %s", outcome, why)
+    outcome, why, _ = await asyncio.to_thread(_take, ctx, t, call, about=one.about, his=one.his)
+    _log.info("Something happened in a repository: %s %s", outcome, why)

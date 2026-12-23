@@ -22,10 +22,6 @@ export class MoreWindows {
     win.once("closed", () => this.#all.delete(win));
   }
 
-  has(win) {
-    return this.#all.has(win);
-  }
-
   /** A page of one of them says its colours, or what it has in front. */
   said(win, { do: what, ...rest }) {
     const one = this.#all.get(win);

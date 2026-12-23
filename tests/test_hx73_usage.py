@@ -349,7 +349,7 @@ def test_he_looks_around_without_leaving_the_page(page):
     assert "agent=codex" in tab.url and tab.locator(".us-pick summary").first.inner_text() == "ChatGPT · Codex"
     tab.keyboard.press("Escape")
     expect(tab.locator(".us-pick[open]")).to_have_count(0)
-    assert tab.evaluate("window.same") == 1 and tab.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert tab.evaluate("window.same") == 1 and tab.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
     # A model out of the totals, and back.
     tab.goto(base + "/tasks")
     with tab.expect_navigation():

@@ -143,7 +143,7 @@ def test_he_adds_one_that_only_looks_and_it_reads(chromium, tmp_path, monkeypatc
             phone.goto(f"{base}/chat?agent=claude-code&thread={thread['id']}")
             expect(phone.locator("[data-saved-log]")).to_contain_text("Las cuatro.")
             expect(phone.get_by_role("textbox", name="Message")).to_have_count(0)
-            assert phone.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert phone.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
             rows = phone.locator("[data-thread-list] .thread-item")          # the list too, though there is no box to start it
             expect(rows).to_have_count(2)
             if width < 960:

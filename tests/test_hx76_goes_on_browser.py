@@ -129,7 +129,7 @@ def test_one_that_waits_for_him_says_why_and_goes_on_when_he_says(chromium, tmp_
             expect(card).to_contain_text("this turn was cut")
             expect(page.locator(".cc-queue-item")).to_contain_text("and then this")
             expect(page.locator("[data-send]")).to_be_enabled()
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
             if SHOTS:
                 page.screenshot(path=str(SHOTS / f"hx76-waits-{width}.png"))
             card.get_by_role("button", name="Go on").click()

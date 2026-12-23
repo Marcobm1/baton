@@ -67,7 +67,7 @@ def test_a_message_waits_for_the_connection(phone):
     page.locator("[data-send]").click()
     expect(bar).to_contain_text("goes by itself")
     expect(box).to_have_value("desde el tren")
-    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth") and _users(app, tid) == ["hola"]
+    assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth") and _users(app, tid) == ["hola"]
     context.set_offline(False)
     expect(bar).to_have_count(0)
     expect(page.locator(".msg-user")).to_have_count(2)

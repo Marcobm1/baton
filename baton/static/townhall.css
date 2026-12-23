@@ -281,6 +281,8 @@
 .orch-decide { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
 .orch-leads { border: 0; padding: 0; margin: .7rem 0; display: flex; flex-wrap: wrap; gap: .4rem 1rem; }
 .orch-leads legend { color: var(--muted); margin-bottom: .3rem; }
+.orch-limits { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; } @media (max-width: 680px) { .orch-limits { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.orch-limits ~ .th-check { margin: .75rem 1.1rem 0 0; } .orch-limits ~ .orch-preview { margin-top: .75rem; }
 .orch-approve { margin-top: .8rem !important; color: var(--ink) !important; }
 /* GN-96: an interrupted attempt the owner must check. */
 .orch-unresolved { border-color: color-mix(in srgb, var(--warn) 55%, var(--line)); }

@@ -77,7 +77,7 @@ def _context(browser, width: int, scheme: str):
 
 def _check(page, where: str, scheme: str, width: int) -> int:
     assert page.evaluate("getComputedStyle(document.body).backgroundColor") == _rgb(GROUND[scheme]), where
-    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width, scheme, where)
+    assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), (width, scheme, where)
     result = page.evaluate(SWEEP)
     assert not result["failing"], (width, scheme, where, result["failing"])
     return result["checked"]
@@ -106,7 +106,7 @@ def test_every_page_of_huo_fits_and_every_text_reaches_4_5_to_1(chromium, served
             page.set_viewport_size({"width": 320, "height": 760})
             for path in PAGES:
                 page.goto(BASE + path)
-                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (320, scheme, path)
+                assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), (320, scheme, path)
     finally:
         context.close()
 

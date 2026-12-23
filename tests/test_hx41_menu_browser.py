@@ -21,7 +21,7 @@ def test_the_menu_fits_and_a_notice_covers_no_control(chromium, server, width, h
         seen = page.evaluate("""() => {
             const menu = document.querySelector('.chat-menu-pop'), box = menu.getBoundingClientRect();
             const items = [...menu.querySelectorAll('.chat-menu-item')].filter(e => e.getClientRects().length);
-            return {inside: box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight,
+            return {inside: box.left >= 0 && box.right <= document.documentElement.clientWidth && box.bottom <= innerHeight,
                     wide: menu.scrollWidth <= menu.clientWidth, icons: items.every(e => e.querySelector(':scope > .icon')),
                     oneLine: items.every(e => e.offsetHeight <= 46), low: Math.min(...items.map(e => e.offsetHeight)),
                     empty: [...menu.querySelectorAll('.chat-menu-group')].filter(g => g.getClientRects().length && ![...g.querySelectorAll('.chat-menu-item')].some(e => e.getClientRects().length)).length};
@@ -37,6 +37,6 @@ def test_the_menu_fits_and_a_notice_covers_no_control(chromium, server, width, h
             const n = document.querySelector('.notify').getBoundingClientRect();
             return ['.chat-topbar', '[data-form]'].map(s => document.querySelector(s).getBoundingClientRect()).every(b => n.bottom <= b.top + 1 || n.top >= b.bottom - 1);
         }""")
-        assert clear and page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert clear and page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
     finally:
         context.close()

@@ -214,7 +214,7 @@ def test_empty_states_browser_interactions_and_contrast(tmp_path, monkeypatch):
                     where = f"{path} [{scheme} {width}px]"
                     assert resp is not None and resp.status == 200, where
                     problems += [f"{where}: script error: {e}" for e in errors]
-                    if page.evaluate("document.documentElement.scrollWidth > innerWidth + 2"):
+                    if page.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth + 2"):
                         problems.append(f"{where}: page scrolls sideways")
                     problems += [f"{where}: unreadable button {b}" for b in page.evaluate(LOW_CONTRAST_BUTTONS)]
                 page.close()

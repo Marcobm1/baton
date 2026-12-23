@@ -207,7 +207,7 @@ def test_later_and_next_at_360px(tmp_path, monkeypatch, theme, lang):
             expect(menu.locator('[data-snooze-for="dismiss"]')).to_be_hidden()
             expect(menu.locator('[data-snooze-for="change"]')).to_be_visible()
             assert page.evaluate("(() => { const r = document.getElementById('snooze-menu')"
-                                 ".getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })()")
+                                 ".getBoundingClientRect(); return r.left >= 0 && r.right <= document.documentElement.clientWidth; })()")
             artifacts.mkdir(exist_ok=True)
             page.screenshot(path=artifacts / f"gn155-later-menu-{theme}-{lang}.png")
             menu.locator('[data-snooze-for="hour"]').click()

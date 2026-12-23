@@ -52,6 +52,7 @@ def _context(browser, layout, theme="light"):
 
 def _open_history(page, layout):
     if layout == "phone":
+        page.wait_for_load_state()                # after an Undo the page is a new one: its button does nothing until its scripts are here
         page.locator(".chat-topbar [data-sidebar-toggle]").click()
 
 

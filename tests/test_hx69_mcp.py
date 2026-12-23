@@ -605,7 +605,7 @@ def test_he_adds_one_tries_it_changes_it_and_takes_it_out(huo, tab, chromium, tm
     expect(box.get_by_label("Value of X-Key")).to_be_focused()
     page.keyboard.type("${NOT_THERE}")
     assert box.get_by_label("Value of X-Key").get_attribute("type") == "text"
-    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth && document.querySelector('dialog.mcp .cp-body').scrollWidth <= document.querySelector('dialog.mcp .cp-body').clientWidth")
+    assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth && document.querySelector('dialog.mcp .cp-body').scrollWidth <= document.querySelector('dialog.mcp .cp-body').clientWidth")
     page.keyboard.press("Enter")
     expect(listed).to_contain_text("NOT_THERE has no value on this computer")
     expect(found).to_contain_text("Nothing that is not here already")

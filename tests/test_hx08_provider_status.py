@@ -120,7 +120,7 @@ def test_on_the_page_of_a_task_that_failed_just_now(chromium, server, monkeypatc
         says = page.locator(".provider-says")
         expect(says).to_contain_text("Errors in <b>Claude Code</b>")
         expect(says.locator("a")).to_have_attribute("href", "https://stspg.io/code")
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         page.goto(f"{base}/tasks/t-old")
         page.wait_for_timeout(400)
         expect(page.locator(".provider-says")).to_have_count(0)
@@ -170,6 +170,6 @@ def test_quotas_says_when_a_window_runs_out_at_this_pace(chromium, server, monke
         moment = ahead.nth(1).locator("time")
         assert moment.inner_text() != moment.get_attribute("title") and ":" in moment.inner_text()
         expect(page.locator('[data-provider="claude"] .q-ahead')).to_have_count(0)
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
     finally:
         page.close()

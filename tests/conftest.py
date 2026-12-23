@@ -21,9 +21,9 @@ import pytest
 from baton import agent_chat, agents, config, egress, ping, plain_report, quotas, reach, usage
 
 try:
-    from playwright.sync_api import expect
+    from playwright.sync_api import Browser, expect
 except ImportError:         # silent: the tests that need a browser skip themselves and say so
-    pass
+    Browser = None
 else:
     # HX-100: what a page must come to show has 20 s, not 5. It costs nothing when it comes, and a PC that runs eight
     # tests at once (his, at each update) takes over 5 s to start a program or make a copy of a folder.
@@ -38,6 +38,23 @@ def _host_codex_homes() -> set[Path]:
 
 
 _HOST_CODEX_HOMES = _host_codex_homes()
+
+
+@pytest.fixture(autouse=True)
+def _requests_are_watched_from_the_start(monkeypatch):
+    # HX-103: `page.route()` on an open page returns before Chromium has begun to hold its requests: one sent in the next
+    # few milliseconds went past (10 of 400 times with the computer busy), and the test waited for it in vain. A route from
+    # the start, for an address that nobody asks for, has it holding them before the page loads.
+    if Browser is None:
+        return
+    def watched(real):
+        def made(self, *args, **kwargs):
+            got = real(self, *args, **kwargs)
+            getattr(got, "context", got).route("**/nobody-asks-for-this", lambda route: route.abort())
+            return got
+        return made
+    for name in ("new_context", "new_page"):
+        monkeypatch.setattr(Browser, name, watched(getattr(Browser, name)))
 
 
 @pytest.fixture(autouse=True)

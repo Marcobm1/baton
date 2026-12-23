@@ -153,5 +153,5 @@ def test_the_row_the_line_and_the_tab(chromium, huo, width):  # noqa: F811
         expect(tab.locator(".ha-end")).to_contain_text("There are 12 routes.")
         tab.get_by_role("button", name="All the subagents").click()
         expect(tab.locator(".ha-row")).to_have_count(2)
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth") and not errors
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth") and not errors
         context.close()

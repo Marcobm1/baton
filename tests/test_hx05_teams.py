@@ -141,7 +141,7 @@ def test_a_saved_team_fills_the_form_and_unticks_the_box(chromium, tmp_path, mon
             page.locator("[data-team-forget]").click()
             expect(page.locator("[data-team-note]")).to_have_text(T["mt_forgotten"])
             assert asked == ["prompt", "confirm"] and not faults
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
             assert ctx.orchestration.load(oid).mandate is None
         finally:
             context.close()

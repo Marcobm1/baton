@@ -37,9 +37,10 @@
       {% else %}—{% endif %}
     </div>
     {% if o.worker.id %}<div><span class="muted">{{ t.or_worker }}</span> <strong>{{ labels.get(o.worker.id, o.worker.id) }}</strong>{% if o.worker.model %} <code>{{ o.worker.model }}</code>{% endif %}</div>{% endif %}
-    {% if o.mandate %}<div><span class="muted">{{ t.or_mandate }}</span> m{{ o.mandate.revision }} · {{ t.or_expires }} {{ o.mandate.expires_at[:16]|replace('T', ' ') }} UTC{% if o.mandate.revoked %} · <strong>{{ t.or_revoked }}</strong>{% endif %}</div>{% endif %}
+    {% if o.mandate %}<div><span class="muted">{{ t.or_mandate }}</span> m{{ o.mandate.revision }} · {{ t.or_expires }} {{ o.mandate.expires_at|here }}{% if o.mandate.revoked %} · <strong>{{ t.or_revoked }}</strong>{% endif %}</div>{% endif %}
     {% for unit, b in o.budgets.items() %}
-    <div><span class="muted">{{ unit }}</span> {{ b.spent }}{% if b.reserved %} (+{{ b.reserved }}){% endif %}{% if b.limit is not none %} / {{ b.limit }}{% endif %}</div>
+    {% set kind, _, who = unit.partition(':') %}
+    <div><span class="muted">{{ t.or_unit_quota.format(agent=labels.get(who, who)) if kind == 'quota_percent' else unit }}</span> {{ b.spent }}{% if b.reserved %} (+{{ b.reserved }}){% endif %}{% if b.limit is not none %} / {{ b.limit }}{% endif %}</div>
     {% endfor %}
   </div>
 
@@ -58,7 +59,7 @@
         <p class="orch-node-text">{{ task.instruction }}</p>
         {% if task.depends_on %}<p class="muted small">{{ t.or_after }} {% for d in task.depends_on %}<code>{{ d }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
         <details class="orch-node-more">
-          <summary>{{ t.or_details }}{% if task.attempts %} · {{ task.attempts|length }} {{ t.or_attempts }}{% endif %}</summary>
+          <summary>{{ t.or_details }}{% if task.attempts %} · {{ t.or_attempts }}: {{ task.attempts|length }}{% endif %}</summary>
           {% if task.capabilities %}
           <ul class="orch-caps small">{% for c in task.capabilities %}<li><code>{{ c }}</code></li>{% endfor %}</ul>
           {% endif %}
@@ -124,7 +125,7 @@
       <ol class="orch-journal small">
         {% for ev in o.events %}
         <li>
-          <span class="muted">{{ ev.seq }} · {{ ev.at[11:19] }}</span>
+          <span class="muted">{{ ev.seq }} · {{ ev.at|here('%H:%M:%S') }}</span>
           <code>{{ ev.kind }}</code>
           <span class="muted">{{ labels.get(ev.actor, ev.actor) }}</span>
           {% if ev.reason %}<div>{{ ev.reason }}</div>{% endif %}

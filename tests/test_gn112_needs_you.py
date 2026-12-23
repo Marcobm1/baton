@@ -173,7 +173,7 @@ def test_seen_state_at_360px(tmp_path, monkeypatch, theme, lang):
             expect(bar).to_contain_text(t["needs_you_new"] % 3)
             expect(page.locator(".task-card.is-new")).to_have_count(3)
             expect(page.locator(".needs-new:visible")).to_have_count(3)
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
             visual.ARTIFACTS.mkdir(exist_ok=True)
             page.screenshot(path=visual.ARTIFACTS / f"needs-you-360-{theme}-{lang}.png")
 

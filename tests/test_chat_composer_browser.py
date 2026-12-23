@@ -50,7 +50,7 @@ def test_phone_enter_adds_a_line_and_send_button_sends(chromium, chat_server, th
         expect(page.locator(".tab-bar")).to_be_hidden()
         expect(page.locator(".chat-topbar")).to_be_in_viewport(ratio=1)
         expect(composer).to_be_in_viewport(ratio=1)
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         ARTIFACTS.mkdir(exist_ok=True)
         page.screenshot(path=ARTIFACTS / f"composer-typing-360-{theme}.png", animations="disabled")
 

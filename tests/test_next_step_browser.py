@@ -35,7 +35,7 @@ def test_next_step_fits(chromium, tmp_path, monkeypatch, width, theme, lang):
             page.goto(f"{base}/tasks/{task_id}")
             section = page.locator(f'[data-next-step="{kind}"]')
             expect(section).to_be_visible()
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
             primary = section.locator(".next-step-primary")
             assert primary.bounding_box()["height"] >= 44
             expect(section.locator(".next-step-reason")).to_be_visible()

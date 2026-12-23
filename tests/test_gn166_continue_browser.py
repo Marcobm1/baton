@@ -73,7 +73,7 @@ def test_compact_first_then_continue_in_codex(chromium, two_agents, layout, widt
         choice = page.locator(".ctx-choice")
         expect(choice).to_be_visible()
         expect(choice).to_contain_text("Compact first, then send")
-        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         if SHOTS:
             page.screenshot(path=str(SHOTS / f"gn166-compact-first-{layout}.png"))
         choice.locator(".ctx-choice-compact").click()

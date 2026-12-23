@@ -105,7 +105,7 @@ def test_the_menus_in_the_box(chromium, huo, width):  # noqa: F811
             expect(rows.first).to_contain_text("/model")
             expect(menu).to_contain_text("/ship")
             expect(menu).not_to_contain_text("/fork")                # there is no answer to fork from yet
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
             page.keyboard.type("sh")
             expect(rows.first).to_contain_text("/ship")
             page.keyboard.press("Enter")                             # picks, does not send

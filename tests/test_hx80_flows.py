@@ -707,7 +707,7 @@ def test_he_writes_one_begins_it_and_answers_it(chromium, shop, width):  # noqa:
         expect(page.locator(".fl-step-name").nth(1)).to_be_focused()
         page.locator(".fl-step-name").nth(1).press("Alt+ArrowUp")
         expect(rows).to_have_text(["Go or not", "Stop"])
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         page.get_by_role("button", name=EN["fl_save"], exact=True).click()
         page.get_by_role("button", name=f"{EN['fl_start']}: Ship it").click()
         page.get_by_label("What goes").fill("<img src=x onerror=alert(1)>")
@@ -724,7 +724,7 @@ def test_he_writes_one_begins_it_and_answers_it(chromium, shop, width):  # noqa:
         expect(page.locator(".fl-ask")).to_have_count(0)
         shop.svc.look()
         expect(page.locator(".fl-title")).to_contain_text("He said No: Not before noon")
-        assert shop.svc.recent()[0].state == fr.STOPPED and errors == [] and page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert shop.svc.recent()[0].state == fr.STOPPED and errors == [] and page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         context.close()
 
 

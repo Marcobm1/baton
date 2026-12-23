@@ -49,7 +49,7 @@ def test_phone_composer_is_one_row_and_says_the_folder_under_the_title(chromium,
         options.tap()
         expect(page.locator(chip("agent"))).to_be_visible()
         expect(page.locator(chip("folder"))).to_be_visible()
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         # Every action of an answer can be hit with a finger, and has a name without its word.
         for act in page.locator(".msg-act:visible").all():
             box = act.bounding_box()

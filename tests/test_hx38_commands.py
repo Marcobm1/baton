@@ -134,6 +134,6 @@ def test_he_saves_one_runs_it_and_runs_it_again(chromium, tmp_path, monkeypatch,
             terminal = app.state.ctx.terminals.of("scratch")[0]
             _until(lambda: terminal.since(0, 0)[1].count("sale-42") >= 2)
             assert len(app.state.ctx.terminals.of("scratch")) == 1 and errors == []
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         finally:
             context.close()

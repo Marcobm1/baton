@@ -54,7 +54,7 @@ def test_task_rows_fit_and_tick(chromium, tmp_path, monkeypatch, width, theme, l
         page = context.new_page()
         base = f"http://127.0.0.1:{sock.getsockname()[1]}"
         page.goto(base + "/tasks")
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         cards = page.locator(".task-card")
         expect(cards).to_have_count(7)
         # Line 2 stays one line (clamped with an ellipsis), whatever its length.
@@ -92,7 +92,7 @@ def test_task_rows_fit_and_tick(chromium, tmp_path, monkeypatch, width, theme, l
         timing = page.locator("#task-timing")
         expect(timing).to_contain_text("25m")
         expect(page.locator("#task-idle")).to_have_class("stale-text")
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         if lang == "en":
             expect(timing).to_have_text("running 25m · last step 11m ago")
         page.screenshot(path=visual.ARTIFACTS / f"task-timing-{width}-{theme}-{lang}.png")

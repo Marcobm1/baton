@@ -56,7 +56,7 @@ def app(tmp_path, monkeypatch):
 
 
 def _fits(page) -> bool:
-    return page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    return page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
 
 
 @pytest.mark.parametrize("width", [380, 1280])

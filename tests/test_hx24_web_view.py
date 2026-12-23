@@ -233,7 +233,7 @@ def test_he_uses_a_page_of_the_pc_from_the_chat(chromium, browser_here, site, tm
             canvas = page.locator(".wb-web-page")
             page.wait_for_function("() => { const c = document.querySelector('.wb-web-page'); return !c.hidden && c.width > 300 &&"
                                    " !document.querySelector('.wb-web-bar').classList.contains('is-loading'); }")
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
             press = canvas.tap if touch else canvas.click
             press(position={"x": 60, "y": 40})
             page.wait_for_function("document.activeElement.classList.contains('wb-web-keys')")

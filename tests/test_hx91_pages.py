@@ -271,7 +271,7 @@ def test_it_fits(desk, huo, width):  # noqa: F811
     small = page.evaluate("""() => [...document.querySelectorAll('.ls-filter-row, .ls-filter-all')].filter(n => n.getBoundingClientRect().height < 44).map(n => n.className)""")
     assert width > 700 or small == [], json.dumps(small)
     wide = page.evaluate("""() => [...document.querySelectorAll('.ls-filter, .ls-filter-row, .thread-folder summary, .thread-only, .thread-item')]
-        .filter(n => n.getBoundingClientRect().right > innerWidth + 1 || n.getBoundingClientRect().left < -1).map(n => n.className)""")
+        .filter(n => n.getBoundingClientRect().right > document.documentElement.clientWidth + 1 || n.getBoundingClientRect().left < -1).map(n => n.className)""")
     assert wide == [] and page.evaluate("document.documentElement.scrollWidth") <= width
     page.keyboard.press("Escape")                                            # only the filter: the list stays
     expect(page.locator(".ls-filter")).to_have_count(0)

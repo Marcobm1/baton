@@ -45,7 +45,7 @@ def _page(chromium, served, width):  # noqa: F811
 
 
 def _no_sideways_scroll(page) -> bool:
-    return page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    return page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
 
 
 def _focus_is(page, selector: str) -> bool:
@@ -92,7 +92,7 @@ def test_glossary_popover_by_keyboard_and_pointer(chromium, served, width):  # n
             const t = document.activeElement && document.querySelector('[aria-expanded="true"]').getBoundingClientRect();
             const close = document.querySelector('.learn-pop-close').getBoundingClientRect();
             return {left: p.left, right: p.right, top: p.top, bottom: p.bottom, width: p.width,
-                    termTop: t.top, termBottom: t.bottom, vw: innerWidth, vh: innerHeight, close: close.height};
+                    termTop: t.top, termBottom: t.bottom, vw: document.documentElement.clientWidth, vh: innerHeight, close: close.height};
         }""")
         if phone:
             # A bottom sheet: the whole width, on the bottom edge, a 44 px close button.

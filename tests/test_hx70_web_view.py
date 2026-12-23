@@ -405,7 +405,7 @@ def test_he_points_and_says_it_from_the_chat(chromium, huo, browser_here, shop, 
                 expect(page.locator(".wb-web-tag")).to_have_text("button#buy.primary.big")
             (over.tap if touch else over.click)(position={"x": 60, "y": 100})
             expect(page.locator(".wb-web-what")).to_contain_text("button#buy.primary.big")
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth && document.activeElement.matches('.wb-web-say textarea')")
+            assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth && document.activeElement.matches('.wb-web-say textarea')")
             page.keyboard.type("Make it green")
             page.keyboard.press("Enter")
             expect(page.locator(".wb-web-count")).to_have_text("1 note")

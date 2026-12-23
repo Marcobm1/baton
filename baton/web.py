@@ -23,6 +23,7 @@ import re
 import secrets
 import threading
 import time
+from datetime import datetime
 from pathlib import Path
 from urllib.parse import quote
 
@@ -570,6 +571,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     templates.env.filters["repo_label"] = lambda repo: folder_names.get(
         repo, repo.removeprefix("folder:") if isinstance(repo, str) else repo)
     templates.env.filters["soon"] = lambda ts: next_step.soon(ts, t)
+    templates.env.filters["here"] = lambda iso, form="%Y-%m-%d %H:%M": datetime.fromisoformat(iso).astimezone().strftime(form)   # the core writes UTC (HX-103)
     templates.env.filters["when"] = lambda ts: time.strftime("%Y-%m-%d %H:%M", time.localtime(ts)) if ts else "—"
     # Load every template now and never re-read them. Python code and strings
     # stay in memory until a restart; templates re-read from disk after a

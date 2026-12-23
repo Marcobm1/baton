@@ -149,7 +149,7 @@ def test_chat_options_keep_draft_and_scope(chromium, server, width):
         for what in (where, '[data-cc-chip="mode"]'):
             expect(page.locator(what)).to_be_in_viewport(ratio=1)
         expect(page.locator("[data-send]")).to_be_in_viewport(ratio=1)
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
     finally:
         page.close()
 

@@ -630,7 +630,7 @@ def test_the_form_shows_what_belongs_to_the_choice(chromium, site, width):  # no
         form.get_by_role("radio", name=EN["rt_timing_every"]).check()
         form.locator('[name="title"]').fill("Look")
         form.locator('[name="details"]').fill("How is it going?")
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         page.get_by_role("button", name=EN["rt_save"], exact=True).click()
         row = page.locator(".recurring-row")
         expect(row).to_contain_text("Every 2 hours")

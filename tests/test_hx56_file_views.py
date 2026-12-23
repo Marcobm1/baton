@@ -179,6 +179,6 @@ def test_the_panel_shows_them(chromium, huo, width):  # noqa: F811
             view.get_by_role("button", name="Save over it").click()
             expect(view.locator(".wb-row")).to_have_text(["1cambiado"])
             assert (root / "code.py").read_text() == "cambiado\n"
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth") and not errors
+            assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth") and not errors
         finally:
             page.close()

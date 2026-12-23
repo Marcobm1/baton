@@ -298,7 +298,7 @@ def test_the_button_commits_what_he_ticks(chromium, env, scratch, tmp_path, widt
             expect(dialog.get_by_label(".env")).to_be_disabled()
             expect(dialog.get_by_text("3 files", exact=True)).to_be_visible()
             dialog.get_by_label("old.txt").uncheck()
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
             dialog.get_by_label("Commit message").fill("Say two")
             dialog.get_by_role("button", name="Commit & push").click()
             expect(page.locator("[data-notify]")).to_contain_text("Pushed. Say two")

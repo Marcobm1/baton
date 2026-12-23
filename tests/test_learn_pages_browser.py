@@ -45,7 +45,7 @@ def served(tmp_path, monkeypatch):
 
 
 def _no_sideways_scroll(page) -> bool:
-    return page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    return page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
 
 
 def _tab_to(page, selector: str, limit: int = 150) -> None:

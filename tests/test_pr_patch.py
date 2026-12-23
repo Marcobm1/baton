@@ -283,7 +283,7 @@ def test_patch_view_in_a_browser_at_360px(tmp_path, monkeypatch):
                 height = page.locator("details.pr-file").first.locator("summary").evaluate(
                     "el => el.getBoundingClientRect().height")
                 assert height >= 44
-                assert not page.evaluate("document.documentElement.scrollWidth > innerWidth + 2")
+                assert not page.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth + 2")
                 assert not page.locator("pre.patch").evaluate("el => el.scrollWidth > el.clientWidth + 2")
                 assert not errors, errors
                 page.close()

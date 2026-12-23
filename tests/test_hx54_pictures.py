@@ -218,6 +218,6 @@ def test_he_sees_zooms_and_marks_a_picture(chromium, huo, width):  # noqa: F811
             page.keyboard.press("Escape")
             expect(view).to_be_hidden()
             assert page.evaluate("document.activeElement.classList.contains('shot')")
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth") and not errors
+            assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth") and not errors
         finally:
             page.close()

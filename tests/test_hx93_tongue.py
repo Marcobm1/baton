@@ -89,7 +89,7 @@ def test_he_chooses_it_with_the_keyboard_and_before_signing_in(chromium, tmp_pat
             choice.focus()
             choice.select_option("")
             expect(page.locator("html")).to_have_attribute("lang", "es")
-            assert page.evaluate("document.cookie").count("huo_lang") == 0 and page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert page.evaluate("document.cookie").count("huo_lang") == 0 and page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
             assert errors == []
         finally:
             context.close()

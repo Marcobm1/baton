@@ -34,7 +34,7 @@ def test_queue_controls(chromium, tmp_path, monkeypatch, width):
             page.goto(f"http://127.0.0.1:{sock.getsockname()[1]}/tasks")
             rows = page.locator("[data-queue-id]")
             assert page.locator(".queue-check, [data-move], #queue-all, [data-action]").count() == 0
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
             visual.ARTIFACTS.mkdir(exist_ok=True)
             page.screenshot(path=visual.ARTIFACTS / f"task-queue-{width}.png")
             rows.last.locator(".queue-grip").drag_to(rows.nth(1), target_position={"x": 20, "y": rows.nth(1).bounding_box()["height"] / 2})
@@ -107,7 +107,7 @@ def test_drag_the_whole_row(chromium, tmp_path, monkeypatch, touch):
         expect(queued).to_have_count(4)
         ids = lambda: queued.evaluate_all("rows => rows.map(r => r.dataset.queueId)")  # noqa: E731
         assert ids() == ["first", "parent", "child", "last"]
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         height = queued.nth(0).bounding_box()["height"]
 
         # The child can't go above the task it waits for: it comes back, nothing is sent.

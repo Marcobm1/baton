@@ -37,7 +37,7 @@ def test_a_phone_comes_in_by_itself_and_goes(chromium, tmp_path, monkeypatch, wi
                 page.get_by_role("button", name="Add a phone").click()
             expect(page.get_by_role("img", name="QR code that opens")).to_be_visible()
             expect(page.get_by_role("timer")).to_contain_text("Works once")
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
             url = offered.value.json()["url"]
             small.goto(url)
             expect(small.locator("[data-pair-none]")).to_be_hidden()

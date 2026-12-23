@@ -147,7 +147,7 @@ def test_on_the_page(served, tmp_path):
             pw.expect(hint).to_contain_text("RD-03 Dark theme for the reader")
             page.locator('input[name="title"]').fill("Another thing")
             pw.expect(hint).to_be_hidden()
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         page.goto(f"http://testserver/p/{project.id}?tab=map")
         page.locator("#tm-similar").click()
         page.locator('[data-similar-apart="RD-02"]').click()

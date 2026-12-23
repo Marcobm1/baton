@@ -35,6 +35,6 @@ def test_a_finished_turn_folds_its_steps(chromium, claude_server, layout, width,
         page.evaluate("BatonChat.setStepsMode('all')")
         expect(fold).to_be_hidden()
         expect(page.locator(".ag-tool-group")).to_be_visible()
-        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
     finally:
         context.close()

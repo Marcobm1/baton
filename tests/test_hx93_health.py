@@ -173,7 +173,7 @@ def test_he_reads_what_is_wrong_puts_it_right_and_it_goes(chromium, huo, monkeyp
             tab.keyboard.press("Enter")
             expect(card).to_contain_text("It is still the same.")
             expect(card.get_by_role("button", name="Look again")).to_be_focused()
-            assert tab.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert tab.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
             # Hidden, it stays hidden here for that problem; another one is told.
             card.get_by_role("button", name="Hide this notice").click()
             expect(card).to_be_hidden()

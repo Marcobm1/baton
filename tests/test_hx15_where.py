@@ -28,7 +28,7 @@ def test_the_title_names_the_folder_and_changes_it(chromium, server, width):  # 
         expect(where).to_have_text("u/otro")
         expect(folder).to_contain_text("u/otro")
         expect(page.locator("[data-empty-branch]")).to_have_text("main")
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
     finally:
         page.close()
 

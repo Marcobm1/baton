@@ -639,7 +639,7 @@ def page(chromium, site, request):  # noqa: F811
 
 
 def fits(tab):
-    return tab.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    return tab.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
 
 
 @browser_only

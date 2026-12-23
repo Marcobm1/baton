@@ -371,6 +371,6 @@ def test_he_chooses_a_copy_and_deletes_it(chromium, site, repo, width):  # noqa:
             page.reload()
             expect(page.locator("[data-log]")).to_contain_text("the agent starts again in your folder")
             expect(folder).to_have_value(NAME)
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth") and faults == []
+            assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth") and faults == []
         finally:
             context.close()

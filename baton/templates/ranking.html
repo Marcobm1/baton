@@ -149,17 +149,17 @@
 {% if costs %}
 <section id="costs" class="card" aria-labelledby="costs-title">
   <h2 id="costs-title">{{ t.rr_title }}</h2>
-  <table class="tok-table">
+  <table class="tok-table rows">
     <thead><tr><th>{{ t.rr_agent_model }}</th><th>{{ t.rr_runs }}</th><th>{{ t.rr_time }}</th><th>{{ t.rr_calls }}</th>
       <th>{{ t.rr_turns }}</th><th title="{{ t.rr_quota_help }}">{{ t.rr_quota }}</th></tr></thead>
     <tbody>
     {% for c in costs %}
     <tr><th scope="row">{{ agents.get(c.agent, c.agent) }}{% if c.model %} · {{ c.model }}{% endif %}</th>
-      <td>{{ c.runs }}</td>
-      <td>{% if c.run_n %}{{ c.run_s|short_dur }} <small class="muted">({{ c.run_n }})</small>{% else %}{{ t.rr_unknown }}{% endif %}</td>
-      <td>{% if c.tool_calls_n %}{{ c.tool_calls|round|int }} <small class="muted">({{ c.tool_calls_n }})</small>{% else %}{{ t.rr_unknown }}{% endif %}</td>
-      <td>{% if c.turns_n %}{{ c.turns|round|int }} <small class="muted">({{ c.turns_n }})</small>{% else %}{{ t.rr_unknown }}{% endif %}</td>
-      <td>{% if c.quota_5h_n %}{{ '%.1f'|format(c.quota_5h) }} % <small class="muted">({{ c.quota_5h_n }})</small>{% else %}{{ t.rr_unknown }}{% endif %}{% if c.shared_n %} <small class="muted">· {{ t.rr_shared_n|format(c.shared_n) }}</small>{% endif %}</td></tr>
+      <td data-th="{{ t.rr_runs }}">{{ c.runs }}</td>
+      <td data-th="{{ t.rr_time }}">{% if c.run_n %}{{ c.run_s|short_dur }} <small class="muted">({{ c.run_n }})</small>{% else %}{{ t.rr_unknown }}{% endif %}</td>
+      <td data-th="{{ t.rr_calls }}">{% if c.tool_calls_n %}{{ c.tool_calls|round|int }} <small class="muted">({{ c.tool_calls_n }})</small>{% else %}{{ t.rr_unknown }}{% endif %}</td>
+      <td data-th="{{ t.rr_turns }}">{% if c.turns_n %}{{ c.turns|round|int }} <small class="muted">({{ c.turns_n }})</small>{% else %}{{ t.rr_unknown }}{% endif %}</td>
+      <td data-th="{{ t.rr_quota }}">{% if c.quota_5h_n %}{{ '%.1f'|format(c.quota_5h) }} % <small class="muted">({{ c.quota_5h_n }})</small>{% else %}{{ t.rr_unknown }}{% endif %}{% if c.shared_n %} <small class="muted">· {{ t.rr_shared_n|format(c.shared_n) }}</small>{% endif %}</td></tr>
     {% endfor %}
     </tbody>
   </table>

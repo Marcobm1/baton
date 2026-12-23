@@ -46,7 +46,7 @@ def test_choosing_takes_two_presses(chromium, server, monkeypatch, width):  # no
         go.click()
         page.wait_for_timeout(300)
         assert len(sent) == 1 and "task=r2" in sent[0]
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth") and faults == []
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth") and faults == []
     finally:
         context.close()
 

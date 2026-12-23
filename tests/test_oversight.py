@@ -107,10 +107,10 @@ def test_health_browser(chromium, tmp_path, monkeypatch, width):
     try:
         page.goto(url + "/machines/inspection")
         expect(page.locator("main")).to_contain_text("7 días anteriores")
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         page.goto(url + "/tasks/finished")
         expect(page.locator("#execution-trace")).to_contain_text("Git registró")
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
     finally:
         page.close()
         server.should_exit = True

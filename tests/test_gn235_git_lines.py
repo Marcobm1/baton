@@ -266,7 +266,7 @@ def test_he_sees_it_and_removes_it(chromium, site, repo, width):  # noqa: F811
             box = page.locator("[data-git-lines]")
             expect(box).to_contain_text("filter.evil.clean = sh -c 'evil'")
             expect(box.locator("[data-git-lines-stops]")).to_be_hidden()
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
             # It is about this folder and no other.
             pick = "v => { const s = document.querySelector('[data-oc-folder]'); s.value = v; s.dispatchEvent(new Event('change', {bubbles: true})); }"
             page.evaluate(pick, "scratch")

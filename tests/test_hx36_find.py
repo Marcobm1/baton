@@ -103,7 +103,7 @@ def test_he_searches_the_list_and_lands_on_it(chromium, server, width):  # noqa:
         page.goto(f"{base}/chat?agent=codex&thread={tid}#find=persiana")
         expect(page.locator(".chat-find [role=status]")).to_have_text("1/1")
         assert page.url.endswith(tid)
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth") and faults == []
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth") and faults == []
     finally:
         context.close()
 

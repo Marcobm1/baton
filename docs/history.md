@@ -1256,6 +1256,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-23 (baton status compact)
 
 ### Done recently
+- 2026-12-23: HX-97: Huo for Android ([its README](apps/android/README.md)): notices with nothing open, "share to Huo", the QR code and its own updates
 - 2026-12-23: HX-96: Huo for Windows ([its README](apps/desktop/README.md)): a window of its own, notices with no browser, the system tray and its own updates
 - 2026-12-23: HX-94: the comparison with T3 Code is closed: pictures and whole outputs in the steps, letters and order in the side panel, what an update stops
 - 2026-12-23: HX-98: a chat opens in half the time on a slow phone
@@ -1265,6 +1266,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-22: HX-92: a goal waits and goes on, a new agent gets the first request and where the rest is, :skill and @model:agent inside a sentence, three models compared, and files from outside the project to read
 
 ### Log
+- 2026-12-23 (claude-code): HX-98: programs.py, db.meta_values and held_open, scripts/bench_open.py, docs/performance.md; tests/test_hx98_light.py
 - 2026-12-23 (claude-code): HX-95: update_view.py, app_feed.py, routes/app.py, static/update.js, static/shell.js, docs/apps.md; every event of a chat has its time; tests/test_hx95_*.py
 - 2026-12-22 (claude-code): The list keeps the keyboard's place when it is drawn again; the Learn reminder's test no longer fails from 23:00 to 7:30; chat-common.js, tests/test_hx81_keys_browser.py
 - 2026-12-22 (claude-code): HX-93: agent_health.py, doctor.py, service.py, processes.py, tongue.py, devices.py (only looks), docs/command-line.md; tests/test_hx93_*.py

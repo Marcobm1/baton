@@ -213,7 +213,7 @@ def test_restored_note_on_a_phone(chromium, base_url, theme):
         page.reload()
         note = page.locator(".draft-note")
         expect(note).to_be_visible()
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         assert note.get_by_role("button", name="Discard").bounding_box()["height"] >= 32
         visual.ARTIFACTS.mkdir(exist_ok=True)
         page.screenshot(path=visual.ARTIFACTS / f"draft-restored-360-{theme}.png", animations="disabled")

@@ -76,7 +76,7 @@ def test_offline_page_replaces_the_browser_error_and_recovers(chromium, huo, pag
     page.goto(f"{base}/tasks")
     expect(page.locator("h1")).to_contain_text("reach")
     expect(page.locator("#retry")).to_be_visible()
-    assert page.evaluate("document.body.scrollWidth <= innerWidth")      # fits a phone
+    assert page.evaluate("document.body.scrollWidth <= document.documentElement.clientWidth")      # fits a phone
     assert page.evaluate("caches.keys().then(k => k.length)") == 0       # nothing was stored
 
     huo.start()                                     # same port: the page notices and reloads

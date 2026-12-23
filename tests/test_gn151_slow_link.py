@@ -144,7 +144,7 @@ def test_phone_sheet_says_what_it_sees_and_the_dot_waits_for_the_grace(tmp_path,
             conn.locator("[data-conn-open]").click()
             pw.expect(sheet.locator('[data-why="health"]')).to_contain_text("No")
             pw.expect(sheet).to_contain_text("Tailscale")
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
             visual.ARTIFACTS.mkdir(exist_ok=True)
             page.screenshot(path=visual.ARTIFACTS / "gn151-why-sheet-360.png")
         finally:

@@ -216,7 +216,7 @@ def test_the_card_the_menu_and_the_keys(chromium, huo, width):  # noqa: F811
             box.press("Enter")
             again = page.get_by_role("group", name="Allow, and do not ask again here:")
             expect(again.get_by_role("button")).to_have_count(2)
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
             page.locator("body").click(position={"x": 5, "y": 300})
             page.keyboard.press("4")
             expect(page.locator(".ag-outcome")).to_have_count(1)

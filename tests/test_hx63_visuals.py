@@ -230,7 +230,7 @@ def test_a_visual_is_drawn_where_it_was_written(chromium, server, width):  # noq
                 break
             page.wait_for_timeout(50)
         assert before.endswith("light") and now.endswith("dark") and now[:12] != before[:12]
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth") and page.faults == []
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth") and page.faults == []
     finally:
         context.close()
 
@@ -376,7 +376,7 @@ def test_its_height_is_its_content_with_a_limit(chromium, server):  # noqa: F811
         loud = page.locator('[data-visual="Grita"]')
         loud.scroll_into_view_if_needed()
         expect(loud.locator(".visual-note")).to_contain_text("Dejó de responder")
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
     finally:
         context.close()
 
@@ -565,7 +565,7 @@ def test_a_lesson_draws_its_formulas(chromium, tmp_path, width):  # noqa: F811
             assert said.evaluate("p => p.textContent") == "El coste es $O(n^2)$, no $5 ni $10."
             expect(said).to_match_aria_snapshot('- paragraph:\n  - text: El coste es\n  - math: O ( n 2 )\n  - text: ", no $5 ni $10."')
             # A long one scrolls in its own place, not the page.
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
             assert page.locator("huo-math[display] .drawn").evaluate("d => d.scrollWidth > d.clientWidth")
         finally:
             page.close()

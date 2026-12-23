@@ -76,7 +76,7 @@ def test_the_work_tab_reads_everything_and_starts_nothing(chromium, server, widt
         expect(page.locator(".wk-head h2")).to_have_text("Un <b>aviso</b> por tarea")
         page.locator(".wk-head .wb-icon").click()
         expect(rows).to_have_count(2)
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         # A worker's card and the floating card open the same place.
         if width > 1360:
             page.evaluate("window.HuoPanel.open()")

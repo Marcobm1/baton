@@ -92,7 +92,7 @@ def _context(browser, width: int, scheme: str):
 
 
 def _fits(page) -> bool:
-    return page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    return page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
 
 
 def _sweep(page, where: str) -> int:

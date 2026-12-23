@@ -49,7 +49,7 @@ main { width: 100%; max-width: 1180px; margin: 0 auto; padding: 1.15rem 1rem cal
 .mobile-brand { flex: none; min-width: 44px; min-height: 44px; justify-content: center; border-radius: var(--radius-sm); }
 .mobile-loc { flex: 1; min-width: 0; display: flex; align-items: center; gap: .35rem;
   font-size: var(--fs-base); line-height: 1.25; white-space: nowrap; overflow: hidden; }
-.mobile-loc-parent { flex: 0 1 auto; min-width: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis;
+.mobile-loc-parent { flex: none; min-width: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis;
   color: var(--muted); text-decoration: none; font-weight: 500; }
 .mobile-loc-parent:hover { color: var(--ink); }
 .mobile-loc-sep { flex: none; color: var(--faint); font-size: var(--fs-base); line-height: 1; }
@@ -197,7 +197,7 @@ h3.group::after { content: ""; flex: 1; height: 1px; background: var(--line); }
   border-color: color-mix(in srgb, var(--bad) 32%, var(--line)); background: color-mix(in srgb, var(--bad) 9%, var(--panel)); }
 .pill.st-cancelled, .st-cancelled .pill.st, .pill.st-no-changes, .st-no-changes .pill.st { color: var(--muted); }
 .queue-info .pill.prio-high { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 32%, var(--line)); }
-.queue-info .pill.prio-low { opacity: .8; } .queue-info .pill.prio-normal { display: none; }   /* the usual one says nothing (HX-43) */
+.queue-info .pill.prio-normal { display: none; }   /* the usual one says nothing (HX-43) */
 .stale { color: var(--warn); cursor: help; }
 /* Blocked by unfinished dependencies (depends_on in STATUS.md) */
 .card.blocked, .detail.blocked { border-color: color-mix(in srgb, var(--bad) 45%, var(--line));
@@ -279,8 +279,15 @@ progress::-moz-progress-bar { background: var(--accent); border-radius: 999px; }
 .tok-table { margin-top: .3rem; font-variant-numeric: tabular-nums; }
 .tok-table th { font: 600 var(--fs-sm) var(--sans); color: var(--faint); }
 .tok-table th, .tok-table td { text-align: left; padding: .45rem .5rem; border-bottom: 1px solid var(--line); }
-.tok-table td:not(:first-child), .tok-table th:not(:first-child) { text-align: right; }
+.tok-table td:not(:first-child), .tok-table th:not(:first-child) { text-align: right; } .tok-table.rows td:first-child + th, .tok-table.rows th:first-child:not([scope]) + th.name { text-align: left; }
 .tok-table tbody th { font: 550 .85rem var(--mono); text-transform: none; letter-spacing: 0; color: var(--ink); }
+/* HX-103: on a phone each row is a small list, "column: value"; a table of six or nine columns made the page wider than the screen. */
+@media (max-width: 899px) {
+  .tok-table.rows, .tok-table.rows :is(tbody, th) { display: block; } .tok-table.rows thead { display: none; }
+  .tok-table.rows tr { display: flex; flex-direction: column; padding: .6rem 0; border-bottom: 1px solid var(--line); } .tok-table.rows tr:last-child { border-bottom: 0; }
+  .tok-table.rows tbody :is(td, th) { border: 0; padding: .2rem 0; } .tok-table.rows tbody th { order: -1; text-align: left; overflow-wrap: anywhere; }
+  .tok-table.rows td { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; gap: 0 .35rem; } .tok-table.rows td::before { content: attr(data-th); margin-right: auto; color: var(--muted); }
+}
 .ranking-table { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
   box-shadow: var(--shadow); padding: .4rem 1rem .8rem; }
 
@@ -348,7 +355,7 @@ details > summary::marker { color: var(--faint); }
 .task-line2 { display: flex; align-items: baseline; min-width: 0; white-space: nowrap; color: var(--ink); }
 .task-line2 .task-sep { flex: none; white-space: pre; color: var(--muted); }
 .task-line2-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-@media (pointer: coarse) { .task-line3 a:not(.pill) { position: relative; z-index: 1; } .task-line3 a:not(.pill)::after { content: ""; position: absolute; inset: -.8rem -.7rem; } }  /* HX-102: for a finger */
+@media (pointer: coarse) { .cancel-form button { min-height: 44px; } a.task-line2-text { padding-block: .8rem; margin-block: -.8rem; } .task-line3 a:not(.pill) { position: relative; z-index: 1; } .task-line3 a:not(.pill)::after { content: ""; position: absolute; inset: -.8rem -.7rem; } }  /* HX-102: for a finger */
 .st-word { flex: none; font-weight: 600; color: var(--muted); }
 .st-running .st-word { color: var(--warn); }
 .st-done .st-word, .st-sent .st-word { color: var(--ok); }

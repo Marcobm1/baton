@@ -90,7 +90,7 @@ def test_he_reads_both_and_the_names_come_with_his_choice(chromium, server, widt
         assert asked[-1] == ("/cmp-12345678/choose", {"side": "B"})
         assert not [path for path, _ in asked if path.endswith("/close")]
         expect(sheet.locator("[data-compare-open]")).to_be_focused()
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         page.keyboard.press("Escape")
         expect(sheet).to_have_count(0)
 

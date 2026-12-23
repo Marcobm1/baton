@@ -76,7 +76,7 @@ def page(request, chromium, desk):  # noqa: F811
         page.locator("[data-form] textarea").fill("hello there")
         page.locator("[data-send]").click()
         yield page
-        assert faults == [] and page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert faults == [] and page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         context.close()
 
 
@@ -222,6 +222,6 @@ def test_he_gives_a_command_its_icon_its_key_and_its_address(chromium, desk, wid
                 page.locator(".run-go").click()
             page.wait_for_function("address => seen.includes(address)", arg=address)
             terminal, = desk.ctx.terminals.of(NAME)
-            assert terminal.name == "Dev" and faults == [] and page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert terminal.name == "Dev" and faults == [] and page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         finally:
             context.close()

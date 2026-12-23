@@ -83,7 +83,7 @@ def test_ask_aside_then_fork_from_here(chromium, claude_app, layout, width, heig
         sheet.locator("[data-aside-send]").click()
         expect(sheet.locator(".aside-answer")).to_contain_text("Recalled: apple.")
         expect(sheet.locator("[data-aside-add]")).to_be_enabled()
-        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         if SHOTS:
             page.screenshot(path=str(SHOTS / f"gn164-ask-aside-{layout}.png"))
         sheet.locator("[data-aside-add]").click()

@@ -160,7 +160,7 @@ def test_the_panel_searches(chromium, huo, width):  # noqa: F811
             box.fill("hola")
             expect(view.get_by_role("status")).to_have_text("3 results in 2 files")
             expect(view.locator("mark")).to_have_text(["hola", "Hola", "hola", "hola"])
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
             view.get_by_role("button", name="Match case").click()
             expect(view.locator("mark")).to_have_text(["hola", "hola", "hola"])
             view.get_by_role("button", name="Regular expression").click()

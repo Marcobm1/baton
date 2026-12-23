@@ -1531,8 +1531,24 @@ Every page was photographed at 390 and 1440 px in both themes, and looked at. Wh
   chat with nothing under it was 6 px high, "PR" in a task was hard to press with a finger.
 - Three tests depended on the hour or on being quick: quiet hours "to 23:59" leave a minute out, and the update button goes off before its request arrives.
 
-**Seen once and not explained:** `test_hx60_writing.py::test_he_keeps_one_and_takes_it_back[390]` failed on GitHub (two Ctrl+S right after Undo, and no request in 15 s).
-It passed 108 times here, 54 at 390 px, and 60 with 24 tests at once. If it comes back, print the text of the box and whether the list is open.
+## HX-103 | The pages once they have data (2026-12-23)
+
+The look of HX-102 was at pages with little in them. With tasks in every state, objectives and finished sessions:
+
+- **Ranking** made the page 437 px wide on a phone as soon as it had costs, and "Who delivers working code" would have been worse. Below 900 px each row of
+  `.tok-table.rows` is a small list, "column: value" (`data-th`).
+- **An objective** showed the journal in UTC beside dates of his clock, and `quota_percent:codex`. The filter `here` writes the core's time in his; the quota has a name.
+  The six limits of a mandate are one group, with room before the boxes.
+- Smaller: the project of a task with a long title was one letter in the bar, "Priority: low" was pale, "Cancel task" and "PR open" were small for a finger, the three
+  things over Tasks did not fit at 320 px, a button of Learn touched its text.
+- **139 checks of "it fits the screen" could not fail** on a phone: they compared with `innerWidth`, which in the emulator grows with the page.
+  They use `documentElement.clientWidth`; `tests/test_hx103_look.py` refuses the other.
+- **A test that held a request sometimes never got it** (`test_hx60_writing.py`, twice on GitHub). Repeated 1,150 times there with a record of the page: Huo sent the
+  request; Chromium had not begun to hold it, because `page.route()` on an open page returns before. `tests/conftest.py` has every page held from the start: 0 of 250.
+- PowerShell drops what is typed while it deals with a Ctrl+C: the test of the terminal waits for its prompt, not for a quiet second.
+
+**Seen once and not explained:** `test_hx68_projects.py::test_a_new_one_goes_to_github_as_he_chooses[1280]` stayed 20 s on "Put it on GitHub" with six workers here;
+62 more times with eight passed. If it comes back, print `.cp-problem`.
 
 ## Update protocol
 

@@ -66,7 +66,7 @@ def test_he_plays_a_run_and_goes_to_what_a_finding_rests_on(chromium, server, wi
             page.wait_for_timeout(800)
             assert slider.input_value() == at and 2 < int(at) < 33
             assert asked == [], asked                                    # playing asks the server for nothing
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         assert faults == []
     finally:
         context.close()

@@ -123,7 +123,7 @@ def desk(site, chromium):  # noqa: F811
 
 
 def _fits(page):
-    return page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    return page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
 
 
 @browser_only

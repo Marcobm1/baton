@@ -501,7 +501,7 @@ def tab(place, chromium):  # noqa: F811
             pages.append(page)
             return page
         yield open_
-        wide = [page.evaluate("document.documentElement.scrollWidth <= innerWidth") for page in pages]
+        wide = [page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth") for page in pages]
         for page in pages:
             page.close()
     assert errors == [] and all(wide)

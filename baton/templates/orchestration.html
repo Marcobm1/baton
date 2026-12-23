@@ -171,12 +171,10 @@
       <label class="th-check"><input type="checkbox" name="leads" value="{{ l }}" checked> <span>{{ labels.get(l, l) }}</span></label>
       {% endfor %}
     </fieldset>
-    <div class="th-row">
+    <div class="th-row orch-limits">
       <div><label for="or-att">{{ t.or_max_attempts }}</label><input id="or-att" name="max_attempts" type="number" min="1" max="5" value="{{ d.defaults.max_attempts }}"></div>
       <div><label for="or-conc">{{ t.or_max_concurrent }}</label><input id="or-conc" name="max_concurrent" type="number" min="1" max="4" value="{{ d.defaults.max_concurrent }}"></div>
       <div><label for="or-turns">{{ t.or_max_turns }}</label><input id="or-turns" name="max_turns" type="number" min="1" max="200" value="{{ d.defaults.max_turns }}"></div>
-    </div>
-    <div class="th-row">
       <div><label for="or-min">{{ t.or_max_minutes }}</label><input id="or-min" name="max_minutes" type="number" min="1" max="240" value="{{ d.defaults.max_minutes }}"></div>
       <div><label for="or-budget">{{ t.or_budget }}</label><input id="or-budget" name="budget" type="number" min="1" max="100000" value="{{ d.defaults.budget }}"></div>
       <div><label for="or-hours">{{ t.or_hours }}</label><input id="or-hours" name="hours" type="number" min="1" max="72" value="{{ d.defaults.hours }}"></div>

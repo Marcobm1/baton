@@ -261,7 +261,7 @@ def test_he_dictates_into_the_message(mic, site, width):
         expect(composer).to_have_class(re.compile("is-dictating"))
         page.wait_for_function("[...document.querySelectorAll('.voice-bars i')].some(i => parseFloat(i.style.getPropertyValue('--loud')) > 0)")     # it hears
         expect(page.locator(".voice-live time")).to_have_text("0:01")
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         button.click()
         expect(box).to_have_value("Mira esto: Hola, he oído algo. y dime")
         expect(button).to_have_attribute("aria-pressed", "false")
@@ -355,6 +355,6 @@ def test_the_models_of_the_settings(chromium, site, hub, width):  # noqa: F811
         assert own_settings.get(ctx.settings.data_dir, "voice_words") == "Huo, Tailscale"
         rows.first.get_by_role("button", name="Quitar").click()
         expect(rows.first.get_by_role("button", name="Descargar")).to_be_visible()
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
     finally:
         context.close()

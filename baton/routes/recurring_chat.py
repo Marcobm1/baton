@@ -151,7 +151,8 @@ class Chats:
 
     async def _send(self, t: Template, said: Said | None) -> str:
         ctx, history = self.ctx, self.ctx.chat_history
-        what: dict[str, Any] = {"sched": {"id": t.id, "name": " ".join(t.title.split())[:80], "hook": said is not None}, "given": said.given if said else ""}
+        which = f" · #{said.about['number']}" if said and said.about.get("number") else ""          # HX-109: the pull request that began it
+        what: dict[str, Any] = {"sched": {"id": t.id, "name": " ".join(t.title.split())[:80] + which, "hook": said is not None}, "given": said.given if said else ""}
         body = {"text": said.shown if said else t.details}
         if t.thread_id:
             chat = ctx.agent_chats.for_thread(t.thread_id)
@@ -171,7 +172,8 @@ class Chats:
             if getattr(t, "copy", False):
                 copy = await (copies.of_pull(ctx, *pull) if pull else copies.make(ctx, t.folder, t.title))
             chat = await chats.open_chat(ctx, {"agent": t.agent, "model": t.model, "effort": t.effort or "default", "folder": copy["key"] if copy else t.folder,
-                                               "mode": "full" if t.asks == "full" else "confirm", "asks": t.asks}, title=f"{t.title} · {day:%d/%m}")
+                                               "mode": "full" if t.asks == "full" else "confirm", "asks": t.asks, "aide": getattr(t, "aide_id", "")},
+                                         title=t.title + (which or f" · {day:%d/%m}"))
             if chat.mode == "host":
                 raise Refused("rt_why_host")            # nothing that goes by itself works on this computer without a container
             tid = chat._thread_id

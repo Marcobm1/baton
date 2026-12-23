@@ -195,14 +195,6 @@ its own copy (HX-39), its editor (HX-40), read aloud (HX-45) and the status of t
 
 Requires labelled examples of waits and actual loops. Keep raw logs private and do not automate intervention.
 
-## HX-109
-
-[Helpers](helpers.md) that work by themselves. A helper gets times ("every weekday at 8:00") and "when a pull request is opened", each with the text it starts with.
-Reuse Scheduled (`recurring.py`, its hours, its weekly cap, its hooks): a scheduled message that names a helper opens a conversation of it, with its job and memory.
-It shows in the helper's page, with the next time and a switch. A message that comes from GitHub is data: the same guard as the scheduled messages of today.
-
-Check: unit tests with an invented clock; one with a pull request opened twice, that starts one conversation; the page at 390 and 1440 px.
-
 ## HX-110
 
 [Helpers](helpers.md) that propose. "Look now" runs the helper in read-only mode (`read_only`, as the side questions) and asks for at most five proposals: title, why, what

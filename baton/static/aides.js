@@ -1,5 +1,5 @@
-// HX-108: his helpers (baton/routes/aides.py): the job of each one, its conversations by how they stand and what it
-// remembers. The address says which one is open and whether it is being written, so Back works. How each conversation
+// HX-108: his helpers (baton/routes/aides.py): the job of each one, what it does by itself (HX-109), its conversations by
+// how they stand and what it remembers. The address says which one is open and whether it is being written, so Back works. How each conversation
 // stands comes worked out by the server: here nothing is decided, only drawn.
 const root = document.querySelector("[data-aides]"), fresh = document.querySelector("[data-new-aide]");
 const read = id => JSON.parse(document.getElementById(id).textContent), T = read("hp-strings"), lang = document.documentElement.lang || "en";
@@ -9,7 +9,7 @@ const MARK = {needs: ["ask", "is-asks"], working: ["circle-dashed", "is-going is
 const STANDS = Object.keys(MARK);
 
 const {icons, most, ...started} = read("hp-first");
-let data = started, offers = null, form = null, timer = 0, asked = 0;
+let data = started, offers = null, form = null, writing = null, timer = 0, asked = 0;
 
 // ------------------------------------------------------------------ small pieces
 function make(tag, cls = "", text) {
@@ -52,10 +52,10 @@ const drawn = new WeakMap();
 function put(box, ...nodes) {
   const parts = nodes.flat().filter(Boolean), said = parts.map(node => node.outerHTML).join("");
   if (drawn.get(box) === said) return;
-  const on = box.contains(document.activeElement) ? document.activeElement.getAttribute("href") : "";
+  const had = box.contains(document.activeElement) ? document.activeElement : null, on = had?.getAttribute("href"), key = had?.dataset.key;
   drawn.set(box, said);
   box.replaceChildren(...parts);
-  if (on) box.querySelector(`a[href="${CSS.escape(on)}"]`)?.focus({preventScroll: true});
+  if (on || key) box.querySelector(on ? `a[href="${CSS.escape(on)}"]` : `[data-key="${CSS.escape(key)}"]`)?.focus({preventScroll: true});
 }
 
 // ------------------------------------------------------------------ where he is
@@ -133,15 +133,16 @@ function row(aide, current) {
 
 // ------------------------------------------------------------------ one of them
 function detail(box, aide) {
-  if (!aide) { drawn.delete(box); box.replaceChildren(); return; }
+  if (!aide) { drawn.delete(box); box.replaceChildren(); writing = null; return; }
   if (box.dataset.id !== aide.id || !box.querySelector(".hp-work")) {
     box.dataset.id = aide.id;
-    const parts = ["hp-head", "hp-work", "hp-memory"].map(name => make(name === "hp-head" ? "div" : "section", name));
+    writing = null;
+    const parts = ["hp-head", "hp-times", "hp-work", "hp-memory"].map(name => make(name === "hp-head" ? "div" : "section", name));
     box.replaceChildren(...parts);
     box.scrollTop = 0;
   }
   box.setAttribute("aria-label", aide.name);
-  const [head, work, memory] = box.children, one = data.one?.id === aide.id ? data.one : null;
+  const [head, times, work, memory] = box.children, one = data.one?.id === aide.id ? data.one : null;
   put(head, title(aide));
   const more = head.querySelector("[data-more]");
   more.onclick = () => window.HuoMenu.open(more, `${t("more")}: ${aide.name}`, [
@@ -155,6 +156,7 @@ function detail(box, aide) {
   whole.hidden = job.classList.contains("is-whole") || job.scrollHeight <= job.clientHeight + 1;
   whole.onclick = () => { job.classList.add("is-whole"); whole.hidden = true; };
   if (!one) return;
+  byItself(times, aide, one.times);
   put(work, ...works(one));
   remembers(memory, aide, one.memory);
 }
@@ -179,6 +181,131 @@ function title(aide) {
   whole.dataset.whole = "";
   return [back, head, make("p", "hp-job", aide.job), whole, meta, aide.gone ? make("p", "rt-hint warn", t("gone")) : null];
 }
+// ------------------------------------------------------------------ what it does by itself
+// Its form takes the place of the rows. While he writes there, a look at the server does not touch it.
+function byItself(box, aide, times) {
+  if (writing) return;
+  const wanted = times.find(x => x.id === new URLSearchParams(location.search).get("when"));
+  if (wanted) { history.replaceState({}, "", address({id: aide.id})); return plan(box, aide, wanted); }
+  const head = make("div", "hp-line"), add = make("button", "btn ghost small", t("time_add")), list = make("ul", "hp-by");
+  add.type = "button";
+  add.dataset.key = "add";
+  add.prepend(icon("plus"));
+  head.append(make("h4", "", t("times")), add);
+  list.append(...times.map(timed));
+  put(box, head, times.length ? list : make("p", "rt-hint", t("times_none")));
+  const act = (x, what) => doing(async () => {
+    if (what === "run") tell(t("time_going"));
+    const got = await api(`/${aide.id}/times/${x.id}`, {do: what});
+    asked++;                                     // a look that began before this one says less
+    data = got;
+    draw();
+    soon();
+  });
+  box.onclick = event => {
+    const press = event.target.closest("button"), [id, what] = (press?.dataset.key || "").split("-"), x = times.find(one => one.id === id);
+    if (id === "add") plan(box, aide);
+    else if (x && what === "on") act(x, x.on ? "off" : "on")();
+    else if (x) window.HuoMenu.open(press, `${t("more")}: ${x.title}`, [
+      ...(x.starts === "days" && !x.held ? [{text: t("run_now"), icon: "play", run: act(x, "run")}] : []),
+      {text: t("edit"), icon: "edit", run: () => plan(box, aide, x)}, null, {text: t("delete"), icon: "trash", danger: true, run: act(x, "delete")}]);
+  };
+}
+function timed(x) {
+  const item = make("li", x.on ? "" : "is-off"), words = make("div"), on = make("button", "rt-switch"), more = make("button", "hp-more");
+  words.title = x.text;
+  words.append(make("strong", "", x.title), make("small", "", [x.when, x.next && t("next", {when: x.next})].filter(Boolean).join(" · ")));
+  if (x.last) words.append(make("small", x.bad ? "is-bad" : "", x.last));
+  on.type = more.type = "button";
+  on.dataset.key = x.id + "-on";
+  more.dataset.key = x.id + "-more";
+  on.setAttribute("role", "switch");
+  on.setAttribute("aria-checked", String(x.on));
+  on.setAttribute("aria-label", x.title);
+  on.title = t(x.on ? "turn_off" : "turn_on");
+  on.append(make("span"));
+  more.title = t("more");
+  more.setAttribute("aria-label", `${t("more")}: ${x.title}`);
+  more.setAttribute("aria-haspopup", "menu");
+  more.append(icon("more"));
+  item.append(words, on, more);
+  return item;
+}
+function plan(box, aide, x) {
+  const opens = x && x.starts !== "days";
+  const now = {id: x?.id || "", text: x?.text || "", starts: x?.starts || "days", days: [...(x?.days || [0, 1, 2, 3, 4])], at: [...(x?.at || ["09:00"])], cap: opens ? x.cap : 10}, was = JSON.stringify(now);
+  const mine = writing = {aide: aide.id, changed: () => JSON.stringify(now) !== was};
+  const holder = make("form", "fl-edit rt-form hp-plan"), text = make("textarea"), when = make("div", "rt-when"), wrong = make("p", "hp-wrong"), foot = make("div", "fl-bar"), ok = make("button", "btn small", t("save"));
+  const close = () => { writing = null; if (data.one?.id === aide.id) byItself(box, aide, data.one.times); box.querySelector(`[data-key="${now.id ? now.id + "-more" : "add"}"]`)?.focus({preventScroll: true}); };
+  Object.assign(text, {value: now.text, maxLength: 5000, required: true, rows: 3, placeholder: t("t_text_ph")});
+  text.addEventListener("input", () => { now.text = text.value; });
+  const starts = aide.repo || opens ? field(t("t_starts"), choose(["days", "pr", "issue"].map(key => [key, t("t_" + key)]), now.starts, value => { now.starts = value; whenever(); })) : null;
+  function hours(focus = -1) {
+    const line = make("div", "rt-row"), more = button(t("more_times"), () => { now.at.push("13:00"); whenever(now.at.length - 1); });
+    now.at.forEach((at, n) => {
+      const one = make("span", "rt-time"), input = make("input"), less = button("", () => { now.at.splice(n, 1); whenever(Math.max(0, n - 1)); }, "rt-x");
+      Object.assign(input, {type: "time", value: at, required: true});
+      input.setAttribute("aria-label", t("time"));
+      input.addEventListener("input", () => { now.at[n] = input.value; });
+      less.title = t("less_time");
+      less.setAttribute("aria-label", less.title);
+      less.append(icon("x"));
+      one.append(input, ...(now.at.length > 1 ? [less] : []));
+      line.append(one);
+      if (n === focus) setTimeout(() => input.focus());
+    });
+    more.prepend(icon("plus"));
+    if (now.at.length < 12) line.append(more);
+    return line;
+  }
+  function whenever(focus) {
+    if (now.starts !== "days") {
+      const most = make("input");
+      Object.assign(most, {type: "number", min: 1, max: 700, value: now.cap, required: true});
+      most.addEventListener("input", () => { now.cap = most.value; });
+      return when.replaceChildren(make("p", "rt-hint", t("t_opened")), field(t("cap"), most, "hp-most"));
+    }
+    const days = make("fieldset", "recurring-days");
+    days.append(make("legend", "", t("days")), ...[0, 1, 2, 3, 4, 5, 6].map(day => {
+      const one = make("label", "", t("day_" + day)), pick = make("input");
+      Object.assign(pick, {type: "checkbox", checked: now.days.includes(day)});
+      pick.addEventListener("change", () => { now.days = [0, 1, 2, 3, 4, 5, 6].filter(d => d === day ? pick.checked : now.days.includes(d)); });
+      one.prepend(pick);
+      return one;
+    }));
+    when.replaceChildren(hours(focus), days);
+  }
+  whenever();
+  wrong.setAttribute("role", "alert");
+  wrong.hidden = true;
+  ok.type = "submit";
+  foot.append(ok, button(t("cancel"), close));
+  holder.setAttribute("aria-label", t("times"));
+  holder.append(...[field(t("t_text"), text), starts, when, wrong, foot].filter(Boolean));
+  holder.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (ok.getAttribute("aria-busy")) return;
+    ok.setAttribute("aria-busy", "true");
+    try {
+      const got = await api(`/${aide.id}/times`, now);
+      asked++;
+      data = got;
+      if (writing === mine) close();
+      draw();
+      soon();
+      tell(t("saved"));
+    } catch (error) {
+      wrong.textContent = error.message;
+      wrong.hidden = false;
+    }
+    ok.removeAttribute("aria-busy");
+  });
+  box.onclick = null;
+  drawn.delete(box);
+  box.replaceChildren(make("h4", "", t("times")), holder);
+  text.focus({preventScroll: !x});
+}
+
 function works(one) {
   const out = [make("h4", "", t("work"))];
   if (!one.work.length) return [...out, make("p", "rt-hint", t("no_work"))];
@@ -252,8 +379,8 @@ function remembers(box, aide, memory) {
 
 // ------------------------------------------------------------------ writing one
 function leave() {
-  if (form?.changed() && !window.confirm(t("f_lose"))) return false;
-  form = null;
+  if ((form || writing)?.changed() && !window.confirm(t("f_lose"))) return false;
+  form = writing = null;
   return true;
 }
 function field(label, node, cls = "", hint = "") {
@@ -360,11 +487,11 @@ function soon() {
 }
 document.addEventListener("visibilitychange", () => document.hidden ? clearTimeout(timer) : refresh());
 window.addEventListener("popstate", () => {
-  const to = location.href, was = form;
-  if (!leave()) { form = was; history.pushState({}, "", address({id: was.id, edit: was.id ? "1" : "new"})); return; }
+  const to = location.href;
+  if (!leave()) { history.pushState({}, "", address(form ? {id: form.id, edit: form.id ? "1" : "new"} : {id: writing.aide})); return; }
   if (location.href === to) draw(true);
 });
-window.addEventListener("beforeunload", event => { if (form?.changed()) event.preventDefault(); });
+window.addEventListener("beforeunload", event => { if ((form || writing)?.changed()) event.preventDefault(); });
 wide.addEventListener("change", () => { if (!form) draw(true); });
 
 draw(true);

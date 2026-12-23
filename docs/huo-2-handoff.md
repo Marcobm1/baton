@@ -1622,7 +1622,19 @@ Marco asked whether the bots of Orca would suit Huo, and approved four pieces, o
 - **Decided:** Huo works out how each conversation stands; the agent is not asked to note it. What it remembers goes through his click, as his notes do.
 - A run of `chat_list.along` is what makes a fork or a handover of the same helper: a new way to make one conversation out of another has to call it.
 
-**Next:** HX-109, HX-110 and HX-111, in that order ([notes](task-notes.md#hx-109)). The rest of HX is what Marco has to do (HX-34, HX-101, HX-99).
+## HX-109 | Helpers that work by themselves (2026-12-23)
+
+The second of the four ([how and why](helpers.md#by-itself-hx-109)): "Schedule" on the page of a helper, at a time or when a pull request or an issue is opened.
+
+- **No second clock.** Each one is a message of Scheduled with `aide_id`. `recurring.RecurringTasks.list()` puts the agent, the project and the permissions of the helper in it each
+  time, so there is one place where they are written.
+- **What somebody else opened** goes in the frame of what comes from outside, and that conversation asks him about everything (`_careful`), whatever the helper says.
+- **Also better for the workflows:** something opened that a condition left out was read from GitHub again every minute for six days, with a line in the log each time. Now it is
+  read once, and one that could not start is tried again ten minutes later (`hooks.Calls.settled`).
+- **Also fixed:** a project of this computer that got a repository on GitHub left behind what was scheduled in it (`projects.rekey`).
+- Not tried with a real Claude Code, Codex or GitHub: the tests have a pretend one of each.
+
+**Next:** HX-110 and HX-111, in that order ([notes](task-notes.md#hx-110)). The rest of HX is what Marco has to do (HX-34, HX-101, HX-99).
 
 ## Update protocol
 

@@ -98,13 +98,13 @@ def _take(ctx: AppContext, template: Template, call: hooks.Call, *, about: dict 
     if svc.calls.full(tid):
         svc.calls.add(tid, hooks.REFUSED, "rt_call_hour", call)
         return hooks.REFUSED, "too_many", 429
-    given, shown = hooks.fill(template.details, call)
+    given, shown = hooks.opened(template.details, call.data) if template.aide_id else hooks.fill(template.details, call)
     if template.kind != FLOW and not shown.strip() and template.details.strip():
         svc.calls.add(tid, hooks.REFUSED, "rt_call_empty", call)
         return hooks.REFUSED, "empty", 422
     # Written down before it starts: the same delivery that comes meanwhile is the same one.
     line = svc.calls.add(tid, hooks.ACCEPTED, "", call)
-    said = Said(given, shown, line) if template.kind != FLOW else Said(
+    said = Said(given, shown, line, about=about or {}, his=his) if template.kind != FLOW else Said(
         "", "", line, flows.values_of(template.details, call, his=his), f"call:{call.delivery or line}", about or {})
     try:
         svc.called(tid, said)

@@ -7,7 +7,8 @@ same one each time or a new one, or it begins one of his workflows (HX-80, `flow
 says when (`recurring_when.py`): on some days at some times, every so often, once, when its own
 address is called (`hooks.py`) or, a workflow, when an issue or a pull request is opened. Once a minute
 `RecurringTasks.tick` looks at each template that is on and finds its newest slot (the last time
-at or before now). A task goes to the queue like one from the form, with its own worktree, pull
+at or before now). One may be of a helper (HX-109, `aides.py`): then the agent, the project and what it asks him are
+that helper's, read each time, and the message begins a conversation of it. A task goes to the queue like one from the form, with its own worktree, pull
 request, quota hold and review; a message goes like one he writes (`routes/recurring_chat.py`).
 The rules, after T3 Code's scheduled tasks (`scheduledTasks/Schedule.ts`):
 
@@ -55,7 +56,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from . import flows, hooks, named_checks, recurring_when
+from . import aides, flows, hooks, named_checks, recurring_when
 from .db import connect
 from .inbox_sandbox import SANDBOX_AGENTS
 from .named_checks import CheckRun, ChecksConfigError, NamedCheck
@@ -88,7 +89,7 @@ _ID = re.compile(r"[a-f0-9]{8}")
 _COLUMNS = ("id", "title", "details", "repo", "base", "agent", "model", "effort", "weekdays", "at",
             "enabled", "created_at", "armed_at", "last_slot", "last_task", "last_note", "only_if", "weekly_cap",
             "kind", "timing", "every", "hours", "once_at", "thread_id", "folder", "asks", "conditions", "fails",
-            "hook_hash", "hook_at", "flow_id", "opened")
+            "hook_hash", "hook_at", "flow_id", "opened", "aide_id")
 
 # (check, folder) -> (where it ran, result). The default is `TaskChecks.run_in_folder`.
 ConditionRunner = Callable[[NamedCheck, Path], tuple[str, CheckRun]]
@@ -127,6 +128,7 @@ class Said:
     values: dict[str, dict[str, str]] = field(default_factory=dict)      # HX-80: what a workflow begins with (`flows.values_of`)
     key: str = ""             # which call or issue it is
     about: dict[str, Any] = field(default_factory=dict)       # the issue or the pull request
+    his: bool = False                                         # he opened it himself
 
 
 @dataclass(frozen=True)
@@ -163,6 +165,7 @@ class Template:
     hook_at: float = 0.0
     flow_id: str = ""              # HX-80: the workflow it begins; `details` has its values, one `name = value` a line
     opened: str = ""               # "issue" or "pr": what is opened in `repo`, with that timing
+    aide_id: str = ""              # HX-109: the helper that begins a conversation with it (`aides.py`)
 
     def __post_init__(self) -> None:
         if not _ID.fullmatch(self.id) or self.kind not in (TASK, CHAT, FLOW) or self.asks not in ASKS:
@@ -177,7 +180,9 @@ class Template:
             flows.check_values(self.details)
             if not _ID.fullmatch(self.flow_id):
                 raise ValueError("rt_invalid_flow")
-        if self.timing == OPENED and (self.kind != FLOW or self.opened not in ("issue", "pr") or not self.repo):
+        if self.aide_id and (not aides.ID.fullmatch(self.aide_id) or self.kind != CHAT or self.thread_id):
+            raise ValueError("rt_invalid")
+        if self.timing == OPENED and (self.kind != FLOW and not self.aide_id or self.opened not in ("issue", "pr") or not self.repo):
             raise ValueError("rt_invalid_opened")
         if self.kind == CHAT and not self.details.strip():
             raise ValueError("rt_invalid_message")
@@ -234,11 +239,19 @@ def parse_cap(value: str, most: int = MAX_CAP) -> int:
     return int(value)
 
 
-def _row_template(row: Any) -> Template:
+def _row_template(row: Any, aide: aides.Aide | None = None) -> Template:
     fields = {name: row[name] for name in _COLUMNS}
+    if aide is not None:                           # what he changes in the helper changes what it does by itself
+        fields |= {"agent": aide.agent, "model": aide.model, "effort": aide.effort, "asks": aide.asks, "folder": aide.folder_key,
+                   "repo": row["repo"] and (aide.repo or row["repo"])}
     return Template(**fields | {
         "weekdays": tuple(int(d) for d in row["weekdays"] if d.isdigit()), "enabled": bool(row["enabled"]),
         "last_task": row["last_task"] or "", "last_note": row["last_note"] or "", "only_if": row["only_if"] or ""})
+
+
+def _careful(t: Template, said: Said | None) -> Template:
+    """HX-109: what somebody else opened may have orders in it, so there a helper asks him about everything, however free it is."""
+    return replace(t, asks="each") if t.aide_id and said is not None and not said.his else t
 
 
 def condition_reason(check: str, where: str, run: CheckRun) -> str:
@@ -298,10 +311,11 @@ class RecurringTasks:
     def list(self) -> list[Template]:
         with connect(self.data_dir) as conn:
             rows = conn.execute("SELECT * FROM recurring_templates ORDER BY created_at, id").fetchall()
+        own = {a.id: a for a in aides.every(self.data_dir)} if any(row["aide_id"] for row in rows) else {}
         out = []
         for row in rows:
             try:
-                out.append(_row_template(row))
+                out.append(_row_template(row, own.get(row["aide_id"])))
             except ValueError as exc:
                 _log.warning("Recurring tasks: template %s is not valid (%s); skipped", row["id"], exc)
         return out
@@ -316,6 +330,10 @@ class RecurringTasks:
     def of_thread(self, thread_id: str) -> list[Template]:
         """What is on and writes in this conversation."""
         return [t for t in self.list() if t.thread_id == thread_id and t.enabled]
+
+    def of_aide(self, aide_id: str) -> list[Template]:
+        """What one of his helpers does by itself."""
+        return [t for t in self.list() if t.aide_id == aide_id]
 
     def threads(self) -> set[str]:
         """The conversations something writes in: they are not old, however long he has not looked."""
@@ -640,6 +658,7 @@ class RecurringTasks:
                 current = self.get(template.id)
                 if current is None:   # deleted while its check ran
                     return ""
+                current = _careful(current, said)
                 if current.kind == CHAT:
                     made = {"thread_id": self.chats.send(current, said)}
                 elif current.kind == FLOW:
@@ -718,7 +737,7 @@ class RecurringTasks:
             raise NotYet("rt_why_busy")
         try:
             template = self.get(template_id)
-            template = template and self._settle(template)
+            template = template and _careful(self._settle(template), said)
             if template is None or template.timing not in (HOOK, OPENED) or not template.enabled:
                 raise Skip("rt_why_off")
             if template.kind != FLOW and self.going(template) >= CALLS_AT_ONCE:        # those of a workflow wait in a queue of its own
@@ -752,6 +771,8 @@ class RecurringTasks:
         if template.kind == CHAT:
             if self.chats is None:
                 raise Refused("rt_why_broke")
+            if template.aide_id and aides.get(self.data_dir, template.aide_id) is None:
+                raise Gone("hp_err_gone")
             last = next((r.ended for r in self.history(template.id) if r.ended), "")
             until = last.partition(":")[2]
             self.chats.ready(template, limited=float(until) if last.startswith(LIMIT) and until else 0.0)

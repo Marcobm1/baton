@@ -160,14 +160,14 @@
   {% for r in rows %}{% set x = r.tpl %}
   <li class="recurring-row{% if not x.enabled %} is-off{% endif %}" id="tpl-{{ x.id }}" data-template="{{ x.id }}">
     <div class="rt-main">
-      <h3>{{ icon('flow' if x.kind == 'flow' else 'chat' if x.kind == 'chat' else 'tasks') }}<span>{{ x.title }}</span></h3>
+      <h3>{{ icon('helpers' if x.aide_id else 'flow' if x.kind == 'flow' else 'chat' if x.kind == 'chat' else 'tasks') }}<span>{{ x.title }}</span></h3>
       {% if x.details and x.details != x.title %}<p class="rt-ask">{{ x.details }}</p>{% endif %}
       <p class="rt-state"><strong>{{ r.when }}</strong>
         {%- if r.next %}<span class="recurring-next">{{ t.rt_next|format(r.next) }}</span>{% endif %}
         {%- if x.timing != 'once' %}<span class="recurring-week">{{ t.rt_week|format(r.week, x.weekly_cap) }}</span>{% endif %}
         {%- if x.only_if %}<span class="recurring-only-if">{{ t.rt_only_if_row|format(x.only_if) }}</span>{% endif %}</p>
       <p class="rt-state">
-        {%- if x.kind == 'flow' %}<a class="rt-chat" href="/tasks/workflows?view=all&amp;edit={{ x.flow_id }}">{{ r.flow or t.rt_flow_gone }}</a>{% elif r.chat %}<a class="rt-chat" href="{{ r.chat.link }}">{{ r.chat.title }}</a>{% elif x.thread_id %}<span>{{ t.rt_why_deleted }}</span>{% else %}<span>{{ (x.folder or x.repo)|repo_label }}</span>{% endif %}
+        {%- if x.kind == 'flow' %}<a class="rt-chat" href="/tasks/workflows?view=all&amp;edit={{ x.flow_id }}">{{ r.flow or t.rt_flow_gone }}</a>{% elif r.aide %}<a class="rt-chat" href="/helpers?id={{ x.aide_id }}">{{ r.aide }}</a>{% elif r.chat %}<a class="rt-chat" href="{{ r.chat.link }}">{{ r.chat.title }}</a>{% elif x.thread_id %}<span>{{ t.rt_why_deleted }}</span>{% else %}<span>{{ (x.folder or x.repo)|repo_label }}</span>{% endif %}
         {% if x.agent %}<span>{% if marks[x.agent] %}<span class="agent-mark" data-mark="{{ marks[x.agent] }}" aria-hidden="true"></span> {% endif %}{{ agents[x.agent] }}{% if x.model %} · {{ x.model }}{% if x.effort %} · {{ x.effort }}{% endif %}{% endif %}</span>{% endif %}</p>
       {% if r.last %}<p class="rt-state recurring-last{% if r.bad %} is-bad{% endif %}"><span>{{ r.last }}{% if r.last_link %} <a href="{{ r.last_link }}" aria-label="{{ t.rt_open_chat if x.kind == 'chat' else t.rt_ran_open }}">↗</a>{% endif %}</span></p>{% endif %}
     </div>
@@ -181,7 +181,7 @@
       {% endif %}
       <details class="rt-more"><summary aria-label="{{ t.rt_menu }}: {{ x.title }}" title="{{ t.rt_menu }}">{{ icon('more') }}</summary><div>
         {% if x.timing not in ('hook', 'opened') and not r.done %}{{ press(x, 'run', 'play', t.rt_run_now, disabled=t.rt_run_busy if r.busy else t.rt_run_capped if r.week >= x.weekly_cap else '') }}{% endif %}
-        {% if not r.done %}<a href="/tasks/recurring?edit={{ x.id|urlencode }}#recurring-form">{{ icon('edit') }}{{ t.rt_edit_link }}</a>{% endif %}
+        {% if not r.done %}<a href="{% if x.aide_id %}/helpers?id={{ x.aide_id }}&amp;when={{ x.id|urlencode }}{% else %}/tasks/recurring?edit={{ x.id|urlencode }}#recurring-form{% endif %}">{{ icon('edit') }}{{ t.rt_edit_link }}</a>{% endif %}
         {{ press(x, 'delete', 'trash', t.rt_delete, cls='danger', sure=t.rt_delete_confirm) }}
       </div></details>
     </div>

@@ -406,5 +406,6 @@ def rekey(data_dir: Path, notes: Any, old: str, new: str) -> None:
             conn.execute(f"UPDATE {table} SET folder_key = ?, folder_label = ? WHERE folder_key = ?", (new, new, old))
         conn.execute("UPDATE project_commands SET folder = ? WHERE folder = ?", (new, old))
         conn.execute("UPDATE aides SET folder_key = ? WHERE folder_key = ?", (new, old))
+        conn.execute("UPDATE recurring_templates SET folder = ? WHERE folder = ?", (new, old))
     if old in first:
         db.set_meta_value(data_dir, PINNED, json.dumps([new if k == old else k for k in first]))

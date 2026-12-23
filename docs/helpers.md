@@ -1,4 +1,4 @@
-# Helpers (HX-108)
+# Helpers (HX-108, HX-109)
 
 A helper is an agent with a job of its own: "review my pull requests", "look after the docs". It has a name, a job, an
 agent with its model and its project, what it asks him, what it remembers and its conversations. The page is `/helpers`
@@ -27,10 +27,37 @@ Marco asked on 2026-12-23 whether the bots of [Orca](https://github.com/stablyai
 
 - **Permissions** are those of any conversation: each helper says what it asks him, "Everything" when it is made. A helper gives no more
   than what he could choose by hand, and saving one starts nothing.
+- **By itself** (HX-109): see below.
 - **The list of conversations** has a section with one folder for each helper, with "+" to begin one. What needs him still goes first.
 
-`GET /api/aides?id=` gives all of them and the whole of one; `POST /api/aides`, `/{id}/memory` and `/{id}/delete` need the token.
+`GET /api/aides?id=` gives all of them and the whole of one; `POST /api/aides`, `/{id}/memory`, `/{id}/times`, `/{id}/times/{one}` and `/{id}/delete` need the token.
 A memory is saved with the hash of what he read, so an older page never writes over a newer line. At most 20 helpers.
+
+## By itself (HX-109)
+
+On its page, "Schedule": what he tells it, and when.
+
+| When | What happens |
+| --- | --- |
+| **At a time** | On the days and at the times he chose, a new conversation of that helper begins with those words. |
+| **A pull request (or an issue) is opened** | The same for each new one in the repository of its project, with what was opened under his words. Looked at once a minute. |
+
+There is no second clock: each one is a message of [Scheduled](recurring-tasks.md) with a mark (`recurring_templates.aide_id`), so what holds those holds these.
+A time missed by more than 10 minutes is skipped, one at a time, it waits for quota, three failures in a row switch it off and he is told, and there is a most per
+week. They are on that page too, and "Edit" there leads to the helper. What is its own:
+
+- **The helper decides who and how free.** The agent, model, project and what it asks him are read from the helper at each run
+  (`_row_template`), never kept apart, so changing the helper changes what it does by itself. Deleting it deletes them.
+- **What somebody else opened is data, and there it asks him about everything**, even if the helper asks nothing (`recurring._careful`). A public repository lets anyone
+  open a pull request, and its text could carry orders. What he opened himself, his agents' pull requests included, goes as free as the helper is.
+- **What goes to the agent** (`hooks.opened`): his words, the number and the address, and how to read the commits without changing the branch of the folder. The title, the author,
+  the branch and the text go inside the same mark as the calls from outside. The page shows his words, the number, the title and the address.
+- **Once each.** What began one, or was left out, is known by its number for seven days. One that could not start is tried again ten minutes later, not every minute.
+- **It does not feed itself.** A pull request that one of its own conversations follows begins nothing (`aides.opened_by`). One it opened from a terminal, which Huo does not
+  follow, would: the most per week is what stops that.
+
+Left out: "every so often" (up to twelve times a day are enough here; Scheduled has it for messages), a copy of its own for each pull request
+(they fill the disk, and reading needs none), and starting when checks fail.
 
 ## What is of Orca and what is not
 
@@ -48,5 +75,4 @@ Left out: Slack, Linear and mail, rooms where several bots talk, mascots and ava
 
 ## What comes next
 
-HX-109 (they work by themselves), HX-110 (they propose, and he starts or dismisses) and HX-111 (six to begin from):
-[notes](task-notes.md#hx-109).
+HX-110 (they propose, and he starts or dismisses) and HX-111 (six to begin from): [notes](task-notes.md#hx-110).

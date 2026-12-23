@@ -44,6 +44,8 @@ More workers than cores is slower and makes timing tests flaky, so `-n auto`
 - Wait for a condition with a deadline (`while not done and time.monotonic() < deadline`),
   never a fixed `sleep` that hopes it is enough. Make deadlines generous (30 s):
   they cost nothing when the test passes and parallel workers slow things down.
+- A date that the app compares with now is worked out from now (`ago(30)` in `test_hx67_watch_pull.py`), never written. On 2026-12-23
+  at 12:05 UTC two tests began to fail everywhere: the watch reads the last day, and their comments were of the 22nd.
 - A loop interval in the app that a test must wait for belongs in a module
   constant the test can shorten (`web.THERMAL_CHECK_SECONDS`).
 

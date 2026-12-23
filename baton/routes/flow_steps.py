@@ -19,7 +19,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from .. import db, hooks, project_commands
+from .. import aides, db, hooks, project_commands
 from ..agent_chat import helpers_running
 from ..agents import repo_key
 from ..chat_history import HOOK as CALLED, TIMER
@@ -187,7 +187,8 @@ def opened(ctx: AppContext) -> None:
 
 
 async def _look(ctx: AppContext, templates: list[Template]) -> None:
-    """Begin a run for each one opened since the template was on. An issue is known by its number, as a delivery."""
+    """Begin a run of the workflow, or a conversation of the helper (HX-109), for each one opened since the template was on.
+    An issue is known by its number, as a delivery."""
     svc, now = ctx.recurring, time.time()
     for t in templates:
         if ctx.hub.rate.paused_until(background=True, resource="graphql"):
@@ -198,7 +199,7 @@ async def _look(ctx: AppContext, templates: list[Template]) -> None:
             found = await ctx.pulls.list(t.opened, "open", repo=t.repo, words=f"created:>={since}")
             for one in sorted(found["items"], key=lambda one: one["number"]):
                 ref = f"{one['repo']}#{one['number']}".lower()
-                if one["created"] >= since and not await asyncio.to_thread(svc.calls.known, t.id, ref):
+                if one["created"] >= since and not await asyncio.to_thread(svc.calls.settled, t.id, ref):
                     await _begin(ctx, t, ref, await ctx.pulls.one(one["repo"], one["number"]))
         except PullError as exc:
             _log.info("What was opened in a repository could not be read (%s)", exc.key)
@@ -211,5 +212,8 @@ async def _begin(ctx: AppContext, t: Template, ref: str, one: dict[str, Any]) ->
     about = {"kind": one["kind"], "repo": one["repo"], "number": one["number"], "title": one["title"], "url": one["url"], "fork": one.get("fork", "")}
     data = about | {"text": one["text"], "who": one["who"], "labels": ", ".join(x["name"] for x in one["labels"]), "branch": one.get("head", ""), "base": one.get("base", "")}
     call = hooks.Call({"idempotency-key": ref, "x-event": one["kind"]}, b"", data)
+    if t.aide_id and one["kind"] == "pr" and await asyncio.to_thread(aides.opened_by, ctx.settings.data_dir, t.aide_id, one["repo"], one["number"]):
+        await asyncio.to_thread(ctx.recurring.calls.add, t.id, hooks.FILTERED, "hp_call_own", call)
+        return
     outcome, why, _ = await asyncio.to_thread(_take, ctx, t, call, about=about, his=bool(one["mine"]))
     _log.info("Something opened in a repository: %s %s", outcome, why)

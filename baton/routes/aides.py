@@ -1,26 +1,30 @@
 """HX-108: the page of his helpers (`baton/aides.py`, docs/helpers.md).
 
 `static/aides.js` draws it from what these addresses say. Every change needs the page's token. The agent, the model and the
-project of a helper are looked at when it is saved, with the same rules as a scheduled message.
+project of a helper are looked at when it is saved, with the same rules as a scheduled message. What it does by itself (HX-109)
+is one: this page writes it with less to choose, and Tasks > Scheduled shows it with the others.
 """
 
 from __future__ import annotations
 
 import asyncio
+import textwrap
 import time
+from dataclasses import replace
 from typing import Any
 from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
-from .. import aides
+from .. import aides, recurring as rc, recurring_when as when
 from ..agent_chat import EFFORTS
 from ..agents import AGENTS
 from ..aides import Aide, AideError
 from ..chat_history import MAX_LISTED
 from ..chat_notes import MAX_NOTE_CHARS, NoteError
 from ..task_models import readable_model_name
+from ..task_store import UpdateInProgress
 from . import chat as chats
 from . import recurring as scheduled
 from .deps import CTX, AppContext
@@ -32,6 +36,8 @@ from .tasks import Refused
 router = APIRouter()
 PAGE, API = "/helpers", "/api/aides"
 SHOWN = 12              # of those that are done; the rest are a number, and in the list of conversations
+BY_HAND = 7             # "Now" of a week, over the times he chose: that number is the most of a week
+OPENS = {"pr", "issue"}
 
 
 def _no(ctx: AppContext, exc: AideError) -> HTTPException:
@@ -55,6 +61,18 @@ def _memory(ctx: AppContext, aide: Aide) -> dict[str, Any]:
     return {"text": note.text.strip(), "sha256": note.sha256, "accepted": note.accepted, "path": str(ctx.notes.path(aide.scope)), "most": MAX_NOTE_CHARS}
 
 
+def _times(ctx: AppContext, aide: Aide) -> list[dict[str, Any]]:
+    """What it does by itself, as the page of Scheduled says it."""
+    svc = ctx.recurring
+    if svc is None:
+        return []
+    rows = scheduled._rows(ctx, svc, svc.of_aide(aide.id), svc.zone(), svc.clock())
+    return [{"id": x.id, "title": x.title, "text": x.details, "on": x.enabled, "starts": x.opened or rc.DAYS, "days": x.weekdays, "at": x.at.split(" "), "cap": x.weekly_cap,
+             "when": r["when"], "next": r["next"], "bad": r["bad"], "held": r["busy"] or r["week"] >= x.weekly_cap,
+             # What went well is in its work already.
+             "last": r["last"] if r["bad"] or x.note_kind not in ("", rc.QUEUED, rc.SENDING) else ""} for r in rows for x in [r["tpl"]]]
+
+
 def _all(ctx: AppContext, one: str = "") -> dict[str, Any]:
     """His helpers with how each one stands, and all of `one`."""
     now, own = time.time(), aides.every(ctx.settings.data_dir)
@@ -69,14 +87,17 @@ def _all(ctx: AppContext, one: str = "") -> dict[str, Any]:
         rows = [_row(t, now) for t in threads[aide.id]]
         rows.sort(key=lambda r: -r["updated_at"])
         ended = [r for r in rows if r["stands"] == aides.DONE]
-        out["one"] = {"id": aide.id, "work": [*(r for r in rows if r["stands"] != aides.DONE), *ended[:SHOWN]], "more": max(0, len(ended) - SHOWN), "memory": _memory(ctx, aide)}
+        out["one"] = {"id": aide.id, "work": [*(r for r in rows if r["stands"] != aides.DONE), *ended[:SHOWN]], "more": max(0, len(ended) - SHOWN), "memory": _memory(ctx, aide),
+                      "times": _times(ctx, aide)}
     return out
 
 
 @router.get(PAGE, response_class=HTMLResponse)
 async def aides_page(request: Request, id: str = "", ctx: AppContext = CTX):
     return ctx.page(request, "aides.html", "helpers", first=await asyncio.to_thread(_all, ctx, id), icons=aides.ICONS, most={"name": aides.MAX_NAME, "job": aides.MAX_JOB},
-                    texts={k[3:]: v for k, v in ctx.t.items() if k.startswith("hp_")} | {k[5:]: v for k, v in ctx.t.items() if k.startswith(("chat_waits_", "chat_pull_"))})
+                    texts={k[3:]: v for k, v in ctx.t.items() if k.startswith("hp_")} | {k[5:]: v for k, v in ctx.t.items() if k.startswith(("chat_waits_", "chat_pull_"))}
+                    | {k[3:]: ctx.t[k] for k in ("rt_days", "rt_time", "rt_more_times", "rt_less_time", "rt_run_now", "rt_turn_on", "rt_turn_off", "rt_cap",
+                                                 *(f"rt_day_{d}" for d in range(7)))})
 
 
 @router.get(API)
@@ -129,12 +150,80 @@ async def aides_memory(request: Request, aide_id: str, ctx: AppContext = CTX):
         raise HTTPException(400, _note_error(ctx, exc)) from exc
 
 
+def _refusal(ctx: AppContext, exc: ValueError) -> HTTPException:
+    return HTTPException(400, ctx.t.get(str(exc), str(exc) if isinstance(exc, rc.Refused) else ctx.t["rt_invalid"]))
+
+
+@router.post(API + "/{aide_id}/times")
+async def aides_time(request: Request, aide_id: str, ctx: AppContext = CTX):
+    """HX-109. {id, text, starts, days, at, cap}: what it does by itself, and when. `starts`: "days", or what is opened in its
+    repository ("pr", "issue"). Who does it and how free are the helper's, so they are not asked here."""
+    body = await sent(request, ctx)
+    svc, some = scheduled._service(ctx), lambda key: [str(x) for x in body[key]] if isinstance(body.get(key), list) else []
+
+    def save() -> None:
+        aide, which, starts = aides.get(ctx.settings.data_dir, aide_id), str(body.get("id") or ""), body.get("starts")
+        was = svc.get(which) if which else None
+        if aide is None or which and (was is None or was.aide_id != aide_id):
+            raise AideError("gone" if aide is None else "time", 404)
+        if starts in OPENS and not aide.repo:
+            raise AideError("repo")
+        words = str(body.get("text") or "").replace("\r\n", "\n").strip()
+        first = textwrap.shorten(words.split("\n")[0], 60, placeholder="…")
+        one = rc.Template(id=which or rc.new_template_id(), title=first or "?", details=words, repo=aide.repo if starts in OPENS else "", base="", agent=aide.agent, model=aide.model,
+                          effort=aide.effort, folder=aide.folder_key, asks=aide.asks, aide_id=aide.id, kind=rc.CHAT, enabled=was.enabled if was else True,
+                          **({"timing": rc.OPENED, "opened": starts, "weekly_cap": rc.parse_cap(str(body.get("cap") or ""), rc.MAX_CHAT_CAP)} if starts in OPENS else
+                             {"weekdays": rc.parse_weekdays(some("days")), "at": when.parse_times(some("at"))}))
+        svc.save(one if starts in OPENS else replace(one, weekly_cap=when.a_week(one) + BY_HAND))
+    try:
+        await asyncio.to_thread(save)
+    except AideError as exc:
+        raise _no(ctx, exc) from exc
+    except ValueError as exc:
+        raise _refusal(ctx, exc) from exc
+    return private(await asyncio.to_thread(_all, ctx, aide_id))
+
+
+@router.post(API + "/{aide_id}/times/{which}")
+async def aides_time_do(request: Request, aide_id: str, which: str, ctx: AppContext = CTX):
+    """{do}: "on", "off", "run" (now) or "delete"."""
+    body = await sent(request, ctx)
+    svc, do = scheduled._service(ctx), body.get("do")
+
+    def act() -> None:
+        found = svc.get(which)
+        if found is None or found.aide_id != aide_id:
+            raise AideError("time", 404)
+        if do in ("on", "off"):
+            svc.set_enabled(which, do == "on")
+        elif do == "run":
+            svc.run_now(which)
+        elif do == "delete":
+            svc.delete(which)
+        else:
+            raise AideError("asked")
+    try:
+        await asyncio.to_thread(act)
+    except AideError as exc:
+        raise _no(ctx, exc) from exc
+    except UpdateInProgress as exc:
+        raise HTTPException(409, ctx.t["rt_run_updating"]) from exc
+    except ValueError as exc:
+        raise _refusal(ctx, exc) from exc
+    return private(await asyncio.to_thread(_all, ctx, aide_id))
+
+
 @router.post(API + "/{aide_id}/delete")
 async def aides_delete(request: Request, aide_id: str, ctx: AppContext = CTX):
-    """It goes with what it remembers; its conversations stay in the list."""
+    """It goes with what it remembers and what it did by itself; its conversations stay in the list."""
     await sent(request, ctx)
+
+    def drop() -> None:
+        for one in ctx.recurring.of_aide(aide_id) if ctx.recurring is not None else []:
+            ctx.recurring.delete(one.id)
+        aides.drop(ctx.settings.data_dir, ctx.notes, aide_id)
     try:
-        await asyncio.to_thread(aides.drop, ctx.settings.data_dir, ctx.notes, aide_id)
+        await asyncio.to_thread(drop)
     except AideError as exc:
         raise _no(ctx, exc) from exc
     return private(await asyncio.to_thread(_all, ctx))

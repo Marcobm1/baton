@@ -1256,6 +1256,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-23 (baton status compact)
 
 ### Done recently
+- 2026-12-23: HX-106: the logo Marco chose, a flame that talks, in the page, the phone and the two apps, all from one drawing ([design](docs/design.md))
 - 2026-12-23: HX-105: a conversation in a window of its own has the drawn bar too; pictures are copied and saved from the desktop app ([apps](docs/apps.md))
 - 2026-12-23: HX-104: in the list Working, Waiting and Done with their time; the usage in lines, by model or day, with the mark of an even spend ([list](docs/chat-list.md), [usage](docs/usage.md))
 - 2026-12-23: HX-103: the pages once they have data (Ranking on a phone, objectives), and 139 checks that could not fail ([how](docs/testing.md))
@@ -1271,6 +1272,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-22: HX-92: a goal waits and goes on, a new agent gets the first request and where the rest is, :skill and @model:agent inside a sentence, three models compared, and files from outside the project to read
 
 ### Log
+- 2026-12-23 (claude-code): HX-103: `.tok-table.rows`, the filter `here`, conftest.py (`_requests_are_watched_from_the_start`); tests/test_hx103_look.py
 - 2026-12-23 (claude-code): HX-102: model_lists.py, `/api/workflows/examples`, error_pages.py (`lost`), the apps in Settings; tests/test_hx102_*.py
 - 2026-12-23 (claude-code): HX-100: tests/conftest.py (`_host_programs_do_not_start`, 20 s for a page), web.py (499), terminals.py, chat.js (`steer`); tests/test_hx100_quality.py
 - 2026-12-23 (claude-code): HX-97: apps/android (Kotlin), .github/workflows/android.yml, the release `android`

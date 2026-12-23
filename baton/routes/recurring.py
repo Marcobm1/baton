@@ -24,7 +24,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from .. import chat_rules, flows, hooks, named_checks, recurring_when as when
+from .. import aides, chat_rules, flows, hooks, named_checks, recurring_when as when
 from .. import recurring as rc
 from ..agent_chat import CHAT_AGENTS
 from ..agents import AGENTS
@@ -130,6 +130,7 @@ def _rows(ctx: AppContext, svc: rc.RecurringTasks, templates: list[rc.Template],
     t, rows = ctx.t, []
     names = ctx.chat_history.titles([x.thread_id for x in templates if x.thread_id])
     flow_names = {f["id"]: f["name"] for f in flows.every(ctx.settings.data_dir)} if any(x.flow_id for x in templates) else {}
+    aide_names = {a.id: a.name for a in aides.every(ctx.settings.data_dir)} if any(x.aide_id for x in templates) else {}
     for x in templates:
         history = svc.history(x.id)
         done = x.timing == rc.ONCE and not x.enabled and x.last_slot is not None
@@ -143,7 +144,7 @@ def _rows(ctx: AppContext, svc: rc.RecurringTasks, templates: list[rc.Template],
             "week": svc.queued_this_week(x.id, now),
             "busy": svc.busy(x),
             "chat": {"link": _link(x.agent, x.thread_id), "title": names.get(x.thread_id) or t["rt_untitled"]} if x.thread_id in names else None,
-            "flow": flow_names.get(x.flow_id, ""),
+            "flow": flow_names.get(x.flow_id, ""), "aide": aide_names.get(x.aide_id, ""),
             "calls": [{"text": _call_text(c, zone, t), "event": c.event, "size": c.size} for c in svc.calls.last(x.id)] if x.timing in (rc.HOOK, rc.OPENED) else [],
         })
     # What was sent once and is over goes last.
@@ -227,7 +228,7 @@ async def _page(request: Request, ctx: AppContext, *, edit: str = "", error: str
     templates = await asyncio.to_thread(svc.list)
     zone = svc.zone()
     now = svc.clock()
-    editing = next((x for x in templates if x.id == edit), None)
+    editing = next((x for x in templates if x.id == edit and not x.aide_id), None)      # HX-109: a helper's is written on the page of that helper
     blank = _blank(ctx, now, zone)
     e = (_of(editing, blank, zone) if editing else blank) | (fill or {})
     projects, _ = await ctx.hub.load()
@@ -318,7 +319,7 @@ async def recurring_save(
 ):
     ctx.check_post(request, csrf)
     svc = _service(ctx)
-    if template_id and await asyncio.to_thread(svc.get, template_id) is None:
+    if template_id and ((was := await asyncio.to_thread(svc.get, template_id)) is None or was.aide_id):
         raise HTTPException(404, "Unknown template")
     details = details.replace("\r\n", "\n").strip()
     typed = {"title": title, "details": details, "repo": repo, "agent": agent, "model": oc_model if agent == "opencode" else model, "effort": effort,

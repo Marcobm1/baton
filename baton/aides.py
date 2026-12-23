@@ -5,6 +5,8 @@ In the code one is an *aide*, because "helper" already names the subagents of a 
 - **Its job** is a text he writes. It goes in front of the first message of each of its conversations, with what it remembers.
 - **What it remembers** is a note like his others (`chat_notes.py`, scope `aide:<id>`): the agent proposes a line and only his
   click keeps it. A file that changed outside Huo is not sent until he reads it.
+- **It works by itself** (HX-109) at the times he gave it, or when something is opened in its repository: those are messages of
+  Scheduled (`recurring.py`, `Template.aide_id`) that begin a conversation of it. This file has nothing that starts anything.
 - **Its conversations** are ordinary ones, with a mark. How each one stands (`stands`) is worked out from what Huo knows of
   it, a turn, a question, a pull request. The agent is not asked to keep a list, so the list cannot be forgotten or invented.
 
@@ -28,6 +30,7 @@ from .chat_notes import PROPOSAL, Note
 MOST = 20
 MAX_NAME, MAX_JOB = 40, 4_000
 ID = re.compile(r"[0-9a-f]{12}")
+_REPO = re.compile(r"[A-Za-z0-9][\w.-]*/[\w.-]+")        # "_local/x" is a folder of this computer
 ICONS = ("bot", "pr", "activity", "book", "shield", "search", "chart", "flask", "wrench", "rocket", "clock", "trash")      # names of `icons.js`
 NEEDS, WORKING, WAITING, DONE = "needs", "working", "waiting", "done"
 STANDS = (NEEDS, WORKING, WAITING, DONE)
@@ -62,8 +65,13 @@ class Aide:
         """Of what it remembers, for `Notes`."""
         return scope(self.id)
 
+    @property
+    def repo(self) -> str:
+        """The repository of its project on GitHub, or ""."""
+        return self.folder_key if _REPO.fullmatch(self.folder_key) else ""
+
     def view(self) -> dict[str, Any]:
-        return asdict(self)
+        return asdict(self) | {"repo": self.repo}
 
     def short(self) -> dict[str, str]:
         """What the chat needs to begin a conversation of it and to say whose one is."""
@@ -139,6 +147,13 @@ def drop(data_dir: Path, notes: Any, aide_id: str) -> None:
             raise AideError("gone", 404)
         conn.execute("UPDATE chat_threads SET aide_id = '' WHERE aide_id = ?", (aide_id,))
     notes.drop(scope(aide_id))
+
+
+def opened_by(data_dir: Path, aide_id: str, repo: str, number: int) -> bool:
+    """Whether one of its own conversations follows this pull request: what it opened does not begin another one of it."""
+    with db.connect(data_dir) as conn:
+        return conn.execute("SELECT 1 FROM pull_watches w JOIN chat_threads t ON t.id = w.thread_id WHERE t.aide_id = ? AND lower(w.repo) = lower(?) AND w.number = ?",
+                            (aide_id, repo, number)).fetchone() is not None
 
 
 def block(aide: Aide, memory: Note) -> str:

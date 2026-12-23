@@ -1130,7 +1130,8 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
                        ("hours", "TEXT NOT NULL DEFAULT ''"), ("once_at", "REAL NOT NULL DEFAULT 0"), ("thread_id", "TEXT NOT NULL DEFAULT ''"),
                        ("folder", "TEXT NOT NULL DEFAULT ''"), ("asks", "TEXT NOT NULL DEFAULT 'each'"), ("conditions", "TEXT NOT NULL DEFAULT ''"),
                        ("fails", "INTEGER NOT NULL DEFAULT 0"), ("hook_hash", "TEXT NOT NULL DEFAULT ''"), ("hook_at", "REAL NOT NULL DEFAULT 0"),
-                       ("flow_id", "TEXT NOT NULL DEFAULT ''"), ("opened", "TEXT NOT NULL DEFAULT ''")):         # HX-80
+                       ("flow_id", "TEXT NOT NULL DEFAULT ''"), ("opened", "TEXT NOT NULL DEFAULT ''"),          # HX-80
+                       ("aide_id", "TEXT NOT NULL DEFAULT ''")):           # HX-109: the helper it is of
         if name not in rt_cols:
             conn.execute(f"ALTER TABLE recurring_templates ADD COLUMN {name} {kind}")
     run_cols = {row[1] for row in conn.execute("PRAGMA table_info(recurring_runs)")}

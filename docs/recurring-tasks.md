@@ -14,7 +14,9 @@ two older parts, further down, still hold.
 | **Every so often** | Every 15 minutes at least, on those weekdays, all day or between two hours. It counts from the first hour (or midnight), not from the last run, so the page can say when. |
 | **Once** | A date and time. "Send later" of a conversation makes one of these. |
 | **When it is called** | Somebody calls its own address. See [below](#called-from-outside). |
-| **When something is opened on GitHub** | An issue or a pull request, in one repository. Only a workflow: see [there](workflows.md#what-begins-one). |
+| **When something is opened on GitHub** | An issue or a pull request, in one repository. Only a workflow ([there](workflows.md#what-begins-one)) or a [helper](helpers.md#by-itself-hx-109). |
+
+A message can be of one of his [helpers](helpers.md): it is written on the page of that helper, and here it has its switch, its history and the way there.
 
 The form keeps count of how many times a week that is, and proposes it as "Most per week" (up to 50 for a task, 700 for a
 message). Four examples fill the empty form.

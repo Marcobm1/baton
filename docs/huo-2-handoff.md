@@ -1696,7 +1696,7 @@ at one of its times; `take` returns the titles that are new, so a list that come
 The watchdog runs with the code of the new commit, so the first update that brings this already ends an old process that hangs.
 Open: which thread it was. The next time, `baton.log` says it after "still here 10 s after closing".
 
-**Next:** LE-11, for an agent. What waits for Marco: HX-34, HX-101 and HX-99.
+**Next:** LE-11 is done (2026-12-23, [the format](learning.md)); LE-21 for an agent. What waits for Marco: HX-34, HX-101 and HX-99.
 
 ## Update protocol
 

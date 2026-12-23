@@ -97,6 +97,41 @@ def test_a_question_names_its_quiz_terms_and_the_terms_in_its_text():
     assert question_terms(example, found[(SUBJECT_ID, TOPIC_ID, CHECK2)].question) == []
 
 
+# --- LE-11: the terms of a check ------------------------------------------------------------
+
+def name_terms(folder: Path) -> None:
+    """Give the second part's check, which has no ``[[id]]`` in its text, a ``terms`` list."""
+    edit(folder, f"{TOPIC_DIR}/02-copies.md", "answer: [2, 3]", "answer: [2, 3]\nterms: [shallow-copy, mutable]")
+
+
+def test_a_missed_check_brings_the_terms_it_names(tmp_path, course_copy):  # noqa: F811
+    name_terms(course_copy)
+    client, clock = client_at(tmp_path, folder=course_copy)
+    found = questions(course(client))[(SUBJECT_ID, TOPIC_ID, CHECK2)]
+    assert question_terms(course(client), found.question) == ["shallow-copy", "mutable"]
+    send_check(client, CHECK2, [2, 3])                      # right: nothing to review
+    clock.set(2)
+    assert due(client) == []
+    send_check(client, CHECK2, [1])
+    clock.set(3)
+    assert due(client)[0] == f"question:{CHECK2}"
+    assert set(due(client)[1:]) == {"term:shallow-copy", "term:mutable"}
+
+
+def test_terms_given_to_a_check_he_already_missed_leave_its_card_where_it_was(tmp_path, course_copy):  # noqa: F811
+    client, clock = client_at(tmp_path, folder=course_copy)
+    send_check(client, CHECK2, [1])
+    clock.set(2)
+    review(client, CHECK2, ["2", "3"])                      # right: one box on, back on the 5th
+    before = card(client, CHECK2)
+    assert (before.box, before.due) == (1, "2026-12-05") and due(client) == []
+    name_terms(course_copy)
+    client.app.state.ctx.learning.check_every = 0           # read the changed file now
+    assert set(due(client)) == {"term:shallow-copy", "term:mutable"}
+    after = card(client, CHECK2)
+    assert (after.box, after.due) == (1, "2026-12-05")
+
+
 # --- the boxes ------------------------------------------------------------------------------
 
 def test_a_miss_comes_back_after_longer_and_longer_waits_then_leaves_the_queue(tmp_path):

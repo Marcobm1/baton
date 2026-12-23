@@ -1256,6 +1256,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-23 (baton status compact)
 
 ### Done recently
+- 2026-12-23: HX-114: once a month the tests run with the clock 40 days ahead; none expires, as was thought ([why](docs/testing.md))
 - 2026-12-23: HX-115: each helper has a picture of its own, twelve animals drawn for Huo ([how](docs/helpers.md#its-picture-hx-115))
 - 2026-12-23: HX-113: one frame for every page: the same bar at the top, one width, one filled button, no box inside a box ([rules](docs/design.md))
 - 2026-12-23: HX-112: the helpers with the layout of Orca: how each stands in the side list, and its home beside its conversation ([how](docs/helpers.md#how-it-looks-hx-112))
@@ -1280,6 +1281,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-22: HX-92: a goal waits and goes on, a new agent gets the first request and where the rest is, :skill and @model:agent inside a sentence, three models compared, and files from outside the project to read
 
 ### Log
+- 2026-12-23 (claude-code): HX-112: aide-parts.js, aide-home.js, workbench-aide.js, aides.css, chat-list.js (`dressAide`), `/api/aides?words=1`; tests/test_hx112_look.py
 - 2026-12-23 (claude-code): HX-111: aide_starts.py, aides.js (`write`, the empty page), routes/aides.py (`usual`); tests/test_hx111_starts.py, test_hx111_pages.py
 - 2026-12-23 (claude-code): HX-110: aide_looks.py, routes/looks.py, routes/aides.py (look, proposals), `aide_proposals`, `recurring_templates.look`, aides.js; tests/test_hx110_proposals.py, test_hx110_pages.py
 - 2026-12-23 (claude-code): HX-109: `recurring_templates.aide_id`, recurring.py (`_careful`), hooks.py (`opened`, `settled`), routes/aides.py (times), aides.js; tests/test_hx109_by_themselves.py, test_hx109_pages.py

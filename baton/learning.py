@@ -59,8 +59,8 @@ _TOPIC_KEYS = {"title", "summary", "status", "parts", "reading_check", "exercise
 _PLANNED_KEYS = {"title", "planned"}
 _PART_KEYS = {"title", "summary", "minutes"}
 _EXERCISE_KEYS = {"title", "kind", "file", "deliver"}
-_CHECK_KEYS = {"id", "type", "prompt", "options", "answer", "explain", "shuffle"}
-_QUESTION_KEYS = _CHECK_KEYS | {"part", "terms"}
+_CHECK_KEYS = {"id", "type", "prompt", "options", "answer", "explain", "shuffle", "terms"}
+_QUESTION_KEYS = _CHECK_KEYS | {"part"}
 _QUIZ_KEYS = {"questions"}
 _WIDGET_KEYS = {"src", "title", "height"}
 _GLOSSARY_KEYS = {"es", "en", "def", "see", "note"}
@@ -206,7 +206,7 @@ class Markdown:
 
 @dataclass
 class Question:
-    """An inline ``check`` block, or a question of ``quiz.yml`` (which adds part and terms)."""
+    """An inline ``check`` block, or a question of ``quiz.yml`` (which adds its part)."""
     id: str
     type: str                  # single | multi
     prompt: str                # inline Markdown
@@ -215,7 +215,7 @@ class Question:
     explain: str               # inline Markdown
     line: int
     part: str = ""             # quiz only: part id (file name without .md)
-    terms: list[str] = field(default_factory=list)   # quiz only: glossary ids
+    terms: list[str] = field(default_factory=list)   # glossary ids; a miss brings them to review
     shuffle: bool = True       # LE-18: shown in a shuffled order unless ``shuffle: false``
 
 
@@ -714,16 +714,16 @@ class _Reader:
         shuffle = data.get("shuffle")
         if shuffle is not None and not isinstance(shuffle, bool):
             self.problem(file, line, f"{what}: 'shuffle' must be true or false (found {shuffle!r})")
-        part, terms = "", []
+        part = ""
         if quiz:
             part = data.get("part") or ""
             if part:
                 self.check_id(part, file, line, "quiz 'part'")
             else:
                 self.problem(file, line, "quiz question: 'part' is missing (the part file name without .md)")
-            terms = self.id_list(data, "terms", file, line)
-            for term in terms:
-                self.references.append(Reference("", term, "", file, line))
+        terms = self.id_list(data, "terms", file, line)
+        for term in terms:
+            self.references.append(Reference("", term, "", file, line))
         if len(self.problems) > count:
             return None
         self.inline_refs([prompt, explain, *options], file, line)

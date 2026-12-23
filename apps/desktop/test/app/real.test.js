@@ -76,6 +76,17 @@ test("the app with a real Huo", only, async (t) => {
     await size(720);
     await page.waitForTimeout(1200);
     desk("shot", path.join(SHOTS, `huo-narrow-${look}.png`));
+    // The conversation in a window of its own: the same bar.
+    await size(1280);
+    const [apart] = await Promise.all([app.waitForEvent("window"), page.evaluate((link) => { window.open(link, "_blank", "popup,width=780,height=640"); }, chat)]);
+    await apart.waitForURL((url) => url.pathname === "/chat");
+    await until("its bar", () => apart.evaluate(() => navigator.windowControlsOverlay.getTitlebarAreaRect().height === 52));
+    await apart.waitForTimeout(1200);
+    for (const what of await apart.evaluate(under)) covered.push(`in its own window: ${what}`);
+    desk("shot", path.join(SHOTS, `huo-apart-${look}.png`));
+    // As he closes it. When a page closes itself in the same instant that the theme changes, Electron 45 falls.
+    await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows().sort((a, b) => b.id - a.id)[0].close(); });
+    await until("it is closed", () => apart.isClosed());
   }
   assert.deepEqual(covered, []); // last, so that the pictures are there to see it
 });

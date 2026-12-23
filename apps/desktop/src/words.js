@@ -3,6 +3,7 @@
 const EN = {
   menu_cut: "Cut", menu_copy: "Copy", menu_paste: "Paste", menu_all: "Select all",
   menu_link: "Copy link", menu_mail: "Copy address", menu_learn: "Add to dictionary", menu_none: "No suggestions",
+  menu_picture: "Copy image", menu_picture_save: "Save image as…",
 
   tray_open: "Open Huo", tray_options: "Options…", tray_quit: "Quit",
   tray_waiting: "%s waiting for you",
@@ -37,6 +38,7 @@ const EN = {
 const ES = {
   menu_cut: "Cortar", menu_copy: "Copiar", menu_paste: "Pegar", menu_all: "Seleccionar todo",
   menu_link: "Copiar enlace", menu_mail: "Copiar dirección", menu_learn: "Añadir al diccionario", menu_none: "Sin sugerencias",
+  menu_picture: "Copiar imagen", menu_picture_save: "Guardar imagen como…",
 
   tray_open: "Abrir Huo", tray_options: "Opciones…", tray_quit: "Salir",
   tray_waiting: "%s te esperan",

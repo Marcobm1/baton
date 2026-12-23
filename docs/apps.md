@@ -68,7 +68,9 @@ HuoShell.postMessage('{"do":"hello"}')
 HuoShell.addEventListener("message", event => JSON.parse(event.data))
 ```
 
-Electron gives the same two from its preload, in the main frame and for the origin of Huo only.
+Electron gives the same two from its preload, in the main frame and for the origin of Huo only. A page of Huo in another window
+of the app (a conversation taken out to its own) gets it too, and speaks for that window: its colours paint its own bar, what it has
+in front counts for the notices, and its `badge` is ignored, because the count is of the main one.
 
 **From the page:**
 

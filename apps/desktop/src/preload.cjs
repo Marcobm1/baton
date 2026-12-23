@@ -15,7 +15,7 @@ function hearing(channel) {
   };
 }
 
-if (who === "huo") {
+if (who === "huo" || who === "other") {
   contextBridge.exposeInMainWorld("HuoShell", {
     postMessage: (text) => ipcRenderer.send("shell:say", String(text)),
     addEventListener: hearing("shell:tell"),

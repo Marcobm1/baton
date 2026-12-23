@@ -557,3 +557,4 @@ to these IDs; agents do not need to read it.
 - [x] [HX-94] 2026-12-23 What is still open of the comparison with T3 Code
 - [x] [HX-96] 2026-12-23 A desktop app for Windows with its own updates
 - [x] [HX-97] 2026-12-23 An Android app with its own updates
+- [x] [HX-105] 2026-12-23 What the window of the desktop app still lacks

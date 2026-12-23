@@ -1,7 +1,8 @@
 // The options, in a small window of their own: they have to open also when Huo does not answer.
 
 import { BrowserWindow, screen } from "electron";
-import { ICON, PAGE, overlay } from "./window.js";
+import { overlay } from "./bar.js";
+import { ICON, PAGE } from "./window.js";
 import { ownLook, ownPage } from "./own-pages.js";
 
 const SIZE = { width: 500, height: 560 };

@@ -54,12 +54,6 @@ export function inside(url, address) {
   return !!at && /^https?:$/.test(at.protocol) && at.origin === address;
 }
 
-/** What may open in a window of its own: a page of Huo, or something the page made itself (a blob). */
-export function insideWindow(url, address) {
-  const at = parse(url);
-  return !!at && /^(https?|blob):$/.test(at.protocol) && at.origin === address;
-}
-
 /** What the system's browser (or mail program) may get, or "". */
 export function outside(url) {
   const at = typeof url === "string" && url.length <= 8 * LONGEST ? parse(url) : null;

@@ -106,11 +106,27 @@ describe("the window", only, () => {
     assert.equal(app.windows().length, 1);
   });
 
-  test("a page of Huo in another window is Huo's page and no more", async () => {
+  test("a page of Huo in another window looks like the main one, and speaks only for itself", async () => {
+    await home();
     const [other] = await Promise.all([app.waitForEvent("window"), page.evaluate(() => { window.open("/tasks", "_blank", "popup,width=780,height=600"); })]);
     await other.waitForURL(`${huo.address}/tasks`);
-    assert.equal(await other.evaluate(() => typeof window.HuoShell), "undefined");
+    const bar = () => other.evaluate(() => { const { height, width } = navigator.windowControlsOverlay.getTitlebarAreaRect(); return { height, room: innerWidth - width }; });
+    await until("the bar of its page", async () => (await bar()).height === 44);
+    assert.ok((await bar()).room > 100, "room for the buttons");
+    await until("what the shell says of itself", () => other.evaluate(() => window.heard?.length));
+    const colour = (what) => main(({ BrowserWindow }, tasks) => BrowserWindow.getAllWindows().find((one) => one.webContents.getURL().endsWith("/tasks") === tasks).getBackgroundColor().toLowerCase(), what);
+    const was = await colour(false);
+    await other.evaluate(() => { const say = (what) => window.HuoShell.postMessage(JSON.stringify(what)); say({ do: "look", dark: true, bar: "#102030", ink: "#ffffff", high: 52 }); say({ do: "badge", n: 9 }); });
+    await until("its own colours", async () => (await colour(true)) === "#102030" && (await bar()).height === 52);
+    assert.equal(await colour(false), was, "the main one keeps its own");
+    desk("shot", path.join(SHOTS, "window-other.png"));
+    // A picture in a window of its own says nothing of a bar: it gets the strip.
+    await other.goto(`${huo.address}/?plain`);
+    await until("the strip", () => other.evaluate(() => getComputedStyle(document.body).paddingTop === "34px"));
     await other.close();
+    await page.evaluate(() => { window.open(URL.createObjectURL(new Blob(["<title>made</title>"], { type: "text/html" })), "_blank", "popup,width=500,height=400"); });
+    await new Promise((done) => setTimeout(done, 500));
+    assert.equal(await main(({ BrowserWindow }) => BrowserWindow.getAllWindows().length), 1, "what a page made itself would be an empty window");
   });
 
   test("notices: one arrives, pressing it opens its page, and the one he is reading is not shown", async () => {

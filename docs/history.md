@@ -1256,6 +1256,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-23 (baton status compact)
 
 ### Done recently
+- 2026-12-23: HX-102: no page waits for the agents after a start (8 s to under 1, [why](docs/performance.md)); Settings says where the apps are; a look at every page
 - 2026-12-23: HX-100: no test starts a program of his PC ([why](docs/testing.md)); Ctrl+C in a terminal, "Send now" at the start of an answer, a drawing that hangs
 - 2026-12-23: HX-97: Huo for Android ([its README](apps/android/README.md)): notices with nothing open, "share to Huo", the QR code and its own updates
 - 2026-12-23: HX-96: Huo for Windows ([its README](apps/desktop/README.md)): a window of its own, notices with no browser, the system tray and its own updates
@@ -1267,6 +1268,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-22: HX-92: a goal waits and goes on, a new agent gets the first request and where the rest is, :skill and @model:agent inside a sentence, three models compared, and files from outside the project to read
 
 ### Log
+- 2026-12-23 (claude-code): HX-96: apps/desktop (Electron), .github/workflows/desktop.yml, the release `desktop`
 - 2026-12-23 (claude-code): HX-94: step_output.py, new_models.py, workbench.js (letters, order), routes/app.py (`stops`), what was left out; tests/test_hx94_*.py
 - 2026-12-23 (claude-code): HX-98: programs.py, db.meta_values and held_open, scripts/bench_open.py, docs/performance.md; tests/test_hx98_light.py
 - 2026-12-23 (claude-code): HX-95: update_view.py, app_feed.py, routes/app.py, static/update.js, static/shell.js, docs/apps.md; every event of a chat has its time; tests/test_hx95_*.py

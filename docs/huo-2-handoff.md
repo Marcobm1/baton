@@ -1571,7 +1571,19 @@ the agent that had closed started a new one, and the end of the old channel then
 and the page showed nothing. The same path served a message sent just after Huo restarts. `leave()` in `agents-chat.js`
 drops the old channel first; `test_hx92_goal.py` holds that channel open on purpose.
 
-**Next:** what the window itself lacks (HX-105, [task-notes.md](task-notes.md#hx-105)), and the logo (HX-106).
+## HX-105 | The other windows of the desktop app (2026-12-23)
+
+- **A conversation he takes out to its own window** had the plain bar of Windows over the bar of the page. Now it is like the main one: `bar.js` paints it with
+  the colours that page says, and `more-windows.js` keeps what each one has in front, so a notice of what he is reading there is not shown. The count is of the main one.
+- The right button copies a picture or saves it. A video of the page may fill the screen; a frame in it may not.
+- What a page makes itself (a `blob:`) opened an empty window. Nothing in Huo opens one, so it is refused.
+- **Electron 45 falls** when a page closes itself in the same instant that the theme changes. Five ways, three times each, with a real Huo on GitHub: with our bar,
+  without it and with the plain one of Windows it falls; closing the window as he does, never. It is not ours, and the test closes it as he does.
+- GitHub found a race of HX-90: the card of a copy's preparation, put away while its thread was ending, was written again and came back (`Setup.hidden`).
+- Left out: a menu bar with Alt (the page has the search of everything), Ctrl+, (the page has it), pasting without format (Ctrl+Shift+V is Chromium's), SSH, WSL,
+  accounts, telemetry, release channels, macOS and Linux.
+
+**Next:** the logo (HX-106).
 
 ## Update protocol
 

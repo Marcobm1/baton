@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "What the window of the desktop app still lacks (HX-105)"
+next: "Let a check name its glossary terms (LE-11)"
 updated: 2026-12-23
 updated_by: claude-code
 open_source: true
@@ -18,18 +18,15 @@ links:
 ---
 
 ## Done recently
+- 2026-12-23: HX-105: a conversation in a window of its own has the drawn bar too; pictures are copied and saved from the desktop app ([apps](docs/apps.md))
 - 2026-12-23: HX-104: in the list Working, Waiting and Done with their time; the usage in lines, by model or day, with the mark of an even spend ([list](docs/chat-list.md), [usage](docs/usage.md))
 - 2026-12-23: HX-103: the pages once they have data (Ranking on a phone, objectives), and 139 checks that could not fail ([how](docs/testing.md))
-- 2026-12-23: HX-102: no page waits for the agents after a start (8 s to under 1, [why](docs/performance.md)); Settings says where the apps are; a look at every page
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
 ### Huo 2.0 (HX)
 - [ ] [HX-34] (Marco) Live check of the night of 2026-12-22, with the real Claude Code and Codex
   [Checks](docs/task-notes.md#hx-34)
-- [ ] [HX-105] What the window of the desktop app still lacks
-  [What](docs/task-notes.md#hx-105)
-  Recommended: claude-code, opus, high
 - [ ] [HX-106] Several versions of a simpler logo, for Marco to choose
   [What](docs/task-notes.md#hx-106)
   Recommended: claude-code, opus, high
@@ -150,9 +147,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-23 (claude-code): HX-105: apps/desktop (bar.js, more-windows.js, keys.js, permissions.js); test/app, test/unit
 - 2026-12-23 (claude-code): HX-104: chat.py (`_going_on`, `waits`), chat-common.js (`stateMark`), usage_page.py (`smooth`), quotas.html, `--merged`; tests/test_hx104_his_favourites.py
 - 2026-12-23 (claude-code): HX-103: `.tok-table.rows`, the filter `here`, conftest.py (`_requests_are_watched_from_the_start`); tests/test_hx103_look.py
 - 2026-12-23 (claude-code): HX-102: model_lists.py, `/api/workflows/examples`, error_pages.py (`lost`), the apps in Settings; tests/test_hx102_*.py
 - 2026-12-23 (claude-code): HX-100: tests/conftest.py (`_host_programs_do_not_start`, 20 s for a page), web.py (499), terminals.py, chat.js (`steer`); tests/test_hx100_quality.py
 - 2026-12-23 (claude-code): HX-97: apps/android (Kotlin), .github/workflows/android.yml, the release `android`
-- 2026-12-23 (claude-code): HX-96: apps/desktop (Electron), .github/workflows/desktop.yml, the release `desktop`

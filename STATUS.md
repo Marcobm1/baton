@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Helpers that propose, and he starts or dismisses (HX-110)"
+next: "Six helpers to begin from (HX-111)"
 updated: 2026-12-23
 updated_by: claude-code
 open_source: true
@@ -18,16 +18,13 @@ links:
 ---
 
 ## Done recently
+- 2026-12-23: HX-110: a helper looks around without changing anything and proposes; he starts or dismisses ([how](docs/helpers.md#what-it-proposes-hx-110))
 - 2026-12-23: HX-109: a helper works by itself, at his times or when a pull request or an issue is opened ([how](docs/helpers.md#by-itself-hx-109))
 - 2026-12-23: HX-108: helpers, agents with a job, a memory and their conversations by how they stand ([how](docs/helpers.md))
-- 2026-12-23: HX-107: writing in a chat costs the page a fifth, an answer less than half, and Huo at rest 3 s every ten minutes, not a minute ([numbers](docs/performance.md))
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
 ### Huo 2.0 (HX)
-- [ ] [HX-110] Helpers that propose, and he starts or dismisses (after: HX-109)
-  [Plan and checks](docs/task-notes.md#hx-110)
-  Recommended: claude-code, opus, high
 - [ ] [HX-111] Six helpers to begin from (after: HX-110)
   [Plan and checks](docs/task-notes.md#hx-111)
   Recommended: claude-code, sonnet, medium
@@ -152,9 +149,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-23 (claude-code): HX-110: aide_looks.py, routes/looks.py, routes/aides.py (look, proposals), `aide_proposals`, `recurring_templates.look`, aides.js; tests/test_hx110_proposals.py, test_hx110_pages.py
 - 2026-12-23 (claude-code): HX-109: `recurring_templates.aide_id`, recurring.py (`_careful`), hooks.py (`opened`, `settled`), routes/aides.py (times), aides.js; tests/test_hx109_by_themselves.py, test_hx109_pages.py
 - 2026-12-23 (claude-code): HX-108: aides.py, routes/aides.py, aides.js, `chat_threads.aide_id`, note scope `aide:`; tests/test_hx108_aides.py, test_hx108_pages.py
 - 2026-12-23 (claude-code): HX-107: chat.css and style.css without `:has()` on large elements, agent_guard.py (`_shared_config`), git_lines.py (`_written`), scripts/bench_use.py; tests/test_hx107_use.py
 - 2026-12-23 (claude-code): HX-106: huo-icon.svg, scripts/make_logo.py, huo-mask-512.png, the Android drawables and icon.ico; tests/test_hx106_logo.py
 - 2026-12-23 (claude-code): HX-105: apps/desktop (bar.js, more-windows.js, keys.js, permissions.js); test/app, test/unit
-- 2026-12-23 (claude-code): HX-104: chat.py (`_going_on`, `waits`), chat-common.js (`stateMark`), usage_page.py (`smooth`), quotas.html, `--merged`; tests/test_hx104_his_favourites.py

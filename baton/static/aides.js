@@ -1,5 +1,5 @@
-// HX-108: his helpers (baton/routes/aides.py): the job of each one, what it does by itself (HX-109), its conversations by
-// how they stand and what it remembers. The address says which one is open and whether it is being written, so Back works. How each conversation
+// HX-108: his helpers (baton/routes/aides.py): the job of each one, what it proposes (HX-110), what it does by itself (HX-109),
+// its conversations by how they stand and what it remembers. The address says which one is open and whether it is being written, so Back works. How each conversation
 // stands comes worked out by the server: here nothing is decided, only drawn.
 const root = document.querySelector("[data-aides]"), fresh = document.querySelector("[data-new-aide]");
 const read = id => JSON.parse(document.getElementById(id).textContent), T = read("hp-strings"), lang = document.documentElement.lang || "en";
@@ -10,6 +10,7 @@ const STANDS = Object.keys(MARK);
 
 const {icons, most, ...started} = read("hp-first");
 let data = started, offers = null, form = null, writing = null, timer = 0, asked = 0;
+let looking = "", wrong = null, unfolded = false;            // HX-110: whose look is being opened, why it was not, and whether he sees what he dismissed
 
 // ------------------------------------------------------------------ small pieces
 function make(tag, cls = "", text) {
@@ -44,8 +45,15 @@ async function api(path = "", body) {
   const response = await fetch("/api/aides" + path, {credentials: "same-origin", cache: "no-store",
     ...(body ? {method: "POST", body: JSON.stringify(body), headers: {"Content-Type": "application/json", "X-Baton-CSRF": root.dataset.csrf}} : {})});
   const got = await response.json().catch(() => ({}));        // silent: the status says it failed
-  if (!response.ok) throw new Error(typeof got.detail === "string" ? got.detail : t("failed"));
+  if (!response.ok) throw Object.assign(new Error(typeof got.detail === "string" ? got.detail : t("failed")), {status: response.status});
   return got;
+}
+async function change(path, body) {
+  const got = await api(path, body);
+  asked++;                                         // a look at the server that began before this one says less
+  data = got;
+  draw();
+  if (got.one?.id === place().id) soon(); else refresh();
 }
 // Draws again only what changed, so that a look at the server moves nothing under his hand.
 const drawn = new WeakMap();
@@ -125,8 +133,9 @@ function tile(aide) {
 function row(aide, current) {
   const item = make("li"), a = link({id: aide.id}), how = aide.stands;
   if (current) a.setAttribute("aria-current", "true");
-  const said = !how ? t("quiet") : how === "needs" ? t(aide.n.needs === 1 ? "needs_1" : "needs_n", {n: aide.n.needs}) : how === "done" ? `${t("done")} · ${ago(aide.last)}` : t(how);
-  a.append(tile(aide), make("strong", "", aide.name), make("small", how === "needs" ? "is-asks" : "", said));
+  const offers = aide.proposed && how !== "needs" && how !== "working";
+  const said = offers ? t(aide.proposed === 1 ? "proposed_1" : "proposed_n", {n: aide.proposed}) : !how ? t("quiet") : how === "needs" ? t(aide.n.needs === 1 ? "needs_1" : "needs_n", {n: aide.n.needs}) : how === "done" ? `${t("done")} · ${ago(aide.last)}` : t(how);
+  a.append(tile(aide), make("strong", "", aide.name), make("small", how === "needs" || offers ? "is-asks" : "", said));
   item.append(a);
   return item;
 }
@@ -136,13 +145,14 @@ function detail(box, aide) {
   if (!aide) { drawn.delete(box); box.replaceChildren(); writing = null; return; }
   if (box.dataset.id !== aide.id || !box.querySelector(".hp-work")) {
     box.dataset.id = aide.id;
-    writing = null;
-    const parts = ["hp-head", "hp-times", "hp-work", "hp-memory"].map(name => make(name === "hp-head" ? "div" : "section", name));
+    writing = wrong = null;
+    unfolded = false;
+    const parts = ["hp-head", "hp-props", "hp-times", "hp-work", "hp-memory"].map(name => make(name === "hp-head" ? "div" : "section", name));
     box.replaceChildren(...parts);
     box.scrollTop = 0;
   }
   box.setAttribute("aria-label", aide.name);
-  const [head, times, work, memory] = box.children, one = data.one?.id === aide.id ? data.one : null;
+  const [head, props, times, work, memory] = box.children, one = data.one?.id === aide.id ? data.one : null;
   put(head, title(aide));
   const more = head.querySelector("[data-more]");
   more.onclick = () => window.HuoMenu.open(more, `${t("more")}: ${aide.name}`, [
@@ -156,6 +166,7 @@ function detail(box, aide) {
   whole.hidden = job.classList.contains("is-whole") || job.scrollHeight <= job.clientHeight + 1;
   whole.onclick = () => { job.classList.add("is-whole"); whole.hidden = true; };
   if (!one) return;
+  proposes(props, aide, one.proposals);
   byItself(times, aide, one.times);
   put(work, ...works(one));
   remembers(memory, aide, one.memory);
@@ -181,6 +192,87 @@ function title(aide) {
   whole.dataset.whole = "";
   return [back, head, make("p", "hp-job", aide.job), whole, meta, aide.gone ? make("p", "rt-hint warn", t("gone")) : null];
 }
+// ------------------------------------------------------------------ what it proposes
+// A look only reads and may take minutes: the server says when it is over. "Start" opens a conversation with the text in the box.
+function proposes(box, aide, p) {
+  const keyed = (key, text, cls = "btn ghost small") => { const node = make("button", cls, text); node.type = "button"; node.dataset.key = key; return node; };
+  const head = make("div", "hp-line"), going = looking === aide.id || p.since, press = keyed(going ? "stop" : "look", t(going ? "look_stop" : "look")), out = [head];
+  head.append(make("h4", "", t("props")));
+  if (!p.can) out.push(make("p", "rt-hint", t("err_reader")));
+  else if (going || !aide.gone) { press.prepend(icon(going ? "stop" : "search")); head.append(press); }
+  if (going) {
+    const line = make("p", "hp-going", p.since ? `${t("looking")} · ${took(p.since)}` : t("looking"));
+    line.prepend(icon(...MARK.working));
+    line.setAttribute("role", "status");
+    out.push(line);
+  } else if (wrong) {
+    const line = make("p", "hp-wrong", wrong.text);
+    line.setAttribute("role", "alert");
+    out.push(line);
+    if (wrong.here) out.push(keyed("here", t("look_here"), "btn ghost small hp-here"));
+  } else if (p.wrong) out.push(make("p", "rt-hint warn", `${t("look_failed", {when: ago(p.at)})} ${p.wrong}`));
+  if (p.open.length) {
+    const list = make("ul", "hp-by hp-offers");
+    list.append(...p.open.map(one => {
+      const item = make("li"), words = make("div"), start = make("a", "btn ghost small", t("start")), foot = make("div", "hp-acts"), no = keyed(one.id + "-no", t("dismiss"));
+      words.append(make("strong", "", one.title), make("small", "", one.why));
+      if (one.link) {
+        const to = make("a", "", "#" + (one.link.match(/\/(?:pull|issues)\/(\d+)/)?.[1] || "GitHub"));
+        Object.assign(to, {href: one.link, target: "_blank", rel: "noopener noreferrer"});
+        words.lastChild.append(" ", to);
+      }
+      start.href = `/chat?aide=${aide.id}&proposal=${one.id}`;
+      start.title = one.ask;
+      start.setAttribute("aria-label", `${t("start")}: ${one.title}`);
+      no.setAttribute("aria-label", `${t("dismiss")}: ${one.title}`);
+      foot.append(no, start);
+      item.append(words, foot);
+      return item;
+    }));
+    out.push(list);
+  } else if (p.can && !going && !wrong && !p.wrong) out.push(make("p", "rt-hint", p.at ? t("looked_none", {when: ago(p.at)}) : t("props_none")));
+  if (p.dismissed.length) {
+    const fold = keyed("fold", t("dismissed_n", {n: p.dismissed.length}), "hp-whole");
+    fold.setAttribute("aria-expanded", String(unfolded));
+    out.push(fold);
+    if (unfolded) {
+      const list = make("ul", "hp-by hp-no");
+      list.append(...p.dismissed.map(one => {
+        const item = make("li"), back = keyed(one.id + "-back", t("bring_back"));
+        back.setAttribute("aria-label", `${t("bring_back")}: ${one.title}`);
+        item.append(make("strong", "", one.title), back);
+        return item;
+      }));
+      out.push(list);
+    }
+  }
+  put(box, ...out);
+  const decide = (id, what) => change(`/${aide.id}/proposals/${id}`, {do: what});
+  box.onclick = event => {
+    const [id, what] = (event.target.closest("button")?.dataset.key || "").split("-");
+    if (id === "look" || id === "here") look(aide, id === "here");
+    else if (id === "stop") doing(() => change(`/${aide.id}/look`, {do: "stop"}))();
+    else if (id === "fold") { unfolded = !unfolded; draw(); }
+    else if (what === "back") doing(() => decide(id, "back"))();
+    else if (what === "no") doing(async () => {
+      await decide(id, "dismiss");
+      if (document.activeElement === document.body) (box.querySelector("[data-key$='-no']") || box.querySelector("[data-key='look']"))?.focus({preventScroll: true});
+      window.BatonNotify.undo(t("dismissed"), doing(() => decide(id, "back")));
+    })();
+  };
+}
+async function look(aide, here) {
+  if (looking) return;
+  looking = aide.id;
+  wrong = null;
+  draw();
+  try { await change(`/${aide.id}/look`, {do: "now", here}); } catch (error) {
+    if (place().id === aide.id) wrong = {text: error.message, here: error.status === 403 && !here};
+  }
+  looking = "";
+  if (!form) draw();
+}
+
 // ------------------------------------------------------------------ what it does by itself
 // Its form takes the place of the rows. While he writes there, a look at the server does not touch it.
 function byItself(box, aide, times) {
@@ -196,11 +288,7 @@ function byItself(box, aide, times) {
   put(box, head, times.length ? list : make("p", "rt-hint", t("times_none")));
   const act = (x, what) => doing(async () => {
     if (what === "run") tell(t("time_going"));
-    const got = await api(`/${aide.id}/times/${x.id}`, {do: what});
-    asked++;                                     // a look that began before this one says less
-    data = got;
-    draw();
-    soon();
+    await change(`/${aide.id}/times/${x.id}`, {do: what});
   });
   box.onclick = event => {
     const press = event.target.closest("button"), [id, what] = (press?.dataset.key || "").split("-"), x = times.find(one => one.id === id);
@@ -214,7 +302,7 @@ function byItself(box, aide, times) {
 function timed(x) {
   const item = make("li", x.on ? "" : "is-off"), words = make("div"), on = make("button", "rt-switch"), more = make("button", "hp-more");
   words.title = x.text;
-  words.append(make("strong", "", x.title), make("small", "", [x.when, x.next && t("next", {when: x.next})].filter(Boolean).join(" · ")));
+  words.append(make("strong", "", x.title), make("small", "", [x.look && x.text && t("t_look"), x.when, x.next && t("next", {when: x.next})].filter(Boolean).join(" · ")));
   if (x.last) words.append(make("small", x.bad ? "is-bad" : "", x.last));
   on.type = more.type = "button";
   on.dataset.key = x.id + "-on";
@@ -233,11 +321,11 @@ function timed(x) {
 }
 function plan(box, aide, x) {
   const opens = x && x.starts !== "days";
-  const now = {id: x?.id || "", text: x?.text || "", starts: x?.starts || "days", days: [...(x?.days || [0, 1, 2, 3, 4])], at: [...(x?.at || ["09:00"])], cap: opens ? x.cap : 10}, was = JSON.stringify(now);
+  const now = {id: x?.id || "", look: !!x?.look, text: x?.text || "", starts: x?.starts || "days", days: [...(x?.days || [0, 1, 2, 3, 4])], at: [...(x?.at || ["09:00"])], cap: opens ? x.cap : 10}, was = JSON.stringify(now);
   const mine = writing = {aide: aide.id, changed: () => JSON.stringify(now) !== was};
-  const holder = make("form", "fl-edit rt-form hp-plan"), text = make("textarea"), when = make("div", "rt-when"), wrong = make("p", "hp-wrong"), foot = make("div", "fl-bar"), ok = make("button", "btn small", t("save"));
+  const holder = make("form", "fl-edit rt-form hp-plan"), text = make("textarea"), when = make("div", "rt-when"), bad = make("p", "hp-wrong"), foot = make("div", "fl-bar"), ok = make("button", "btn small", t("save"));
   const close = () => { writing = null; if (data.one?.id === aide.id) byItself(box, aide, data.one.times); box.querySelector(`[data-key="${now.id ? now.id + "-more" : "add"}"]`)?.focus({preventScroll: true}); };
-  Object.assign(text, {value: now.text, maxLength: 5000, required: true, rows: 3, placeholder: t("t_text_ph")});
+  Object.assign(text, {value: now.text, maxLength: 5000, rows: 3});
   text.addEventListener("input", () => { now.text = text.value; });
   const starts = aide.repo || opens ? field(t("t_starts"), choose(["days", "pr", "issue"].map(key => [key, t("t_" + key)]), now.starts, value => { now.starts = value; whenever(); })) : null;
   function hours(focus = -1) {
@@ -275,13 +363,23 @@ function plan(box, aide, x) {
     }));
     when.replaceChildren(hours(focus), days);
   }
-  whenever();
-  wrong.setAttribute("role", "alert");
-  wrong.hidden = true;
+  // What it is: a message that begins a conversation, or a look (HX-110), with nothing it has to be told.
+  const told = field(t("t_text"), text), does = data.one.proposals.can && !opens || now.look ? field(t("t_does"), choose([["say", t("t_say")], ["look", t("t_look")]], now.look ? "look" : "say", value => { now.look = value === "look"; which(); })) : null;
+  function which() {
+    told.firstChild.data = t(now.look ? "t_focus" : "t_text");
+    text.required = !now.look;
+    text.placeholder = t(now.look ? "t_focus_ph" : "t_text_ph");
+    if (starts) starts.hidden = now.look;
+    if (now.look && now.starts !== "days") { now.starts = "days"; starts.querySelector("select").value = "days"; }
+    whenever();
+  }
+  which();
+  bad.setAttribute("role", "alert");
+  bad.hidden = true;
   ok.type = "submit";
   foot.append(ok, button(t("cancel"), close));
   holder.setAttribute("aria-label", t("times"));
-  holder.append(...[field(t("t_text"), text), starts, when, wrong, foot].filter(Boolean));
+  holder.append(...[does, told, starts, when, bad, foot].filter(Boolean));
   holder.addEventListener("submit", async event => {
     event.preventDefault();
     if (ok.getAttribute("aria-busy")) return;
@@ -295,8 +393,8 @@ function plan(box, aide, x) {
       soon();
       tell(t("saved"));
     } catch (error) {
-      wrong.textContent = error.message;
-      wrong.hidden = false;
+      bad.textContent = error.message;
+      bad.hidden = false;
     }
     ok.removeAttribute("aria-busy");
   });
@@ -483,7 +581,7 @@ async function refresh() {
 }
 function soon() {
   clearTimeout(timer);
-  if (!document.hidden) timer = setTimeout(refresh, data.aides.some(one => one.n.working) ? SOON : LATER);
+  if (!document.hidden) timer = setTimeout(refresh, data.aides.some(one => one.n.working || one.looking) ? SOON : LATER);
 }
 document.addEventListener("visibilitychange", () => document.hidden ? clearTimeout(timer) : refresh());
 window.addEventListener("popstate", () => {

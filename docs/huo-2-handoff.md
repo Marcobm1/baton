@@ -1634,7 +1634,17 @@ The second of the four ([how and why](helpers.md#by-itself-hx-109)): "Schedule" 
 - **Also fixed:** a project of this computer that got a repository on GitHub left behind what was scheduled in it (`projects.rekey`).
 - Not tried with a real Claude Code, Codex or GitHub: the tests have a pretend one of each.
 
-**Next:** HX-110 and HX-111, in that order ([notes](task-notes.md#hx-110)). The rest of HX is what Marco has to do (HX-34, HX-101, HX-99).
+## HX-110 | Helpers that propose (2026-12-23)
+
+The third of the four ([how and why](helpers.md#what-it-proposes-hx-110)): "Look now" on the page of a helper, and at most five proposals to start or dismiss.
+
+- **Built on what there was:** the read-only session is that of the comparisons (`agent_chats.create(aside=True)`), its times are rows of Scheduled with `look`, and "Start" is a link
+  to the chat that fills the box (`/chat?aide=&proposal=`). The proposal counts as started when its conversation is made, not when it is opened to read.
+- **Decided:** it does not send by itself on "Start". Part of the text may come from what the agent read on GitHub.
+- `aide_looks.Looks` keeps the ones at work in memory. `settle` closes and reads them each minute and whenever the page asks.
+- Not tried with a real Claude Code or Codex: whether what they propose is any good is for Marco to say. The tests have a pretend one that tries to write first.
+
+**Next:** HX-111 ([notes](task-notes.md#hx-111)). The rest of HX is what Marco has to do (HX-34, HX-101, HX-99).
 
 ## Update protocol
 

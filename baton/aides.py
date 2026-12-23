@@ -7,6 +7,7 @@ In the code one is an *aide*, because "helper" already names the subagents of a 
   click keeps it. A file that changed outside Huo is not sent until he reads it.
 - **It works by itself** (HX-109) at the times he gave it, or when something is opened in its repository: those are messages of
   Scheduled (`recurring.py`, `Template.aide_id`) that begin a conversation of it. This file has nothing that starts anything.
+- **It proposes** (HX-110) when he asks it to look around: `aide_looks.py`.
 - **Its conversations** are ordinary ones, with a mark. How each one stands (`stands`) is worked out from what Huo knows of
   it, a turn, a question, a pull request. The agent is not asked to keep a list, so the list cannot be forgotten or invented.
 
@@ -59,6 +60,8 @@ class Aide:
     folder_key: str
     asks: str               # as in a scheduled message: "full", or a level of `chat_rules`
     created_at: float
+    looked_at: float = 0.0      # HX-110: when its last look ended, and what went wrong in it
+    look_note: str = ""
 
     @property
     def scope(self) -> str:
@@ -146,6 +149,7 @@ def drop(data_dir: Path, notes: Any, aide_id: str) -> None:
         if not conn.execute("DELETE FROM aides WHERE id = ?", (aide_id,)).rowcount:
             raise AideError("gone", 404)
         conn.execute("UPDATE chat_threads SET aide_id = '' WHERE aide_id = ?", (aide_id,))
+        conn.execute("DELETE FROM aide_proposals WHERE aide_id = ?", (aide_id,))
     notes.drop(scope(aide_id))
 
 
@@ -156,13 +160,13 @@ def opened_by(data_dir: Path, aide_id: str, repo: str, number: int) -> bool:
                             (aide_id, repo, number)).fetchone() is not None
 
 
-def block(aide: Aide, memory: Note) -> str:
-    """What goes in front of the first message of one of its conversations."""
+def block(aide: Aide, memory: Note, *, propose: bool = True) -> str:
+    """What goes in front of the first message of one of its conversations. `propose`: how to propose what to remember."""
     kept = memory.usable.strip()
     parts = [f"You are \"{aide.name}\", one of the owner's helpers. He wrote this job for you, and it holds for the whole conversation:", aide.job]
     if kept:
         parts.append("What you remember from earlier conversations. He read and accepted every line:\n" + kept)
-    return "<helper>\n" + "\n\n".join([*parts, PROPOSE]) + "\n</helper>"
+    return "<helper>\n" + "\n\n".join([*parts, PROPOSE] if propose else parts) + "\n</helper>"
 
 
 def stands(thread: dict[str, Any], now: float) -> str:

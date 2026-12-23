@@ -1,4 +1,4 @@
-# Helpers (HX-108, HX-109)
+# Helpers (HX-108 to HX-110)
 
 A helper is an agent with a job of its own: "review my pull requests", "look after the docs". It has a name, a job, an
 agent with its model and its project, what it asks him, what it remembers and its conversations. The page is `/helpers`
@@ -27,10 +27,10 @@ Marco asked on 2026-12-23 whether the bots of [Orca](https://github.com/stablyai
 
 - **Permissions** are those of any conversation: each helper says what it asks him, "Everything" when it is made. A helper gives no more
   than what he could choose by hand, and saving one starts nothing.
-- **By itself** (HX-109): see below.
+- **It proposes** (HX-110) and **works by itself** (HX-109): see below.
 - **The list of conversations** has a section with one folder for each helper, with "+" to begin one. What needs him still goes first.
 
-`GET /api/aides?id=` gives all of them and the whole of one; `POST /api/aides`, `/{id}/memory`, `/{id}/times`, `/{id}/times/{one}` and `/{id}/delete` need the token.
+`GET /api/aides?id=` gives all of them and the whole of one; `POST /api/aides`, `/{id}/memory`, `/{id}/look`, `/{id}/proposals/{one}`, `/{id}/times`, `/{id}/times/{one}` and `/{id}/delete` need the token.
 A memory is saved with the hash of what he read, so an older page never writes over a newer line. At most 20 helpers.
 
 ## By itself (HX-109)
@@ -59,20 +59,42 @@ week. They are on that page too, and "Edit" there leads to the helper. What is i
 Left out: "every so often" (up to twelve times a day are enough here; Scheduled has it for messages), a copy of its own for each pull request
 (they fill the disk, and reading needs none), and starting when checks fail.
 
+## What it proposes (HX-110)
+
+"Look now" on its page: the helper reads the project and answers with at most five things worth doing, each with why. "Start" opens a conversation of it with
+the message already in the box, and he reads it and sends it. "Dismiss" takes it away for good, with an undo, and a folded list to bring one back.
+
+- **It cannot change anything** (`aide_looks.py`, `routes/looks.py`). A look is the read-only session of "Ask aside" and of the comparisons: what needs permission is declined, his MCP
+  servers are not given to it, and neither a conversation nor a session is saved. Only Claude Code and Codex have one, so the others cannot look, and the page says so.
+- **Where:** in its container, as any conversation that asks. If that is not ready it says why and offers "Look on this computer"; it never goes there without his word.
+- **What it is given:** its job and what it remembers, what is open in its repository on GitHub (read by Huo, in the frame of what comes from outside), its own conversations of
+  these days, and what it proposed before, with what he did about it.
+- **What it answers is data.** `parse` looks for a list and keeps four fields of each one, with limits and without hidden characters or keys. A link stays only if it leads to its own
+  repository. An answer with no list in it leaves what there was and says so. Nothing it says starts anything: the text goes to a box he sends from.
+- **What he dismissed does not come back.** It is told so, and then what it says is compared with that by its words (`same`), because being told is not a promise. Two addresses or two
+  numbers are two things. What he started can be proposed again after thirty days: the checks of `main` can fail twice.
+- **The list is that of the last look.** What it does not propose any more goes, and one that is still there keeps its place in what he decided.
+- **By itself: off.** In "Schedule", "Looks and proposes" at the times he chooses, with something to look at or with only its job. It is the same kind of row as the rest
+  (`recurring_templates.look`), so three failures in a row switch it off too. It never looks because something was opened: for that there are conversations.
+- One look at a time of each helper, fifteen minutes at most, and it can be stopped. A restart of Huo in the middle loses it and nothing else.
+
+Nobody is told when a look ends: the list of helpers says "3 proposals". If he misses a notice, that is one line in `notify.py`.
+
 ## What is of Orca and what is not
 
 Read at `624c6c4` (`src/main/bots`, `src/shared/bots`, its docs), MIT, Copyright (c) 2026 Lovecast Inc. The idea is theirs: a named agent
-with a job, a memory and its threads. No code was copied.
+with a job, a memory and its threads. No code was copied; some words of what a look is asked are after `bot-look-around-prompt.ts`.
 
 | Orca | Huo | Why |
 | --- | --- | --- |
 | The bot keeps the state of its work, by commands it is told to run | Huo works it out | An agent that forgets, or a page it reads, cannot make the list say something else |
 | It writes its memory by itself | It proposes and he decides | What one conversation reads would reach all the next ones |
+| A suggestion is sent when he starts it | It waits in the box | What was read on GitHub may have written part of it, so he reads it first |
 | All permissions when it is made | "Everything" is asked when it is made | The same as any new chat |
-| Looks around by itself every four hours, on when it is made | Off until he turns it on (HX-110) | It spends his quota and reads things from outside |
+| Looks around by itself every four hours, on when it is made | Off until he gives it a time | It spends his quota and reads things from outside |
 
 Left out: Slack, Linear and mail, rooms where several bots talk, mascots and avatars.
 
 ## What comes next
 
-HX-110 (they propose, and he starts or dismisses) and HX-111 (six to begin from): [notes](task-notes.md#hx-110).
+HX-111, six to begin from: [notes](task-notes.md#hx-111).

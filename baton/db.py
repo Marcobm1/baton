@@ -582,7 +582,21 @@ _SCHEMA_SQL = (
         effort TEXT NOT NULL,
         folder_key TEXT NOT NULL,
         asks TEXT NOT NULL,
-        created_at REAL NOT NULL
+        created_at REAL NOT NULL,
+        looked_at REAL NOT NULL DEFAULT 0,
+        look_note TEXT NOT NULL DEFAULT ''
+    )""",
+    # HX-110: what a helper proposed when it looked around, and what he decided (`aide_looks.py`).
+    """CREATE TABLE IF NOT EXISTS aide_proposals (
+        id TEXT PRIMARY KEY,
+        aide_id TEXT NOT NULL,
+        title TEXT NOT NULL,
+        why TEXT NOT NULL,
+        ask TEXT NOT NULL,
+        link TEXT NOT NULL,
+        state TEXT NOT NULL,
+        at REAL NOT NULL,
+        rank INTEGER NOT NULL
     )""",
     # HX-91: groups he makes in the list of conversations (`chat_list.py`).
     """CREATE TABLE IF NOT EXISTS chat_groups (
@@ -1131,7 +1145,8 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
                        ("folder", "TEXT NOT NULL DEFAULT ''"), ("asks", "TEXT NOT NULL DEFAULT 'each'"), ("conditions", "TEXT NOT NULL DEFAULT ''"),
                        ("fails", "INTEGER NOT NULL DEFAULT 0"), ("hook_hash", "TEXT NOT NULL DEFAULT ''"), ("hook_at", "REAL NOT NULL DEFAULT 0"),
                        ("flow_id", "TEXT NOT NULL DEFAULT ''"), ("opened", "TEXT NOT NULL DEFAULT ''"),          # HX-80
-                       ("aide_id", "TEXT NOT NULL DEFAULT ''")):           # HX-109: the helper it is of
+                       ("aide_id", "TEXT NOT NULL DEFAULT ''"),           # HX-109: the helper it is of
+                       ("look", "INTEGER NOT NULL DEFAULT 0")):            # HX-110: it looks around and proposes, with no conversation
         if name not in rt_cols:
             conn.execute(f"ALTER TABLE recurring_templates ADD COLUMN {name} {kind}")
     run_cols = {row[1] for row in conn.execute("PRAGMA table_info(recurring_runs)")}
@@ -1200,6 +1215,10 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     if thread_cols and "goal_kept" not in thread_cols:
         # HX-92: a goal he paused, or that stopped before it was met, to go on with it (`chat_goal.keep`).
         conn.execute("ALTER TABLE chat_threads ADD COLUMN goal_kept TEXT NOT NULL DEFAULT ''")
+    aide_cols = {row[1] for row in conn.execute("PRAGMA table_info(aides)")}
+    for name, kind in (("looked_at", "REAL NOT NULL DEFAULT 0"), ("look_note", "TEXT NOT NULL DEFAULT ''")):         # HX-110
+        if aide_cols and name not in aide_cols:
+            conn.execute(f"ALTER TABLE aides ADD COLUMN {name} {kind}")
     project_cols = {row[1] for row in conn.execute("PRAGMA table_info(own_projects)")}
     if project_cols and "texts" not in project_cols:
         # HX-89: his own rules for the commits and pull requests of a project (JSON).

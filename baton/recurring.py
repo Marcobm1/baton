@@ -89,7 +89,7 @@ _ID = re.compile(r"[a-f0-9]{8}")
 _COLUMNS = ("id", "title", "details", "repo", "base", "agent", "model", "effort", "weekdays", "at",
             "enabled", "created_at", "armed_at", "last_slot", "last_task", "last_note", "only_if", "weekly_cap",
             "kind", "timing", "every", "hours", "once_at", "thread_id", "folder", "asks", "conditions", "fails",
-            "hook_hash", "hook_at", "flow_id", "opened", "aide_id")
+            "hook_hash", "hook_at", "flow_id", "opened", "aide_id", "look")
 
 # (check, folder) -> (where it ran, result). The default is `TaskChecks.run_in_folder`.
 ConditionRunner = Callable[[NamedCheck, Path], tuple[str, CheckRun]]
@@ -166,6 +166,7 @@ class Template:
     flow_id: str = ""              # HX-80: the workflow it begins; `details` has its values, one `name = value` a line
     opened: str = ""               # "issue" or "pr": what is opened in `repo`, with that timing
     aide_id: str = ""              # HX-109: the helper that begins a conversation with it (`aides.py`)
+    look: bool = False             # HX-110: that helper looks around instead, and proposes; `details` is what to look at, or ""
 
     def __post_init__(self) -> None:
         if not _ID.fullmatch(self.id) or self.kind not in (TASK, CHAT, FLOW) or self.asks not in ASKS:
@@ -182,9 +183,11 @@ class Template:
                 raise ValueError("rt_invalid_flow")
         if self.aide_id and (not aides.ID.fullmatch(self.aide_id) or self.kind != CHAT or self.thread_id):
             raise ValueError("rt_invalid")
+        if self.look and (not self.aide_id or self.timing == OPENED):
+            raise ValueError("rt_invalid")
         if self.timing == OPENED and (self.kind != FLOW and not self.aide_id or self.opened not in ("issue", "pr") or not self.repo):
             raise ValueError("rt_invalid_opened")
-        if self.kind == CHAT and not self.details.strip():
+        if self.kind == CHAT and not self.details.strip() and not self.look:
             raise ValueError("rt_invalid_message")
         if self.kind == CHAT and bool(self.thread_id) == bool(self.folder):
             raise ValueError("rt_invalid_where")
@@ -246,7 +249,7 @@ def _row_template(row: Any, aide: aides.Aide | None = None) -> Template:
                    "repo": row["repo"] and (aide.repo or row["repo"])}
     return Template(**fields | {
         "weekdays": tuple(int(d) for d in row["weekdays"] if d.isdigit()), "enabled": bool(row["enabled"]),
-        "last_task": row["last_task"] or "", "last_note": row["last_note"] or "", "only_if": row["only_if"] or ""})
+        "look": bool(row["look"]), "last_task": row["last_task"] or "", "last_note": row["last_note"] or "", "only_if": row["only_if"] or ""})
 
 
 def _careful(t: Template, said: Said | None) -> Template:
@@ -464,7 +467,7 @@ class RecurringTasks:
             # One that waits for him has not ended: the next time finds it busy, and nothing piles up behind his answer.
             made = self.flows.get(run.task_id) if self.flows is not None else None
             return OK if made is None or made.state == "done" else STOPPED if made.ended_at else ""
-        if run.thread_id:
+        if t.look or run.thread_id:
             return self.chats.ended(t, run) if self.chats is not None else OK
         task = self.runner.store.get(run.task_id) if run.task_id else None
         if task is None:

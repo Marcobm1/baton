@@ -700,7 +700,7 @@
     location.href = "/chat?folder=" + encodeURIComponent(folderSel.value);
     return true;
   }
-  if (window.HuoMore && !boot.active_thread) window.HuoMore.linked(boot, T.linked_prompt_note);
+  if (window.HuoMore && !boot.active_thread) window.HuoMore.linked(boot, boot.proposal ? T.aide_proposed : T.linked_prompt_note);
   function savePrefs() {
     try {
       var mine = chat || threadId || byHand.model ? { model: modelSel.value, effort: effortSel.value } : usual;      // not a project's (HX-68)
@@ -2446,13 +2446,14 @@
       folder: folderSel.value, mode: mode ? mode.value : "confirm",
       open_web: !!(mode && (mode.value === "confirm" || mode.value === "full") && webOn()),
       resume: resumeSel ? resumeSel.value : "",
-      asks: asks.asked(), aide: aide ? aide.id : "",
+      asks: asks.asked(), aide: aide ? aide.id : "", proposal: aide && boot.aide && aide.id === boot.aide.id ? boot.proposal : "",
       thread_id: threadId || "", fast: !!speedSel.value && canGoFast()
     });
     if (mine !== view) {
       api("/api/agents/" + encodeURIComponent(made.id) + "/close").catch(function () {});
       throw left();
     }
+    boot.proposal = "";         // the next conversation of this helper is not that one (HX-110)
     chat = made;
     after = 0;                   // HX-76: also when it opens again on this page: its events begin anew
     var s = log.querySelector(".ag-starting"); if (s) s.remove();
@@ -2675,7 +2676,7 @@
   if (boot.active_thread && boot.active_thread.agent === agent) {
     renderSavedThread(boot.active_thread);
     tellRewound();
-    if (window.HuoMore) window.HuoMore.linked(boot, T.linked_prompt_note);       // after his own draft is back
+    if (window.HuoMore) window.HuoMore.linked(boot, boot.proposal ? T.aide_proposed : T.linked_prompt_note);       // after his own draft is back
   } else {
     var saved = null;
     try { saved = JSON.parse(localStorage.getItem(STORE) || "null"); } catch (e) {}

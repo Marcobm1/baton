@@ -96,11 +96,22 @@ def test_from_an_address_to_its_explanation(chromium, client, base, width, schem
         page.click(".learn-cite.is-missing a")
         expect(page.locator("#quote-3")).to_be_visible()
 
-        # A question: the answer appears at the end of the conversation.
-        page.fill("#ask-question", "¿Y qué significa?")
-        page.click(".learn-log-ask button:not([name])")
+        # The helper: there from the start on a PC, behind a button on a phone. The page stays where it is.
+        panel = page.locator("#learn-help")
+        if width < 900:
+            expect(panel).to_be_hidden()
+            page.click(".learn-help-open")
+        expect(panel).to_be_visible()
+        assert _fits(page) and not _small(page)
+        at = page.evaluate("scrollY")
+        page.fill("#learn-help-question", "¿Y qué significa?")
+        page.click(".learn-help-send")
         expect(page.locator("#ask-last .learn-prose")).to_contain_text("It means they stayed", timeout=15000)
-        expect(page.locator("#ask-last")).to_be_in_viewport()                    # the page goes down to it once its styles are here
+        expect(page.locator("#ask-last")).to_be_in_viewport()
+        assert page.evaluate("scrollY") == at and page.input_value("#learn-help-question") == ""
+        page.screenshot(path=str(ARTIFACTS / f"learn-log-helper-{width}-{scheme}.png"))
+        if width < 900:
+            page.click("[data-learn-help-close]")
 
         # Read is his to say.
         page.click('.learn-log-status button[value="read"]')
@@ -181,6 +192,91 @@ def test_what_he_has_read_is_beside_and_a_long_list_waits_for_see_all(chromium, 
         context.close()
 
 
+def _explained(page, base) -> None:
+    page.goto(base + HOME)
+    page.fill("#give-url", PAPER)
+    page.click(".learn-log-give button:not([name])")
+    page.wait_for_selector(".learn-log-body")
+
+
+@pytest.mark.parametrize("width", [900, 1100, 1176, 1280, 1440, 1920])
+def test_the_helper_is_beside_the_text_and_never_over_it(chromium, client, base, width):  # noqa: F811
+    browser, expect = chromium
+    with_reader(client)
+    context = browser.new_context(viewport={"width": width, "height": 800}, reduced_motion="reduce")
+    try:
+        page = context.new_page()
+        _explained(page, base)
+        kept = client.app.state.ctx.learn_log.store
+        for _ in range(4):                                           # a long conversation: the panel at its tallest
+            kept.end_ask(kept.add_ask(1, "Why?", "Opus").id, result={"answer": "Because of the rule. " * 40, "evidence": []})
+        page.reload()
+        panel, text = page.locator("#learn-help"), page.locator(".learn-log-text")
+        if width < 1176:
+            expect(panel).to_be_hidden()                             # no room for both: his to open
+            page.click(".learn-help-open")
+        expect(panel).to_be_visible()
+        for y in (0, 600, 100000):
+            page.evaluate("y => scrollTo(0, y)", y)
+            page.wait_for_timeout(60)
+            box, left = panel.bounding_box(), text.bounding_box()
+            assert box["x"] >= left["x"] + left["width"] + 16 and box["x"] + box["width"] <= width
+            assert box["width"] >= 298 and left["width"] >= 480 and _fits(page)
+            assert 64 <= box["y"] <= 100 and 600 < box["height"] and box["y"] + box["height"] <= 800     # it goes along with him
+        if width >= 1176:
+            page.reload()
+            expect(panel).to_be_visible()
+            assert page.evaluate("document.activeElement === document.body")         # open, and it takes no focus
+            page.set_viewport_size({"width": 600, "height": 800})
+            expect(panel).to_be_hidden()
+            page.set_viewport_size({"width": width, "height": 800})
+            expect(panel).to_be_visible()                            # and back with the window
+            page.click("[data-learn-help-close]")
+            page.reload()
+            expect(page.locator(".learn-help-open")).to_be_visible()
+            expect(panel).to_be_hidden()                             # closed stays closed
+            page.click(".learn-help-open")
+            page.reload()
+            expect(panel).to_be_visible()
+    finally:
+        context.close()
+
+
+def test_what_he_selects_goes_with_the_question_and_the_answer_comes_by_itself(chromium, client, base):  # noqa: F811
+    browser, expect = chromium
+    context = browser.new_context(viewport={"width": 1280, "height": 800}, reduced_motion="reduce")
+    try:
+        page = context.new_page()
+        with_reader(client)
+        _explained(page, base)
+        fake, go = _held(client, ANSWER)
+        expect(page.locator("#learn-help")).to_be_visible()             # its script is here
+        first, about = page.locator(".learn-log-body p").first, page.locator("[data-learn-help-about]")
+        first.click(click_count=3, position={"x": 60, "y": 14})          # as with a mouse: the whole paragraph
+        picked = page.evaluate("getSelection().toString().trim()")
+        expect(about).to_be_visible()
+        page.click(".learn-help-drop")
+        expect(about).to_be_hidden()
+        first.click(click_count=3, position={"x": 60, "y": 14})          # and again, from the box where he was writing
+        expect(about).to_be_visible()
+
+        page.click('.learn-meta [data-learn-help-open="write"]')       # from the three questions: there, and not closed
+        expect(page.locator("#learn-help-question")).to_be_focused()
+        page.keyboard.type("What is this?")
+        page.keyboard.press("Enter")
+        expect(page.locator("#ask-last")).to_contain_text(ES["learn_help_wait"])
+        expect(page.locator("#ask-last blockquote")).to_contain_text(picked[:40])
+        expect(about).to_be_hidden()
+        page.reload()                                                 # it goes on waiting
+        expect(page.locator("#ask-last")).to_contain_text(ES["learn_help_wait"])
+        page.fill("#learn-help-question", "The next one")
+        go.set()
+        expect(page.locator("#ask-last .learn-prose")).to_contain_text("It means they stayed", timeout=15000)
+        assert page.input_value("#learn-help-question") == "The next one" and picked[:40] in fake.calls[-1][1]
+    finally:
+        context.close()
+
+
 def test_what_he_is_typing_is_not_lost_when_it_is_ready(chromium, client, base):  # noqa: F811
     browser, expect = chromium
     _, go = _held(client, RESULT)
@@ -204,7 +300,7 @@ def test_what_he_is_typing_is_not_lost_when_it_is_ready(chromium, client, base):
 
 def test_it_all_works_without_scripts(chromium, client, base):  # noqa: F811
     browser, expect = chromium
-    with_reader(client)
+    with_reader(client, RESULT, ANSWER)
     context = browser.new_context(viewport={"width": 320, "height": 700}, java_script_enabled=False)
     try:
         page = context.new_page()
@@ -212,6 +308,9 @@ def test_it_all_works_without_scripts(chromium, client, base):  # noqa: F811
         page.fill("#give-url", PAPER)
         page.click(".learn-log-give button:not([name])")
         expect(page.locator("h1")).to_have_text(RESULT["title"])
+        page.fill("#learn-help-question", "Why?")                      # the helper is a form at the end
+        page.click(".learn-help-send")
+        expect(page.locator("#ask-last .learn-prose")).to_contain_text("It means they stayed")
         page.click(".learn-log-foot details:last-of-type summary")
         page.click(".learn-log-foot details:last-of-type button")
         expect(page.locator(".learn-log-give")).to_be_visible()

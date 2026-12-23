@@ -14,7 +14,7 @@ import subprocess
 import httpx
 import pytest
 
-from baton import learn_log, learn_source
+from baton import db, learn_log, learn_source
 from baton.config import Settings
 from baton.learn_log import (COVER_SCHEMA, MAX_NOTE, MAX_QUESTION, QUOTA_FLOOR, REASONS, SCHEMA, LogReader, ReadingUnavailable, Reply,
                              command, log_of, next_number, read_stream)
@@ -513,7 +513,7 @@ def test_what_huo_was_writing_when_it_stopped_can_be_sent_again(tmp_path):
     question = store(client).add_ask(1, "And why?", "Opus")
     page = main_of(client.get(f"{HOME}/1").text)
     assert EN["learn_log_why_interrupted"] in page and "<strong>theirs</strong>" in page      # what there was is still there
-    assert client.get(f"{HOME}/1/state").json() == {"busy": False, "stage": "", "asking": False}
+    assert client.get(f"{HOME}/1/state").json() == {"busy": False, "stage": ""}
     fake = with_reader(client, ANSWER)
     post(client, f"{HOME}/1/ask", again=question.id)
     [asked] = store(client).asks(1)
@@ -530,7 +530,7 @@ def test_explaining_it_again_uses_the_kept_text_and_never_loses_what_there_was(t
     kept = store(client).get(1)
     assert fake.got == [PAPER] * 2 and (kept.state, kept.reason, kept.summary, kept.model) == ("ready", "quota", "Second.", "haiku")
     page = html.unescape(main_of(client.get(f"{HOME}/1").text))
-    assert EN["learn_log_why_quota"] in page and 'id="ask-question"' in page
+    assert EN["learn_log_why_quota"] in page and 'id="learn-help-question"' in page
 
 
 def test_it_works_in_the_background_one_at_a_time_and_the_page_waits(tmp_path):
@@ -550,7 +550,7 @@ def test_it_works_in_the_background_one_at_a_time_and_the_page_waits(tmp_path):
     give(client)
     assert inside.wait(20)
     give(client, "https://site.example/second")
-    assert client.get(f"{HOME}/1/state").json() == {"busy": True, "stage": EN["learn_log_stage_reading"], "asking": False}
+    assert client.get(f"{HOME}/1/state").json() == {"busy": True, "stage": EN["learn_log_stage_reading"]}
     assert client.get(f"{HOME}/2/state").json()["stage"] == EN["learn_log_stage_waiting"]
     page = main_of(client.get(f"{HOME}/1").text)
     assert f'data-learn-log-state="{HOME}/1/state"' in page and EN["learn_log_remove_yes"] not in page
@@ -601,6 +601,76 @@ def test_a_question_is_answered_with_the_document_and_kept(tmp_path):
     assert len(store(client).asks(1)) == 2
     out = client.get("/learn/progress.json").json()["readings"]
     assert out[0]["title"] == "A study of traps" and [q["answer"] for q in out[0]["questions"]] == ["It means they stayed[^1]."] * 2
+
+
+def ask(client, csrf: str | None = None, **data):
+    """As the helper's panel does: JSON, with the token in a header."""
+    return client.post(f"{HOME}/1/ask", json=data, headers={"X-Baton-CSRF": token(client) if csrf is None else csrf})
+
+
+def test_the_helper_beside_it_answers_what_he_selected_without_leaving_the_page(tmp_path):
+    client = make_client(tmp_path)
+    fake = with_reader(client, RESULT, ANSWER, ReadingUnavailable("quota"), ANSWER)
+    give(client)
+    page = main_of(client.get(f"{HOME}/1").text)
+    assert 'id="learn-help"' in page and EN["learn_log_help_lead"] in page and "data-learn-help-wait" not in page
+    out = ask(client, question="What is this?", picked="theirs <i>stayed</i> " + "x" * 900).json()
+    assert out["wait"] == "" and "It means they stayed" in out["html"] and "theirs &lt;i&gt;stayed" in out["html"]
+    user = fake.calls[-1][1]
+    assert re.search(r"<<<PICKED [0-9a-f]{24}\ntheirs <i>stayed</i> x+\nPICKED", user) and user.index("<<<PICKED") < user.index("<<<ASKS")
+    [kept] = store(client).asks(1)
+    assert len(kept.picked) == 800 and client.get("/learn/progress.json").json()["readings"][0]["questions"][0]["picked"] == kept.picked
+
+    # One without an answer says why, and is sent again with what he had selected.
+    out = ask(client, question="And this?", picked="stayed").json()
+    assert html.escape(EN["learn_log_why_quota"]) in out["html"] or EN["learn_log_why_quota"] in html.unescape(out["html"])
+    lost = store(client).asks(1)[-1]
+    assert f'name="again" value="{lost.id}"' in out["html"]
+    out = ask(client, again=str(lost.id)).json()
+    assert out["html"].count("It means they stayed") == 2 and "<<<PICKED" in fake.calls[-1][1]
+    assert client.get(f"{HOME}/1/asked").json() == out
+
+    assert ask(client, question=" ").status_code == 400 and ask(client, question=["x"] * 3, quick={}).status_code < 500
+    assert ask(client, question="x" * (MAX_QUESTION + 1)).status_code == 413 and ask(client, csrf="wrong", question="x").status_code == 403
+    assert client.get(f"{HOME}/9/asked").status_code == 404
+
+
+def test_the_page_goes_on_waiting_for_an_answer_after_a_reload(tmp_path):
+    client = make_client(tmp_path)
+    with_reader(client)
+    give(client)
+    reader = client.app.state.ctx.learn_log
+    question = store(client).add_ask(1, "And why?", "Opus")
+    reader._asking.add(question.id)                              # being answered now
+    assert f'data-learn-help-wait="{HOME}/1/asked"' in main_of(client.get(f"{HOME}/1").text)
+    out = client.get(f"{HOME}/1/asked").json()
+    assert out["wait"] == f"{HOME}/1/asked" and EN["learn_help_wait"] in out["html"]
+    reader._asking.clear()
+    assert client.get(f"{HOME}/1/asked").json()["wait"] == ""
+
+
+def test_with_nobody_to_answer_what_he_asked_stays_in_the_text(tmp_path):
+    client = make_client(tmp_path)
+    with_reader(client, RESULT, ANSWER)
+    give(client)
+    post(client, f"{HOME}/1/ask", question="Why?")
+    with_reader(client, found=False)
+    page = main_of(client.get(f"{HOME}/1").text)
+    assert 'id="learn-help"' not in page and "learn-help-question" not in page and "learn-help.js" not in client.get(f"{HOME}/1").text
+    assert EN["learn_log_asked"] in page and "It means they stayed" in page
+
+
+def test_a_database_from_before_the_helper_gets_its_column(tmp_path):
+    client = make_client(tmp_path)
+    with_reader(client, RESULT, ANSWER)
+    give(client)
+    data_dir = store(client).data_dir
+    with db.connect(data_dir) as conn:
+        conn.execute("ALTER TABLE learn_log_asks DROP COLUMN picked")
+        conn.execute("INSERT INTO learn_log_asks(reading, question, state, label, created_at) VALUES (1, 'Old one', 'ready', 'Opus', 1)")
+    with db.connect(data_dir) as conn:
+        db._migrate_schema(conn)
+    assert [(a.question, a.picked) for a in store(client).asks(1)] == [("Old one", "")]
 
 
 def test_what_to_read_next_is_noted_once(tmp_path):
@@ -712,14 +782,28 @@ def test_the_document_goes_by_stdin_and_a_failure_is_told_apart(monkeypatch):
         assert caught.value.reason == reason
 
 
+def test_an_explanation_is_about_the_document_and_what_he_works_on_goes_only_with_a_question(tmp_path, course_copy):  # noqa: F811
+    """LE-29: "what it changes for your work" was asked for once, for a few readings, and came in every one."""
+    path = course_copy / "course.yml"
+    path.write_text(path.read_text(encoding="utf-8") + "reads_for: Traps for agents.\n", encoding="utf-8")
+    client = make_client(tmp_path, course_copy)
+    fake = with_reader(client, RESULT, ANSWER)
+    give(client)
+    post(client, f"{HOME}/1/ask", question="What does it change for my work?")
+    explained, asked = (" ".join(call[0].split()) for call in fake.calls)
+    assert "Traps for agents." not in explained and "Traps for agents." not in fake.calls[0][1]
+    assert "no section, paragraph or advice on what it changes for their own research" in explained
+    assert "What they read for: Traps for agents. Bring that up only if they ask" in asked
+
+
 def test_a_text_cannot_close_its_block_and_who_reads_comes_from_the_course(tmp_path, course_copy):  # noqa: F811
     path = course_copy / "course.yml"
-    path.write_text(path.read_text(encoding="utf-8") + "reader: They know Python.\nreads_for: Traps for agents.\n", encoding="utf-8")
+    path.write_text(path.read_text(encoding="utf-8") + "reader: They know Python.\n", encoding="utf-8")
     client = make_client(tmp_path, course_copy)
     fake = with_reader(client)
     give(client)
     system, user, *_ = fake.calls[0]
-    assert "About them: They know Python." in system and "What they read for: Traps for agents." in system
+    assert "About them: They know Python." in system
     nonce = re.match(r"<<<DOCUMENT 1 ([0-9a-f]{24})\n", user).group(1)
     assert user.count(nonce) == 2 and "{" not in re.sub(r"<LOG>.*", "", system, flags=re.S)
 

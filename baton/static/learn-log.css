@@ -41,7 +41,7 @@
   gap: 8px; min-height: 44px; color: var(--text-secondary); font: 500 14px/1.3 var(--font-ui); cursor: pointer; list-style: none; }
 .learn-log-own label { display: block; margin: 8px 0 4px; color: var(--text-secondary); font-size: 14px; }
 .learn-log-own input[type=file] { width: 100%; min-height: 44px; font-size: 14px; }
-.learn-log-own textarea, .learn-log-ask textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; resize: vertical; font-size: 16px; line-height: 1.5; }
+.learn-log-own textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; resize: vertical; font-size: 16px; line-height: 1.5; }
 .learn-log-tools .learn-log-own > summary { padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 12px; }
 .learn-log-tools .learn-log-own[open] { flex: 1 1 100%; }                          /* its fields take the row; the rest goes under them */
 .learn-log-tools .learn-log-own[open] > summary { width: max-content; background: var(--surface-strong); }
@@ -117,7 +117,7 @@
 .learn-log-facts .learn-fields { margin: 4px 0 8px; font-size: 15px; }
 .learn-log-body { margin: 22px 0 10px; }
 .learn-log-page .learn-lib-row form { margin: 10px 0 0; }
-.learn-cite { font: 600 11px/1 var(--font-ui); vertical-align: super; }
+.learn-cite { font: 600 11px/1 var(--font-ui); vertical-align: super; user-select: none; }
 .learn-cite a { position: relative; margin-left: 2px; padding: 1px 4px; border-radius: 6px; background: var(--surface-strong); color: var(--text-secondary); text-decoration: none; }
 .learn-cite a::after { content: ""; position: absolute; inset: -9px -5px; }        /* a finger's width around a small number */
 .learn-cite a:hover { background: var(--accent-tint); color: var(--accent-text); }
@@ -128,15 +128,29 @@
 .learn-log-quotes a { color: inherit; text-decoration-color: var(--outline); }
 .learn-log-questions { margin: 0; padding-left: 1.4em; line-height: 1.55; }
 .learn-log-questions li { margin: 8px 0; }
-.learn-log-asked { margin: 0 0 22px; scroll-margin-top: 80px; }
-.learn-log-question { margin: 0 0 10px; padding: 10px 14px; background: var(--surface-strong); border-radius: 12px; white-space: pre-line; overflow-wrap: anywhere; }
-.learn-log-asked .learn-prose { font-size: 16px; }
-.learn-log-ask { margin: 0; }
 .learn-log-foot { margin: 34px 0 0; padding: 14px 0 0; border-top: 1px solid var(--line); }
 .learn-log-foot ul { margin: 0; padding-left: 1.2em; }
 .learn-log-foot details form { padding: 0 0 12px; }
 .learn-log-fresh { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; color: var(--text-secondary); }
 
+
+/* The helper (LE-29): learn.css has its looks. Here it is a column beside the text, there from the start
+   where both fit; narrower, a button opens it and the text makes room. On a phone it is learn.css's sheet. */
+.learn-log-text { min-width: 0; }
+.learn-help .learn-log-evidence > summary { font-size: 13px; }
+.learn-help-item .learn-help-again { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 0; border: 0; background: none; color: var(--text-secondary);
+  font-size: 14px; }
+.learn-help-item > .learn-help-status { padding: 0; }
+@media (max-width: 899.98px) {
+  .js .learn-shell .has-help > .learn-help-open { position: fixed; right: 16px; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 19; display: inline-flex;
+    align-items: center; min-height: 46px; padding: 0 20px; border-radius: 999px; }
+  .learn-log-page.has-help .learn-log-foot { padding-bottom: 60px; }              /* the button is not over the last line */
+}
 @media (min-width: 900px) {
   .learn-log-page .learn-head h1 { font-size: 34px; }
+  .learn-helping .learn-log-page.has-help { display: grid; grid-template-columns: minmax(0, 700px) minmax(298px, 1fr); gap: 0 32px; max-width: none; }
+  .learn-log-page .learn-help.is-live[open] { position: sticky; inset: auto; top: 84px; align-self: start; width: auto; max-width: none;
+    max-height: calc(100vh - 142px); }                       /* what is above it and main's padding below: at the end of the page it stays under the header */
 }
+@media (min-width: 1176px) { .learn-helping .learn-log-page.has-help { column-gap: 44px; } }
+@media (min-width: 1280px) { .learn-log-page .learn-help.is-live[open] { margin-right: -80px; } }     /* wider than the header: the answers are long */

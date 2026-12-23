@@ -1256,6 +1256,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-23 (baton status compact)
 
 ### Done recently
+- 2026-12-23: HX-121: a helper has its skills, written by him or copied from his; the cards of the chat bring them ([how](docs/helpers.md))
 - 2026-12-23: HX-120: he asks for helpers in the chat and creates the ones he likes from their cards ([how](docs/helpers.md))
 - 2026-12-23: HX-119: the web view always deletes the data of the visit, also after Huo was ended at once ([what was left](docs/workbench.md))
 - 2026-12-23: HX-118: a late answer no longer wipes what he writes in another chat, nor brings back a sent message ([how](docs/agents-chat.md))
@@ -1287,6 +1288,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-22: HX-92: a goal waits and goes on, a new agent gets the first request and where the rest is, :skill and @model:agent inside a sentence, three models compared, and files from outside the project to read
 
 ### Log
+- 2026-12-23 (claude-code): HX-118: `rev` in chat_queue.py, `renderQueue` and `landed` in agents-chat.js, drafts.js; tests/test_hx118_order.py
 - 2026-12-23 (claude-code): LE-11: `terms` on a check (learning.py), docs/learning.md; tests/test_learn_review.py, tests/test_learning.py
 - 2026-12-23 (claude-code): HX-117: watchdog.py (`end_old`), `LEAVE_SECONDS` in __main__.py; tests/test_tl10_boot_check.py
 - 2026-12-23 (claude-code): HX-116: `Looks.on_news`, notify.py (`notify_aide`), aide_looks.py; tests/test_hx116_told.py

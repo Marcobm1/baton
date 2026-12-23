@@ -1601,7 +1601,8 @@ Marco asked for a review of the page and the apps, and to make lighter what can 
 - **Writing and answers:** a letter costs the page a fifth of what it did and a piece of an answer less than half, on a slow phone. The rule that came out of it:
   no `:has()` on something large. `tests/test_hx107_use.py` counts elements and fails with the old sheets.
 - **At rest:** the check of agent-guard, every ten minutes, went from a minute of processor to some 3 s.
-- **All the pages**, light and dark, at 390 and 1440 px: no error in the console, nothing out of the screen, no control without a name. Fixed: "GiB free" in Spanish,
+- **All the pages**, light and dark, at 390 and 1440 px: no error in the console, nothing out of the screen, no control without a name. Fixed: the chosen filter of Models, white on light
+  grey (`tests/test_hx107_pages.py` now reads the contrast of every page as it is drawn), "GiB free" in Spanish,
   and the model and effort of a new task, cut with room beside them.
 - **An update whose tests did not end in time** is tried once more two hours later ([why](self-update.md)). It happened to #552: another program and the measuring of this work had his
   processor and Huo took the version for a bad one.

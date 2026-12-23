@@ -46,6 +46,7 @@ class Setup:
         self.stages = [_stage("copy")]
         self.copy: dict[str, Any] | None = None
         self.over = False                        # he cancelled it
+        self.hidden = False                      # he put its card away
         self.naming = False                      # a model is writing the name of its branch
         self.make: Callable[[Setup], dict[str, Any]] | None = None
 
@@ -271,17 +272,18 @@ class Setups:
 
     def dismiss(self, one: Setup) -> None:
         with self._lock:
+            one.hidden = True                    # or its thread, which writes once more as it ends, would bring it back
             self._all.pop(one.id, None)
-        if one.copy:
-            self._write(one.copy["id"], "")
+            if one.copy:
+                self._write(one.copy["id"], "")
 
     # ------------------------------------------------------------------ after a restart
     def _keep(self, one: Setup) -> None:
-        if not one.copy or one.over:
-            return
         with self._lock:
+            if not one.copy or one.over or one.hidden:
+                return
             said = "" if one.phase == OK else json.dumps({"id": one.id, "made": one.made, "stages": one.stages}, ensure_ascii=False)
-        self._write(one.copy["id"], said)
+            self._write(one.copy["id"], said)
 
     def _write(self, copy_id: str, said: str) -> None:
         with db.connect(self.data_dir) as conn:

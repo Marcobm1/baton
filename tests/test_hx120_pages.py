@@ -77,6 +77,16 @@ def test_he_asks_and_creates_one_from_its_card(desk, huo, width, scheme):  # noq
     expect(page.get_by_role("heading", name="PR reviewer")).to_be_visible()
 
 
+def test_the_two_buttons_of_the_page_are_together(desk, huo):  # noqa: F811
+    from test_hx108_aides import new
+    new(huo[0].state.ctx.settings.data_dir)
+    page, expect = desk(1440, "/helpers")
+    ask, fresh = (page.get_by_role("link", name=EN[k], exact=True) for k in ("hp_c_ask", "hp_new"))
+    expect(ask).to_be_visible()
+    a, b = ask.bounding_box(), fresh.bounding_box()
+    assert 0 < b["x"] - a["x"] - a["width"] < 24 and abs(a["y"] - b["y"]) < 2
+
+
 def test_he_changes_one_with_the_keyboard_before_he_creates_it(desk, huo):  # noqa: F811
     data = huo[0].state.ctx.settings.data_dir
     page, expect = desk(path=f"/chat?agent=claude-code&thread={talk(huo, answer(*SOME))}")

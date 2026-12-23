@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ctypes
 import dataclasses
 import hashlib
 import json
@@ -82,6 +83,8 @@ def test_a_shell_answers_keeps_what_it_said_and_says_how_it_ended(every, tmp_pat
 
 
 def test_ctrl_c_stops_a_program_and_closing_stops_all_it_started(every, tmp_path):
+    if os.name == "nt":                          # as in a Huo that a service or a background shell started
+        ctypes.windll.kernel32.SetConsoleCtrlHandler(None, True)
     script = tmp_path / "wait.py"
     script.write_text("import os, time\nprint('pid', os.getpid(), 'end', flush=True)\ntime.sleep(300)\n", encoding="utf-8")
     run = f'{"& " if os.name == "nt" else ""}"{sys.executable}" "{script}"'

@@ -13,6 +13,7 @@ turns it off. The shell's environment is the agents': without Huo's own keys.
 from __future__ import annotations
 
 import codecs
+import ctypes
 import logging
 import os
 import queue
@@ -205,6 +206,9 @@ class WindowsPty:
         except ImportError as exc:
             log.warning("Terminals: pywinpty is not installed (%s)", exc)
             raise TerminalError("term_missing", 501) from exc
+        # HX-100: a Huo that was started by a program with Ctrl+C off (a service, a background shell) hands that on, and
+        # then nothing in his terminal stops with it. This says "on" for whatever starts from here.
+        ctypes.windll.kernel32.SetConsoleCtrlHandler(None, False)
         self.pty = PTY(cols, rows)
         block = "\0".join(f"{k}={v}" for k, v in env.items()) + "\0"
         line = " " + subprocess.list2cmdline(argv[1:]) if len(argv) > 1 else None

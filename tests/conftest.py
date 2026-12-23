@@ -20,6 +20,15 @@ import pytest
 
 from baton import agent_chat, agents, config, egress, ping, plain_report, quotas, reach, usage
 
+try:
+    from playwright.sync_api import expect
+except ImportError:         # silent: the tests that need a browser skip themselves and say so
+    pass
+else:
+    # HX-100: what a page must come to show has 20 s, not 5. It costs nothing when it comes, and a PC that runs eight
+    # tests at once (his, at each update) takes over 5 s to start a program or make a copy of a folder.
+    expect.set_options(timeout=20_000)
+
 
 def _host_codex_homes() -> set[Path]:
     homes = {Path(config.Settings.codex_home), Path.home() / ".codex"}

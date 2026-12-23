@@ -343,7 +343,6 @@ def page(chromium, site, request):  # noqa: F811
         context = browser.new_context(viewport={"width": width, "height": 860}, has_touch=width < 500, is_mobile=width < 500)
         page = context.new_page()
         page.set_default_timeout(9000)
-        expect.set_options(timeout=9000)
         page.base, page.expect, page.width, page.faults = base, expect, width, []
         page.on("pageerror", lambda e: page.faults.append(str(e)))
         try:

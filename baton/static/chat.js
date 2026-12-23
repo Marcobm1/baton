@@ -26,7 +26,7 @@
   // The local AI's own folder: its commands may get internet, per conversation (off by default).
   var harnessWebSel = root.querySelector("[data-harness-web]");
   var harnessWarn = root.querySelector("[data-harness-warn]");
-  var messages = [], threadId = "", busy = null, activeRunId = "", lastUsedTokens = 0;
+  var messages = [], threadId = "", busy = null, activeRunId = "", starting = false, lastUsedTokens = 0;
 
   var BC = window.BatonChat;
   var mkEl = BC.el, selectedLabel = BC.selectedLabel, shortFolder = BC.shortFolder;
@@ -140,23 +140,26 @@
   function sendNow(item) {
     take(item);
     if (!busy) { deliver(item); return; }
-    // Text only: the loop reads it at its next round, and the turn goes on.
-    if (activeRunId && !item.images.length && !item.docs.length) {
-      var rid = activeRunId;
+    // Text only: the loop reads it at its next round, and the turn goes on. One that has not said its number yet
+    // gets it when it does (HX-100): it was cut and begun again, seconds of it on a slow line.
+    if ((activeRunId || starting) && !item.images.length && !item.docs.length) {
       steering.push(item);
       renderQueue();
-      api("/api/chat-harness/" + encodeURIComponent(rid) + "/steer", "POST", { id: item.id, text: item.full })
-        .catch(function () {
-          // The turn ended in between: send it as the next message instead.
-          if (steering.indexOf(item) < 0) return;
-          steering = steering.filter(function (x) { return x !== item; });
-          if (busy) { sendNext = item; abortActive(); }
-          else deliver(item);
-        });
+      if (activeRunId) steer(item);
       return;
     }
     sendNext = item;
     abortActive();
+  }
+  function steer(item) {
+    api("/api/chat-harness/" + encodeURIComponent(activeRunId) + "/steer", "POST", { id: item.id, text: item.full })
+      .catch(function () {
+        // The turn ended in between: send it as the next message instead.
+        if (steering.indexOf(item) < 0) return;
+        steering = steering.filter(function (x) { return x !== item; });
+        if (busy) { sendNext = item; abortActive(); }
+        else deliver(item);
+      });
   }
   // A reply ended. Steered messages the loop never read go back to the front;
   // then the next message is sent, unless the reply was stopped or failed.
@@ -653,6 +656,7 @@
     scroller.sent(lastOwnBubble(), lastOwnBubble);      // TL-11: the answer read from its top
     busy = new AbortController();
     activeRunId = "";
+    starting = true;
     setBusy(true);
     setStatus(T.thinking);
     var timings = null, rounds = 1, gone = false, failed = false, queued = false, done = false;
@@ -719,6 +723,8 @@
             try { j = JSON.parse(data); } catch (e) { return; }
             if (j.type === "run" && j.run_id) {
               activeRunId = j.run_id;
+              starting = false;
+              steering.forEach(steer);
             } else if (j.type === "user") {
               // A "Send now" message joined the loop (CH-13): what the model said so far
               // stays as its own answer, then his message, then the rest of the turn.
@@ -826,6 +832,7 @@
       if (finalS) m.thinkSec = finalS;
       busy = null;
       activeRunId = "";
+      starting = false;
       if (m.content || m.reasoning || (m.tools && m.tools.length) || (m.notices && m.notices.length)) {
         messages.push(m);
       } else if (failed && restoreOnFail != null) {

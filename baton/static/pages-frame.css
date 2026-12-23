@@ -54,7 +54,7 @@
 .paper-night main .chip .count { background: none; padding: 0; font: 400 var(--fs-sm)/1 var(--sans); }
 
 /* --- rows and boxes -------------------------------------------------------------------- */
-.paper-night main :is(.card, .detail, .quota, .manual, .task-form, .project-row-card) { border-radius: var(--radius); }
+.paper-night main :is(.card, .detail, .quota, .manual, .task-form) { border-radius: var(--radius); }
 .paper-night #tasks-live .needs-bar { background: none; border: 1px solid var(--line); }
 .paper-night #tasks-live .needs-bar .btn { color: var(--muted) !important; }
 .paper-night #tasks-live .task-card.is-new { background: none; box-shadow: none; } .paper-night #tasks-live .task-card:hover { background: var(--row-hover); }
@@ -98,7 +98,7 @@
 .task-compose-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .paper-night .task-form .ws-tools { padding: 0; background: none; } .paper-night .task-form :is(.ws-tools, .recent-tasks, .race-box, .inline-help, .cloud) > summary { color: var(--muted); font: 400 var(--fs-md)/1.5 var(--sans); } .paper-night .task-form :is(.ws-tools, .recent-tasks, .race-box, .inline-help, .cloud) > summary:hover { color: var(--ink); }
 .paper-night .task-form .where { display: flex; flex-wrap: wrap; gap: 0 1rem; margin: .5rem 0 0; padding: 0; border: 0; } .paper-night .task-form .where > * { flex: 1 1 100%; min-width: 0; } .paper-night .task-form .where > legend { padding: 0; font: 600 var(--fs-base)/1.5 var(--sans); }
-.paper-night .task-form .where > :is(.task-settings, #oc-settings) { flex: 1 1 24rem; } .paper-night .task-form .where > #priority-settings { flex: 0 1 10rem; max-width: none; margin: .9rem 0; }
+.paper-night .task-form .where > :is(.task-settings, #oc-settings) { flex: 1 1 24rem; } @media (min-width: 560px) { .paper-night .task-form .task-settings { grid-template-columns: 1fr 1fr; } } .paper-night .task-form .where > #priority-settings { flex: 0 1 10rem; max-width: none; margin: .9rem 0; }
 .paper-night .task-form .choices { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
 .paper-night .task-form .choices .choice { grid-template-columns: 16px 1fr; align-content: start; gap: 0 .6rem; padding: .65rem .85rem; border-radius: var(--radius-md); }
 .paper-night .task-form .choices .choice > input { position: absolute; width: 1px; height: 1px; min-height: 0; margin: 0; opacity: 0; } .paper-night .task-form .choice:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }

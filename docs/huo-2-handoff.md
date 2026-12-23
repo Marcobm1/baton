@@ -1594,6 +1594,24 @@ generator that was told of a flame and a message and never the name of the proje
 - The phone gets `huo-mask-512.png`, without corners of its own: the old one was cut twice.
 - An installed page changes its icon when the browser reads the manifest again, which may take a day.
 
+## HX-107 | A general review (2026-12-23)
+
+Marco asked for a review of the page and the apps, and to make lighter what can be ([numbers](performance.md)).
+
+- **Writing and answers:** a letter costs the page a fifth of what it did and a piece of an answer less than half, on a slow phone. The rule that came out of it:
+  no `:has()` on something large. `tests/test_hx107_use.py` counts elements and fails with the old sheets.
+- **At rest:** the check of agent-guard, every ten minutes, went from a minute of processor to some 3 s.
+- **All the pages**, light and dark, at 390 and 1440 px: no error in the console, nothing out of the screen, no control without a name. Fixed: the chosen filter of Models, white on light
+  grey (`tests/test_hx107_pages.py` now reads the contrast of every page as it is drawn), "GiB free" in Spanish,
+  and the model and effort of a new task, cut with room beside them.
+- **An update whose tests did not end in time** is tried once more two hours later ([why](self-update.md)). It happened to #552: another program and the measuring of this work had his
+  processor and Huo took the version for a bad one.
+- **"Put off until" in Settings** sent each change by itself, so of two at once the older could arrive last and stay, with "Saved" under it. A red of
+  the CI showed it: a time he writes and the x he presses next are one click. Now they go one at a time (`tests/test_hx107_settings.py`).
+- Rules of `style.css` and `chat.css` that nothing used are out, and the README shows the page of today.
+- The two apps wait for news with one long request, and hidden they look at nothing else but a new version every few hours: nothing to change.
+- **For him:** `~/.baton/worktrees` has 270 folders of finished tasks, 21 GB. Settings has their clean-up, off until he turns it on. Nothing was deleted.
+
 **Next:** nothing of HX is open but what Marco has to do (HX-34, HX-101, HX-99).
 
 ## Update protocol

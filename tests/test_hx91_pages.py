@@ -224,7 +224,6 @@ def test_his_moments_are_in_the_menu(desk, huo):  # noqa: F811
     lines.nth(1).get_by_role("button", name=EN["ls_m_out"]).click()
     expect(own.get_by_role("status")).to_have_text(EN["ls_m_saved"])
     expect(lines).to_have_count(4)
-    page.wait_for_load_state("networkidle")
     page, expect = desk()
     menu(page, "Una", "Put off")
     items = page.get_by_role("menuitem")

@@ -114,7 +114,7 @@
         </div>
         <div class="mach-stat">
           <dt>{{ t.mach_disk }}</dt>
-          <dd data-field="disk">{% if x.get('disk_pct') is not none %}{{ '%.0f'|format(x.disk_pct) }}% ({{ '%.0f'|format(x.get('disk_free_gb') or 0) }} GiB free){% else %}—{% endif %}</dd>
+          <dd data-field="disk">{% if x.get('disk_pct') is not none %}{{ '%.0f'|format(x.disk_pct) }}% ({{ t.mach_free.format(n='%.0f'|format(x.get('disk_free_gb') or 0)) }}){% else %}—{% endif %}</dd>
         </div>
         <div class="mach-stat">
           <dt>{{ t.mach_gpu }}</dt>
@@ -177,6 +177,6 @@
     </details>
   </div>
 </section>
-<script id="mach-strings" type="application/json">{{ {'online': t.mach_online, 'offline': t.mach_offline, 'pending': t.mach_pending, 'last_seen': t.mach_last_seen}|tojson }}</script>
+<script id="mach-strings" type="application/json">{{ {'online': t.mach_online, 'offline': t.mach_offline, 'pending': t.mach_pending, 'last_seen': t.mach_last_seen, 'free': t.mach_free}|tojson }}</script>
 <script src="/static/machines.js?v={{ css_v }}" defer></script>
 {% endblock %}

@@ -407,7 +407,8 @@ waits for the next `git` of his terminal, his editor or a task. `baton/git_lines
   already has the folder. Huo looks before it gives a folder to one. Later, a new line, a known one with another
   value or a hook that changed is new. `git_lines` keeps digests, never values.
 - **When:** at the end of each turn of a chat in a container, when that chat closes, before a task, and with
-  the audit every 10 minutes for every repository. It opens an alert (`guard_config_added`), which cannot be
+  the audit every 10 minutes for every repository; there, git is asked only about one whose files changed
+  since the last time ([why](performance.md)). It opens an alert (`guard_config_added`), which cannot be
   snoozed, and the conversations of that folder show it until he answers: "Remove it" or "It is mine".
 - **Tasks:** what appeared while a confined agent had the repository holds its tasks in the queue, which say what
   they wait for; they do not fail. It is looked at again before Huo commits the work of a task that was already

@@ -431,7 +431,7 @@ def test_ui5_unified_chat_template_and_shared_renderer(tmp_path, monkeypatch):
 
     tpl = (Path(__file__).resolve().parents[1] / "baton" / "templates" / "chat.html").read_text(encoding="utf-8")
     # Template must have ONE unified chat root, composer, log, and i18n payload — not duplicated agent/local branches.
-    assert tpl.count('<section class="chat"') == 1
+    assert tpl.count('<section class="chat ') == 1
     assert tpl.count('<form class="chat-input composer"') == 1
     assert tpl.count('<div class="chat-log"') == 1
     assert tpl.count('<script id="chat-strings"') == 1

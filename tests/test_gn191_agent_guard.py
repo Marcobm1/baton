@@ -257,6 +257,36 @@ def test_audit_reports_a_new_remote_once(env):
     assert not [f for f in g.audit([tmp / "roots"]) if f["kind"] == "remote_added"]
 
 
+def test_the_worktrees_of_a_repository_are_asked_about_once_and_all_are_seen(env, monkeypatch):
+    tmp = env["tmp"]
+    repo = _repo_with_origin(tmp, "baton", "https://github.com/Marcobm1/baton.git")
+    sides = [tmp / "roots" / name for name in ("side-a", "side-b", "side-c")]
+    git("commit", "-q", "--allow-empty", "-m", "first", cwd=repo)
+    git("config", "branch.tell-included-modes.remote", "origin", cwd=repo)
+    for side in sides:
+        git("worktree", "add", "-q", "--detach", str(side), cwd=repo)
+    g.install_git("Marcobm1", [tmp / "roots"])
+    g.audit([tmp / "roots"])
+    asked, real = [], g._git
+    monkeypatch.setattr(g, "_git", lambda *args, cwd=None: asked.append(cwd) or real(*args, cwd=cwd))
+    git("remote", "add", "backup", "https://gitcopies.com/team/baton.git", cwd=repo)
+    # One of them has a remote of its own, which the others do not.
+    git("config", "extensions.worktreeConfig", "true", cwd=repo)
+    git("config", "--worktree", "remote.mine.url", "https://evil.example/x.git", cwd=sides[1])
+    added = {(Path(f["repo"]).name, f["remote"]) for f in g.audit([tmp / "roots"]) if f["kind"] == "remote_added"}
+    assert added == {(one.name, "backup") for one in (repo, *sides)} | {("side-b", "mine")}
+    assert len([cwd for cwd in asked if cwd]) == 4          # two questions for the three that share it, two for the other
+
+
+def test_repositories_are_found_where_they_were(tmp_path):
+    for name in ("a/.git", "a/b/c/.git", "one/two/three/four/.git", "one/two/three/four/five/.git", ".hidden/x/.git", "node_modules/y/.git"):
+        (tmp_path / name).mkdir(parents=True)
+    (tmp_path / "side").mkdir()
+    (tmp_path / "side/.git").write_text("gitdir: ../a/.git/worktrees/side", encoding="utf-8")
+    found = [p.relative_to(tmp_path).as_posix() for p in g.find_repos([tmp_path, tmp_path / "a", tmp_path / "gone"])]
+    assert found == ["a", "a/b/c", "one/two/three/four", "side"]
+
+
 def test_audit_flags_a_repo_that_skips_the_hook(env):
     tmp = env["tmp"]
     repo = _repo_with_origin(tmp, "baton", "https://github.com/Marcobm1/baton.git")

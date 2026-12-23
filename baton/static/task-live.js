@@ -95,6 +95,7 @@
   }
   if (runBar) {
     runBar.hidden = false;
+    document.documentElement.classList.add("has-run-bar");   // the page leaves it room (style.css)
     renderRunBar();
     if (connEl && typeof MutationObserver === "function") {
       new MutationObserver(renderRunBar).observe(connEl, {attributes: true, attributeFilter: ["data-state"]});

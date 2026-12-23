@@ -1,7 +1,7 @@
 /* Shared workspace surfaces. All colours inherit the active theme. */
 .daily, .ws-dialog { background:var(--panel); color:var(--ink); border:1px solid var(--line); border-radius:var(--radius); }
 .daily { margin:.75rem 0 1rem; padding:.55rem .85rem; }
-.daily-bar, .daily-tools, .daily-tabs, .daily-row, .ws-actions {
+.daily-bar, .daily-tools, .daily-tabs, .daily-row {
   display:flex; align-items:center; gap:.6rem; min-width:0; justify-content:space-between;
 }
 .daily-tabs { margin:.6rem 0; flex-wrap:wrap; }

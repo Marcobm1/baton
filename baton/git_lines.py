@@ -139,6 +139,32 @@ def _found(folder: Path, common: Path) -> dict[str, Line]:
     return found
 
 
+def _written(folder: Path) -> str:
+    """A digest of all that `_common` and `_found` answer from: where the data is, the configs and the
+    hooks. "" when only git can tell, because a line points to other files (an include, a hooks path)."""
+    try:
+        place, said = folder / ".git", []
+        if place.is_file():
+            said.append(place.read_bytes())
+            place = folder / said[0].decode("utf-8").strip().removeprefix("gitdir:").strip()
+        common = place
+        if (place / "commondir").is_file():
+            said.append((place / "commondir").read_bytes())
+            common = place / said[-1].decode("utf-8").strip()
+        own = place / "config.worktree"
+        configs = [(common / "config").read_bytes(), own.read_bytes() if own.is_file() else b""]
+        if re.search(rb"\[\s*include|hookspath", b"\n".join(configs), re.IGNORECASE):
+            return ""
+        said += [os.fsencode(os.path.realpath(place)), os.fsencode(os.path.realpath(common)), *configs]
+        hooks = common / "hooks"
+        for name in sorted(os.listdir(hooks)) if hooks.is_dir() else ():
+            if not name.endswith(".sample") and not (hooks / name).is_dir():
+                said += [os.fsencode(name), (hooks / name).read_bytes()]
+    except (OSError, ValueError):
+        return ""
+    return _digest(*(part for one in said for part in (str(len(one)), one)))
+
+
 def _shown(line: Line) -> dict[str, Any]:
     value = _KEY.sub(r"\1***@", " ".join(line.value.split()) if "\n" not in line.value.strip() else line.value.strip().replace("\n", " ⏎ "))
     cut = len(value) - SHOWN
@@ -152,6 +178,7 @@ class GitLines:
     def __init__(self, data_dir: Path, confined: Callable[[], Iterable[Path]] = tuple,
                  tell: Callable[[Path, list[str]], None] | None = None):
         self.data_dir, self.confined, self.tell = data_dir, confined, tell
+        self._looked: dict[Path, str] = {}          # folder → `_written` when it was last looked at
 
     # -------------------------------------------------------------- what is kept
     def _rows(self, key: Path | str) -> dict[str, str]:
@@ -246,12 +273,17 @@ class GitLines:
         return sorted({line.name for id_, line in new.items() if rows.get(id_) == AGENT})
 
     def watch(self, folders: Iterable[Path]) -> None:
-        """Every repository, from the minute tick."""
+        """Every repository, from the minute tick. Git takes three or four programs for each, so one
+        whose files say, byte by byte, what they said the last time is not asked about again."""
+        before, self._looked = self._looked, {}
         for folder in folders:
+            written = _written(folder)          # before looking: what changes meanwhile is seen the next time
             try:
-                self.note(folder)
+                if not written or before.get(folder) != written:
+                    self.note(folder)
             except (WorkbenchError, OSError):
                 continue
+            self._looked[folder] = written
 
     def attach(self, chat: Any) -> None:
         """Look when a confined agent stops: at the end of a turn, and when its container goes."""

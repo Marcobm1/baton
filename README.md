@@ -38,7 +38,7 @@ The page has a light and a dark theme: **Auto** follows your system, or pick
 The choice is remembered by that browser. On a phone the sections are in a tab
 bar at the bottom. See [`docs/design.md`](docs/design.md).
 
-![Two example project cards in the light theme show priority, checklist progress and a button to launch each project's next task.](docs/screenshots/projects.png)
+![An example conversation in the light theme. The list at the left says which ones need you, which are working and for how long.](docs/screenshots/chat.png)
 
 ## Quick start (Docker)
 
@@ -244,7 +244,7 @@ and your pace compared with an even spread (the mark on the bar is where an even
 spend would be). "Quota to spare" means you will probably reach the
 reset with quota left over.
 
-![Example quota windows in the dark theme. Claude is on pace for its five-hour window, while Codex is using quota faster than an even spread.](docs/screenshots/quotas.png)
+![Example quota windows in the dark theme. Codex will run out of its week a day before the reset. Below, the tokens of each agent by day.](docs/screenshots/quotas.png)
 
 | Source | How | Notes |
 |---|---|---|

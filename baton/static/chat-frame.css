@@ -198,7 +198,7 @@
 }
 
 /* --- the rest ------------------------------------------------------------------------ */
-@media (min-width: 1100px) { .paper-night .chat:has(.thread-card:not([hidden])) :is(.chat-scroll, .chat-dock) { padding-right: calc(17.5rem + 12px + 1rem); }
+@media (min-width: 1100px) { .paper-night .chat.has-card.has-card :is(.chat-scroll, .chat-dock) { padding-right: calc(17.5rem + 12px + 1rem); }
   .paper-night .chat-shell.has-panel .chat :is(.chat-scroll, .chat-dock) { padding-right: 1.25rem; } }
 .paper-night .worker-card { padding: .85rem 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); }
 .paper-night .worker-card .btn { min-height: 28px; padding: 0 .7rem; font-size: var(--fs-md); font-weight: 500; }

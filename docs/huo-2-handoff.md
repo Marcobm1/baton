@@ -1720,6 +1720,12 @@ With it, the line "Filled from a link… nothing has been sent" goes when the me
 The second of the three ([how it works](helpers.md#its-skills-hx-121)). A column more in `aides` (`skills`, JSON), `aides.block` puts them after the job, `static/aide-skills.js` is the
 part of the form, and the templates and the cards bring theirs. They are copies he has read, never read again from the folder: a project must not change what a helper is told.
 
+## HX-122 | What else wakes a helper (2026-12-23)
+
+The third of the three ([how it works](helpers.md#by-itself-hx-109)): a pull request is merged, the checks of the main branch fail, a task ends. They are more values of the timing `opened`
+(`recurring.WAKES`; a workflow keeps the first two), read once a minute by `_look` in `routes/flow_steps.py` with one source each. `Pulls.main` asks GitHub for the last commit of the main
+branch; the tasks come from Huo's own table and spend nothing. The cards of the chat can propose them (`"when"`). For later, if he wants it: the same for a workflow.
+
 **Next:** LE-11 is done (2026-12-23, [the format](learning.md)); LE-21 for an agent. What waits for Marco: HX-34, HX-101 and HX-99.
 
 ## Update protocol

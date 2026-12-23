@@ -67,6 +67,8 @@ class FakeGitHub:
         self.items = {(i.pop("repo", "u/demo"), i["number"]): i for i in items}
         self.repo = {"isPrivate": False, "isArchived": False, "viewerPermission": "ADMIN", "defaultBranchRef": {"name": "main"}, "mergeCommitAllowed": True, "squashMergeAllowed": True,
                      "rebaseMergeAllowed": False, "viewerDefaultMergeMethod": "SQUASH", "deleteBranchOnMerge": False} | repo
+        self.main: list[dict[str, Any]] = []        # the checks of the last commit of the main branch
+        self.last = B                               # and which one it is
         self.files = [{"filename": "app/session.py", "status": "modified", "additions": 2, "deletions": 1, "patch": PATCH}, {"filename": "logo.png", "status": "added", "additions": 0, "deletions": 0}]
         self.runs = [{"id": 1, "status": "completed", "conclusion": "failure"}]
         self.says = "Two lines.\n\nCo-Authored-By: Claude <noreply@anthropic.com>"      # the message of a merge, as GitHub would write it
@@ -118,6 +120,10 @@ class FakeGitHub:
         if "repositories(" in query:
             self.asked.append("repos")
             return {"data": {"viewer": {"login": ME, "repositories": {"nodes": [{"nameWithOwner": r, "hasIssuesEnabled": True} for r in dict.fromkeys(repo for repo, _ in self.items)]}}}}
+        if "defaultBranchRef { name target" in query:
+            self.asked.append("main")
+            target = {"oid": self.last, "url": f"https://github.com/u/demo/commit/{self.last}", "statusCheckRollup": {"contexts": {"nodes": self.main}} if self.main else None}
+            return {"data": {"repository": {"nameWithOwner": f"{v['owner']}/{v['name']}", "defaultBranchRef": self.repo["defaultBranchRef"] | {"target": target}}}}
         if "headRefName: $head" in query:
             self.asked.append("branch")
             found = [i for (repo, _), i in self.items.items() if repo == f"{v['owner']}/{v['name']}" and i["__typename"] == "PullRequest" and i["headRefName"] == v["head"]]

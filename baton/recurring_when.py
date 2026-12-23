@@ -7,7 +7,8 @@ Five ways, `timing`:
   the first hour of each day, not from the last run: what he reads on the page is when it runs.
 - `once`: one date and time.
 - `hook`: when its address is called (`hooks.py`). It has no slots.
-- `opened`: when an issue or a pull request is opened in a repository (HX-80, `routes/flow_steps.opened`). Neither has this.
+- `opened`: when an issue or a pull request is opened in a repository (HX-80, `routes/flow_steps.opened`), or something else happens
+  in it that wakes a helper (HX-122, `recurring.WAKES`). Neither has this.
 
 A slot is a wall-clock time in his zone, as unix seconds.
 """

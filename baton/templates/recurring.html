@@ -202,7 +202,7 @@
     {% endif %}
     {% if r.calls or r.history|length > 1 %}
     <div class="rt-logs">
-      {% if x.timing in ('hook', 'opened') %}<details class="recurring-history"><summary>{{ t.rt_calls_opened if x.timing == 'opened' else t.rt_calls }}</summary>{% if r.calls %}<ul>{% for c in r.calls %}<li>{{ c.text }}{% if c.event %} <code>{{ c.event }}</code>{% endif %}</li>{% endfor %}</ul>{% else %}<p>{{ t.rt_calls_none }}</p>{% endif %}</details>{% endif %}
+      {% if x.timing in ('hook', 'opened') %}<details class="recurring-history"><summary>{{ t.rt_calls if x.timing != 'opened' else t.rt_calls_opened if x.opened in ('issue', 'pr') else t.rt_calls_woke }}</summary>{% if r.calls %}<ul>{% for c in r.calls %}<li>{{ c.text }}{% if c.event %} <code>{{ c.event }}</code>{% endif %}</li>{% endfor %}</ul>{% else %}<p>{{ t.rt_calls_none }}</p>{% endif %}</details>{% endif %}
       {% if r.history|length > 1 %}<details class="recurring-history"><summary>{{ t.rt_history }}</summary>
         <ul>{% for h in r.history %}<li>{{ h.text }}{% if h.link %} <a href="{{ h.link }}" aria-label="{{ t.rt_open_chat if x.kind == 'chat' else t.rt_ran_open }}">↗</a>{% endif %}</li>{% endfor %}</ul></details>{% endif %}
     </div>

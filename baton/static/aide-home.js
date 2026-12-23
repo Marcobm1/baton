@@ -5,6 +5,7 @@
 const at = new URL(import.meta.url);
 const {STANDS, MARK, make, icon, button, mark, field, choose, tell, doing, ago, brief, took, clock, named, tile, standing} = await import(new URL("aide-parts.js" + at.search, at).href);
 const SHUT = "huo-helper-folds", FEW = 5;
+const WAKES = {pr: "pr", issue: "issue", merged: "pr-merged", checks: "circle-x", task: "tasks"};          // what happens in its project, and its icon (`recurring.WAKES`)
 
 export function home(box, {t, api, panel = false, change, go, removed, form = () => false}) {
   let id = "", aide = null, one = null, writing = null, looking = "", wrong = null, unfolded = false, every = false;
@@ -254,7 +255,7 @@ export function home(box, {t, api, panel = false, change, go, removed, form = ()
     on.append(make("span"));
     more.setAttribute("aria-haspopup", "menu");
     foot.append(on, more);
-    item.append(icon(x.look ? "search" : x.starts === "days" ? "clock" : x.starts, "is-quiet"), said, foot);
+    item.append(icon(x.look ? "search" : x.starts === "days" ? "clock" : WAKES[x.starts], "is-quiet"), said, foot);
     return item;
   }
   function plan(part, x) {
@@ -265,7 +266,7 @@ export function home(box, {t, api, panel = false, change, go, removed, form = ()
     const close = () => { writing = null; if (one && id === whose) byItself(part, one.times); part.querySelector(`[data-key="${now.id ? now.id + "-more" : "add"}"]`)?.focus({preventScroll: true}); };
     Object.assign(text, {value: now.text, maxLength: 5000, rows: 3});
     text.addEventListener("input", () => { now.text = text.value; });
-    const starts = aide.repo || opens ? field(t("t_starts"), choose(["days", "pr", "issue"].map(key => [key, t("t_" + key)]), now.starts, value => { now.starts = value; whenever(); })) : null;
+    const starts = aide.repo || opens ? field(t("t_starts"), choose(["days", ...Object.keys(WAKES)].map(key => [key, t("t_" + key)]), now.starts, value => { now.starts = value; whenever(); })) : null;
     function hours(focus = -1) {
       const line = make("div", "rt-row"), more = button(t("more_times"), () => { now.at.push("13:00"); whenever(now.at.length - 1); });
       now.at.forEach((hour, n) => {
@@ -287,7 +288,7 @@ export function home(box, {t, api, panel = false, change, go, removed, form = ()
         const most = make("input");
         Object.assign(most, {type: "number", min: 1, max: 700, value: now.cap, required: true});
         most.addEventListener("input", () => { now.cap = most.value; });
-        return when.replaceChildren(make("p", "rt-hint", t("t_opened")), field(t("cap"), most, "hp-most"));
+        return when.replaceChildren(make("p", "rt-hint", t(now.starts === "checks" || now.starts === "task" ? "t_on_" + now.starts : "t_opened")), field(t("cap"), most, "hp-most"));
       }
       const days = make("fieldset", "recurring-days");
       days.append(make("legend", "", t("days")), ...[0, 1, 2, 3, 4, 5, 6].map(day => {

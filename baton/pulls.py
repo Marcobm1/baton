@@ -147,6 +147,16 @@ _FROM = """
 query($owner: String!, $name: String!, $head: String!) { repository(owner: $owner, name: $name) {
   pullRequests(headRefName: $head, first: 30, orderBy: {field: CREATED_AT, direction: DESC}) { nodes { number state isDraft isCrossRepository mergedAt closedAt } } } }"""
 
+# HX-122: the last commit of the main branch and its checks.
+_MAIN = """
+query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { nameWithOwner defaultBranchRef { name target { ... on Commit {
+  oid url statusCheckRollup { contexts(first: 100) { nodes {
+    __typename
+    ... on CheckRun { name status conclusion detailsUrl startedAt completedAt checkSuite { workflowRun { workflow { name } } } }
+    ... on StatusContext { context state targetUrl createdAt }
+  } } }
+} } } } }"""
+
 _READY = "mutation($id: ID!) { markPullRequestReadyForReview(input: {pullRequestId: $id}) { pullRequest { id } } }"
 _DRAFT = "mutation($id: ID!) { convertPullRequestToDraft(input: {pullRequestId: $id}) { pullRequest { id } } }"
 _REPLY = ("mutation($id: ID!, $body: String!) { addPullRequestReviewThreadReply(input: {pullRequestReviewThreadId: $id, body: $body})"
@@ -280,7 +290,7 @@ def row(node: dict[str, Any], me: str) -> dict[str, Any]:
 def check(node: dict[str, Any]) -> dict[str, Any]:
     if node.get("__typename") == "StatusContext":
         return {"name": _line(node.get("context"), 120), "group": "", "state": _CHECKS.get(node.get("state"), "failed"), "url": _url(node.get("targetUrl")),
-                "required": bool(node.get("isRequired")), "from": "", "to": ""}
+                "required": bool(node.get("isRequired")), "from": "", "to": node.get("createdAt") or ""}
     ended = node.get("conclusion")
     state = ("pending" if node.get("status") != "COMPLETED" else "passed" if ended == "SUCCESS" else "skipped" if ended in ("SKIPPED", "NEUTRAL")
              else "waits" if ended == "ACTION_REQUIRED" else "failed")
@@ -467,6 +477,7 @@ class Pulls:
         self._lists: OrderedDict[tuple, tuple[float, dict[str, Any]]] = OrderedDict()
         self._ones: OrderedDict[tuple[str, int], tuple[float, dict[str, Any]]] = OrderedDict()
         self._asking: dict[tuple, asyncio.Task] = {}
+        self._mains: OrderedDict[str, tuple[float, dict[str, Any]]] = OrderedDict()
         self._repos: tuple[float, list[dict[str, Any]]] = (float("-inf"), [])
         self._me: tuple[float, str] = (float("-inf"), "")
 
@@ -626,6 +637,7 @@ class Pulls:
         """Another login: nothing that the one before saw stands."""
         self._lists.clear()
         self._ones.clear()
+        self._mains.clear()
         self._repos, self._me = (float("-inf"), []), (float("-inf"), "")
         self.hub.invalidate()
 
@@ -708,6 +720,23 @@ class Pulls:
             raise PullError("gone", 404)
         return [{"number": n["number"], "state": str(n["state"]).lower(), "draft": bool(n.get("isDraft")), "ended": str(n.get("mergedAt") or n.get("closedAt") or "")}
                 for n in _nodes(found.get("pullRequests")) if not n.get("isCrossRepository")]
+
+    async def main(self, repo: str) -> dict[str, Any]:
+        """HX-122: {repo, branch, sha, url, checks} of the last commit of the main branch. What he cancelled is not there: it did not fail."""
+        owner, name = repo.split("/")
+        kept = self._mains.get(repo.lower())
+        if kept and self._clock() - kept[0] < FRESH:
+            return kept[1]
+        found = (await self._once(("main", repo.lower()), lambda: self.ask(_MAIN, owner=owner, name=name))).get("repository")
+        if not isinstance(found, dict):
+            raise PullError("gone", 404)
+        ref = found.get("defaultBranchRef") or {}                     # none in a repository without commits
+        last = ref.get("target") or {}
+        contexts = (last.get("statusCheckRollup") or {}).get("contexts")
+        one = {"repo": found.get("nameWithOwner") or repo, "branch": _line(ref.get("name"), 120), "sha": str(last.get("oid") or ""), "url": _url(last.get("url")),
+               "checks": [check(n) for n in _nodes(contexts) if n.get("conclusion") != "CANCELLED"]}
+        self._keep(self._mains, repo.lower(), (self._clock(), one))
+        return one
 
     def forget(self, repo: str, number: int = 0) -> None:
         self._lists.clear()

@@ -30,7 +30,8 @@ SKILLS, MAX_SKILL = 3, 3_000            # HX-121: of one card; a helper can have
 MAX_LINE, MAX_PLACES = 420, 8_000     # characters of one project, and of all of them
 READ = 2_000                            # characters of his message that are looked at
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
-OPENS = {"pull_request": "pr", "pr": "pr", "issue": "issue"}
+OPENS = {"pull_request_opened": "pr", "issue_opened": "issue", "pull_request_merged": "merged", "checks_failed": "checks", "task_ended": "task",
+         "pull_request": "pr", "pr": "pr", "issue": "issue"}          # the last three are of the cards of before HX-122
 MAX_TIMES = 4
 
 # ------------------------------------------------------------------ when he asks for it
@@ -122,8 +123,9 @@ def block(places: Iterable[Place], own: Iterable[tuple[Aide, int]] = (), *, read
             '- "job": the message of an owner to whom does it, up to 1500 characters, concrete for that project. Say what it must leave to him: merge, publish, delete, install, spend.',
             f'- "skills": up to {SKILLS}, or [] when the job says it all. Each one is a method it follows for a part of the job, up to 1500 characters: steps in order, exact commands, '
             "what counts as good and as bad. It goes with every conversation, so nothing that any agent knows without it.",
-            f'- "by_itself": null when it is better that he calls it. Otherwise "days" and "at" (at most {MAX_TIMES} times, his local time), or in their place "opened": "pull_request" or "issue", '
-            "for each new one in a project that is on GitHub. " + looks + " He turns it on himself, and it spends his quota: no more often than it is useful.",
+            f'- "by_itself": null when it is better that he calls it. Otherwise "days" and "at" (at most {MAX_TIMES} times, his local time), or in their place "when", one of '
+            f'{", ".join(chr(34) + key + chr(34) for key in list(OPENS)[:5])}: it works each time that happens in its project, that has to be on GitHub ("checks_failed": those of the main branch; '
+            '"task_ended": a task he gave to an agent in Huo). ' + looks + " He turns it on himself, and it spends his quota: no more often than it is useful.",
             "- Write in the language he writes in. Propose only what those projects need, and say so in \"why\" with what you know of them; do not invent facts.",
         ]),
     ]
@@ -149,8 +151,8 @@ def _by_itself(raw: Any) -> dict[str, Any] | None:
     if not isinstance(raw, dict):
         return None
     say = said(raw.get("say"), MAX_SAY, lines=True)
-    if raw.get("opened"):
-        starts = OPENS.get(str(raw["opened"]).strip().lower().replace(" ", "_"))
+    if event := raw.get("when") or raw.get("opened"):
+        starts = OPENS.get(str(event).strip().lower().replace(" ", "_"))
         return {"starts": starts, "days": [], "at": [], "look": False, "text": say} if starts else None
     days, at = raw.get("days"), raw.get("at")
     at = [at] if isinstance(at, str) else at

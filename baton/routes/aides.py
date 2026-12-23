@@ -40,7 +40,7 @@ router = APIRouter()
 PAGE, API = "/helpers", "/api/aides"
 SHOWN = 12              # of those that are done; the rest are a number, and in the list of conversations
 BY_HAND = 7             # "Now" of a week, over the times he chose: that number is the most of a week
-OPENS = {"pr", "issue"}
+OPENS = set(rc.WAKES)
 
 
 def refusal(ctx: AppContext, exc: AideError) -> HTTPException:
@@ -198,8 +198,8 @@ def refusal_of_time(ctx: AppContext, exc: ValueError) -> HTTPException:
 
 @router.post(API + "/{aide_id}/times")
 async def aides_time(request: Request, aide_id: str, ctx: AppContext = CTX):
-    """HX-109. {id, text, look, starts, days, at, cap}: what it does by itself, and when. `starts`: "days", or what is opened in
-    its repository ("pr", "issue"). `look` (HX-110): it looks around and proposes, and `text` is what to look at, or nothing. Who does it and how free are the helper's, so they are not asked here."""
+    """HX-109. {id, text, look, starts, days, at, cap}: what it does by itself, and when. `starts`: "days", or what happens in
+    its repository (`recurring.WAKES`). `look` (HX-110): it looks around and proposes, and `text` is what to look at, or nothing. Who does it and how free are the helper's, so they are not asked here."""
     body = await sent(request, ctx)
     svc = scheduled._service(ctx)
 

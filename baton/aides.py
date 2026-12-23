@@ -195,6 +195,12 @@ def opened_by(data_dir: Path, aide_id: str, repo: str, number: int) -> bool:
                             (aide_id, repo, number)).fetchone() is not None
 
 
+def asked_for(data_dir: Path, aide_id: str, thread_id: str) -> bool:
+    """HX-122: the same with a task: whether one of its own conversations asked for it."""
+    with db.connect(data_dir) as conn:
+        return bool(thread_id) and conn.execute("SELECT 1 FROM chat_threads WHERE id = ? AND aide_id = ?", (thread_id, aide_id)).fetchone() is not None
+
+
 def skills_text(aide: Aide) -> str:
     return "\n\n".join(f"## {one['name']}\n\n{one['text']}" for one in aide.skills)
 

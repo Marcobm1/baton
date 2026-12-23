@@ -119,6 +119,10 @@ class Gone(Refused):
     """What it wrote in does not exist any more."""
 
 
+OPENINGS = ("issue", "pr")                         # HX-80: what is opened on GitHub begins a workflow or a helper
+WAKES = (*OPENINGS, "merged", "checks", "task")   # HX-122: and a helper too, a pull request that is merged, the checks of the main branch that fail, a task that ends
+
+
 @dataclass(frozen=True)
 class Said:
     """What a call to its address says: the text for the agent, and what the page shows of it."""
@@ -164,7 +168,7 @@ class Template:
     hook_hash: str = field(default="", repr=False)
     hook_at: float = 0.0
     flow_id: str = ""              # HX-80: the workflow it begins; `details` has its values, one `name = value` a line
-    opened: str = ""               # "issue" or "pr": what is opened in `repo`, with that timing
+    opened: str = ""               # with that timing, what happens in `repo`: one of WAKES
     aide_id: str = ""              # HX-109: the helper that begins a conversation with it (`aides.py`)
     look: bool = False             # HX-110: that helper looks around instead, and proposes; `details` is what to look at, or ""
 
@@ -185,7 +189,7 @@ class Template:
             raise ValueError("rt_invalid")
         if self.look and (not self.aide_id or self.timing == OPENED):
             raise ValueError("rt_invalid")
-        if self.timing == OPENED and (self.kind != FLOW and not self.aide_id or self.opened not in ("issue", "pr") or not self.repo):
+        if self.timing == OPENED and (self.kind != FLOW and not self.aide_id or self.opened not in (WAKES if self.aide_id else OPENINGS) or not self.repo):
             raise ValueError("rt_invalid_opened")
         if self.kind == CHAT and not self.details.strip() and not self.look:
             raise ValueError("rt_invalid_message")

@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: An Android app with its own updates (HX-97)
+next: "(Marco) Install the two apps, and make the key of the Android one (HX-101)"
 updated: 2026-12-23
 updated_by: claude-code
 open_source: true
@@ -18,17 +18,17 @@ links:
 ---
 
 ## Done recently
+- 2026-12-23: HX-97: Huo for Android ([its README](apps/android/README.md)): notices with nothing open, "share to Huo", the QR code and its own updates
 - 2026-12-23: HX-96: Huo for Windows ([its README](apps/desktop/README.md)): a window of its own, notices with no browser, the system tray and its own updates
 - 2026-12-23: HX-94: the comparison with T3 Code is closed: pictures and whole outputs in the steps, letters and order in the side panel, what an update stops
-- 2026-12-23: HX-98: a chat opens in half the time on a slow phone
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
 ### Huo 2.0 (HX)
 - [ ] [HX-34] (Marco) Live check of the night of 2026-12-22, with the real Claude Code and Codex
   [Checks](docs/task-notes.md#hx-34)
-- [ ] [HX-97] An Android app with its own updates
-  [Contract](docs/apps.md), being made.
+- [ ] [HX-101] (Marco) Install the two apps, and make the key of the Android one
+  [Steps](docs/task-notes.md#hx-101)
 - [ ] [HX-99] (Marco) Decide: test each update in a copy apart
   [Why](docs/task-notes.md#hx-99)
 ### Agents and orchestrator (AO)
@@ -144,9 +144,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-23 (claude-code): HX-97: apps/android (Kotlin), .github/workflows/android.yml, the release `android`
 - 2026-12-23 (claude-code): HX-96: apps/desktop (Electron), .github/workflows/desktop.yml, the release `desktop`
 - 2026-12-23 (claude-code): HX-94: step_output.py, new_models.py, workbench.js (letters, order), routes/app.py (`stops`), what was left out; tests/test_hx94_*.py
 - 2026-12-23 (claude-code): HX-98: programs.py, db.meta_values and held_open, scripts/bench_open.py, docs/performance.md; tests/test_hx98_light.py
 - 2026-12-23 (claude-code): HX-95: update_view.py, app_feed.py, routes/app.py, static/update.js, static/shell.js, docs/apps.md; every event of a chat has its time; tests/test_hx95_*.py
 - 2026-12-22 (claude-code): The list keeps the keyboard's place when it is drawn again; the Learn reminder's test no longer fails from 23:00 to 7:30; chat-common.js, tests/test_hx81_keys_browser.py
-- 2026-12-22 (claude-code): HX-93: agent_health.py, doctor.py, service.py, processes.py, tongue.py, devices.py (only looks), docs/command-line.md; tests/test_hx93_*.py

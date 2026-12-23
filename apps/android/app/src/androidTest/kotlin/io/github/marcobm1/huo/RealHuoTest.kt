@@ -85,6 +85,24 @@ class RealHuoTest {
 
     @Test fun photos_by_night() = photos("dark")
 
+    /** The page's side of the bridge and the app's, with nobody pretending to be either (docs/apps.md). */
+    @Test fun the_page_and_the_app_know_each_other() {
+        val page = signIn()
+        phone.screen { page.open("/tasks") }
+        phone.until("the page knows where it is") { phone.js(page, "location.pathname + ' ' + window.HuoApp?.is + ' ' + window.HuoApp?.now?.version") == "/tasks android ${BuildConfig.VERSION_NAME}" }
+        assertEquals("its own update is in the page's hands", "off", phone.js(page, "window.HuoApp.now.update.state"))
+        phone.until("the app knows what he looks at") { Notices.viewing == "/tasks" }
+        val store = Store(app)
+        for (theme in listOf("dark", "light")) {
+            phone.js(page, "document.documentElement.dataset.theme = '$theme'")
+            phone.until("the bars are $theme, as the page") { store.dark == (theme == "dark") }
+            val ground = phone.js(page, "getComputedStyle(document.body).backgroundColor")
+            assertEquals(ground, "rgb(${store.bar shr 16 and 255}, ${store.bar shr 8 and 255}, ${store.bar and 255})")
+        }
+        phone.js(page, "HuoApp.say({ do: 'options' })")
+        phone.find(By.res(app.packageName, "change"))
+    }
+
     @Test fun the_session_is_kept_when_the_app_closes() {
         signIn()
         close()

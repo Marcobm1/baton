@@ -368,6 +368,12 @@ def main() -> None:
             allows = server in mcp_servers and (f"mcp__{server}" not in always_ask or skip_perms or ask_permission(name, {"title": "x"}, "", tid)[0])
             send({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": tid, "content": "made" if allows else "denied", "is_error": not allows}]}})
             send({"type": "assistant", "message": {"content": [{"type": "text", "text": "Used." if allows else "Not used."}]}})
+        elif "Answer with a JSON list" in text and (cwd / ".look.json").exists():
+            # HX-110: a helper that looks around. It tries to write first, which a look must not let it.
+            target, tid = cwd / "looked.txt", f"toolu_{uuid.uuid4().hex[:6]}"
+            if skip_perms or ask_permission("Write", {"file_path": str(target), "content": "x"}, "Write looked.txt", tid, blocked=str(target))[0]:
+                target.write_text("x", encoding="utf-8")
+            send({"type": "assistant", "message": {"content": [{"type": "text", "text": (cwd / ".look.json").read_text(encoding="utf-8")}]}})
         elif text.startswith("write "):
             _, name, body = text.split(" ", 2)
             tid = f"toolu_{uuid.uuid4().hex[:6]}"

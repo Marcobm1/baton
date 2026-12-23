@@ -23,7 +23,7 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from .. import chat_limit, chat_rules, next_step, outside, own_settings, quotas
+from .. import aide_looks, aides, chat_limit, chat_rules, next_step, outside, own_settings, quotas
 from ..agents import AGENTS
 from ..chat_history import HOOK as CALLED, TIMER
 from ..chat_kept import waiting as kept_waiting
@@ -31,7 +31,7 @@ from ..chat_queue import QUEUE_MAX
 from ..recurring import FAILED, HOOK, LIMIT, OK, STOPPED, Gone, NoQuota, NotYet, Refused, Run, Said, Skip, Template, zone_info
 from ..sandbox import is_local_opencode_model
 from . import chat as chats
-from . import copies
+from . import copies, looks
 from .deps import AppContext
 from .outside import CLOSED_FOLDERS, undo
 from .workers import _loop_call
@@ -58,7 +58,7 @@ class Chats:
 
     # ---------------------------------------------------------------- before
     def ready(self, t: Template, *, limited: float = 0.0) -> None:
-        ctx, agent, model, mode, chat = self.ctx, t.agent, t.model, "full" if t.asks == "full" else "confirm", None
+        ctx, agent, model, mode, chat = self.ctx, t.agent, t.model, "full" if t.asks == "full" and not t.look else "confirm", None
         if t.thread_id:
             thread = ctx.chat_history.get_thread(t.thread_id)
             if thread is None:
@@ -71,6 +71,10 @@ class Chats:
                 self._bounded(t, thread, chat, mode)
         elif (folder := next((f for f in ctx.chat_folders() if f["key"] == t.folder), None)) is None or folder.get("kind") in CLOSED_FOLDERS:
             raise Refused("rt_why_folder")
+        if t.look and t.agent not in aide_looks.READERS:
+            raise Refused("hp_err_reader")
+        if t.look and t.aide_id in ctx.looks.now:
+            raise NotYet("hp_err_looking")
         if chat is None and self._missing(agent, new=not t.thread_id):
             raise Refused(ctx.t["rt_why_agent"].format(agent=AGENTS[agent]))
         self._quota(agent, model, limited)
@@ -151,6 +155,12 @@ class Chats:
 
     async def _send(self, t: Template, said: Said | None) -> str:
         ctx, history = self.ctx, self.ctx.chat_history
+        if t.look:                  # HX-110: no conversation comes of it; what it proposes is on the helper's page
+            try:
+                await looks.begin(ctx, t.aide_id, focus=t.details)
+            except aides.AideError as exc:
+                raise Refused("hp_err_" + exc.key) from exc
+            return ""
         which = f" · #{said.about['number']}" if said and said.about.get("number") else ""          # HX-109: the pull request that began it
         what: dict[str, Any] = {"sched": {"id": t.id, "name": " ".join(t.title.split())[:80] + which, "hook": said is not None}, "given": said.given if said else ""}
         body = {"text": said.shown if said else t.details}
@@ -197,6 +207,11 @@ class Chats:
     def ended(self, t: Template, run: Run) -> str:
         """How a run came out ("ok", "failed:<why>", "limit:<until>", "stopped"), or "" while it has not."""
         ctx, tid = self.ctx, run.thread_id
+        if t.look:
+            if t.aide_id in ctx.looks.now:
+                return ""
+            one = aides.get(ctx.settings.data_dir, t.aide_id)
+            return f"{FAILED}:{one.look_note}" if one is not None and one.look_note else OK
         chat = ctx.agent_chats.for_thread(tid)
         if ctx.chat_keeper is not None and ctx.chat_keeper.going_on(tid):
             return ""                                   # HX-76: also while it is open again and nothing was sent in it yet

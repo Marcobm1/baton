@@ -16,7 +16,7 @@ two older parts, further down, still hold.
 | **When it is called** | Somebody calls its own address. See [below](#called-from-outside). |
 | **When something is opened on GitHub** | An issue or a pull request, in one repository. Only a workflow ([there](workflows.md#what-begins-one)) or a [helper](helpers.md#by-itself-hx-109). |
 
-A message can be of one of his [helpers](helpers.md): it is written on the page of that helper, and here it has its switch, its history and the way there.
+A message can be of one of his [helpers](helpers.md): it is written on the page of that helper, and here it has its switch, its history and the way there. It can also be a look around, which begins no conversation ([proposals](helpers.md#what-it-proposes-hx-110)).
 
 The form keeps count of how many times a week that is, and proposes it as "Most per week" (up to 50 for a task, 700 for a
 message). Four examples fill the empty form.

@@ -126,6 +126,7 @@ from .learn_pages import CourseCache
 from .learn_reminder import LearnReminder
 from .learn_run import LearnRunner
 from .task_checks import TaskChecks
+from .aide_looks import Looks
 from .race import Judging, checks as race_checks
 from .recurring import RecurringTasks
 
@@ -644,6 +645,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     templates.env.globals["learn_in_nav"] = learning.in_nav
     steps = Steps(logging.getLogger(__name__), secret_values(settings))
 
+    looks = Looks(settings.data_dir, agent_chats.close)          # HX-110: helpers that look around
+
     # AO-15: when the runs of a race have all ended, an agent that did not run compares them.
     race_judge = Judging(
         store, agent_chats, quota_left=quota_left,
@@ -734,6 +737,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         recurring=recurring,
         flows=flows,
         race_judge=race_judge,
+        looks=looks,
         # Resolved through module globals at call time so tests patching web.* work cleanly.
         catalog_fn=lambda agent: agent_prefs.with_own(prefs(), agent, catalog(agent)),
         opencode_models_fn=lambda: list(agent_prefs.with_own(prefs(), "opencode", dict.fromkeys(opencode_models(), {}))),
@@ -835,6 +839,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         steps.run("tasks run again at reset and usage-limit holds", runner.dispatch_due)
         steps.run("left-open pull requests", runner.left_open.tick)
         steps.run("races", race_judge.tick)
+        steps.run("looks of the helpers", looks.settle)
         steps.run("token usage", ctx.refresh_usage)
         steps.run("machines and alerts", _machines_and_alerts)
         steps.run("Docker engine", docker_watch.tick)

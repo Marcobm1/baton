@@ -114,6 +114,10 @@ class Message:
     def timing(self) -> str:
         return HOOK if self.outside else DAYS
 
+    @property
+    def look(self) -> bool:
+        return False                          # only a helper looks around (HX-110)
+
 
 def in_words(t: dict[str, str], why: str) -> str:
     """A reason as the page says it: a text by its name, with its word, or words already."""

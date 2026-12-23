@@ -28,7 +28,7 @@ from ..chat_fork import ForkError
 from ..chat_notify import viewing
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent, seen_path
 from ..learn_pages import part_for_chat
-from .. import agent_prefs, aides, next_step, prompt_links, chat_approvals, chat_rules, chat_compare, chat_context, chat_continue, chat_files, chat_fork, chat_fresh, chat_given, chat_handover, chat_helpers, chat_limit, chat_list, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_stash, chat_steps, chat_workers, db, goal_check, outside, own_settings, projects, pull_watch, quotas, snooze, strain, worker_requests
+from .. import agent_prefs, aide_looks, aides, next_step, prompt_links, chat_approvals, chat_rules, chat_compare, chat_context, chat_continue, chat_files, chat_fork, chat_fresh, chat_given, chat_handover, chat_helpers, chat_limit, chat_list, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_stash, chat_steps, chat_workers, db, goal_check, outside, own_settings, projects, pull_watch, quotas, snooze, strain, worker_requests
 from .. import chat_goal, step_output
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..agents import AGENTS, repo_key
@@ -376,6 +376,7 @@ async def chat_page(
     learn: str = "",
     about: str = "",
     aide: str = "",
+    proposal: str = "",
     ctx: AppContext = CTX,
 ):
     # GN-168: a link only fills the composer (cleaned, capped); nothing is sent from here.
@@ -403,6 +404,9 @@ async def chat_page(
     if of_aide := await asyncio.to_thread(aides.get, ctx.settings.data_dir, aide) if aide and not active_thread else None:
         # HX-108: one of his helpers: with what it has, where it works.
         folder, own_start = folder or of_aide.folder_key, {"agent": of_aide.agent, "model": of_aide.model, "effort": of_aide.effort}
+    # HX-110: what it proposed goes in the box, for him to read and send.
+    proposed = await asyncio.to_thread(aide_looks.one, ctx.settings.data_dir, of_aide.id, proposal) if of_aide else None
+    linked_prompt = proposed.ask if proposed else linked_prompt
     start, instead = ({}, "") if agent or active_thread or model else await _start_with(ctx, prefs, own_start)
     agent = agent or start.get("agent")
     if of_aide and start.get("agent") == of_aide.agent:
@@ -520,7 +524,7 @@ async def chat_page(
         starts=({"model": start["model"], "effort": start["effort"], "note": ctx.t["agp_instead"].format(
             agent=AGENTS[instead], other=" · ".join(filter(None, (AGENTS[agent], readable_model_name(start["model"]))))) if instead else ""}
                 if start else None),
-        aide=of_aide.short() if of_aide and is_agent else None,
+        aide=of_aide.short() if of_aide and is_agent else None, proposal=proposed.id if proposed else "",
         selected_folder=folder, dressed=projects.dressed(kept), pinned_projects=await asyncio.to_thread(projects.pinned, ctx.settings.data_dir),
         chosen_here=bool(start or of_aide) and not request.query_params.get("agent") and not active_thread, linked_prompt=linked_prompt, linked_hidden=linked_hidden, linked_model=model[:200] if is_agent else "", linked_docs=linked_docs, local_folders=local_folders, alt_agents=alt_agents, chat_js=chat_js, find_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("find_")},
         voice=await asyncio.to_thread(voice_button, ctx), own_enter=own["chat_enter"], own_compact=own["chat_compact"], own_changes=own["chat_changes"], more_strings=more, shared_strings={k[4:]: v for k, v in ctx.t.items() if k.startswith("shr_")}, keys_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("keys_")},
@@ -549,7 +553,7 @@ async def _start_with(ctx: AppContext, prefs: dict, own: dict | None = None) -> 
 def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
     """Single i18n payload shared by the unified /chat component (local & agents)."""
     base: dict = {
-        "linked_prompt_note": t["linked_prompt_note"],   # GN-168
+        "linked_prompt_note": t["linked_prompt_note"], "aide_proposed": t["hp_start_note"],   # GN-168, HX-110
         "stop": t["chat_stop"], "send": t["chat_send"], "reasoning": t["chat_reasoning"],
         "thinking": t["chat_thinking"], "writing": t["chat_writing"], "stopped": t["chat_stopped"],
         "error": t["chat_error"], "model_new": t["agm_new"], "copy": t["chat_copy"], "copied": t["chat_copied"],
@@ -1470,6 +1474,8 @@ async def open_chat(ctx: AppContext, body: dict, *, title: str = "") -> Any:
             aide_id=aide_id,
         )
         tid = created["id"]
+        if aide_id and body.get("proposal"):            # HX-110: it is started now that something is said, not when he only looks
+            await asyncio.to_thread(aide_looks.decide, ctx.settings.data_dir, aide_id, str(body["proposal"]), aide_looks.STARTED)
     _attach_thread(chat, tid)
     if existing and not resume and not over:
         size, whole = await asyncio.to_thread(_handover_room, ctx), _whole_for(chat)

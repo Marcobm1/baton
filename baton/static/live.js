@@ -285,6 +285,8 @@
 
   function showNewVersion() {
     if (!buildMeta) return;
+    // HX-95: the round button of the list says it, where there is one in sight (update.js).
+    if (!document.dispatchEvent(new CustomEvent("huo:build", { cancelable: true }))) return;
     var pill = document.querySelector(".stale-code");
     if (!pill) {
       pill = document.createElement("a");

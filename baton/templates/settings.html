@@ -247,8 +247,13 @@
 
   {% call panel('notices', t.set_notices) %}
     <div class="set-card">
+    {# HX-95: inside its app the notices are the app's (docs/apps.md). #}
+    <section class="set-row shell-only" id="app-options" aria-labelledby="app-options-title">
+      <div class="set-text"><h4 id="app-options-title">{{ t.upd_app }}</h4><p>{{ t.app_options_hint }}</p></div>
+      <div class="set-control"><button type="button" class="btn ghost small" data-shell-options>{{ t.app_options }}</button></div>
+    </section>
     {# HX-59: this device's own notices; static/notices.js draws its state. #}
-    <section class="set-row own-notices" id="own-notices" data-own-notices aria-labelledby="own-notices-title"
+    <section class="set-row own-notices browser-only" id="own-notices" data-own-notices aria-labelledby="own-notices-title"
              data-missing="{{ t.own_push_missing }}" data-insecure="{{ t.own_push_insecure }}" data-install="{{ t.own_push_install }}" data-unsupported="{{ t.own_push_unsupported }}"
              data-denied="{{ t.own_push_denied }}" data-refused="{{ t.own_push_refused }}" data-here="{{ t.own_push_here }}" data-failing="{{ t.own_push_failing }}" data-remove="{{ t.own_push_remove }}"
              data-on="{{ t.own_push_on }}" data-saved="{{ t.own_saved }}">
@@ -256,7 +261,7 @@
       <div class="set-control"><button type="button" class="btn ghost small" data-notice-test disabled hidden>{{ t.own_push_test }}</button>{{ live_switch('data-notice-on disabled', 'own-notices-title', 'own-notices-hint') }}</div>
       <ul data-notice-devices hidden></ul>
     </section>
-    <section class="set-row" aria-labelledby="own-every-title">
+    <section class="set-row browser-only" aria-labelledby="own-every-title">
       <div class="set-text"><h4 id="own-every-title">{{ t.own_push_every }}</h4><p id="own-every-hint">{{ t.own_push_every_hint }}</p></div>
       <div class="set-control">{{ live_switch('data-notice-every disabled', 'own-every-title', 'own-every-hint') }}</div>
     </section>
@@ -587,6 +592,7 @@
 
   {% call panel('updates', t.st_updates) %}
     <div class="set-card">
+    {% if updater and updater.enabled %}{% for key, kind in own_kinds.items() if kind.group == 'updates' %}{{ own_row(key) }}{% endfor %}{% endif %}
     {% if updater %}
     <details class="mach-drawer" id="self-update" open>
       <summary>

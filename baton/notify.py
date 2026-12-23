@@ -98,6 +98,8 @@ class Notifier:
         self.approvals: Any = None
         # HX-59: Huo's own notices on his devices (`web_push.WebPush`); None = not here.
         self.push: Any = None
+        # HX-95: and in his apps, which ask for them (`app_feed.AppFeed`).
+        self.apps: Any = None
         # The name of a conversation, for a notice that says which one it is.
         self.chat_title: Callable[[str], str] = lambda thread_id: ""
 
@@ -281,7 +283,7 @@ class Notifier:
     @property
     def push_ready(self) -> bool:
         try:
-            return self.push is not None and self.push.any()
+            return (self.push is not None and self.push.any()) or (self.apps is not None and self.apps.any())
         except Exception as exc:
             _log.warning("Could not read the devices that get notices (%s)", type(exc).__name__)
             return False
@@ -324,11 +326,15 @@ class Notifier:
         prefs = self.preferences
         silent = not approval and (severity != "bad" or prefs.quiet_failures) and prefs.is_quiet()
         notice = self._own_notice(title, body) | {k: scrub(v) if isinstance(v, str) else v for k, v in (own or {}).items()}
-        try:
-            return self.push.send(notice.pop("title"), notice.pop("body"), urgent=approval or severity == "bad", silent=silent, **notice)
-        except Exception as exc:
-            _log.warning("Huo's own notice failed (%s)", type(exc).__name__)
-            return False, f"{self.app_name}: {type(exc).__name__}"
+        said, title, body = [], notice.pop("title"), notice.pop("body")
+        for way in filter(None, (self.push, self.apps)):
+            try:
+                if way.any():
+                    said.append(way.send(title, body, urgent=approval or severity == "bad", silent=silent, **notice))
+            except Exception as exc:
+                _log.warning("Huo's own notice failed (%s)", type(exc).__name__)
+                said.append((False, f"{self.app_name}: {type(exc).__name__}"))
+        return any(ok for ok, _ in said), "; ".join(text for _, text in said) or f"{self.app_name}: no device"
 
     # ------------------------------------------------------------ formatting
     def format_alert(self, alert: dict[str, Any]) -> tuple[str, str]:
@@ -1319,6 +1325,10 @@ class Notifier:
         """HX-59: an approval or a question asked while no page shows its chat: Huo's own notice, at
         once. Telegram keeps its wait; its reminder then takes this one's place, without a sound."""
         self._own_only(self._own_permission(info) | {"again": True}, severity="warn", approval=True)
+
+    def notify_update(self, own: dict[str, Any], *, severity: str = "info") -> None:
+        """HX-95: Huo's own update, on his devices only (`update_view.tell`)."""
+        self._own_only(own, severity=severity)
 
     def _own_only(self, own: dict[str, Any], *, severity: str = "info", approval: bool = False) -> None:
         if not self.push_ready:

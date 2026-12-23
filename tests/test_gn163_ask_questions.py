@@ -143,7 +143,7 @@ def test_the_owner_s_answers_go_back_in_updated_input():
         **QUESTIONS, "answers": {COLOUR: "Blue", FRUITS: "Apple, Pear"}}}
     assert "updatedPermissions" not in sent["response"]
     done = [e for e in chat.events if e["type"] == "permission_done"]
-    assert done == [{"seq": done[0]["seq"], "type": "permission_done", "id": qid, "outcome": "replied",
+    assert done == [{"seq": done[0]["seq"], "ts": done[0]["ts"], "type": "permission_done", "id": qid, "outcome": "replied",
                      "answers": {COLOUR: "Blue", FRUITS: "Apple, Pear"}}]
     assert not chat.pending and not chat._questions
     assert not chat.reply(qid, [{"choices": ["Red"]}, {"choices": ["Plum"]}])     # works once

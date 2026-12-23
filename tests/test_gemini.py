@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from baton import agent_chat, github, ping, quotas, runner as runner_mod, usage, usage_history, web
+from baton import agent_chat, github, ping, programs, quotas, runner as runner_mod, usage, usage_history, web
 from baton.config import Settings
 from baton.project_detail import recommendation
 from baton.runner import LocalRepos, Runner, Task, TaskStore
@@ -168,7 +168,7 @@ def test_find_agy_uses_the_winget_folder(tmp_path, monkeypatch):
     exe.parent.mkdir(parents=True)
     exe.write_text("")
     monkeypatch.delenv("BATON_AGY_BIN", raising=False)
-    monkeypatch.setattr(ping.shutil, "which", lambda name: None)
+    monkeypatch.setattr(programs.shutil, "which", lambda name: None)
     monkeypatch.setattr(ping.os, "name", "nt")
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
     assert ping.find_agy() == str(exe)

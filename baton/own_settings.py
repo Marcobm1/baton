@@ -71,6 +71,8 @@ SETTINGS: dict[str, Setting] = {
     "clean_quiet": Setting("never", ("never", "7", "14", "30", "90"), group="clean"),       # nobody used it in days
     "logs_keep": Setting("always", ("always", "30", "90", "180", "365"), group="clean"),    # days of logs (`old_files.py`)
     "awake_pulls": Setting(False, group="awake"),            # the PC stays awake also while a pull request is followed
+    "updates_when": Setting("auto", ("auto", "ask"), group="updates"),       # HX-95: a new version of Huo goes in by itself, or when he says so
+    "updates_tell": Setting(True, group="updates"),          # and one notice says it is in, with what it brings
     "language": Setting("", ("en", "es"), group="page"),     # HX-75: "" is the one of .env (BATON_LANG)
     # HX-78: other agents and scripts of this computer use the conversations; how free the ones they start are, and how many an hour.
     "outside": Setting(False, group="outside"),
@@ -92,13 +94,16 @@ SETTINGS: dict[str, Setting] = {
 }
 
 
-def get(data_dir: Path, key: str) -> Any:
+def _read(key: str, raw: str) -> Any:
     setting = SETTINGS[key]
-    raw = db.meta_value(data_dir, "own_" + key)
     try:
         return setting.read(raw) if raw else setting.default
     except ValueError:
         return setting.default
+
+
+def get(data_dir: Path, key: str) -> Any:
+    return _read(key, db.meta_value(data_dir, "own_" + key))
 
 
 def put(data_dir: Path, key: str, raw: str) -> Any:
@@ -110,4 +115,5 @@ def put(data_dir: Path, key: str, raw: str) -> Any:
 
 
 def everything(data_dir: Path) -> dict[str, Any]:
-    return {key: get(data_dir, key) for key in SETTINGS}
+    kept = db.meta_values(data_dir, ("own_" + key for key in SETTINGS))
+    return {key: _read(key, kept.get("own_" + key, "")) for key in SETTINGS}

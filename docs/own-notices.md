@@ -16,6 +16,10 @@ A press opens the exact conversation, in the window that already shows it or in 
 Huo in front of him the worker hands it to the page, which says it in a corner. Opening the
 conversation removes its notice. The count of what waits is on the icon of the installed app.
 
+**Inside the desktop or the Android app** there is no Web Push: the app asks [the feed](apps.md) of the same
+notices, with the same rules (HX-95). There the card of Notices is the app's own. They are kept only while an
+app has asked in the last day, and for a day.
+
 **Sound** is a choice of each device: two notes made by the page, no file.
 
 ## How it travels, and what the service in between sees

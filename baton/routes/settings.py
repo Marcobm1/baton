@@ -51,7 +51,7 @@ _ROWS = (
     ("day", "diagnostics", "st_day", ""), ("programs", "diagnostics", "st_programs", "st_programs_top"), ("log", "diagnostics", "st_log", "st_log_find"),
     ("background-errors", "diagnostics", "bg_errors_title", ""), ("flaky-tests", "diagnostics", "flaky_title", ""),
 )
-_OWN = {"voice": "voice", "git": "git", "chats": "chats", "computer": "storage", "keys": "keys", "outside": "access", "clean": "storage", "awake": "general"}
+_OWN = {"voice": "voice", "git": "git", "chats": "chats", "computer": "storage", "keys": "keys", "outside": "access", "clean": "storage", "awake": "general", "updates": "updates"}
 _TAGS = re.compile(r"<[^>]+>")
 
 

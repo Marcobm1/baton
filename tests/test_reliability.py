@@ -36,7 +36,7 @@ def test_templates_are_loaded_once_at_startup(tmp_path, monkeypatch):
 def test_restart_notice_only_when_checkout_moved(tmp_path, monkeypatch):
     client = _client(tmp_path, monkeypatch)
     updater = client.app.state.ctx.updater
-    notice = "Reiniciar para actualizar"
+    notice = 'class="stale-code"'
     updater.running = "a" * 40
 
     def head(sha):

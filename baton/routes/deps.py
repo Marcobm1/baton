@@ -90,6 +90,7 @@ class AppContext:
     runner: Any
     worktree_cleanup: WorktreeCleanup
     updater: Any
+    update_view: Any
     background_steps: Steps
     update_requested: asyncio.Event
     templates: Jinja2Templates

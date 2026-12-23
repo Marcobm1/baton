@@ -151,10 +151,15 @@
       (PATHS[name] || "") + "</svg>";
   }
 
+  // HX-98: each is read once and copied after: a chat draws some hundreds, and a copy costs a fifth of reading it.
+  var drawn = {};
   function el(name) {
-    var box = document.createElement("span");
-    box.innerHTML = html(name);   // fixed markup from PATHS above, never user text
-    return box.firstChild;
+    if (!drawn[name]) {
+      var box = document.createElement("span");
+      box.innerHTML = html(name);   // fixed markup from PATHS above, never user text
+      drawn[name] = box.firstChild;
+    }
+    return drawn[name].cloneNode(true);
   }
 
   window.HuoIcon = { html: html, el: el, names: Object.keys(PATHS) };

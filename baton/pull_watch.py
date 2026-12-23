@@ -22,7 +22,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from . import db
+from . import chat_list, db
 from .chat_history import plain_words
 
 META = "pull-news"              # the card's line in the conversation; its content is JSON (`card`)
@@ -182,6 +182,7 @@ def follow(data_dir: Path, thread_id: str, one: dict[str, Any], now: float | Non
     with db.connect(data_dir) as conn:
         conn.execute("INSERT OR REPLACE INTO pull_watches (thread_id, repo, number, seen, auto, told, looked_at, created_at) VALUES (?, ?, ?, ?, 0, 0, ?, ?)",
                      (thread_id, one["repo"], one["number"], json.dumps(baseline(one, now)), now, now))
+    chat_list.saw(data_dir, thread_id, one["repo"], one["number"], one["state"])
 
 
 def stop(data_dir: Path, thread_id: str) -> bool:
@@ -208,6 +209,7 @@ def save(data_dir: Path, row: dict[str, Any], seen: dict[str, Any], now: float) 
                             (json.dumps(seen), now, row["thread_id"], row["created_at"], row["looked_at"])).rowcount > 0
     if done:
         row["looked_at"] = now              # this look goes on
+        chat_list.saw(data_dir, row["thread_id"], row["repo"], row["number"], str(seen.get("state") or ""))
     return done
 
 

@@ -26,10 +26,11 @@
 @media (min-width: 900px) {
   .paper-night:not([data-sidebar="collapsed"]) .side-foot { display: flex; align-items: center; gap: .15rem; padding: .5rem .15rem 0; }
   .paper-night:not([data-sidebar="collapsed"]) .side-foot :is(.side-theme-cycle, .side-logout .btn-link) { display: grid; place-items: center; width: 30px; height: 30px; min-height: 0; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; }
-  .paper-night:not([data-sidebar="collapsed"]) .side-foot :is(.side-theme-cycle, .side-logout) .side-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .paper-night:not([data-sidebar="collapsed"]) .side-foot :is(.side-theme-cycle, .side-logout, .side-update) .side-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .paper-night:not([data-sidebar="collapsed"]) .side-foot :is(.side-theme-cycle, .side-logout .btn-link):hover { background: var(--row-hover); }
   .paper-night:not([data-sidebar="collapsed"]) .side-foot .conn-sidebar { flex: 1; width: auto; margin: 0; padding: 0 .4rem; border: 0; background: none; }
   .paper-night .side-foot .icon { width: 16px; height: 16px; }
+  .paper-night:not([data-sidebar="collapsed"]) .side-foot .side-update { justify-content: center; width: 30px; min-height: 30px; margin: 0; padding: 0; }
   .paper-night main { padding-top: 0; }
 }
 

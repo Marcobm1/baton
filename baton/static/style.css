@@ -312,6 +312,9 @@ details > summary::marker { color: var(--faint); }
 .task-row { display: flex; flex-wrap: wrap; gap: .4rem .8rem; align-items: center; padding: .85rem 1.1rem; }
 .task-row + .task-row { border-top: 1px solid var(--line); }
 .task-row:hover { background: var(--panel-2); }
+/* HX-94: the whole row opens its task; what is pressed or explained in it stays over it. One that is dragged keeps only its title. */
+.task-card:not([data-queue-id]) { position: relative; } .task-card:not([data-queue-id]) .task-title::after { content: ""; position: absolute; inset: 0; } .paper-night #tasks-live .task-title::after { inset: -.65rem -.8rem; }
+.task-card:not([data-queue-id]) :is(a, button, summary, [title]):not(.task-title) { position: relative; z-index: 1; }
 .task-title { font-weight: 600; color: var(--ink); text-decoration: none; }
 .task-title:hover { color: var(--accent); }
 /* GN-110: task rows as three-line cards. A stripe in the status colour, then
@@ -769,8 +772,8 @@ ol.upcoming li:hover .btn.small, ol.upcoming .btn.small:focus-visible { opacity:
 .board-model { display: flex; flex-direction: column; color: var(--ink); text-decoration: none; min-width: 0; }
 .board-model:hover strong { text-decoration: underline; }
 .board-scores { display: grid; gap: .25rem; }
-.metric { display: grid; grid-template-columns: 4rem 1fr 2.4rem; align-items: center; gap: .5rem; opacity: .7; }
-.metric.main { opacity: 1; }
+.metric { display: grid; grid-template-columns: 4rem 1fr 2.4rem; align-items: center; gap: .5rem; }
+.metric.main .metric-label { color: var(--ink); }
 .metric.main .metric-value { font-weight: 700; }
 .metric-label { font-size: var(--fs-sm); color: var(--muted); }
 .metric-value { font: .84rem var(--mono); text-align: right; font-variant-numeric: tabular-nums; }
@@ -1180,7 +1183,7 @@ button.pl-n:hover, button.pl-n:focus-visible { color: var(--ink); background: va
   background: transparent; border: 0; color: var(--muted) !important; cursor: pointer; }
 .sidebar .side-theme-cycle:hover { background: var(--panel-2); color: var(--ink) !important; }
 @media (min-width: 960px) {
-  :root[data-sidebar="collapsed"] .sidebar .side-theme-cycle { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; }
+  :root[data-sidebar="collapsed"] .sidebar .side-theme-cycle { display: grid; place-content: center; place-items: center; width: 36px; height: 36px; padding: 0; }
   :root[data-sidebar="collapsed"] .side-sep { width: 22px; margin: .35rem auto; }
 }
 
@@ -1711,3 +1714,55 @@ huo-math[display] { display: block; margin: .65rem 0; }
 
 /* HX-93: a device that only looks: what it could not press is not there. The server is who refuses it (devices.py). */
 [data-looks] :is(form[method="post"]:not([action="/logout"]), a[href^="/tasks/new"], a[href="/settings"], a[href^="/settings#"], a[href="/notes"], a[href="/tools"], [data-project-do], [data-sidebar-new], .thread-act) { display: none; }
+
+/* HX-95: Huo's own update: a round button that is there only while it has something to say, and its card (update.js). */
+.up-spot { position: relative; cursor: pointer; } .up-spot[hidden] { display: none; }
+.up-mark { position: relative; display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 999px; background: var(--row-on); color: var(--ink); }
+.up-spot .up-mark .icon { width: 14px; height: 14px; }
+.up-spot[data-tone="go"] .up-mark { background: var(--accent); color: var(--on-accent); }
+.up-spot[data-tone="bad"] .up-mark { background: color-mix(in srgb, var(--bad) 14%, transparent); color: var(--bad); }
+.up-spot[data-tone="news"] .up-mark::after { content: ""; position: absolute; top: -1px; right: -1px; width: 8px; height: 8px; border-radius: 999px; background: var(--accent); box-shadow: 0 0 0 2px var(--sidebar); }
+.up-ring { position: absolute; inset: -2px; width: 28px; height: 28px; transform: rotate(-90deg); display: none; fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; }
+.up-ring circle { stroke-dasharray: var(--part, 25) 100; transition: stroke-dasharray .6s ease; } .up-spot[data-tone="work"] .up-ring { display: block; } .up-spot.is-spin .up-ring { animation: up-turn 1.4s linear infinite; }
+@keyframes up-turn { to { transform: rotate(270deg); } }
+.up-dot { width: 7px; height: 7px; border-radius: 999px; background: var(--accent); } .up-dot[hidden] { display: none; }
+.side-update { display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 36px; margin-top: .3rem; padding: .3rem .55rem; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink); font: 500 var(--fs-md)/1.3 var(--sans); text-align: left; filter: none; box-shadow: none; }
+.side-update:hover { background: var(--row-hover); filter: none; } :root[data-sidebar="collapsed"] .side-update { justify-content: center; width: 36px; padding: 0; }
+.tab-bar .tab-more-sheet .tab-update { display: flex; align-items: center; gap: .65rem; width: 100%; min-height: 44px; padding: .4rem .7rem; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink); font: 500 var(--fs-base)/1.3 var(--sans); text-align: left; filter: none; box-shadow: none; } .tab-bar .tab-more-sheet .tab-update[hidden] { display: none; }
+.tab-more > summary .up-dot { position: absolute; top: .45rem; left: calc(50% + .6rem); }
+.up-card { position: fixed; inset: auto; margin: 0; width: min(340px, calc(100vw - 16px)); padding: .9rem 1rem 1rem; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line-strong); border-radius: var(--radius-md); background: var(--raised); color: var(--ink); font: 400 var(--fs-md)/1.5 var(--sans); box-shadow: var(--lift); }
+.up-card h3 { margin: 0; font: 600 var(--fs-base)/1.4 var(--sans); } .up-card h4 { margin: .8rem 0 .25rem; font: 500 var(--fs-sm)/1.4 var(--sans); color: var(--muted); } .up-card p { margin: .3rem 0 0; color: var(--muted); }
+.up-bar { height: 4px; margin: .6rem 0 .1rem; overflow: hidden; border-radius: 999px; background: var(--track); } .up-bar span { display: block; height: 100%; border-radius: inherit; background: var(--accent); transition: width .6s ease; } .up-bar.is-spin span { width: 30%; animation: up-slide 1.4s ease-in-out infinite alternate; }
+@keyframes up-slide { to { transform: translateX(233%); } }
+.up-notes { margin: 0; padding: 0; list-style: none; } .up-notes li { padding: .18rem 0; } .up-notes a { color: inherit; text-decoration: none; } .up-notes a:hover { text-decoration: underline; text-underline-offset: 3px; } .up-notes small { margin-inline-start: .5rem; color: var(--faint); font-size: var(--fs-sm); } .up-notes small.is-cut { color: var(--warn); }
+.up-do { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .9rem; } .up-app { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; margin-top: .9rem; padding-top: .8rem; border-top: 1px solid var(--line); } .up-app p { flex: 1; min-width: 9rem; margin: 0; } .up-app p strong { display: block; color: var(--ink); font-weight: 600; } .up-app .up-bar { flex-basis: 100%; margin: 0; } .up-card [aria-disabled="true"] { opacity: .55; cursor: default; }
+@media (max-width: 959px) { .up-notes li { padding: .4rem 0; } }
+@media (prefers-reduced-motion: reduce) { .up-spot.is-spin .up-ring, .up-bar.is-spin span { animation: none; } .up-ring circle, .up-bar span { transition: none; } }
+
+/* HX-95: Huo in a window of its own (docs/apps.md): the page is under the window's buttons, so its top bars leave them
+   room and are what moves the window. The browser gives the measures; anywhere else they are nothing. */
+:root { --wco-high: env(titlebar-area-height, 0px); --wco-left: env(titlebar-area-x, 0px); --wco-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)); }
+.lk-top, .chat-topbar, .wb-head, .side-top, .mobile-top, .learn-top, .shell > main::before { -webkit-app-region: drag; app-region: drag; }
+:is(.lk-top, .chat-topbar, .wb-head, .side-top, .mobile-top, .learn-top) :is(a, button, input, select, textarea, summary, details, label, [role="tab"], [role="button"], [tabindex]), dialog, [popover], .stale-code { -webkit-app-region: no-drag; app-region: no-drag; }
+.shell > main::before { content: ""; display: block; position: sticky; top: 0; z-index: 30; height: var(--wco-high); background: var(--bg); }
+.page-chat .shell > main::before { content: none; }
+body:not(:has(> .shell))::before { content: ""; position: fixed; z-index: 30; inset: 0 0 auto; height: var(--wco-high); -webkit-app-region: drag; app-region: drag; }      /* signing in, a new device, an error */
+@media (max-width: 959px) { .mobile-top { padding-right: calc(.65rem + var(--wco-right)); } .shell > main::before { content: none; } }      /* narrow, its bar is over everything and leaves them room */
+.lk-top, .side-top { box-sizing: border-box; } .paper-night .lk-top { padding-left: calc(.65rem + var(--wco-left)); }
+.learn-top { padding-right: var(--wco-right); }
+.shell-only { display: none; } [data-shell] .shell-only { display: revert; } [data-shell] .set-row.shell-only { display: flex; } [data-shell] .browser-only { display: none; }
+.lk-steps { display: none; flex: none; margin-left: auto; } .lk-steps button { display: grid; place-items: center; width: 28px; height: 30px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); cursor: pointer; }
+.lk-steps button:hover { background: var(--row-hover); color: var(--ink); filter: none; } .lk-steps .icon { width: 16px; height: 16px; }
+[data-shell="desktop"] .lk-steps { display: inline-flex; } [data-sidebar="collapsed"] .side-top .lk-steps { margin: 0; } [data-sidebar="collapsed"] .side-top .lk-steps button { width: 22px; }
+@media (display-mode: standalone), (display-mode: window-controls-overlay) { :root:not([data-shell="android"]) .lk-steps { display: inline-flex; } }
+
+/* HX-94: a finger needs 40 px. The chat and Learn measure theirs; this is for the other pages on a phone. A page that
+   asks for more keeps it: :where() weighs nothing. */
+@media (max-width: 959px) {
+  :where(body:not(:has(.chat-shell), .page-learn) main :is(.btn, .back-link, button[type="submit"]:not([class]), details > summary)) { min-height: 40px; }
+  :where(body:not(:has(.chat-shell), .page-learn) main .btn) { justify-content: center; } :where(main details > summary) { align-content: center; }
+  .paper-night main .page-head .btn { min-height: 40px; }
+  .score-switch a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 40px; } .us-models th a { display: inline-block; padding-block: .55rem; margin-block: -.55rem; }
+  main .tm-btn { min-width: 40px; justify-content: center; }
+  .mobile-top .conn-open { inset: -.75rem -.5rem; } .mobile-loc-parent { padding-block: .7rem; margin-block: -.7rem; } .mobile-top .jump-trigger { width: 40px; height: 40px; justify-content: center; }
+}

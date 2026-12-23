@@ -15,6 +15,7 @@ import json
 import logging
 import sqlite3
 import threading
+from collections.abc import Iterable
 from contextlib import closing, contextmanager
 from pathlib import Path
 
@@ -521,6 +522,19 @@ _SCHEMA_SQL = (
         seen REAL NOT NULL,
         ended REAL NOT NULL DEFAULT 0
     )""",
+    """CREATE TABLE IF NOT EXISTS app_notices (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        at REAL NOT NULL,
+        until REAL NOT NULL,
+        title TEXT NOT NULL,
+        body TEXT NOT NULL,
+        link TEXT NOT NULL,
+        tag TEXT NOT NULL DEFAULT '',
+        asks INTEGER NOT NULL DEFAULT 0,
+        silent INTEGER NOT NULL DEFAULT 0,
+        again INTEGER NOT NULL DEFAULT 0,
+        short INTEGER NOT NULL DEFAULT 0
+    )""",
     """CREATE TABLE IF NOT EXISTS push_devices (
         id TEXT PRIMARY KEY,
         endpoint TEXT NOT NULL,
@@ -931,6 +945,13 @@ def meta_value(data_dir: Path, key: str, default: str = "") -> str:
     return default if value is None else value
 
 
+def meta_values(data_dir: Path, keys: Iterable[str]) -> dict[str, str]:
+    """Several of them in one question: each `meta_value` opens and closes the file, 2 ms on Windows (HX-98)."""
+    asked = tuple(keys)
+    with connect(data_dir) as conn:
+        return {row[0]: row[1] for row in conn.execute(f"SELECT key, value FROM meta WHERE key IN ({','.join('?' * len(asked))})", asked)}
+
+
 def set_meta_value(data_dir: Path, key: str, value: str) -> None:
     with connect(data_dir) as conn:
         _meta_set(conn, key, value)
@@ -1169,9 +1190,9 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
     if project_cols and "texts" not in project_cols:
         # HX-89: his own rules for the commits and pull requests of a project (JSON).
         conn.execute("ALTER TABLE own_projects ADD COLUMN texts TEXT NOT NULL DEFAULT ''")
-    for column in ("group_id", "done_by", "pull_ended"):
+    for column in ("group_id", "done_by", "pull_ended", "pull"):
         if thread_cols and column not in thread_cols:
-            # HX-91: its group; who said it is done ("" he, "pull"); the last pull request of it that ended.
+            # HX-91: its group; who said it is done ("" he, "pull"); the last pull request of it that ended. HX-95: the one its row shows.
             conn.execute(f"ALTER TABLE chat_threads ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
     if thread_cols and "stays" not in thread_cols:
         # HX-91: this one is never put away by itself.
@@ -1319,6 +1340,17 @@ def _resolved_db_path(data_dir: Path | str) -> Path:
         if len(_resolved_paths) < 256:
             _resolved_paths[key] = path
     return path
+
+
+@contextmanager
+def held_open(data_dir: Path):
+    """While Huo serves, one connection that asks nothing stays open (HX-98). Whoever closes the last one has to copy the
+    journal into the file, so without it every small read paid for that: 2.3 ms each instead of 1.4."""
+    path = _resolved_db_path(data_dir)
+    _ensure_initialized(Path(data_dir), path)
+    with closing(sqlite3.connect(path, timeout=BUSY_TIMEOUT_MS / 1000.0, check_same_thread=False)) as conn:
+        conn.execute("SELECT 1 FROM meta LIMIT 1").fetchall()
+        yield
 
 
 @contextmanager

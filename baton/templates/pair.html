@@ -29,6 +29,7 @@
   {# GN-118: the service worker that shows "Can't reach Huo"; it never stores pages. #}
   <script src="/static/sw-register.js?v={{ css_v }}" defer></script>
   <script src="/static/tongue.js?v={{ css_v }}" defer></script>
+  <script src="/static/shell.js?v={{ css_v }}" defer></script>
 </head>
 <body>
 <div class="login-shell">
@@ -45,6 +46,8 @@
       <input type="hidden" name="csrf" value="{{ login_csrf }}">
       <input type="hidden" name="code" value="">
       <button type="submit" class="btn primary">{{ t.dv_pair_do }}</button>
+      {# HX-95: with Huo's app on an Android phone, the code is for the app. Without it, the browser goes on here. #}
+      <a class="btn ghost" data-pair-app hidden>{{ t.app_open }}</a>
     </form>
     <p class="muted small" data-pair-none>{{ t.dv_pair_none }}</p>
     <p class="small"><a href="/login">{{ t.dv_pair_key }}</a></p>
@@ -60,6 +63,12 @@
     form.hidden = false;
     document.querySelector("[data-pair-none]").hidden = true;
     form.querySelector("button").focus();
+    if (/Android/.test(navigator.userAgent) && !window.HuoShell && location.protocol === "https:") {
+      var app = form.querySelector("[data-pair-app]");
+      app.href = "intent://open?address=" + encodeURIComponent(location.origin) + "&path=" + encodeURIComponent("/pair#" + code)
+        + "#Intent;scheme=huo;S.browser_fallback_url=" + encodeURIComponent("https://github.com/Marcobm1/baton/releases/tag/android") + ";end";
+      app.hidden = false;
+    }
     document.addEventListener("huo:tongue", function () { history.replaceState(null, "", "#" + code); });
   })();
 </script>

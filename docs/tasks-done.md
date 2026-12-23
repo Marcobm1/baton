@@ -552,3 +552,6 @@ to these IDs; agents do not need to read it.
 - [x] [HX-91] 2026-12-22 The list in his hands: done, groups, order, projects, moments and the weight
 - [x] [HX-92] 2026-12-22 The message box: goals that wait, a whole handover, skills and models by name, files from outside
 - [x] [HX-93] 2026-12-22 Agents, devices and look: what is wrong and how to put it right, the terminal, one that only looks, language, colours
+- [x] [HX-95] 2026-12-23 An update that is told, and a page ready for its apps
+- [x] [HX-98] 2026-12-23 Make the pages lighter to open
+- [x] [HX-94] 2026-12-23 What is still open of the comparison with T3 Code

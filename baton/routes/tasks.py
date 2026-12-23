@@ -6,7 +6,7 @@ import asyncio
 import json
 import logging
 import time
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from dataclasses import replace
 from urllib.parse import quote
 from uuid import uuid4
@@ -703,12 +703,8 @@ async def similar_tasks(repo: str = "", title: str = "", skip: str = "", ctx: Ap
                         headers={"Cache-Control": "no-store"})
 
 
-@router.get("/api/needs")
-async def needs_you(ctx: AppContext = CTX):
-    """GN-156: what waits on the owner, for the badge, the page title and the toast.
-
-    Read only and small: the badge's keys plus each item's title and link. The page polls
-    it every 30 s while visible (static/needs-you.js); seen and snoozed stay in the browser."""
+async def needs_items(ctx: AppContext) -> list[dict[str, Any]]:
+    """Everything that waits on him, in the order he should see it."""
     items = task_card.next_for_you(await asyncio.to_thread(ctx.store.maybe_waiting_on_owner), limit=50)
     # HX-12: a chat that asks for a permission or an answer; it expires, so it goes first.
     items = chat_approvals.needs_items(
@@ -716,7 +712,16 @@ async def needs_you(ctx: AppContext = CTX):
         {"approval": ctx.t["needs_ask_approval"], "question": ctx.t["needs_ask_question"]}) + items
     # AO-08: a worker a chat's agent asked for waits on him too.
     items += await asyncio.to_thread(worker_requests.needs_items, ctx.store.dir, ctx.t["wreq_needs"])
-    items += await asyncio.to_thread(flow_runs.needs_items, ctx.flows, ctx.t)           # HX-80
+    return items + await asyncio.to_thread(flow_runs.needs_items, ctx.flows, ctx.t)     # HX-80
+
+
+@router.get("/api/needs")
+async def needs_you(ctx: AppContext = CTX):
+    """GN-156: what waits on the owner, for the badge, the page title and the toast.
+
+    Read only and small: the badge's keys plus each item's title and link. The page polls
+    it every 30 s while visible (static/needs-you.js); seen and snoozed stay in the browser."""
+    items = await needs_items(ctx)
     return JSONResponse({"keys": [x["key"] for x in items], "items": items},
                         headers={"Cache-Control": "no-store"})
 

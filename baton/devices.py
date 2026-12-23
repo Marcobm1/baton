@@ -34,7 +34,7 @@ LOOKS = "look"                # how the name of one that only looks begins; the 
 # What one that only looks does not open: what is of this computer, and what is there only to do something.
 CLOSED = ("/settings", "/notes", "/tools", "/share", "/tasks/new", "/approvals", "/openapi.json", "/api/settings", "/api/devices", "/api/mcp-servers",
           "/api/terminals", "/api/web", "/api/workbench", "/api/outside", "/api/project-commands", "/api/chat-notes", "/api/chat-stash",
-          "/api/chat-projects/browse", "/api/chat-projects/clones", "/api/push", "/machines/inspection")
+          "/api/chat-projects/browse", "/api/chat-projects/clones", "/api/push", "/api/app", "/machines/inspection")
 
 
 def only_looks(ident: str) -> bool:

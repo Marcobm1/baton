@@ -881,7 +881,7 @@ SOFTWARE.
     if (backdrop) backdrop.addEventListener("click", function () { setOpen(false, false); });
     document.addEventListener("keydown", function (ev) {
       if (ev.key !== "Escape" || ev.defaultPrevented || !shell.classList.contains("sidebar-open")) return;
-      if (document.querySelector("#space-picker:popover-open")) return;      // Escape closes that one first
+      if (document.querySelector("#space-picker:popover-open, #up-card:popover-open")) return;      // Escape closes that one first
       if (document.querySelector("[data-cc-popover]:not([hidden]), [data-chat-menu][open], dialog[open]")) return;
       ev.preventDefault();
       setOpen(false, true);
@@ -931,22 +931,35 @@ SOFTWARE.
       logo.title = shortAgent(th.agent) + (th.model ? " · " + th.model : "");
       logo.setAttribute("role", "img");
       logo.setAttribute("aria-label", logo.title);
+      var pull = pullMark(th);
       if (inProject) {                  // under its project's name: one line, as the project is said above
         var row = document.createElement("span"), at = where.querySelector(".thread-time");
         row.className = "thread-line";
         title.title = title.textContent;
-        row.append.apply(row, Array.from(where.querySelectorAll(".thread-dot, .thread-pin")).concat([title, at, logo]));
+        row.append.apply(row, Array.from(where.querySelectorAll(".thread-dot, .thread-pin")).concat([title, pull, at, logo].filter(Boolean)));
         if (left.textContent && copy) { left.replaceChildren(icon("foldergit")); left.title = option.dataset.branch; row.insertBefore(left, at); }
         link.append(row);
       } else if (left.textContent) {
-        meta.append(left, logo);
+        meta.append.apply(meta, [left, pull, logo].filter(Boolean));
         link.append(where, title, meta);
       } else {                          // nothing for a third line: the mark goes beside the title
         var line = document.createElement("span");
         line.className = "thread-line";
-        line.append(title, logo);
+        line.append.apply(line, [title, pull, logo].filter(Boolean));
         link.append(where, line);
       }
+    }
+    // HX-95: its pull request, in the colour of how it stands. The row opens the conversation; the panel, the request.
+    function pullMark(th) {
+      if (!th.pull) return null;
+      var mark = document.createElement("span"), kind = th.pull.state, words = { open: T.pull_open, draft: T.pull_draft, merged: T.pull_merged, closed: T.pull_closed };
+      mark.className = "thread-pull";
+      mark.dataset.how = kind;
+      mark.title = th.pull.repo + "#" + th.pull.number + (words[kind] ? " · " + words[kind] : "");
+      mark.setAttribute("role", "img");
+      mark.setAttribute("aria-label", mark.title);
+      mark.append(icon(kind === "open" ? "pr" : "pr-" + kind), String(th.pull.number));
+      return mark;
     }
 
     function shortAgent(ag) {
@@ -963,6 +976,17 @@ SOFTWARE.
       else if (secs < 86400) { key = "timeHour"; n = Math.floor(secs / 3600); }
       return (labels[key] || "{n}").replace("{n}", String(n));
     }
+    // HX-95: how long it has been working, counted here second by second: "43s", "4m", "1h 5m".
+    function spent(since) {
+      var secs = Math.max(0, Math.floor(Date.now() / 1000 - since));
+      return secs < 60 ? secs + "s" : secs < 3600 ? Math.floor(secs / 60) + "m" : Math.floor(secs / 3600) + "h " + Math.floor(secs % 3600 / 60) + "m";
+    }
+    setInterval(function () {
+      if (!document.hidden) listEl.querySelectorAll("[data-since]").forEach(function (el) {
+        var text = spent(Number(el.dataset.since));
+        if (el.textContent !== text) el.textContent = text;
+      });
+    }, 1000);
     // Today / Yesterday / Earlier by the browser's calendar day, not by 24-hour windows.
     function dayGroup(ts) {
       var d = new Date(Number(ts || 0) * 1000), now = new Date();
@@ -1455,6 +1479,12 @@ SOFTWARE.
         if (WORD[state]) when.dataset.state = state;
         else if (draft) when.dataset.state = "draft";
         if (th.goal && state === "running") when.textContent += " " + th.goal;
+        else if (th.since && state === "running") {
+          var clock = document.createElement("span");
+          clock.dataset.since = th.since;
+          clock.textContent = spent(th.since);
+          when.append(" ", clock);
+        }
         if (th.updated_at) when.dateTime = new Date(th.updated_at * 1000).toISOString();
         top.appendChild(when);
         var meta = document.createElement("span");
@@ -2593,7 +2623,7 @@ SOFTWARE.
       renderSent: function (container, files) {
         var urls = [], rest = [];
         (files || []).forEach(function (f) {
-          var url = "/api/chat-files/" + f.at.split("/").map(encodeURIComponent).join("/");
+          var url = sentUrl(f.at);
           if (f.kind === "image") urls.push(url); else rest.push({ name: f.name, size: f.size, sent: url, at: f.at });
         });
         shots(container, urls);
@@ -2605,12 +2635,7 @@ SOFTWARE.
           link.target = "_blank";
           link.rel = "noopener";
           link.appendChild(docChip(d, null));
-          // HX-92: seen beside the conversation; with Ctrl or the middle button, on its own as before.
-          link.addEventListener("click", function (ev) {
-            if (!window.HuoPanel || ev.button || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return;
-            ev.preventDefault();
-            window.HuoPanel.attached(d);
-          });
+          beside(link, d);
           row.appendChild(link);
         });
         container.appendChild(row);
@@ -2618,6 +2643,15 @@ SOFTWARE.
     };
   }
 
+  function sentUrl(at) { return "/api/chat-files/" + String(at).split("/").map(encodeURIComponent).join("/"); }
+  // HX-92: seen beside the conversation; with Ctrl or the middle button, on its own as before.
+  function beside(link, file) {
+    link.addEventListener("click", function (ev) {
+      if (!window.HuoPanel || ev.button || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return;
+      ev.preventDefault();
+      window.HuoPanel.attached(file);
+    });
+  }
   function shots(container, urls) {
     if (!container || !urls || !urls.length) return;
     var row = el("div", "msg-imgs");
@@ -2955,6 +2989,7 @@ SOFTWARE.
           var main = mk("span", "cc-pop-opt-main", text);
           row.appendChild(main);
           var right = mk("span", "cc-pop-opt-right");
+          if (extra.isNew && extra.isNew(val)) right.appendChild(mk("span", "cc-pop-tag news", str("model_new", "new")));
           if (opt.hasAttribute("data-payg")) right.appendChild(mk("span", "cc-pop-tag warn", "PAYG"));
           if (opt.dataset && opt.dataset.branch) {
             var tag = mk("span", "cc-pop-tag");
@@ -3509,7 +3544,7 @@ SOFTWARE.
   }
 
   function readToolCategory(ev) {
-    if ((ev.diffs || []).length) return null;
+    if ((ev.diffs || []).length || (ev.pictures || []).length) return null;
     var k = String(ev.kind || "").toLowerCase();
     var n = String(ev.name || ev.title || "").toLowerCase();
     if (k === "execute" || k === "edit" || k === "write" || k === "delete") return null;
@@ -3749,17 +3784,31 @@ SOFTWARE.
       card._fill = function () { card._fill = null; fillToolCard(card, ev); };
       sum.addEventListener("click", function () { if (card._fill) card._fill(); });
     }
+    function wholeLink(ev) {
+      var link = el("a", "ag-whole", T.whole || "The whole output");
+      link.href = sentUrl(ev.whole);
+      link.target = "_blank";
+      link.rel = "noopener";
+      beside(link, { at: ev.whole, name: T.output || "Result" });
+      return link;
+    }
     function fillToolCard(card, ev) {
       var body = el("div", "ag-tool-body"), tall = card._tall = card._tall || {};
       if (showToolName && ev.name && ev.name !== ev.title) body.appendChild(toolBlock("tool", ev.name));
       var shown = String(ev.title || "").trim();
       if (ev.input && String(ev.input).trim() !== shown) body.appendChild(toolBlock(T.input || "Arguments", ev.input, "", T, tall));
       (ev.diffs || []).forEach(function (d) { body.appendChild(diffBlock(d, T.diff_unchanged)); });
-      if (ev.output) body.appendChild(toolBlock(T.output || "Result", ev.output, "", T, tall));
+      // HX-94: what it answered with besides text, kept beside his own files (step_output.py).
+      shots(body, (ev.pictures || []).map(sentUrl));
+      if (ev.output) {
+        var said = toolBlock(T.output || "Result", ev.output, "", T, tall);
+        if (ev.whole) said.insertBefore(wholeLink(ev), said.children[1]);
+        body.appendChild(said);
+      }
       if (body.childNodes.length) card.appendChild(body);
       // Like Claude Code: an edit shows its diff straight away; reads and commands stay folded.
       // Only once, so a later status update never reopens a diff the user folded.
-      if ((ev.diffs || []).length && !card._autoOpened) { card.open = true; card._autoOpened = true; }
+      if (((ev.diffs || []).length || (ev.pictures || []).length) && !card._autoOpened) { card.open = true; card._autoOpened = true; }
     }
 
     function onHelper(ev, toolList) {

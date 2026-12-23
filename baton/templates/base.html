@@ -321,6 +321,14 @@
   <button type="button" class="{{ cls }}" data-look-toggle data-label-prefix="{{ t.look }}" data-label-huo="{{ t.look_huo }}" data-label-mono="{{ t.look_mono }}" data-label-mist="{{ t.look_mist }}" data-label-plum="{{ t.look_plum }}"
           aria-label="{{ t.look }}" title="{{ t.look }}">{{ icon('look') }}{% if text %}<span class="side-text" data-look-label>{{ t.look }}</span>{% endif %}</button>
 {%- endmacro %}
+{# HX-95: Huo's own update, hidden while there is nothing to say (update.js). #}
+{# Back and forward: only where Huo has a window of its own, with no browser bar over it (shell.js). #}
+{% macro steps() -%}
+  <span class="lk-steps"><button type="button" data-past="back" aria-label="{{ t.ls_back }}" title="{{ t.ls_back }}">{{ icon('left') }}</button><button type="button" data-past="forward" aria-label="{{ t.ls_forward }}" title="{{ t.ls_forward }}">{{ icon('right') }}</button></span>
+{%- endmacro %}
+{% macro update_button(cls, text=false) -%}
+  <button type="button" class="{{ cls }} up-spot"{% if text == 'shown' %} role="menuitem"{% endif %} data-update-spot hidden aria-label="{{ t.upd_button }}" title="{{ t.upd_button }}"><span class="up-mark" aria-hidden="true"><svg class="up-ring" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" pathLength="100"/></svg>{{ icon('send') }}</span>{% if text %}<span data-update-text{% if text != 'shown' %} class="side-text"{% endif %}>{{ t.upd_button }}</span>{% endif %}</button>
+{%- endmacro %}
 {% macro space_button(cls) -%}
   <button type="button" class="{{ cls }} space-trigger" popovertarget="space-picker"
           aria-label="{{ spaces_label }}" title="{{ spaces_label }}">{{ icon('projects') }}</button>
@@ -337,6 +345,7 @@
         <span class="mark" aria-hidden="true"><img class="mark-img" src="/static/huo-icon.svg?v={{ css_v }}" alt="" width="32" height="32"></span>
         <span class="brand-text"><span class="brand-name">{{ title }}</span></span>
       </a>
+      {{ steps() }}
       <button type="button" class="side-toggle" data-sidebar-toggle aria-controls="side-nav" aria-expanded="true"
               data-label-collapse="{{ t.sidebar_collapse }}" data-label-expand="{{ t.sidebar_expand }}"
               aria-label="{{ t.sidebar_collapse }}" title="{{ t.sidebar_collapse }}">
@@ -363,6 +372,7 @@
         <button type="submit" class="btn-link" title="{{ t.auth_sign_out }}" aria-label="{{ t.auth_sign_out }}">{{ icon('logout') }}<span class="side-text">{{ t.auth_sign_out }}</span></button>
       </form>
       {% endif %}
+      {{ update_button('side-update', true) }}
     </div>
   </aside>
 
@@ -397,12 +407,13 @@
     <a href="{{ href }}" {% if key in needs_n %}aria-label="{{ needs_label(key, label) }}" data-needs-label="{{ label }}" data-needs-for="{{ key }}" {% endif %}{% if current == key %}aria-current="page"{% endif %}>{{ icon(key) }}<span>{{ label }}</span>{% if key in needs_n %}{{ needs_badge('tab-badge', key) }}{% endif %}</a>
     {% endfor %}
     <details class="tab-more" data-tab-more>
-      <summary aria-haspopup="menu" aria-expanded="false" aria-controls="tab-more-sheet"{% if current in sections|map(attribute=0)|reject('in', tab_keys)|list %} aria-current="page"{% endif %}>{{ icon('more') }}<span>{{ t.nav_more }}</span>{% if alert_n %}<span class="tab-badge" data-alert-badge>{{ alert_n }}</span>{% endif %}</summary>
+      <summary aria-haspopup="menu" aria-expanded="false" aria-controls="tab-more-sheet"{% if current in sections|map(attribute=0)|reject('in', tab_keys)|list %} aria-current="page"{% endif %}>{{ icon('more') }}<span>{{ t.nav_more }}</span><span class="up-dot" data-update-dot hidden></span>{% if alert_n %}<span class="tab-badge" data-alert-badge>{{ alert_n }}</span>{% endif %}</summary>
       <div id="tab-more-sheet" class="tab-more-sheet" role="menu" aria-label="{{ t.nav_more }}">
         {% for key, href, label in sections if key not in tab_keys %}
         {% if key == 'quotas' %}<span class="space-caption" role="presentation">{{ system_label }}</span>{% endif %}
         <a href="{{ href }}"{% if current == key %} aria-current="page"{% endif %} role="menuitem">{{ icon(key) }}<span>{{ label }}</span>{% if key == 'machines' and alert_n %}<span class="nav-badge">{{ alert_n }}</span>{% endif %}</a>
         {% endfor %}
+        {{ update_button('tab-update', 'shown') }}
       </div>
     </details>
   </nav>
@@ -450,7 +461,10 @@
   <button type="button" role="menuitem" data-snooze-for="dismiss">{{ t.snooze_dismiss }}</button>
 </div>
 {% endif %}
+<script id="huo-update" type="application/json">{{ update_words()|tojson }}</script>
 <script src="/static/theme.js?v={{ css_v }}" defer></script>
+<script src="/static/shell.js?v={{ css_v }}" defer></script>
+<script src="/static/update.js?v={{ css_v }}" defer></script>
 <script src="/static/notices.js?v={{ css_v }}" defer></script>
 {% if nav != 'learn' %}
 <script src="/static/needs-you.js?v={{ css_v }}" defer></script>

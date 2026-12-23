@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import secrets
 import time
 from datetime import datetime
@@ -30,6 +31,7 @@ ICONS = ("", "star", "bookmark", "rocket", "flask", "wrench", "code", "book", "c
 PROJECTS = "chat_projects_order"
 LOOKED = 60 * 86400             # a conversation nobody has touched for longer is not asked about
 LIVE = 30                       # of those that are done, how many are looked at for one that works again
+_PULL = re.compile(r"([\w.-]+/[\w.-]+)#(\d+) (open|draft|merged|closed)")
 MOST_BRANCHES = 20              # asked to GitHub in one look
 
 
@@ -167,15 +169,15 @@ def projects(data_dir: Path) -> list[str]:
 # ------------------------------------------------------------------ done, because its pull request ended
 
 def waiting(data_dir: Path, now: float) -> list[dict[str, Any]]:
-    """[{id, folder_key, branch, said, pull_ended}] of the conversations a pull request could end: in the list, that changed
-    something in a branch: the one the last turn that changed files left its work in, as his folder can be on another since."""
+    """[{id, folder_key, branch, said, pull_ended}] of the conversations that could have a pull request: in the list, that changed
+    something in a branch (`ended` says which of them it can end): the one the last turn that changed files left its work in, as his folder can be on another since."""
     with db.connect(data_dir) as conn:
         return [dict(r) for r in conn.execute(
             """SELECT t.id, t.folder_key, t.pull_ended, c.made AS branch,
                       COALESCE((SELECT MAX(m.created_at) FROM chat_messages m WHERE m.thread_id = t.id AND m.role = 'user'), 0) AS said
                FROM chat_threads t JOIN chat_turns c ON c.id = (
                    SELECT MAX(u.id) FROM chat_turns u WHERE u.thread_id = t.id AND u.made != '')
-               WHERE t.archived_at = 0 AND t.done_at = 0 AND t.pinned_at = 0 AND t.snoozed_until = 0 AND t.stays = 0 AND t.updated_at > ?
+               WHERE t.archived_at = 0 AND t.done_at = 0 AND t.updated_at > ?
                ORDER BY t.updated_at DESC""", (now - LOOKED,))]
 
 
@@ -197,6 +199,23 @@ def which_ended(pulls: list[dict[str, Any]]) -> dict[str, Any] | None:
     if any(p["state"] == "open" for p in pulls):
         return None
     return max(pulls, key=lambda p: _at(p.get("ended")), default=None)
+
+
+def which_shown(pulls: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The one the row of the conversation shows: the newest of those that are open, or the one that ended last."""
+    return max((p for p in pulls if p["state"] == "open"), key=lambda p: p["number"], default=None) or which_ended(pulls)
+
+
+def saw(data_dir: Path, thread_id: str, repo: str, number: int, state: str) -> bool:
+    """Keep what is known of its pull request, for its row. True when it changed."""
+    text = f"{repo}#{number} {state}"
+    with db.connect(data_dir) as conn:
+        return conn.execute("UPDATE chat_threads SET pull = ? WHERE id = ? AND pull != ?", (text, thread_id, text)).rowcount > 0
+
+
+def pull_of(text: str) -> dict[str, Any] | None:
+    found = _PULL.fullmatch(text or "")
+    return {"repo": found[1], "number": int(found[2]), "state": found[3]} if found else None
 
 
 def ended(data_dir: Path, thread_id: str, repo: str, pull: dict[str, Any], said: float) -> bool:

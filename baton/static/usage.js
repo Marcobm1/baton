@@ -64,13 +64,15 @@
     const parts = JSON.parse(column.dataset.tip), when = document.createElement("p");
     when.textContent = column.dataset.label;
     tip.replaceChildren(when, ...parts.reverse().map(p => line(...p)), ...(parts.length === 1 ? [] : [line("", tip.dataset.totalWord, column.dataset.total)]));
-    // Beside the column, on the side with room.
-    const x = column.offsetLeft + column.offsetWidth, right = x + 10 + tip.offsetWidth <= plot.clientWidth;
-    tip.style.left = Math.max(0, right ? x + 10 : column.offsetLeft - tip.offsetWidth - 10) + "px";
+    // Beside the column, or its line (HX-104), on the side with room.
+    const line_ = plot.matches(".is-lines") ? plot.clientWidth * i / (columns.length - 1) : -1;
+    const from = line_ < 0 ? column.offsetLeft : line_, to = line_ < 0 ? from + column.offsetWidth : line_, right = to + 10 + tip.offsetWidth <= plot.clientWidth;
+    tip.style.left = Math.max(0, right ? to + 10 : from - tip.offsetWidth - 10) + "px";
   }
   function under(event) {
     const box = part.querySelector(".us-cols").getBoundingClientRect(), n = all(".us-col").length;
-    return Math.max(0, Math.min(n - 1, Math.floor((event.clientX - box.left) / box.width * n)));
+    const at = (event.clientX - box.left) / box.width, lines = part.querySelector("[data-us-plot]").matches(".is-lines");
+    return Math.max(0, Math.min(n - 1, lines ? Math.round(at * (n - 1)) : Math.floor(at * n)));
   }
   page.addEventListener("pointermove", event => { if (event.pointerType === "mouse" && event.target.closest?.("[data-us-plot]")) show(under(event)); });
   page.addEventListener("pointerdown", event => { if (event.target.closest?.("[data-us-plot]")) show(under(event)); else if (on >= 0) show(-1); });
@@ -92,7 +94,25 @@
     dialog.showModal();
     form.elements.input.select();
   }
+  // HX-104: by model or by day, kept on this device.
+  const ROWS = "huo-usage-rows";
+  function rowsBy(how) {
+    const seg = part.querySelector("[data-us-rows]");
+    if (!seg) return;
+    seg.hidden = false;
+    for (const b of all("button", seg)) b.setAttribute("aria-pressed", String(b.value === how));
+    for (const table of all("[data-us-by]")) table.hidden = table.dataset.usBy !== how;
+  }
+  function rowsKept() {
+    try { return localStorage.getItem(ROWS) === "time" ? "time" : "model"; } catch { return "model"; }     /* silent: no storage, by model */
+  }
   page.addEventListener("click", event => {
+    const rows = event.target.closest("[data-us-rows] button");
+    if (rows) {
+      try { localStorage.setItem(ROWS, rows.value); } catch { /* silent: until he leaves the page */ }
+      rowsBy(rows.value);
+      return;
+    }
     const link = event.target.closest("a[data-us-go]"), button = event.target.closest("[data-us-price]"), dialog = price();
     if (link && !event.ctrlKey && !event.metaKey && !event.shiftKey) { event.preventDefault(); go(link.getAttribute("href")); }
     else if (button) editPrice(button);
@@ -143,6 +163,7 @@
   // The first reading of the logs takes a while: the page looks again until it is there.
   function ready() {
     on = -1;
+    rowsBy(rowsKept());
     if (!part.dataset.usReading) return;
     setTimeout(async () => {
       if (document.hidden || await go(location.pathname + location.search, {})) ready();      // with options it says a failure and stays

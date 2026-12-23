@@ -1552,6 +1552,27 @@ The look of HX-102 was at pages with little in them. With tasks in every state, 
 **Seen once and not explained:** `test_hx68_projects.py::test_a_new_one_goes_to_github_as_he_chooses[1280]` stayed 20 s on "Put it on GitHub" with six workers here;
 62 more times with eight passed. If it comes back, print `.cp-problem`.
 
+## HX-104 | What he likes most of that app (2026-12-23)
+
+Marco asked for a whole comparison of Huo's window with T3 Code's, and named what he likes: in the list "Working" and its time, "Done" at the end, "Waiting"
+while something goes on; the usage; the letters and the look. Both were put side by side (his own window is private: no picture of it goes anywhere).
+
+- **The list** ([chat-list.md](chat-list.md)): `waiting` is a state of its own (a subagent, a task or the checks of its pull request), each state has a drawing, a word and a
+  time, and what needs nothing from him steps back. "Done" is the word of an answer he has not read, so in English the group at the foot is now "Settled"
+  (Spanish keeps "Listo" and "Hechas").
+- **The usage** ([usage.md](usage.md)): a line for each agent, the figures under the pointer, a breakdown by model or by day, taller limits with the mark of an even
+  spend. That mark goes against his decision of 2026-12-01 (no tick on the bars): he was told, and it is one line to take away (`.q-even`).
+- **A step at work** is in the grey of its row. Amber is only for what asks him something.
+- A merged pull request has a colour of its own, `--merged`, in every look.
+- What was already there: the rail of ticks beside a long chat (HX-46), "Worked 1m · 5 steps", the terminal and the panel in the bar.
+
+**A real race, found by a test that failed once in the whole suite:** "Go on" with a goal while the page still listened to
+the agent that had closed started a new one, and the end of the old channel then took it for closed too: the agent worked
+and the page showed nothing. The same path served a message sent just after Huo restarts. `leave()` in `agents-chat.js`
+drops the old channel first; `test_hx92_goal.py` holds that channel open on purpose.
+
+**Next:** what the window itself lacks (HX-105, [task-notes.md](task-notes.md#hx-105)), and the logo (HX-106).
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

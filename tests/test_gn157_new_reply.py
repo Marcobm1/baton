@@ -32,7 +32,7 @@ def test_the_strings_exist_in_both_languages_and_reach_the_page():
         assert i18n.STRINGS[lang]["chat_state_unread"]
         assert i18n.STRINGS[lang]["chat_mark_unread"]
     routes = (ROOT / "baton" / "routes" / "chat.py").read_text(encoding="utf-8")
-    assert '"state_unread", "mark_unread"' in routes
+    assert '"state_unread"' in routes and '"mark_unread"' in routes
     for name in ("agents-chat.js", "chat.js"):
         src = (ROOT / "baton" / "static" / name).read_text(encoding="utf-8")
         assert "labels: BC.listLabels(T)" in src
@@ -43,7 +43,7 @@ def test_the_strings_exist_in_both_languages_and_reach_the_page():
 def test_the_dot_is_per_device_and_yields_to_the_other_states():
     js = (ROOT / "baton" / "static" / "chat-common.js").read_text(encoding="utf-8")
     assert 'SEEN_KEY = "baton-chat-seen"' in js           # localStorage, not the server
-    assert "if (!state && (isUnread(th, seenMap) || (th.back && th.id !== activeId))) state = \"unread\"" in js
+    assert "if (!state && isUnread(th, seenMap)) state = \"unread\"" in js
     assert "seen[th.id] = -1" in js                       # Mark unread
     assert "th.answered_at" in js
     css = (ROOT / "baton" / "static" / "chat.css").read_text(encoding="utf-8")

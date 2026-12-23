@@ -803,7 +803,7 @@ SOFTWARE.
       renameFailed: T.rename_failed,
       renameLabel: T.rename_label,
       groupToday: T.group_today, groupYesterday: T.group_yesterday, groupEarlier: T.group_earlier,
-      stateRunning: T.state_running, stateApproval: T.state_approval, stateFailed: T.state_failed, stateQuestion: T.state_question, stateLimit: T.state_limit, stateUnread: T.state_unread, markUnread: T.mark_unread,
+      stateRunning: T.state_running, stateApproval: T.state_approval, stateFailed: T.state_failed, stateQuestion: T.state_question, stateLimit: T.state_limit, stateUnread: T.state_unread, stateWaiting: T.state_waiting, wordBack: T.word_back, markUnread: T.mark_unread,
       timeNow: T.time_now, timeMin: T.time_min, timeHour: T.time_hour, timeDay: T.time_day
     };
   }
@@ -999,10 +999,23 @@ SOFTWARE.
     }
     var GROUP_LABEL = { today: ["groupToday", "Today"], yesterday: ["groupYesterday", "Yesterday"], earlier: ["groupEarlier", "Earlier"] };
     // HX-14: a state is read, not guessed from a dot. It takes the place of the time.
-    var WORD = { running: "word_running", approval: "word_approval", failed: "word_failed", question: "word_question", limit: "word_limit", draft: "word_draft" };
+    var WORD = { running: "word_running", waiting: "word_waiting", approval: "word_approval", failed: "word_failed", question: "word_question", limit: "word_limit", unread: "word_done", back: "word_back", draft: "word_draft" };
     var STATE_LABEL = { running: ["stateRunning", "Running"], approval: ["stateApproval", "Waiting for your approval"],
                         question: ["stateQuestion", "It asks you something"], limit: ["stateLimit", "Stopped at the usage limit"],
-                        failed: ["stateFailed", "Failed"], unread: ["stateUnread", "New reply"] };
+                        failed: ["stateFailed", "Failed"], unread: ["stateUnread", "New reply"],
+                        waiting: ["stateWaiting", "Waiting for something it started"], back: ["wordBack", "Back"] };
+    // HX-104: each state has its drawing, so it is told apart without reading or by who does not see its colour.
+    var STATE_ICON = { running: "circle-dashed", waiting: "circle-dot-dashed", approval: "shield-alert", question: "circle-help", limit: "circle-alert", failed: "circle-alert", unread: "circle-check", back: "clock" };
+    function stateMark(state, waits) {
+      var mark = document.createElement("span");
+      mark.className = "thread-dot";
+      mark.dataset.state = state;
+      mark.setAttribute("role", "img");
+      mark.title = state === "waiting" && waits && T["waits_" + waits] || labels[STATE_LABEL[state][0]] || STATE_LABEL[state][1];
+      mark.setAttribute("aria-label", mark.title);
+      mark.append(icon(STATE_ICON[state]));
+      return mark;
+    }
     // "New reply" (GN-157), per device: id -> seconds when this device last saw the chat
     // (-1 = marked unread by hand). A chat with no entry counts as seen at the first load.
     var SEEN_KEY = "baton-chat-seen", SEEN_BASE_KEY = "baton-chat-seen-base";
@@ -1039,7 +1052,8 @@ SOFTWARE.
     // A failure he has opened since is no longer news (HX-14); the chat itself still shows it.
     function stateOf(th, seen) {
       var state = localState[th.id] || th.state || "";
-      return (state === "failed" || state === "limit") && seen[th.id] >= th.updated_at ? "" : state;
+      if ((state === "failed" || state === "limit") && seen[th.id] >= th.updated_at) state = "";
+      return state || (th.waits ? "waiting" : "");
     }
     // HX-58: what he left written in it, in this browser.
     function hasDraft(th) {
@@ -1237,7 +1251,7 @@ SOFTWARE.
     var L = window.HuoList.start({
       T: T, csrf: csrf, undo: labels.undo || "Undo", list: listEl, search: searchEl, place: place, refresh: function () { return refresh(); }, bar: showUndoBar, all: all,
       active: function () { return activeId; }, newIn: newIn, nameOf: projectName,
-      busy: function (th) { return ["running", "approval", "question"].indexOf(localState[th.id] || th.state) >= 0; },
+      busy: function (th) { return ["running", "approval", "question"].indexOf(localState[th.id] || th.state) >= 0 || th.waits === "helpers"; },
       redraw: function () { drawnAs = ""; render(held || lastThreads); },
       show: function (th) { if (th.agent !== currentAgent) { location.reload(); return; } setActive(th.id); opts.onSelect(th); },
       blank: function () { if (opts.onNew) opts.onNew(); },
@@ -1285,18 +1299,10 @@ SOFTWARE.
       name.title = f.title || f.label;
       if (f.pinned) { var mark = icon("pin"); mark.classList.add("thread-pin"); header.appendChild(mark); }
       header.appendChild(document.createElement("small")).textContent = f.rows.length;
-      var seenNow = readSeen(), order = ["approval", "question", "limit", "failed", "running", "unread"], inside = f.rows.map(function (th) {
+      var seenNow = readSeen(), order = ["approval", "question", "limit", "failed", "running", "waiting", "unread"], inside = f.rows.map(function (th) {
         return stateOf(th, seenNow) || (isUnread(th, seenNow) && th.id !== activeId ? "unread" : "");
       }).filter(Boolean).sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); })[0];
-      if (inside) {
-        var sum = document.createElement("span");
-        sum.className = "thread-dot";
-        sum.dataset.state = inside;
-        sum.setAttribute("role", "img");
-        sum.setAttribute("aria-label", labels[STATE_LABEL[inside][0]] || STATE_LABEL[inside][1]);
-        sum.title = sum.getAttribute("aria-label");
-        header.appendChild(sum);
-      }
+      if (inside) header.appendChild(stateMark(inside));
       if (f.tools) {
         var tools = document.createElement("span"), dots = document.createElement("button");
         tools.className = "thread-folder-tools";
@@ -1448,8 +1454,9 @@ SOFTWARE.
       function appendThread(th, target, lifted) {
         if (th.id === activeId) { markSeen(th, false); seenMap = readSeen(); }
         var state = stateOf(th, seenMap);
-        if (!state && (isUnread(th, seenMap) || (th.back && th.id !== activeId))) state = "unread";
-        var draft = (!state || state === "unread") && hasDraft(th);
+        if (!state && th.id !== activeId) state = th.back ? "back" : "";
+        if (!state && isUnread(th, seenMap)) state = "unread";
+        var draft = !state && hasDraft(th);
         var item = document.createElement("div");
         item.className = "thread-item" + (th.id === activeId ? " is-active" : "");
         item.dataset.threadId = th.id;
@@ -1462,26 +1469,18 @@ SOFTWARE.
         if (th.id === activeId) link.setAttribute("aria-current", "page");
         var top = document.createElement("span");
         top.className = "thread-top";
-        if (state && STATE_LABEL[state]) {
-          var dot = document.createElement("span");
-          dot.className = "thread-dot";
-          dot.dataset.state = state;
-          dot.setAttribute("role", "img");
-          dot.title = labels[STATE_LABEL[state][0]] || STATE_LABEL[state][1];
-          dot.setAttribute("aria-label", dot.title);
-          top.appendChild(dot);
-        }
+        if (state && STATE_LABEL[state]) top.appendChild(stateMark(state, th.waits));
         var title = document.createElement("span");
         title.className = "thread-title";
         title.textContent = th.title || labels.untitled || "Untitled";
         top.appendChild(title);
         var when = document.createElement("time");
         when.className = "thread-time small muted";
-        when.textContent = WORD[state] ? T[WORD[state]] || STATE_LABEL[state][1] : draft ? T.word_draft || "Draft" : th.back ? T.word_back || "Back" : relTime(th.updated_at);
+        when.textContent = WORD[state] ? T[WORD[state]] || STATE_LABEL[state][1] : draft ? T.word_draft || "Draft" : relTime(th.updated_at);
         if (WORD[state]) when.dataset.state = state;
         else if (draft) when.dataset.state = "draft";
         if (th.goal && state === "running") when.textContent += " " + th.goal;
-        else if (th.since && state === "running") {
+        else if (th.since && (state === "running" || state === "waiting")) {
           var clock = document.createElement("span");
           clock.dataset.since = th.since;
           clock.textContent = spent(th.since);
@@ -1715,7 +1714,7 @@ SOFTWARE.
         });
         lift("pinned", T.group_pinned || "Pinned", function (th) { return th.pinned; });
         rest = L.drawGroups(rest, appendThread, folderBox);
-        if (!byProject) lift("working", T.ls.working, function (th) { return stateOf(th, seenMap) === "running"; });
+        if (!byProject) lift("working", T.ls.working, function (th) { return ["running", "waiting"].indexOf(stateOf(th, seenMap)) >= 0; });
       }
       if (byProject) renderProjects(rest, appendThread);
       else {
@@ -1856,7 +1855,7 @@ SOFTWARE.
     var POLL_MS = 5000;
     setInterval(function () {
       if (still()) return;
-      if (lastThreads.some(function (th) { return ["running", "approval", "question"].indexOf(th.state) >= 0; })) refresh();
+      if (lastThreads.some(function (th) { return ["running", "approval", "question"].indexOf(th.state) >= 0 || th.waits === "helpers"; })) refresh();
     }, POLL_MS);
     // Once a minute, and when he comes back to the page: another device may have started or
     // finished something (HX-14), and the times drift.

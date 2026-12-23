@@ -181,6 +181,9 @@ the contrast.
   one accent colour. Four provider colours plus amber/red overrides and a
   coloured stripe beside each window were tiring to read. Only the verdict
   text turns amber (burning fast) or red (exhausted), and it says so in words.
+  Since HX-104 (2026-12-23, he likes the usage of T3 Code) that verdict is a small arrow
+  with its words, the bar is taller, and the mark of an even spend is back on it: one thin
+  line, never a stripe. The one colour stays.
   The chart of Usage (HX-73) is the exception, because it must say who spent what: five
   `--chart-*` colours, one per agent and always the same, only in marks (the words keep the
   text's). They pass the checks for colour blindness side by side in the order they are
@@ -195,12 +198,11 @@ the contrast.
 - Pills: sentence case, with a status dot.
 - Bars: 6 px (4 px on project cards), rounded. Quota bars show what is *left*,
   like the number above them (they used to show what was used next to a "% left"
-  label). The elapsed-time tick was dropped (2026-12-01): the pace verdict
-  ("on pace", "burning fast") already says what it showed.
-- Quota countdown: each provider card shows, under its name, a live counter to
-  the reset that matters: the soonest one, or, when a window is exhausted, the
-  one that frees the provider again (a fresh 5-hour window does not help while
-  the week is used up). It counts on the server's clock (the page carries the
+  label). The elapsed-time tick was dropped on 2026-12-01 and is back since HX-104,
+  as where an even spend would be; it changes sides with "Left" and "Used".
+- Quota countdown: each window says beside its bar when it resets. When one is
+  exhausted the card shows, under its name, a live counter to the reset that frees
+  the provider again (a fresh 5-hour window does not help while the week is used up). It counts on the server's clock (the page carries the
   server's time) and reloads once when a window resets, so the card shows it
   full. Days with no tokens draw no sparkline bar instead of a flat stub.
 - Fonts: Inter, and in Learn Lora and IBM Plex Mono, served by Huo from `static/fonts`.

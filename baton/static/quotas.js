@@ -27,6 +27,8 @@
       row.querySelector("[data-limit-pct]").textContent = Math.round(pct) + "%";
       row.querySelector(".bar").setAttribute("aria-label", Math.round(pct) + "% " + word.textContent);
       row.querySelector(".fill").style.width = pct + "%";
+      var even = row.querySelector(".q-even");
+      if (even) even.style.left = (how === "used" ? 100 - Number(row.dataset.even) : Number(row.dataset.even)) + "%";
     });
   }
   if (as) {

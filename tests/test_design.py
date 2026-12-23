@@ -118,7 +118,7 @@ def test_night_blocks_match():
 
 
 # The colours a text may have, and what is drawn under it where no rule sets a background.
-TEXTS = ("ink", "muted", "faint", "accent", "accent-text", "ok", "warn", "bad", "queued", "info", "claude", "openai")
+TEXTS = ("ink", "muted", "faint", "accent", "accent-text", "ok", "warn", "bad", "queued", "info", "merged", "claude", "openai")
 GROUNDS = ("bg", "sidebar", "panel", "panel-2", "surface-off", "code-block")
 # Fills that never carry text of their own: progress, lines, dots and stripes.
 DECOR = ("track", "line", "line-strong", "outline", "seen", "gemini", "opencode", "high", "medium", "low")

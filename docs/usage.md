@@ -31,6 +31,15 @@ the months before keep theirs. A long prompt that costs more (over 100k, 200k, 2
 What the estimate does not know: batch, fast and regional rates, the hour of the day (DeepSeek), the storage of a cache, and the size of each
 prompt in a Gemini run. "Saved by the cache" compares with paying all of it as new input, and takes off what writing to the cache costs of more.
 
+## How it is drawn (HX-104)
+
+- **A line for each agent, all from zero** and not one on top of another: each says its own figure, and two that cross can be compared. The total is the big number.
+  With one or two moments there is no line to draw, and it is stacked columns.
+- The curve (`usage_page.smooth`) goes through every figure and never past them. An ordinary spline goes under zero after a peak, which says something false.
+  The slope at each point is the harmonic mean of its two sides (Fritsch and Carlson), and zero at a peak.
+- **Breakdown**: by model or by day (hour, week, month), kept on the device. Without scripts, both are there.
+- **Limits**: how much is left, the bar with the mark of an even spend, an arrow (ahead of the clock, on it, behind) and when it resets.
+
 ## Elsewhere
 
 - `baton usage [--days N] [--json]`: 1 is the last 24 hours, 0 everything.

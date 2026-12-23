@@ -68,7 +68,7 @@ def test_one_in_the_background_outlives_the_turn_and_wakes_it(huo):  # noqa: F81
     late = next(h for h in client.get(f"/api/chat-threads/{tid}/helpers").json()["helpers"] if h["title"] == "Try the login")
     assert late["status"] == "running" and late["background"] and late["can_stop"]
     row = next(t for t in client.get("/api/chat-threads").json()["threads"] if t["id"] == tid)
-    assert (row["state"], row["at_work"]) == ("running", False) and app.state.agent_chats.working()
+    assert (row["state"], row["waits"], row["at_work"]) == ("waiting", "helpers", False) and app.state.agent_chats.working()
     chat.last_active = time.time() - 7 * 86400
     assert app.state.agent_chats.reap_idle() == 0                                    # its conversation is not let go
     assert client.post(f"/api/chat-threads/{tid}/helpers/{late['id']}/stop").status_code == 403

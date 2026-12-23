@@ -57,16 +57,19 @@
 .paper-night .thread-link { gap: 4px; }
 .thread-where { display: flex; align-items: center; gap: .45rem; min-width: 0; font-size: var(--fs-sm); line-height: 16px; color: var(--muted); }
 .thread-project { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.thread-where .thread-dot { order: 1; } .thread-where .thread-pin { order: 1; } .thread-where .thread-time { order: 2; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.thread-where .thread-dot { order: 1; margin-right: -.2rem; } .thread-where .thread-pin { order: 1; } .thread-where .thread-time { order: 2; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .paper-night .thread-link .thread-title { font-size: var(--fs-base); font-weight: 400; line-height: 20px; color: color-mix(in srgb, var(--ink) 82%, var(--bg)); }
 .paper-night .thread-item:hover .thread-link .thread-title { color: var(--ink); }
-.paper-night :is(.is-active, [data-state="unread"], [data-state="approval"]) .thread-link .thread-title { font-weight: 500; color: var(--ink); }
+/* HX-104: what works, waits or was read already steps back; what has something for him does not. */
+.paper-night .thread-item:is(.is-active, [data-state]:not([data-state="running"], [data-state="waiting"])) .thread-link .thread-title { font-weight: 500; color: var(--ink); }
+.paper-night .thread-item:is([data-state="running"], [data-state="waiting"]):not(.is-active, :hover, :focus-within) .thread-title { color: var(--muted); }
+.paper-night .thread-item:is([data-state="running"], [data-state="waiting"]):not(.is-active, :hover, :focus-within) :is(.agent-logo, .thread-where > :first-child) { opacity: .6; }
 .paper-night .thread-link > .thread-meta { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 16px; font-size: var(--fs-sm); line-height: 16px; color: var(--faint); }
 .thread-line { display: flex; align-items: center; gap: .5rem; } .thread-line > .thread-title { flex: 1; min-width: 0; }
 .thread-branch { display: inline-flex; align-items: center; gap: .3rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .thread-branch .icon { flex: none; width: 12px; height: 12px; }
 .thread-pull { flex: none; display: inline-flex; align-items: center; gap: .2rem; margin-left: auto; color: var(--ok); font-size: var(--fs-sm); line-height: 16px; font-variant-numeric: tabular-nums; } .thread-pull .icon { width: 12px; height: 12px; }
-.thread-pull[data-how="draft"] { color: var(--faint); } .thread-pull[data-how="merged"] { color: var(--accent-text); } .thread-pull[data-how="closed"] { color: var(--bad); }
+.thread-pull[data-how="draft"] { color: var(--faint); } .thread-pull[data-how="merged"] { color: var(--merged); } .thread-pull[data-how="closed"] { color: var(--bad); }
 .paper-night .thread-item .thread-act { top: .3rem; right: .35rem; width: 24px; height: 24px; }
 .paper-night .thread-item .thread-act:hover { background: var(--row-on); }
 .paper-night .thread-folder { margin-top: .35rem; }
@@ -126,7 +129,7 @@
 .paper-night :is(.ag-tool, .ag-tool-group) > summary:hover { background: var(--row-hover); color: var(--ink); }
 .paper-night .ag-kind { font: 450 var(--fs-md)/1.4 var(--sans); color: inherit; }
 .paper-night .ag-title { font: 400 var(--fs-sm)/1.4 var(--mono); color: var(--faint); }
-.paper-night .ag-dot { width: 6px; height: 6px; } .paper-night .ag-dot.ag-completed { background: var(--outline); }
+.paper-night .ag-dot { width: 6px; height: 6px; } .paper-night .ag-dot:is(.ag-pending, .ag-in_progress) { width: 10px; height: 10px; margin-inline: -2px; } .paper-night .ag-dot.ag-completed { background: var(--outline); }
 .paper-night .ag-status.ag-completed { display: none; }
 .paper-night .ag-diff-card { border-radius: var(--radius-sm); border-color: var(--line); }
 .turn-now { display: flex; align-items: center; gap: .5rem; min-width: 0; margin: .9rem 0 0; font-size: var(--fs-base); color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -372,8 +375,7 @@
 .thread-only { display: inline-flex; align-items: center; gap: .4rem; margin: .1rem .6rem .5rem; padding: .25rem .6rem; border: 0; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font: 500 var(--fs-sm)/1.4 var(--sans); cursor: pointer; }
 .thread-only .icon { width: .85rem; height: .85rem; }
 .thread-time[data-state="draft"] { color: var(--accent-text); }
-.thread-time:is([data-state="question"], [data-state="limit"]) { color: var(--warn); }
-.thread-dot:is([data-state="question"], [data-state="limit"]) { background: var(--warn); }
+.thread-time:is([data-state="question"], [data-state="limit"]) { color: var(--warn); } .thread-time[data-state="back"] { color: var(--info); }
 .thread-glance { position: fixed; inset: auto; margin: 0; width: min(20rem, 40vw); padding: .8rem .9rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); color: var(--ink); box-shadow: var(--shadow); pointer-events: none; font-size: var(--fs-sm); }
 .thread-glance p { margin: 0 0 .35rem; overflow-wrap: anywhere; }
 .thread-glance p:last-child { margin: 0; }

@@ -126,8 +126,9 @@ More that only his PC showed:
   stays at 390. A test refuses the first one.
 - **`page.route()` on an open page is late.** It returns before Chromium has begun to hold the requests of that page, and one
   sent in the next few milliseconds goes past: 17 of 900 times on GitHub, with six tests at once. The page did its part and the
-  test waited for a request that had gone. `tests/conftest.py` gives every page a route from the start, for an address that
-  nobody asks for; then a later `page.route()` only adds to a list. It failed 0 of 250 times, and costs nothing that shows.
+  test waited for a request that had gone. In a file that uses `.route(`, `tests/conftest.py` gives each page one from the start,
+  for an address that nobody asks for; then a later one only adds to a list. It failed 0 of 250 times. Not in the other files:
+  a page that is held has no cache, so "back" loads it again and is not what he sees.
 
 How it was found: a branch whose only job repeated that test hundreds of times on GitHub and, on a failure, printed the text
 of the box, the keys that arrived and each request as the page saw it and as Playwright did. The two lists did not match.

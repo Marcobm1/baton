@@ -1544,7 +1544,7 @@ The look of HX-102 was at pages with little in them. With tasks in every state, 
 - **139 checks of "it fits the screen" could not fail** on a phone: they compared with `innerWidth`, which in the emulator grows with the page.
   They use `documentElement.clientWidth`; `tests/test_hx103_look.py` refuses the other.
 - **A test that held a request sometimes never got it** (`test_hx60_writing.py`, twice on GitHub). Repeated 1,150 times there with a record of the page: Huo sent the
-  request; Chromium had not begun to hold it, because `page.route()` on an open page returns before. `tests/conftest.py` has every page held from the start: 0 of 250.
+  request; Chromium had not begun to hold it, because `page.route()` on an open page returns before. `tests/conftest.py` holds from the start in the files that use it: 0 of 250.
 - PowerShell drops what is typed while it deals with a Ctrl+C: the test of the terminal waits for its prompt, not for a quiet second.
 
 **Seen once and not explained:** `test_hx68_projects.py::test_a_new_one_goes_to_github_as_he_chooses[1280]` stayed 20 s on "Put it on GitHub" with six workers here;

@@ -10,6 +10,7 @@ them by default, so a Codex chat goal saw the owner's real quota and stopped
 with "quota" whenever his Codex window was under 10 % (GN-98).
 """
 
+import functools
 import os
 import shutil
 import subprocess
@@ -40,12 +41,18 @@ def _host_codex_homes() -> set[Path]:
 _HOST_CODEX_HOMES = _host_codex_homes()
 
 
+@functools.cache
+def _holds_requests(path: Path) -> bool:
+    return ".route(" in path.read_text(encoding="utf-8")
+
+
 @pytest.fixture(autouse=True)
-def _requests_are_watched_from_the_start(monkeypatch):
+def _requests_are_watched_from_the_start(request, monkeypatch):
     # HX-103: `page.route()` on an open page returns before Chromium has begun to hold its requests: one sent in the next
-    # few milliseconds went past (10 of 400 times with the computer busy), and the test waited for it in vain. A route from
-    # the start, for an address that nobody asks for, has it holding them before the page loads.
-    if Browser is None:
+    # few milliseconds went past (17 of 900 times with the computer busy), and the test waited for it in vain. A route from
+    # the start, for an address that nobody asks for, has it holding them before the page loads. Only where a test uses
+    # one: a page that is held has no cache, so "back" loads it again.
+    if Browser is None or not _holds_requests(request.path):
         return
     def watched(real):
         def made(self, *args, **kwargs):

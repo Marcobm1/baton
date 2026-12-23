@@ -201,3 +201,17 @@ While an update is tested, for about 25 minutes, the files on disk are the new o
 get a new script with an old answer. Testing in a copy apart (its own folder and environment) and then only moving `main` and
 restarting would make it seconds, and a version that fails would never touch what runs. The cost: a second environment on disk
 (about 1 GB), and the updater, which is what must never break, changed at its heart. That is why Marco decides.
+
+## HX-101
+
+**Windows.** Open the release [`desktop`](https://github.com/Marcobm1/baton/releases/tag/desktop) and run `Huo-Setup-….exe`. The first time Windows says it does
+not know it: "More info", "Run anyway" ([why](../apps/desktop/README.md#windows-says-it-does-not-know-it)). The next versions come by themselves, and it asks before putting them in.
+
+**Android.**
+
+1. On the PC, in the folder of the repository: `powershell -ExecutionPolicy Bypass -File apps\android\make-key.ps1`. It makes the key that signs the app and gives it to GitHub.
+2. Copy the folder `huo-android-key` of your user folder somewhere else. If it is lost, the app has to be removed and installed again.
+3. `gh workflow run android --repo Marcobm1/baton` makes the first release. It takes about 15 minutes.
+4. On the phone, open the release [`android`](https://github.com/Marcobm1/baton/releases/tag/android), download the `.apk` and open it. Android asks to allow the browser to install.
+5. In Huo on the PC, Settings, Access and security: "Add a phone". The QR code opens the app already signed in.
+6. In the options of the app, choose how notices arrive. For "at once", take it out of the battery saving when it asks.

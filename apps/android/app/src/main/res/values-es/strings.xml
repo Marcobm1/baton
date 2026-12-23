@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="address">Dirección</string>
+    <string name="address_title">¿Dónde está tu Huo?</string>
+    <string name="address_about">La dirección con la que lo abres en el navegador de este teléfono.</string>
+    <string name="address_go">Conectar</string>
+    <string name="address_qr">El código QR de los Ajustes de Huo, en Acceso y seguridad, también abre esta aplicación, ya con la sesión iniciada.</string>
+    <string name="address_asking">Preguntando…</string>
+    <string name="address_not_one">Eso no es una dirección.</string>
+    <string name="address_not_safe">Solo una dirección que empiece por https.</string>
+    <string name="address_change">Cambiar</string>
+    <string name="address_none">Ninguna todavía</string>
+
+    <string name="away_title">Huo no responde</string>
+    <string name="away_auto">Lo vuelve a intentar solo.</string>
+    <string name="try_again">Reintentar</string>
+    <string name="why_no_name">Este teléfono no conoce ese nombre. ¿Está Tailscale encendido aquí?</string>
+    <string name="why_silent">El PC puede estar dormido o apagado, o Tailscale apagado en uno de los dos.</string>
+    <string name="why_not_safe">Su certificado no es válido, así que la aplicación no sigue.</string>
+    <string name="why_not_running">El PC responde, pero Huo no está en marcha allí.</string>
+    <string name="why_not_huo">Allí responde algo, pero no es Huo.</string>
+    <string name="why_died">La página se ha cerrado dos veces seguidas en este teléfono.</string>
+
+    <string name="other_title">¿Abrir este Huo?</string>
+    <string name="other_first">Un enlace pide a esta aplicación que abra:\n\n%1$s\n\nDi que sí solo si es tu propio ordenador.</string>
+    <string name="other_instead">Un enlace pide a esta aplicación que abra:\n\n%1$s\n\nen lugar de %2$s. Di que sí solo si es tu propio ordenador.</string>
+    <string name="other_yes">Abrirlo</string>
+    <string name="other_no">No</string>
+    <string name="link_not_huo">Ese enlace no es de Huo.</string>
+    <string name="nothing_opens">Ninguna aplicación de este teléfono abre eso.</string>
+    <string name="share_nothing">No ha llegado nada.</string>
+    <string name="share_failed">Huo no ha cogido lo que has compartido. Compártelo otra vez.</string>
+    <string name="saving">Guardando %1$s en Descargas</string>
+    <string name="saved">En Descargas: %1$s</string>
+    <string name="not_saved">No se ha podido guardar el archivo.</string>
+
+    <string name="options">Opciones de la aplicación</string>
+    <string name="back">Volver a Huo</string>
+    <string name="app">La aplicación</string>
+
+    <string name="notices">Avisos</string>
+    <string name="notices_title">Avisos de Huo</string>
+    <string name="notices_why">Cuando un agente te pregunta algo o termina, también con Huo cerrado. Android te pregunta después si la aplicación puede mostrarlos.</string>
+    <string name="notices_quarter">Cada 15 minutos, más o menos</string>
+    <string name="notices_now">Al momento. Gasta más batería y deja un pequeño aviso propio</string>
+    <string name="notices_off">Ninguno</string>
+    <string name="notices_do">Listo</string>
+    <string name="notices_every">También cada respuesta normal</string>
+    <string name="notices_blocked">Android no le deja mostrarlos</string>
+    <string name="notices_awake">Que Android no la duerma</string>
+    <string name="heard_last">Huo respondió por última vez %1$s.</string>
+    <string name="heard_never">Todavía no se ha preguntado a Huo.</string>
+    <string name="heard_out">Nadie ha iniciado sesión: no hay avisos hasta que entres en la página.</string>
+    <string name="heard_looks">Este teléfono solo mira Huo, y esos no reciben avisos.</string>
+    <string name="signed_out">Huo ha cerrado la sesión de este teléfono</string>
+    <string name="signed_out_about">No hay avisos hasta que vuelvas a entrar.</string>
+
+    <string name="channel_asks">Te pregunta algo</string>
+    <string name="channel_asks_about">Un agente espera un permiso o una respuesta tuya.</string>
+    <string name="channel_answers">Respuestas y tareas</string>
+    <string name="channel_answers_about">Lo que los agentes y las tareas han terminado, o no han podido.</string>
+    <string name="channel_updates">Actualizaciones</string>
+    <string name="channel_updates_about">Versiones nuevas de Huo y de esta aplicación.</string>
+    <string name="channel_connection">Conexión</string>
+    <string name="channel_connection_about">Lo que pide Android mientras los avisos llegan al momento. Puedes apagarlo aquí.</string>
+    <string name="connection_title">Huo está escuchando</string>
+    <string name="connection_text">Los avisos llegan al momento.</string>
+
+    <string name="version">Versión %1$s</string>
+    <string name="update_title">Huo para Android %1$s</string>
+    <string name="update_text">Hay una versión nueva de la aplicación.</string>
+    <string name="update_current">Es la más nueva.</string>
+    <string name="update_checking">Mirando…</string>
+    <string name="update_available">Hay una nueva: %1$s.</string>
+    <string name="update_downloading">Descargando %1$s: %2$d %%</string>
+    <string name="update_ready">%1$s está lista para instalar.</string>
+    <string name="update_installing">Instalando: Android te pregunta.</string>
+    <string name="update_off">Esta copia se hizo a mano y no se actualiza.</string>
+    <string name="update_look">Buscar una versión nueva</string>
+    <string name="update_get">Descargar</string>
+    <string name="update_put">Instalar</string>
+    <string name="update_no_answer">GitHub no ha respondido.</string>
+    <string name="update_not_whole">El archivo no ha llegado entero. Descárgalo otra vez.</string>
+    <string name="update_other_app">El archivo es de otra aplicación.</string>
+    <string name="update_older">El archivo no es más nuevo que lo que tienes.</string>
+    <string name="update_other_key">Está firmado con otra clave, así que Android no lo pone encima de esta. Quita la aplicación e instala la nueva a mano.</string>
+    <string name="update_no_room">No hay sitio en el teléfono.</string>
+    <string name="update_blocked">El teléfono no deja que esta aplicación instale nada.</string>
+    <string name="update_refused">Android no la ha instalado.</string>
+
+    <string name="shortcut_chat">Conversación nueva</string>
+    <string name="shortcut_tasks">Tareas</string>
+    <string name="shortcut_quotas">Cuotas</string>
+</resources>

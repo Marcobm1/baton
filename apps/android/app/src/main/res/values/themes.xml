@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Its parent is the light one here and the dark one in values-night: the page asks Android which it is. -->
+    <style name="Theme.Huo.Base" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <style name="Theme.Huo" parent="Theme.Huo.Base">
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:colorPrimary">@color/accent</item>
+        <item name="android:colorBackground">@color/ground</item>
+        <item name="android:windowBackground">@color/ground</item>
+        <item name="android:textColorPrimary">@color/text</item>
+        <item name="android:textColorSecondary">@color/text_second</item>
+        <item name="android:alertDialogTheme">@style/Theme.Huo.Question</item>
+    </style>
+
+    <!-- The first moment: Huo's face on its paper. From Android 12 the system draws it (values-v31). -->
+    <style name="Theme.Huo.Start" parent="Theme.Huo">
+        <item name="android:windowBackground">@drawable/start</item>
+    </style>
+
+    <style name="Theme.Huo.Question.Base" parent="android:Theme.Material.Light.Dialog.Alert" />
+    <style name="Theme.Huo.Question" parent="Theme.Huo.Question.Base">
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:colorBackground">@color/surface</item>
+        <item name="android:colorBackgroundFloating">@color/surface</item>
+        <item name="android:textColorPrimary">@color/text</item>
+        <item name="android:textColorSecondary">@color/text_second</item>
+        <item name="android:dialogCornerRadius">16dp</item>
+        <item name="android:buttonBarButtonStyle">@style/Press.Answer</item>
+    </style>
+
+    <style name="Title">
+        <item name="android:textColor">@color/text</item>
+        <item name="android:textSize">26sp</item>
+        <item name="android:fontFamily">serif</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:accessibilityHeading">true</item>
+    </style>
+    <style name="Heading">
+        <item name="android:textColor">@color/text_second</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:layout_marginTop">28dp</item>
+        <item name="android:layout_marginBottom">4dp</item>
+        <item name="android:accessibilityHeading">true</item>
+    </style>
+    <style name="Words">
+        <item name="android:textColor">@color/text</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:lineSpacingMultiplier">1.2</item>
+    </style>
+    <style name="Words.Second">
+        <item name="android:textColor">@color/text_second</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+    <style name="Press" parent="android:Widget.Material.Button.Borderless">
+        <item name="android:background">@drawable/press</item>
+        <item name="android:textColor">@color/on_accent</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:paddingStart">20dp</item>
+        <item name="android:paddingEnd">20dp</item>
+    </style>
+    <style name="Press.Answer" parent="android:Widget.Material.Button.Borderless.Colored">
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:minWidth">64dp</item>
+        <item name="android:minHeight">48dp</item>
+    </style>
+    <style name="Press.Plain">
+        <item name="android:background">@drawable/press_plain</item>
+        <item name="android:textColor">@color/text</item>
+    </style>
+</resources>

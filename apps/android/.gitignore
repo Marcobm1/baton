@@ -1,0 +1,8 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+# A signing key never lives here (make-key.ps1 keeps it outside the repository).
+*.jks
+*.keystore
+*.p12

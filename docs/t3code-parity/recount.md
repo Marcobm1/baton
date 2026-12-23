@@ -27,7 +27,7 @@ The tables below are kept as they were counted. What was built after:
 
 Rows that HX-88 to HX-93 also closed without naming them above: a21, a43, a49, a54, a56, a58, a60, a61, a77, d21, d72, e26; a57 was left out in HX-88.
 
-Nothing is open of these tables but e4 (the last three chats on the icon), which comes with the Android app (HX-97). HX-94 closed the rest or left it out,
+Nothing is open of these tables. HX-94 closed what was left or left it out,
 each with [its reason](../huo-2-handoff.md#hx-94--the-rest-of-the-comparison-2026-12-23).
 
 ## Missing and half, most useful for Marco first

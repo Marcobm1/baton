@@ -1477,6 +1477,7 @@ Left out, and why:
 | d44, d45 | Codex's extras, OpenCode's own agents | Huo starts OpenCode with its `baton` agent, which denies first; another would drop that |
 | d62 | 12 or 24 hours | the hour follows the language |
 | d73, d74 | less in the background on battery or locked | his is a desktop computer with no battery, and a page out of sight already asks for nothing |
+| e4 | the last three chats on the icon | the Android app has three fixed ones (new chat, tasks, quotas); names of chats outside the app would be read by the launcher |
 | e12 | what each device shows | how the list is grouped is already of each device; the rest is the same everywhere, on purpose |
 | e28 | a port of the PC on the phone | the web view already shows it, and nothing is opened to the network |
 | e39 | `baton` on the PATH | it changes his system for a command he hardly writes; it runs from the `.venv` of its folder |
@@ -1492,6 +1493,17 @@ Left out, and why:
 - Its tests of the window, against a real Huo and of the installer run only on GitHub Actions. On his PC only `npm test`, the rules, which need nothing installed.
 - **Not seen yet by anybody:** an update brought from GitHub itself (it was tried with a server of the test), what SmartScreen shows, a real microphone, waking from sleep, starting with Windows.
 - A notice that comes while the app is closed is not shown later: it would tell of what he has already seen in the page.
+
+## HX-97 | The Android app (2026-12-23)
+
+[Its README](../apps/android/README.md) has where everything is, the options, the release and the security. For whoever goes on:
+
+- As the Windows one, a window around the pages: a change of Huo needs no new version of it. One of `apps/android` does, and the push to main makes it.
+- **The owner's key:** the release needs `make-key.ps1`, once, on his PC. Without it the job ends well and says so.
+- Notices: every 15 minutes until he chooses; "at once" keeps a question open. No service of Google in between.
+- Everything is built and tried on GitHub Actions, in an emulator with Android 17: against a pretend Huo, against the real one of the same commit and from outside (a restart, a new version, a VPN).
+- **Not seen yet by anybody:** a real phone, the splash and the shortcuts of the icon, a photo taken from the file chooser, an update through its own button, the release job with his key, what "at once" costs in battery.
+- Left out: pull to refresh, Allow and Deny on a notice, video over the whole screen, more than one Huo.
 
 ## Update protocol
 

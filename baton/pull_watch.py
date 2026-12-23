@@ -170,6 +170,11 @@ def watching(data_dir: Path) -> bool:
     return any(one["seen"].get("state") not in ("merged", "closed") for one in every(data_dir))
 
 
+def checking(data_dir: Path) -> list[str]:
+    """HX-104: the conversations whose pull request has checks running, as far as the last look saw."""
+    return [one["thread_id"] for one in every(data_dir) if one["seen"].get("state") not in ("merged", "closed") and (one["seen"].get("counts") or {}).get("pending")]
+
+
 def of(data_dir: Path, thread_id: str) -> dict[str, Any] | None:
     with db.connect(data_dir) as conn:
         found = conn.execute("SELECT * FROM pull_watches WHERE thread_id = ?", (thread_id,)).fetchone()

@@ -37,7 +37,7 @@
 .pl-label { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: .3rem; padding: 0 .45rem; height: 18px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: var(--fs-xs); }
 .pl-label i { flex: none; width: 7px; height: 7px; border-radius: 999px; background: var(--outline); } .pl-label > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pl-label .icon { width: 12px; height: 12px; }
 .pl-tag { flex: none; padding: 0 .4rem; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: var(--fs-xs); line-height: 1.5; }
-.pl .is-open, .pl .is-ok, .pl .is-done { color: var(--ok); } .pl .is-bad, .pl .is-closed { color: var(--bad); } .pl .is-warn { color: var(--warn); } .pl .is-merged { color: var(--accent-text); } .pl .is-draft, .pl .is-dropped { color: var(--muted); }
+.pl .is-open, .pl .is-ok, .pl .is-done { color: var(--ok); } .pl .is-bad, .pl .is-closed { color: var(--bad); } .pl .is-warn { color: var(--warn); } .pl .is-merged { color: var(--merged); } .pl .is-draft, .pl .is-dropped { color: var(--muted); }
 .pl-none { display: grid; justify-items: center; gap: .5rem; padding: 4rem 1rem; color: var(--muted); text-align: center; } .pl-none .icon { width: 22px; height: 22px; } .pl-none p { margin: 0; }
 .pl-ghost { height: 2.6rem; margin: .5rem .6rem; border-radius: var(--radius-sm); background: var(--row-hover); }
 

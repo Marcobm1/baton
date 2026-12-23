@@ -43,6 +43,10 @@ test("the menu of the right button", () => {
   assert.deepEqual(menuFor({ linkURL: "mailto:me@example.com?subject=x" }), [{ say: "menu_mail", copy: "me@example.com" }]);
   assert.deepEqual(menuFor({ linkURL: "https://example.com/a" }), [{ say: "menu_link", copy: "https://example.com/a" }]);
   assert.deepEqual(menuFor({ linkURL: "javascript:alert(1)" }), []);
+  const picture = { mediaType: "image", hasImageContents: true, srcURL: "blob:x" };
+  assert.deepEqual(menuFor(picture), [{ say: "menu_picture", picture: "copy" }, { say: "menu_picture_save", picture: "save" }]);
+  assert.deepEqual(says({ ...picture, linkURL: "https://example.com/a" }), ["menu_picture", "menu_picture_save", "-", "menu_link"]);
+  assert.deepEqual(says({ ...picture, hasImageContents: false }), []); // it did not load
 });
 
 test("spelling is checked in his languages", () => {
@@ -64,6 +68,7 @@ test("a page may dictate and copy, only if it is Huo's", () => {
   assert.ok(allows("clipboard-read", { requestingUrl: `${huo}/chat`, isMainFrame: true }, huo));
   assert.ok(!allows("clipboard-read", { requestingUrl: huo, isMainFrame: false }, huo));
   assert.ok(!allows("clipboard-read", { requestingUrl: "https://evil.example", isMainFrame: true }, huo));
+  assert.ok(allows("fullscreen", { requestingUrl: `${huo}/chat`, isMainFrame: true }, huo)); // a video of an answer; without the main frame, no
   for (const other of ["notifications", "clipboard-read", "geolocation", "display-capture", "openExternal", "fullscreen", "usb", "unknown"]) assert.ok(!allows(other, { requestingUrl: huo }, huo), other);
 });
 

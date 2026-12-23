@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { callIn, inside, insideWindow, isHere, outside, readAddress, readCall, readLink, samePage } from "../../src/address.js";
+import { callIn, inside, isHere, outside, readAddress, readCall, readLink, samePage } from "../../src/address.js";
 
 test("an address is https, or http on this computer, and only its origin is kept", () => {
   assert.deepEqual(readAddress(" https://pc.example.ts.net/chat?thread=1#x "), { origin: "https://pc.example.ts.net" });
@@ -49,9 +49,6 @@ test("inside is the origin, to the letter", () => {
   for (const url of ["http://localhost:8787/", "http://127.0.0.1:87870/", "https://127.0.0.1:8787/", "http://127.0.0.1:8787@evil.example/", "file:///x", "about:blank", "blob:http://127.0.0.1:8787/1"]) {
     assert.ok(!inside(url, huo), url);
   }
-  assert.ok(insideWindow("blob:http://127.0.0.1:8787/1", huo));
-  assert.ok(!insideWindow("blob:https://evil.example/1", huo));
-  assert.ok(!insideWindow("about:blank", huo));
 });
 
 test("the system gets web pages and mail, nothing that runs", () => {

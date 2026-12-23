@@ -202,6 +202,11 @@ get a new script with an old answer. Testing in a copy apart (its own folder and
 restarting would make it seconds, and a version that fails would never touch what runs. The cost: a second environment on disk
 (about 1 GB), and the updater, which is what must never break, changed at its heart. That is why Marco decides.
 
+## HX-106
+
+Marco, 2026-12-23: a better logo for Huo, more minimal and at home in the interface; several versions for him to choose, external tools allowed. It must be read at 16 px,
+in light and dark, and in the mask of Android. Nothing changes until he chooses. Then: `huo-icon.svg`, its PNGs, the badge, and the icons of the two apps.
+
 ## HX-101
 
 **Windows.** Open the release [`desktop`](https://github.com/Marcobm1/baton/releases/tag/desktop) and run `Huo-Setup-….exe`. The first time Windows says it does

@@ -3,17 +3,16 @@
 import path from "node:path";
 import { BrowserWindow, nativeImage, nativeTheme, screen } from "electron";
 import { HOME, inside, readLink, samePage } from "./address.js";
+import { Bar, overlay } from "./bar.js";
 import { SMALLEST, fit } from "./bounds.js";
 import { stale } from "./history.js";
 import { keyAction, nextZoom } from "./keys.js";
-import { lookOf } from "./messages.js";
 import { OWN, ownLook, ownPage } from "./own-pages.js";
 
 const HERE = import.meta.dirname;
 export const ICON = path.join(HERE, "../assets/icon.ico");
 const LOOK_AGAIN = 3000; // while the window is in sight
 const LOOK_AGAIN_HIDDEN = 30000;
-const COMING = "coming"; // the strip of a page with no bar, before it has a key
 
 /** No page gets more than this, in any window. */
 export const PAGE = {
@@ -24,8 +23,6 @@ export const PAGE = {
   webviewTag: false,
   spellcheck: true,
 };
-
-export const overlay = ({ bar, ink, high }, zoom = 1) => ({ color: bar, symbolColor: ink, height: Math.round(high * zoom) });
 
 // The numbers of the taskbar, drawn once in a row (scripts/make-icons.py): 1 to 9 and "9+".
 let numbers;
@@ -45,15 +42,12 @@ export class MainWindow {
   #shown = false;
   #count = 0;
   #zoom = 1;
-  #look;
-  #spoke = false; // whether this page knows of the bars around it
-  #strip = null;
-  #page = 0;
+  #bar = null;
   #faults = [];
 
   /**
    * address() → origin; probe() → "yes", "other" or "down"; memory: Store; and what the rest of the app does:
-   * pageLoaded(), sight(): seen or hidden, keep(): whether closing only hides it, ending(): Windows closes the session.
+   * pageLoaded(), sight(): seen or hidden, resized(): the letters, keep(): whether closing only hides it, ending(): Windows closes the session.
    */
   constructor(rest) {
     Object.assign(this, rest);
@@ -95,7 +89,7 @@ export class MainWindow {
     const { bounds, look, zoom } = this.memory.data;
     const main = screen.getPrimaryDisplay();
     const areas = [main, ...screen.getAllDisplays().filter((one) => one.id !== main.id)].map((one) => one.workArea);
-    this.#look = look ?? ownLook(true); // dark until a page says otherwise
+    const first = look ?? ownLook(true); // dark until a page says otherwise
     this.#zoom = zoom;
     this.#shown = false;
     const win = new BrowserWindow({
@@ -105,12 +99,13 @@ export class MainWindow {
       show: false,
       title: "Huo",
       icon: ICON,
-      backgroundColor: this.#look.bar, // what is seen before the first page: never white in the dark
+      backgroundColor: first.bar, // what is seen before the first page: never white in the dark
       titleBarStyle: "hidden",
-      titleBarOverlay: overlay(this.#look, zoom),
+      titleBarOverlay: overlay(first, zoom),
       webPreferences: PAGE,
     });
     this.win = win;
+    this.#bar = new Bar(win, { look: first, address: this.address, zoom: () => this.#zoom, log: this.log });
     const reveal = () => this.#shown || this.#reveal();
     win.once("ready-to-show", reveal);
     setTimeout(() => win.isDestroyed() || reveal(), 1500); // Huo may take its time
@@ -125,6 +120,7 @@ export class MainWindow {
     win.on("closed", () => {
       this.#stopLooking();
       this.win = null;
+      this.#bar = null;
       this.viewing = "";
       this.pageCount = null;
       this.sight();
@@ -172,15 +168,8 @@ export class MainWindow {
     contents.on("did-navigate", (_event, url, status) => {
       this.viewing = "";
       this.pageCount = null;
-      this.#spoke = false;
-      this.#strip = null;
-      this.#page += 1;
       if (inside(url, this.address())) void this.#arrived(url, status);
       this.sight();
-    });
-    contents.on("did-finish-load", () => {
-      const page = this.#page;
-      setTimeout(() => page === this.#page && this.#ownBar().catch((error) => this.log("page: no strip", error.name)), 800);
     });
     contents.on("did-fail-load", (_event, code, name, url, isMainFrame) => {
       if (!isMainFrame || code === -3) return; // -3: another one took its place
@@ -207,7 +196,7 @@ export class MainWindow {
       return;
     }
     if (!this.win) return;
-    this.paint(this.memory.data.look ?? this.#look);
+    this.#bar.paint(this.memory.data.look ?? this.#bar.look);
     const history = contents.navigationHistory;
     for (const index of stale(history.getAllEntries(), history.getActiveIndex(), OWN)) history.removeEntryAtIndex(index);
     this.pageLoaded();
@@ -219,7 +208,7 @@ export class MainWindow {
     this.#stopLooking();
     this.#target = inside(url, this.address()) ? url : `${this.address()}/`;
     const dark = this.dark();
-    this.paint(ownLook(dark));
+    this.#bar.paint(ownLook(dark));
     this.win.webContents.loadURL(ownPage("away", dark)).catch((error) => this.log("page: the shell's own did not load", error.code));
     this.#lookSoon();
   }
@@ -251,42 +240,8 @@ export class MainWindow {
 
   /** What a page says of its colours. */
   look(look) {
-    this.#spoke = true;
-    if (this.#strip && this.#strip !== COMING) {
-      this.win.webContents.removeInsertedCSS(this.#strip).catch((error) => this.log("page: its strip stays", error.name));
-      this.#strip = null;
-    }
     if (JSON.stringify(look) !== JSON.stringify(this.memory.data.look)) this.memory.set({ look });
-    this.paint(look);
-  }
-
-  paint(look) {
-    this.#look = look;
-    if (!this.win) return;
-    const own = this.win.webContents.getURL().startsWith(OWN);
-    this.win.setTitleBarOverlay(overlay(look, own ? 1 : this.#zoom));
-    this.win.setBackgroundColor(look.bar);
-  }
-
-  // A page that says nothing of its bar (an error, an older Huo) gets a strip to hold the window by, above it.
-  async #ownBar() {
-    if (!this.win || this.#spoke || this.#strip) return;
-    const contents = this.win.webContents;
-    if (!inside(contents.getURL(), this.address())) return;
-    const high = 34;
-    this.#strip = COMING;
-    const page = this.#page;
-    const code = "getComputedStyle(document.body).backgroundColor";
-    const seen = lookOf(await contents.executeJavaScriptInIsolatedWorld(1000, [{ code }]));
-    if (!this.win || this.#spoke || page !== this.#page) return;
-    this.paint({ ...(seen ? { ...ownLook(seen.dark), bar: seen.bar } : this.#look), high });
-    const key = await contents.insertCSS(
-      `html::before { content: ""; position: fixed; inset: 0 0 auto 0; height: ${high}px; z-index: 2147483647; background: ${this.#look.bar}; -webkit-app-region: drag; }
-       body { padding-top: ${high}px !important; }`,
-    );
-    if (page !== this.#page) return; // it went with its page
-    if (this.#spoke) await contents.removeInsertedCSS(key);
-    else this.#strip = key;
+    this.#bar?.said(look);
   }
 
   // ------------------------------------------------------------ count
@@ -328,7 +283,8 @@ export class MainWindow {
       this.#zoom = nextZoom(contents.getZoomFactor(), what);
       contents.setZoomFactor(this.#zoom);
       this.memory.set({ zoom: this.#zoom });
-      this.paint(this.#look); // every window of Huo shares the size
+      this.#bar?.paint(); // every window of Huo shares the size
+      this.resized();
     }
   }
 }

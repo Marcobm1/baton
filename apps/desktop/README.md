@@ -34,6 +34,8 @@ From the page, from the icon next to the clock, or from the page that says Huo d
 They are in `%APPDATA%\Huo\options.json`; faults, in `%APPDATA%\Huo\logs\huo.log`. Removing the app
 leaves that folder, with the session.
 
+The right button copies and saves a picture, copies a link, and corrects spelling.
+
 Keys: Alt+← and Alt+→, Ctrl with + − 0, F5, F11, and Ctrl+Shift+I for the developer's tools. The page
 has each press first, so its terminal keeps Ctrl+R and its own sizes.
 
@@ -43,6 +45,7 @@ has each press first, so its terminal keeps Ctrl+R and its own sizes.
 |---|---|
 | `src/main.js` | Puts everything together, and what a page may ask |
 | `src/window.js` | The window with Huo, and the page for when it does not answer |
+| `src/bar.js`, `more-windows.js` | The bar the page draws, and the other windows of Huo, which have it too |
 | `src/feed.js`, `notices.js`, `updates.js`, `address.js`, `messages.js`, `keys.js`, … | The rules, without Electron |
 | `src/preload.cjs` | The only code inside a page: the bridge |
 | `src/pages/`, `options-window.js`, `own-pages.js` | The app's own pages |
@@ -76,7 +79,8 @@ address; `latest.yml` goes up last, and the installer before it stays for whoeve
   main frame and at Huo's origin; the main process looks at who speaks each time and ignores what is not in
   the contract. An agent's drawing runs in a frame, so it gets nothing.
 - **What it may ask of the computer:** the microphone, for dictation, and the clipboard. Reading it is for Paste in the
-  terminal's menu: only the page itself, never a frame in it. No more.
+  terminal's menu: only the page itself, never a frame in it. A video
+  of its own may fill the screen. No more.
 - **No keys here.** You sign in on Huo's page; the session is its cookie, encrypted with your Windows account.
 - **`huo://` links** can come from any web page. Another address is taken only after a question with its
   name in full, and "No" is what Enter presses.

@@ -4,14 +4,15 @@
 import { execFile } from "node:child_process";
 import path from "node:path";
 import { BrowserWindow, Menu, Notification, app, clipboard, dialog, ipcMain, powerMonitor, session, shell } from "electron";
-import { HOME, callIn, inside, insideWindow, isHere, outside, readAddress, readCall } from "./address.js";
+import { HOME, callIn, inside, isHere, outside, readAddress, readCall } from "./address.js";
 import { Feed } from "./feed.js";
 import { isTools, keyAction, menuFor, spellingFor } from "./keys.js";
 import { openLog } from "./log.js";
 import { countNow, readMessage, shellState } from "./messages.js";
+import { MoreWindows } from "./more-windows.js";
 import { Board, shows } from "./notices.js";
 import { OptionsWindow } from "./options-window.js";
-import { OWN, claimScheme, serveOwnPages } from "./own-pages.js";
+import { OWN, claimScheme, ownLook, serveOwnPages } from "./own-pages.js";
 import { allows } from "./permissions.js";
 import { Store, readMemory, readOptions } from "./store.js";
 import { TrayIcon } from "./tray.js";
@@ -92,6 +93,7 @@ async function run() {
     log,
     pageLoaded: () => feed.pageLoaded(),
     sight: () => refresh(),
+    resized: () => others.resized(),
     keep: () => {
       if (quitting || !options.data.tray) return false;
       if (!memory.data.trayTold) {
@@ -104,6 +106,7 @@ async function run() {
       quitting = true;
     },
   });
+  const others = new MoreWindows({ address, log, look: () => memory.data.look ?? ownLook(main.dark()), zoom: () => memory.data.zoom });
   const optionsWindow = new OptionsWindow({ dark: () => main.dark(), log });
   const openOptions = () => optionsWindow.open(main.inSight() ? main.win : null);
 
@@ -129,7 +132,7 @@ async function run() {
     ask: (link, signal) => pages.fetch(address() + link, { credentials: "include", redirect: "error", cache: "no-store", signal }),
     told: (notices) => {
       for (const notice of notices) {
-        if (shows(notice, options.data, main.front())) board.show(notice, () => main.open(notice.link));
+        if (shows(notice, options.data, main.front() || others.front())) board.show(notice, () => main.open(notice.link));
       }
     },
     changed: (now) => {
@@ -167,7 +170,11 @@ async function run() {
   });
   const forOptions = () => ({ ...updates.now, next: ["install", "download"].find((what) => may(updates.now, what)) ?? "check" });
   const update = (what) => ["check", "download", "install"].includes(what) && updates[what]();
-  const tellPage = () => main.win?.webContents.send("shell:tell", shellState({ version: app.getVersion(), update: updates.now }));
+  const tellPage = () => {
+    const now = shellState({ version: app.getVersion(), update: updates.now });
+    main.win?.webContents.send("shell:tell", now);
+    others.tell(now);
+  };
 
   // ------------------------------------------------- tray and count
   const tray = new TrayIcon({ words, open: () => main.open(), options: openOptions, update, quit: () => app.quit() });
@@ -242,8 +249,12 @@ async function run() {
     event.returnValue = who(event);
   });
   ipcMain.on("shell:say", (event, text) => {
-    const said = who(event) === "huo" ? readMessage(text) : null;
-    if (said) does[said.do](said);
+    const from = who(event);
+    const said = from === "huo" || from === "other" ? readMessage(text) : null;
+    if (!said) return;
+    // Another window has colours and something in front of its own; the count is of the main one.
+    if (from === "other" && ["look", "viewing", "badge"].includes(said.do)) others.said(BrowserWindow.fromWebContents(event.sender), said);
+    else does[said.do](said);
   });
   ipcMain.on("shell:key", (event, press) => {
     if (who(event) && press && typeof press === "object") main.key(press, event.sender);
@@ -282,13 +293,14 @@ async function run() {
     contents.on("will-navigate", stay);
     contents.on("will-redirect", stay);
     contents.setWindowOpenHandler(({ url, features }) => {
-      if (!insideWindow(url, address())) {
+      if (!inside(url, address())) {
         toBrowser(url);
         return { action: "deny" };
       }
       const size = /\bwidth=/.test(features) ? {} : { width: 1000, height: 800 };
-      return { action: "allow", overrideBrowserWindowOptions: { ...size, icon: ICON, autoHideMenuBar: true, webPreferences: PAGE } };
+      return { action: "allow", overrideBrowserWindowOptions: { ...size, icon: ICON, autoHideMenuBar: true, ...others.options(), webPreferences: PAGE } };
     });
+    contents.on("did-create-window", (win) => others.add(win));
     contents.on("before-input-event", (event, press) => {
       if (press.type !== "keyDown") return;
       if (isTools(press)) {
@@ -301,12 +313,13 @@ async function run() {
       if (frame && frame !== contents.mainFrame) main.act(keyAction({ ...press, ctrl: press.control }), contents);
     });
     contents.on("context-menu", (_menu, at) => {
-      const items = menuFor(at).map(({ say, text, role, line, enabled = true, replace, learn, copy }) => ({
+      const items = menuFor(at).map(({ say, text, role, line, enabled = true, replace, learn, copy, picture }) => ({
         ...(line ? { type: "separator" } : { label: text ?? words(say), enabled }),
         ...(role && { role }),
         ...(replace && { click: () => contents.replaceMisspelling(replace) }),
         ...(learn && { click: () => contents.session.addWordToSpellCheckerDictionary(learn) }),
         ...(copy && { click: () => clipboard.writeText(copy) }),
+        ...(picture && { click: () => (picture === "copy" ? contents.copyImageAt(at.x, at.y) : contents.downloadURL(at.srcURL)) }),
       }));
       if (items.length) Menu.buildFromTemplate(items).popup({ window: BrowserWindow.fromWebContents(contents) ?? undefined });
     });

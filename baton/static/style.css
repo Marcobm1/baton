@@ -473,19 +473,11 @@ input[type=radio], input[type=checkbox] { accent-color: var(--accent); }
 .q-provider { display: flex; align-items: center; font-size: var(--fs-lg); font-weight: 620; }
 .q-provider small { color: var(--muted); font-weight: 400; margin-left: .3rem; }
 .q-kind { font: .7rem var(--mono); color: var(--faint); }
-/* Every bar has the same colour (Marco, 2026-12-01): no provider colours, no
-   coloured stripe beside each window. Only the verdict text turns amber or red. */
-.q-row { margin-top: .85rem; }
-.q-row .verdict { margin: 0; color: var(--muted); }
-.q-row.v-fast .verdict { color: var(--warn); } .q-row.v-exhausted .verdict { color: var(--bad); }
 /* Countdown to the provider's next reset, under its name. */
 .q-next { display: flex; justify-content: space-between; align-items: baseline; gap: .6rem; margin: .7rem 0 .1rem;
   padding: .5rem .7rem; border-radius: var(--radius-sm); background: var(--panel-2); }
 .q-count { font: 650 1.05rem/1.2 var(--mono); font-variant-numeric: tabular-nums; color: var(--ink); white-space: nowrap; }
 .q-next.blocked .q-count { color: var(--bad); }
-.q-line { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; font-size: var(--fs-md);
-  font-variant-numeric: tabular-nums; color: var(--muted); }
-.q-line b { color: var(--ink); font-size: var(--fs-base); }
 .q-label { font: 600 var(--fs-sm) var(--sans); color: var(--faint); }
 .q-nums { display: flex; justify-content: space-between; font-size: var(--fs-md); }
 .verdict { margin: .35rem 0 .1rem; font-size: var(--fs-md); }
@@ -1383,7 +1375,7 @@ details[open]:not(.tab-more, .chat-menu, .quick-rate, .ag-mode-info, .ag-tool, .
   details[open]:not(.tab-more, .chat-menu, .rt-more, .quick-rate, .ag-mode-info, .space-group)::details-content { block-size: auto; }
 }
 /* Pulses stop while the tab is hidden (theme.js sets data-tab-hidden). */
-html[data-tab-hidden] :is(.ag-dot, .conn-dot, .thread-dot), html[data-tab-hidden] .tm-s-running .tm-badge::before {
+html[data-tab-hidden] :is(.ag-dot, .conn-dot, .thread-dot .icon), html[data-tab-hidden] .tm-s-running .tm-badge::before {
   animation-play-state: paused; }
 
 @media (pointer: coarse) {

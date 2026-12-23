@@ -648,6 +648,12 @@ class TaskStore:
                                 (thread_id,)).fetchall()
         return [_task_from_row(r) for r in rows]
 
+    def chats_with_work(self) -> list[str]:
+        """HX-104: the conversations with a task of theirs in line or at work."""
+        with db_connect(self.dir) as conn:
+            self._maybe_migrate(conn)
+            return [r[0] for r in conn.execute("SELECT DISTINCT chat_thread_id FROM tasks WHERE chat_thread_id != '' AND status IN ('queued', 'running')")]
+
     def for_race(self, race_id: str) -> list[Task]:
         """AO-15: the runs of a race, oldest first."""
         with db_connect(self.dir) as conn:

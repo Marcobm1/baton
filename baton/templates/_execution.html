@@ -1,32 +1,39 @@
 {% set es = lang == 'es' %}
-{% set missing = 'Sin registro' if es else 'Not recorded' %}
+{# HX-125: what was recorded, a line each, and what was not in one line at the end. #}
+{% set gone = namespace(names=[]) %}
+{% macro fact(label, value) %}{% if value %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>{% else %}{% set gone.names = gone.names + [label] %}{% endif %}{% endmacro %}
 <details id="execution-trace" class="card" {% if trace.mismatch or trace.invalid_order or (trace.scope and (trace.scope.invalid or trace.scope.outside)) %}open{% endif %}>
   <summary>{{ 'Cronología y evidencias' if es else 'Timeline and evidence' }} · {{ task.steps|length }} {{ t.steps|lower }}</summary>
   {% if trace.invalid_order %}<p role="status">{{ 'Hay fechas fuera de orden. Revisa los tiempos registrados.' if es else 'Timestamps are out of order. Check recorded times.' }}</p>{% endif %}
-  <p>{{ 'Creación' if es else 'Created' }} · {{ task.created_at|when }}</p>
-  {% if task.policy_key %}<p>{{ 'Aprobación registrada para este intento' if es else 'Recorded attempt approval' }} · {{ ('Sí' if es else 'Yes') if decisions and decisions.approval else missing }}</p>{% endif %}
-  <p>{{ 'Inicio' if es else 'Start' }} · {{ task.started_at|when if task.started_at else missing }}</p>
-  {% if task.steps %}
-    <ol id="task-steps" class="small steps">{% for s in task.steps %}<li>{{ s }}</li>{% endfor %}</ol>
-    <p class="small muted">{{ 'Orden del registro. Las horas de los pasos no incluyen fecha. Pasos sin hora' if es else 'Recorded order. Step times omit the date. Untimed steps' }} · {{ trace.untimed }}</p>
-  {% else %}<p class="small muted">{{ t.steps }} · {{ missing }}</p>{% endif %}
-  {% if trace.repeat >= 4 %}<p>{{ 'Pasos idénticos seguidos' if es else 'Consecutive identical steps' }} · {{ trace.repeat }}. {{ 'Puede ser una espera normal.' if es else 'This may be normal polling.' }}</p>{% endif %}
-  <p>{{ 'Fin' if es else 'End' }} · {{ task.finished_at|when if task.finished_at else missing }} · {{ t['st_' ~ task.status] }}</p>
-  <hr>
-  {% if decisions and decisions.outcome %}<p>{{ 'Resolución del propietario' if es else 'Owner resolution' }} · {{ decisions.outcome }} · {{ decisions.resolved or missing }}</p>{% endif %}
-  <p>{{ 'Revisión registrada' if es else 'Recorded review' }} · {{ task.reviewer if task.review and task.reviewer else missing }}</p>
-  <p>{{ 'Comprobaciones en el informe estructurado' if es else 'Checks in structured report' }} · {{ ('Incluidas' if es else 'Included') if trace.reported else missing }}</p>
-  <p>GitHub CI · {{ {'passed': t.checks_passed, 'failed': t.checks_failed, 'pending': t.checks_pending, 'none': t.checks_none}.get(trace.checks, missing) }}</p>
-  <p>{{ t.changed_files }} · {{ trace.files if trace.files is not none else missing }}</p>
+  {% if trace.mismatch %}<p role="status">{{ 'Se indicaron cero cambios, pero Git registró archivos modificados. Comprueba el diff y la revisión.' if es else 'No changes were reported, but Git recorded modified files. Check the diff and review.' }}</p>{% endif %}
+  <dl class="run-facts small">
+    {{ fact('Creación' if es else 'Created', task.created_at|when) }}
+    {% if task.policy_key %}{{ fact('Aprobación de este intento' if es else 'Approval of this attempt', ('Sí' if es else 'Yes') if decisions and decisions.approval else '') }}{% endif %}
+    {{ fact('Inicio' if es else 'Start', task.started_at|when if task.started_at else '') }}
+    {{ fact('Fin' if es else 'End', (task.finished_at|when ~ ' · ' ~ t['st_' ~ task.status]) if task.finished_at else '') }}
+    {% if decisions and decisions.outcome %}{{ fact('Resolución del propietario' if es else 'Owner resolution', decisions.outcome ~ (' · ' ~ decisions.resolved if decisions.resolved else '')) }}{% endif %}
+    {{ fact('Revisión' if es else 'Review', task.reviewer if task.review and task.reviewer else '') }}
+    {{ fact('Comprobaciones del informe' if es else 'Checks in the report', ('Incluidas' if es else 'Included') if trace.reported else '') }}
+    {{ fact('GitHub CI', {'passed': t.checks_passed, 'failed': t.checks_failed, 'pending': t.checks_pending, 'none': t.checks_none}.get(trace.checks, '')) }}
+    {{ fact(t.changed_files, trace.files|string if trace.files is not none else '') }}
+    {% if trace.scope and not trace.scope.invalid %}
+    {{ fact('Rutas comparadas' if es else 'Paths compared', trace.scope.checked|string) }}
+    {{ fact('Fuera del alcance declarado' if es else 'Outside declared scope', trace.scope.outside|length|string) }}
+    {% endif %}
+  </dl>
   {% if trace.scope %}
     {% if trace.scope.invalid %}
       <p>{{ 'No se pudo interpretar el alcance. Usa rutas relativas sin comodines.' if es else 'Scope could not be parsed. Use relative paths without wildcards.' }}</p>
     {% else %}
-      <p>{{ 'Rutas comparadas' if es else 'Paths compared' }} · {{ trace.scope.checked }} · {{ 'Fuera del alcance declarado' if es else 'Outside declared scope' }} · {{ trace.scope.outside|length }}</p>
       {% if trace.scope.partial %}<p>{{ 'Registro de archivos incompleto. Revisa el diff completo.' if es else 'Incomplete file record. Review the full diff.' }}</p>{% endif %}
       {% if trace.scope.outside %}<ul>{% for path in trace.scope.outside %}<li><code>{{ path }}</code></li>{% endfor %}</ul>{% endif %}
     {% endif %}
   {% endif %}
-  {% if trace.mismatch %}<p role="status">{{ 'Se indicaron cero cambios, pero Git registró archivos modificados. Comprueba el diff y la revisión.' if es else 'No changes were reported, but Git recorded modified files. Check the diff and review.' }}</p>{% endif %}
+  {% if task.steps %}
+    <ol id="task-steps" class="small steps">{% for s in task.steps %}<li>{{ s }}</li>{% endfor %}</ol>
+    <p class="small muted">{{ 'Orden del registro. Las horas de los pasos no incluyen fecha. Pasos sin hora' if es else 'Recorded order. Step times omit the date. Untimed steps' }} · {{ trace.untimed }}</p>
+  {% else %}{% set gone.names = gone.names + [t.steps] %}{% endif %}
+  {% if trace.repeat >= 4 %}<p>{{ 'Pasos idénticos seguidos' if es else 'Consecutive identical steps' }} · {{ trace.repeat }}. {{ 'Puede ser una espera normal.' if es else 'This may be normal polling.' }}</p>{% endif %}
+  {% if gone.names %}<p class="small muted" data-not-recorded>{{ 'Sin registro' if es else 'Not recorded' }}: {{ gone.names|join(', ')|lower|replace('github ci', 'GitHub CI') }}.</p>{% endif %}
   <p class="small muted">{{ 'Solo se muestran los pasos que Huo guardó. El informe del agente no confirma el resultado de CI. Una integración no identifica quién la autorizó.' if es else 'Only saved Huo steps are shown. Agent reports do not establish CI results. A merge does not identify who authorized it.' }}</p>
 </details>

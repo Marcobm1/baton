@@ -48,7 +48,7 @@ def test_running_task_has_the_run_bar(tmp_path, lang):
     assert bar[:bar.index(">")].endswith(" hidden")                  # scripts show it
     assert 'action="/tasks/t1/cancel"' in bar and "data-two-step" in bar
     assert ("Stop" if lang == "en" else "Parar") in bar
-    assert re.search(r'data-run-running>(running|en marcha) 6m<', bar)
+    assert re.search(r'data-run-running>(working|trabajando) 6m<', bar)
     assert "data-log-wake" in page                                    # "Keep screen on" (hidden until supported)
 
 

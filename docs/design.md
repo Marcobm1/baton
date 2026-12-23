@@ -86,17 +86,21 @@ with a blue accent, one press away. This part wins over the ones below.
   | Token | State | Paper | Night |
   |---|---|---|---|
   | `--ok` | done, sent, online | `#1C4428` | `#A3DDB3` |
-  | `--warn` | running, attention, the owner's turn on the map | `#7A4F00` | `#E8B45A` |
+  | `--warn` | attention: it waits for the owner, or has been quiet too long | `#7A4F00` | `#E8B45A` |
   | `--bad` | failed, alerts, high priority | `#8A2A22` | `#F08A7F` |
   | `--queued` | queued, low priority | `#6B665D` | `#9A9385` |
-  | `--info` | diff hunks, review notes | `#2B65A0` | `#74A9DF` |
+  | `--info` | working, diff hunks, review notes | `#2B65A0` | `#74A9DF` |
 
-  CIE L* in Paper: done 25, failed 32, running 37, queued 43; in Night: queued 61,
-  failed 68, running 76, done 83. Every pair is at least 5 apart in both modes
-  (`test_the_states_differ_in_lightness_not_hue_alone`). They also differ in shape
+  CIE L* in Paper: done 25, failed 32, attention 37, queued 43; in Night: queued 61,
+  failed 68, attention 76, done 83. Every pair of these four is at least 5 apart in both modes
+  (`test_the_states_differ_in_lightness_not_hue_alone`). Working (blue) is not: it is as light as queued in
+  Paper and as failed in Night, and is told from them by its hue, its shape and its word. They all differ in shape
   (GN-148): a pulsing dot running, a dashed ring queued, a check done, a square
   failed; a queued pill and a queued card on the task map have a dashed border.
-  Running and queued used to share amber; now queued is the quiet grey.
+  Running and queued used to share amber; then queued became the quiet grey, and since HX-125 working is blue.
+- **Working is blue and says "Working"; amber waits for him (HX-125, 2026-12-24).** The list of chats already had it
+  so. The rows of Tasks, the map and the Town Hall had amber for "it works" and for "it waits for you", which are the
+  two states he most needs to tell apart, and three words for the first ("Running", "Working", "In progress").
 - **Providers:** `--claude` (Paper uses accent-text, Night the accent), `--openai`,
   and `--gemini`, `--opencode` for dots only.
 - **Type.** See the first section (Poppins, Lora and IBM Plex Mono until HX-30). Labels, table
@@ -182,7 +186,7 @@ the contrast.
 - **Contrast:** every text colour (`ink`, `muted`, `faint`, `accent`, `accent-text`,
   `ok`, `warn`, `bad`, `queued`, `info`) is at least 4.5:1 (WCAG AA) on cards,
   insets, bars and the page in both modes, and on the tints except plain accent.
-- **Meaning:** green = fine, amber = attention (quota burning fast, running), red =
+- **Meaning:** green = fine, amber = attention (quota burning fast, it waits for him), blue = working, red =
   problem (exhausted, failed, high priority), grey = waiting (queued). States
   also carry a text label and a shape, never colour alone.
 - **Providers:** Claude terracotta, OpenAI/Codex blue, for provider marks
@@ -275,7 +279,7 @@ the contrast.
   subtle hover action buttons; `.msg-user` uses an understated inset pill.
 - **Compact one-line tool rows with status dots:** `.ag-tool` and grouped
   `.ag-tool-group` render as sleek expandable rows led by an 8 px `.ag-dot`
-  (pulsing amber while running, green on completion, red on failure; respects
+  (pulsing while running, green on completion, red on failure; respects
   `prefers-reduced-motion`) and a subtle status text label.
 - **Inline diffs with line numbers:** `BatonChat.diffBlock()` renders old/new
   tabular line-number gutters, `+added` / `-removed` header counts, and

@@ -912,7 +912,6 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .thread-dot:not([data-state="running"], [data-state="waiting"]) .icon > :first-child { fill: currentColor; }
 .thread-dot:not([data-state="running"], [data-state="waiting"]) .icon > :not(:first-child) { stroke: var(--bg); stroke-width: 2.5; }
 .thread-dot[data-state="running"] .icon { animation: thread-turn 6s linear infinite; }
-@keyframes thread-turn { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .thread-dot[data-state="running"] .icon { animation: none; } }
 
 /* GN-115: delete with Undo, rename in place, folded long messages, a send button that says what it does. */

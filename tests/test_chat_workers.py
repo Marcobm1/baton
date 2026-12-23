@@ -163,7 +163,7 @@ def test_what_a_result_says_and_what_the_agent_would_be_given():
     long = Task(**base, status="done", summary="x" * 10_000)
     assert len(chat_workers.result_text(long)) == chat_workers.MAX_RESULT_CHARS
     running = chat_workers.view(Task(**base, status="running", steps=["Running tests"]), strings("es"))
-    assert running["step"] == "Running tests" and "result" not in running and running["status_label"] == "en marcha"
+    assert running["step"] == "Running tests" and "result" not in running and running["status_label"] == "trabajando"
 
 
 def test_an_old_database_gets_the_link_column(tmp_path):

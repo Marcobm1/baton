@@ -166,7 +166,8 @@ def test_rows_for_each_state(app):
 
     row = _row(page, "Task run")
     text = _text(row)
-    assert "Running · Running Claude Code…" in text and "running 6m" in text
+    # HX-125: what it does and for how long, once, as in the list of chats.
+    assert text.startswith("Task run Working 6m Running Claude Code…") and "ago" not in text and text.count("6m") == 1
     assert "stale" not in row                 # the last step was 2 minutes ago
 
 
@@ -220,10 +221,10 @@ def test_task_page_running_and_last_step_times(app):
     page = client.get("/tasks/live").text
     timing = page[page.index('id="task-timing"'):]
     timing = timing[:timing.index("</p>")]
-    assert _text("<p " + timing).endswith("running 6m · last step 3m ago")
+    assert _text("<p " + timing).endswith("working 6m · last step 3m ago")
     assert "stale-text" not in timing
     for attr in ("data-now=", "data-started=", "data-activity=", 'data-stale-after="600"',
-                 'data-running-fmt="running %s"', 'data-idle-fmt="last step %s ago"'):
+                 'data-running-fmt="working %s"', 'data-idle-fmt="last step %s ago"'):
         assert attr in timing, attr
 
     snap = _task_snapshot(client.app.state.ctx, store.get("live"), mtime=store.log_mtime("live"), progress="")
@@ -239,7 +240,7 @@ def test_task_page_without_step_times_uses_the_log_and_turns_amber(app):
     page = client.get("/tasks/old").text
     timing = page[page.index('id="task-timing"'):]
     timing = timing[:timing.index("</p>")]
-    assert "en marcha 25m" in _text("<p " + timing) and "último paso hace 12m" in _text("<p " + timing)
+    assert "trabajando 25m" in _text("<p " + timing) and "último paso hace 12m" in _text("<p " + timing)
     assert 'class="stale-text"' in timing and ES["stale_help"] in html.unescape(timing)
 
 

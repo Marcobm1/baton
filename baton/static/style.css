@@ -180,8 +180,8 @@ h3.group::after { content: ""; flex: 1; height: 1px; background: var(--line); }
   vertical-align: middle; text-decoration: none; }
 .badge.os { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
 .pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.pill.running, .st-running .pill.st, .pill.st-running { color: var(--warn);
-  border-color: color-mix(in srgb, var(--warn) 32%, var(--line)); background: color-mix(in srgb, var(--warn) 9%, var(--panel)); }
+.pill.running, .st-running .pill.st, .pill.st-running { color: var(--info);      /* HX-125: as in the list of chats; amber is "it waits for you" and "it has been quiet too long" */
+  border-color: color-mix(in srgb, var(--info) 32%, var(--line)); background: color-mix(in srgb, var(--info) 9%, var(--panel)); }
 .st-queued .pill.st, .pill.st-queued { color: var(--queued); border-style: dashed;
   border-color: color-mix(in srgb, var(--queued) 45%, var(--line)); background: var(--panel); }
 .st-done .pill.st, .pill.st-done, .st-sent .pill.st, .pill.st-sent { color: var(--ok);
@@ -320,7 +320,7 @@ details > summary::marker { color: var(--faint); }
 /* GN-110: task rows as three-line cards. A stripe in the status colour, then
    title + when / status word · detail (one line) / repo · agent · model · time. */
 .task-card { --st-color: var(--line); flex-wrap: nowrap; align-items: flex-start; border-left: 3px solid var(--st-color); }
-.task-card.st-running { --st-color: var(--warn); }
+.task-card.st-running { --st-color: var(--info); }
 .task-card.st-done, .task-card.st-sent { --st-color: var(--ok); }
 .task-card.st-failed { --st-color: var(--bad); }
 .task-card.st-cancelled, .task-card.st-no-changes { --st-color: var(--faint); }
@@ -345,12 +345,19 @@ details > summary::marker { color: var(--faint); }
 .task-line1 .task-title { flex: 1; min-width: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical;
   -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .task-when { flex: none; color: var(--muted); white-space: nowrap; }
+.task-now { flex: none; display: inline-flex; align-items: center; gap: .3rem; color: var(--info); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.task-now .icon { width: 14px; height: 14px; animation: thread-turn 6s linear infinite; }
+@keyframes thread-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .task-now .icon { animation: none; } }
+/* What was recorded of a run (HX-125): its name, and what it says beside it. */
+.run-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .4rem 1.5rem; margin: .4rem 0 .9rem; }
+.run-facts > div { display: contents; } .run-facts dt { color: var(--muted); } .run-facts dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .task-line2 { display: flex; align-items: baseline; min-width: 0; white-space: nowrap; color: var(--ink); }
 .task-line2 .task-sep { flex: none; white-space: pre; color: var(--muted); }
 .task-line2-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 @media (pointer: coarse) { .cancel-form button { min-height: 44px; } a.task-line2-text { padding-block: .8rem; margin-block: -.8rem; } .task-line3 a:not(.pill) { position: relative; z-index: 1; } .task-line3 a:not(.pill)::after { content: ""; position: absolute; inset: -.8rem -.7rem; } }  /* HX-102: for a finger */
 .st-word { flex: none; font-weight: 600; color: var(--muted); }
-.st-running .st-word { color: var(--warn); }
+.st-running .st-word { color: var(--info); }
 .st-done .st-word, .st-sent .st-word { color: var(--ok); }
 .st-failed .st-word { color: var(--bad); }
 .task-line2 .st-word.st-turn { color: var(--accent); }

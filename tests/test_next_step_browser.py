@@ -37,7 +37,11 @@ def test_next_step_fits(chromium, tmp_path, monkeypatch, width, theme, lang):
             expect(section).to_be_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
             primary = section.locator(".next-step-primary")
-            assert primary.bounding_box()["height"] >= 44
+            others = page.locator(".next-step .btn:visible, .task-actions .btn:visible").evaluate_all("all => all.map(e => Math.round(e.getBoundingClientRect().height))")
+            if mobile:
+                assert primary.bounding_box()["height"] >= 44
+            else:                                    # HX-125: with a mouse, the buttons of a task are all of one height
+                assert len(others) > 1 and set(others) == {32}, others
             expect(section.locator(".next-step-reason")).to_be_visible()
             page.screenshot(path=visual.ARTIFACTS / f"next-step-{kind}-{width}-{theme}-{lang}.png")
     finally:

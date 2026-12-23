@@ -14,12 +14,13 @@ export class MoreWindows {
 
   /** What to make it with. What a page made itself (a blob) keeps the bar of Windows: it knows of no other. */
   options(url) {
-    if (!inside(url, this.address())) return {};
+    if (!inside(url, this.address()) || process.env.HUO_PROBE_PLAIN) return {};
     const look = this.look();
     return { backgroundColor: look.bar, titleBarStyle: "hidden", titleBarOverlay: overlay(look, this.zoom()) };
   }
 
   add(win, url) {
+    if (process.env.HUO_PROBE_NOBAR) return;
     if (!inside(url, this.address())) return;
     this.#all.set(win, { viewing: "", bar: new Bar(win, { look: this.look(), address: this.address, zoom: this.zoom, log: this.log }) });
     win.once("closed", () => this.#all.delete(win));

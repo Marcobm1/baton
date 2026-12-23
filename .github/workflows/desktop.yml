@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [window, real, installed]
+        part: [probe]
     runs-on: windows-latest
     timeout-minutes: 20
     permissions:

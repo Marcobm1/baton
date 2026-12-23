@@ -1508,7 +1508,7 @@ SOFTWARE.
           by.append(icon("bot"));
           top.insertBefore(by, when);
         }
-        dressRow(th, link, top, title, meta, byProject && !lifted && !th.found);
+        dressRow(th, link, top, title, meta, (byProject && !lifted || lifted === "aide") && !th.found);      // HX-108: a helper has one project
         if (th.found) {                                     // HX-36: what was said in it, not its title
           var said = document.createElement("span"), hit = document.createElement("mark"), text = th.found.text || "";
           said.className = "thread-found";
@@ -1715,6 +1715,8 @@ SOFTWARE.
         });
         lift("pinned", T.group_pinned || "Pinned", function (th) { return th.pinned; });
         rest = L.drawGroups(rest, appendThread, folderBox);
+        rest = L.drawAides(rest, appendThread, folderBox, heading);
+        if (byProject && rest.length && listEl.querySelector('[data-group="aides"]')) heading("projects", T.projects || "Projects");
         if (!byProject) lift("working", T.ls.working, function (th) { return ["running", "waiting"].indexOf(stateOf(th, seenMap)) >= 0; });
       }
       if (byProject) renderProjects(rest, appendThread);
@@ -4638,11 +4640,12 @@ SOFTWARE.
     function choice() { return pick || { skip: include() ? [] : BOTH.slice(), profile: "" }; }
     function choose(next) { pick = Object.assign({}, choice(), next); refresh(folder); }
     function off() { return choice().skip.length === 2 && !choice().profile; }
+    function aide() { return opts.aide ? opts.aide() : null; }      // HX-108: the helper this conversation is of
     function dismissed() { try { return JSON.parse(stored(DISMISSED, "[]")); } catch (e) { return []; } }
     function changed() { if (opts.onChange) opts.onChange(); document.dispatchEvent(new Event("huo:notes")); }
     function refresh(key) {
       folder = key || "";
-      return fetch("/api/chat-notes?" + new URLSearchParams({ folder: folder, skip: choice().skip.join(","), profile: choice().profile }), { cache: "no-store" })
+      return fetch("/api/chat-notes?" + new URLSearchParams({ folder: folder, skip: choice().skip.join(","), profile: choice().profile, aide: (aide() || {}).id || "" }), { cache: "no-store" })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (j) {
           if (!j) return;
@@ -4673,7 +4676,7 @@ SOFTWARE.
     }
     function known(line) {
       if (dismissed().indexOf(line) >= 0) return true;
-      return !!data && ((data.global.text || "").indexOf(line) >= 0 || !!(data.project && (data.project.text || "").indexOf(line) >= 0));
+      return !!data && [data.global, data.project, data.aide].some(function (one) { return !!one && (one.text || "").indexOf(line) >= 0; });
     }
     function forget(line) {
       var list = dismissed();
@@ -4718,7 +4721,9 @@ SOFTWARE.
         b.addEventListener("click", onClick);
         row.appendChild(b);
       }
-      button(T.notes_keep_global || "Keep for every conversation", "btn small", function () { keep("global"); });
+      var its = aide(), main = its ? "btn small ghost" : "btn small";
+      if (its) button((T.notes_keep_aide || "").replace("{name}", function () { return its.name; }), "btn small", function () { keep("aide"); });
+      button(T.notes_keep_global || "Keep for every conversation", main, function () { keep("global"); });
       if (folder) button(T.notes_keep_here || "Keep for this folder", "btn small ghost", function () { keep("project"); });
       button(T.notes_discard || "Discard", "btn small ghost", function () {
         forget(original());
@@ -4997,6 +5002,7 @@ SOFTWARE.
   sw.addEventListener("change", function () {
     try { localStorage.setItem("baton-chat-agent", sw.value); } catch (e) {}
     // What another app shared goes along while nobody has taken it (HX-85).
-    location.href = "/chat?agent=" + encodeURIComponent(sw.value) + (params.has("shared") && !document.querySelector("[data-chat-root] [data-text]") ? "&shared=1" : "");
+    var aide = new URLSearchParams(location.search).get("aide");         // HX-108: still the same helper
+    location.href = "/chat?agent=" + encodeURIComponent(sw.value) + (aide ? "&aide=" + encodeURIComponent(aide) : "") + (params.has("shared") && !document.querySelector("[data-chat-root] [data-text]") ? "&shared=1" : "");
   });
 })();

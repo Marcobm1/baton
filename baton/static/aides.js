@@ -1,0 +1,371 @@
+// HX-108: his helpers (baton/routes/aides.py): the job of each one, its conversations by how they stand and what it
+// remembers. The address says which one is open and whether it is being written, so Back works. How each conversation
+// stands comes worked out by the server: here nothing is decided, only drawn.
+const root = document.querySelector("[data-aides]"), fresh = document.querySelector("[data-new-aide]");
+const read = id => JSON.parse(document.getElementById(id).textContent), T = read("hp-strings"), lang = document.documentElement.lang || "en";
+const t = (key, words = {}) => (T[key] ?? key).replace(/\{(\w+)\}/g, (all, name) => name in words ? words[name] : all);
+const wide = matchMedia("(min-width: 900px)"), SOON = 5000, LATER = 20000;
+const MARK = {needs: ["ask", "is-asks"], working: ["circle-dashed", "is-going is-turning"], waiting: ["clock", "is-quiet"], done: ["circle-check", "is-done"]};
+const STANDS = Object.keys(MARK);
+
+const {icons, most, ...started} = read("hp-first");
+let data = started, offers = null, form = null, timer = 0, asked = 0;
+
+// ------------------------------------------------------------------ small pieces
+function make(tag, cls = "", text) {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+function icon(name, cls = "") {
+  const node = window.HuoIcon.el(name);
+  if (cls) node.classList.add(...cls.split(" "));
+  return node;
+}
+function button(text, run, cls = "btn ghost small") {
+  const node = make("button", cls, text);
+  node.type = "button";
+  node.addEventListener("click", run);
+  return node;
+}
+const tell = (text, kind = "ok") => window.BatonNotify.toast(text, {kind});
+const doing = run => async () => { try { await run(); } catch (error) { tell(error.message, "bad"); } };
+const ago = seconds => window.HuoAgo.text(Math.max(0, Date.now() / 1000 - seconds));
+function took(seconds) {
+  const m = Math.floor(Math.max(0, Date.now() / 1000 - seconds) / 60), h = Math.floor(m / 60);
+  return m < 1 ? "< 1 min" : m < 60 ? `${m} min` : h < 48 ? `${h} h ${m % 60} min` : `${Math.floor(h / 24)} d`;
+}
+function clock(seconds) {
+  const at = new Date(seconds * 1000), today = at.toDateString() === new Date().toDateString();
+  return at.toLocaleString(lang, {hour: "2-digit", minute: "2-digit", ...(today ? {} : {weekday: "short", day: "numeric", month: "short"})});
+}
+async function api(path = "", body) {
+  const response = await fetch("/api/aides" + path, {credentials: "same-origin", cache: "no-store",
+    ...(body ? {method: "POST", body: JSON.stringify(body), headers: {"Content-Type": "application/json", "X-Baton-CSRF": root.dataset.csrf}} : {})});
+  const got = await response.json().catch(() => ({}));        // silent: the status says it failed
+  if (!response.ok) throw new Error(typeof got.detail === "string" ? got.detail : t("failed"));
+  return got;
+}
+// Draws again only what changed, so that a look at the server moves nothing under his hand.
+const drawn = new WeakMap();
+function put(box, ...nodes) {
+  const parts = nodes.flat().filter(Boolean), said = parts.map(node => node.outerHTML).join("");
+  if (drawn.get(box) === said) return;
+  const on = box.contains(document.activeElement) ? document.activeElement.getAttribute("href") : "";
+  drawn.set(box, said);
+  box.replaceChildren(...parts);
+  if (on) box.querySelector(`a[href="${CSS.escape(on)}"]`)?.focus({preventScroll: true});
+}
+
+// ------------------------------------------------------------------ where he is
+const known = id => data.aides.find(one => one.id === id);
+function place() {
+  const q = new URLSearchParams(location.search), id = q.get("id") || "", edit = q.get("edit") || "";
+  return {asked: !!known(id), id: known(id) ? id : wide.matches && data.aides[0]?.id || "", edit: edit === "new" || known(id) && edit ? edit : ""};
+}
+const address = to => location.pathname + (Object.values(to).some(Boolean) ? "?" + new URLSearchParams(Object.entries(to).filter(([, value]) => value)) : "");
+function go(to, replace = false) {
+  if (!leave()) return;
+  history[replace ? "replaceState" : "pushState"]({}, "", address(to));
+  draw(true);
+}
+function link(to, cls = "") {
+  const node = make("a", cls);
+  node.href = address(to);
+  return node;
+}
+// Every link of this page that stays in it, wherever it was drawn.
+document.addEventListener("click", event => {
+  const a = event.target.closest?.("a[href]");
+  if (!a || event.defaultPrevented || event.button || event.ctrlKey || event.metaKey || event.shiftKey || a !== fresh && !root.contains(a)) return;
+  const to = new URL(a.href);
+  if (to.pathname !== location.pathname || to.origin !== location.origin) return;
+  event.preventDefault();
+  go(Object.fromEntries(to.searchParams));
+});
+
+function draw(moved = false) {
+  const at = place();
+  fresh.hidden = !data.aides.length || !!at.edit || at.asked && !wide.matches;
+  if (at.edit) return write(at.edit === "new" ? null : known(at.id));
+  form = null;
+  if (!data.aides.length) {
+    const none = make("div", "fl-none"), first = link({edit: "new"}, "btn");
+    first.append(icon("plus"), t("new"));
+    none.append(icon("helpers"), make("h3", "", t("none_title")), make("p", "", t("none")), first);
+    root.replaceChildren(none);
+    return;
+  }
+  let box = root.querySelector(".fl-runs");
+  if (!box) {
+    box = make("div", "fl-runs hp-box");
+    const list = make("ul", "fl-list"), one = make("section", "fl-one");
+    list.setAttribute("aria-label", t("title"));
+    one.tabIndex = -1;
+    box.append(list, one);
+    root.replaceChildren(box);
+  }
+  box.classList.toggle("has-one", at.asked);
+  put(box.firstChild, data.aides.map(aide => row(aide, aide.id === at.id)));
+  detail(box.lastChild, known(at.id));
+  if (moved && data.one?.id !== at.id) refresh();
+  if (moved && at.asked && !wide.matches) box.lastChild.focus({preventScroll: true});
+}
+
+// A folder of this computer by its name; a repository as it is.
+const named = label => /^([A-Za-z]:|[\\/])/.test(label) ? label.split(/[\\/]/).filter(Boolean).pop() : label;
+
+// ------------------------------------------------------------------ the list
+function tile(aide) {
+  const box = make("span", "hp-tile");
+  box.append(icon(aide.icon));
+  return box;
+}
+function row(aide, current) {
+  const item = make("li"), a = link({id: aide.id}), how = aide.stands;
+  if (current) a.setAttribute("aria-current", "true");
+  const said = !how ? t("quiet") : how === "needs" ? t(aide.n.needs === 1 ? "needs_1" : "needs_n", {n: aide.n.needs}) : how === "done" ? `${t("done")} · ${ago(aide.last)}` : t(how);
+  a.append(tile(aide), make("strong", "", aide.name), make("small", how === "needs" ? "is-asks" : "", said));
+  item.append(a);
+  return item;
+}
+
+// ------------------------------------------------------------------ one of them
+function detail(box, aide) {
+  if (!aide) { drawn.delete(box); box.replaceChildren(); return; }
+  if (box.dataset.id !== aide.id || !box.querySelector(".hp-work")) {
+    box.dataset.id = aide.id;
+    const parts = ["hp-head", "hp-work", "hp-memory"].map(name => make(name === "hp-head" ? "div" : "section", name));
+    box.replaceChildren(...parts);
+    box.scrollTop = 0;
+  }
+  box.setAttribute("aria-label", aide.name);
+  const [head, work, memory] = box.children, one = data.one?.id === aide.id ? data.one : null;
+  put(head, title(aide));
+  const more = head.querySelector("[data-more]");
+  more.onclick = () => window.HuoMenu.open(more, `${t("more")}: ${aide.name}`, [
+    {text: t("edit"), icon: "edit", run: () => go({id: aide.id, edit: "1"})}, null,
+    {text: t("delete"), icon: "trash", danger: true, run: doing(async () => {
+      if (!window.confirm(t("delete_sure", {name: aide.name}))) return;
+      data = await api(`/${aide.id}/delete`, {});
+      go({}, true);
+    })}]);
+  const job = head.querySelector(".hp-job"), whole = head.querySelector("[data-whole]");
+  whole.hidden = job.classList.contains("is-whole") || job.scrollHeight <= job.clientHeight + 1;
+  whole.onclick = () => { job.classList.add("is-whole"); whole.hidden = true; };
+  if (!one) return;
+  put(work, ...works(one));
+  remembers(memory, aide, one.memory);
+}
+function title(aide) {
+  const back = link({}, "btn ghost small fl-back"), head = make("header", "fl-title"), name = make("h3", "", aide.name), chat = make("a", "btn small", t("chat")), more = make("button", "hp-more");
+  back.append(icon("left"), t("back"));
+  chat.href = aide.href;
+  chat.prepend(icon("plus"));
+  more.type = "button";
+  more.dataset.more = "";
+  more.title = t("more");
+  more.setAttribute("aria-label", `${t("more")}: ${aide.name}`);
+  more.setAttribute("aria-haspopup", "menu");
+  more.append(icon("more"));
+  head.append(tile(aide), name, chat, more);
+  const meta = make("p", "fl-meta"), mark = make("span", "agent-mark");
+  mark.dataset.mark = {"claude-code": "Cc", codex: "Cx", gemini: "G", opencode: "Oc"}[aide.agent] || "";
+  const who = make("span", "", aide.agent_name);
+  who.prepend(mark);
+  meta.append(who, ...[aide.model_name, aide.gone ? "" : named(aide.folder), aide.asks === "full" ? aide.asks_name : t("asks", {what: aide.asks_name.toLowerCase()})].filter(Boolean).map(text => make("span", "", text)));
+  const whole = button(t("whole"), () => {}, "hp-whole");
+  whole.dataset.whole = "";
+  return [back, head, make("p", "hp-job", aide.job), whole, meta, aide.gone ? make("p", "rt-hint warn", t("gone")) : null];
+}
+function works(one) {
+  const out = [make("h4", "", t("work"))];
+  if (!one.work.length) return [...out, make("p", "rt-hint", t("no_work"))];
+  STANDS.forEach(how => {
+    const rows = one.work.filter(r => r.stands === how);
+    if (!rows.length) return;
+    const list = make("ul", "hp-rows");
+    list.setAttribute("aria-label", t(how));
+    list.append(...rows.map(r => {
+      const item = make("li"), a = make("a");
+      a.href = r.href;
+      a.append(icon(...MARK[how]), make("strong", "", r.title || t("chat")), pull(r.pull) || "", make("small", how === "needs" ? "is-asks" : "", said(r, how)));
+      item.append(a);
+      return item;
+    }));
+    out.push(make("h5", "", t(how)), list);
+  });
+  if (one.more) out.push(make("p", "rt-hint", t("older", {n: one.more})));
+  return out;
+}
+function said(r, how) {
+  if (how === "needs") return t("why_" + r.state);
+  if (how === "working") return r.since ? took(r.since) : "";
+  if (how === "done") return ago(r.updated_at);
+  return r.away ? t("until", {when: clock(r.away)}) : r.waits ? t("waits_" + r.waits) : ago(r.updated_at);
+}
+function pull(one) {
+  if (!one) return null;
+  const mark = make("span", "hp-pull");
+  mark.dataset.how = one.state;
+  mark.title = `${one.repo}#${one.number} · ${t("pull_" + one.state)}`;
+  mark.setAttribute("role", "img");
+  mark.setAttribute("aria-label", mark.title);
+  mark.append(icon(one.state === "open" ? "pr" : "pr-" + one.state), String(one.number));
+  return mark;
+}
+
+// What it remembers is his: he can change any of it. While he writes, a look at the server does not touch it.
+function remembers(box, aide, memory) {
+  let area = box.querySelector("textarea");
+  if (area && box.dataset.id === aide.id && (area.value !== area.defaultValue || box.dataset.sha === memory.sha256 + memory.accepted)) return;
+  box.dataset.id = aide.id;
+  box.dataset.sha = memory.sha256 + memory.accepted;
+  const foot = make("div", "fl-bar"), head = make("h4", "", t("memory")), moved = memory.text && !memory.accepted;
+  area = make("textarea");
+  area.defaultValue = memory.text;
+  area.maxLength = memory.most;
+  area.placeholder = t("memory_none");
+  area.title = memory.path;
+  area.setAttribute("aria-label", t("memory"));
+  area.rows = 2;
+  const save = button(t(moved ? "memory_accept" : "save"), doing(async () => {
+    const got = await api(`/${aide.id}/memory`, {text: area.value, was: memory.sha256});
+    area.defaultValue = area.value;
+    if (data.one?.id === aide.id) data.one.memory = got.memory;
+    remembers(box, aide, got.memory);
+    tell(t("saved"));
+  }), "btn small"), undo = button(t("cancel"), () => { area.value = area.defaultValue; look(); });
+  const look = () => {
+    const changed = area.value !== area.defaultValue;
+    save.textContent = t(moved && !changed ? "memory_accept" : "save");
+    save.hidden = !changed && !moved;
+    undo.hidden = !changed;
+    foot.hidden = save.hidden;
+  };
+  area.addEventListener("input", look);
+  foot.append(save, undo);
+  look();
+  box.replaceChildren(...[head, moved ? make("p", "rt-hint warn", t("memory_moved")) : null, area, foot].filter(Boolean));
+}
+
+// ------------------------------------------------------------------ writing one
+function leave() {
+  if (form?.changed() && !window.confirm(t("f_lose"))) return false;
+  form = null;
+  return true;
+}
+function field(label, node, cls = "", hint = "") {
+  const holder = make("label", cls, label);
+  holder.append(node);
+  if (hint) holder.append(make("span", "rt-hint", hint));
+  return holder;
+}
+// `rows`: [value, text]. What it has and is not offered any more stays, to be seen.
+function choose(rows, value, run) {
+  const node = make("select"), all = value && !rows.some(r => r[0] === value) ? [[value, value], ...rows] : rows;
+  node.append(...all.map(([key, text]) => new Option(text, key)));
+  node.value = value || all[0]?.[0] || "";
+  if (run) node.addEventListener("change", () => run(node.value));
+  return node;
+}
+async function write(aide) {
+  const mine = form = {id: aide?.id || "", changed: () => false};
+  if (!offers) {
+    root.replaceChildren();
+    try { offers = await api("/options"); } catch (error) {
+      if (form !== mine) return;
+      const none = make("div", "fl-none"), back = link(aide ? {id: aide.id} : {}, "btn ghost small");
+      back.textContent = t("back");
+      none.append(icon("warn"), make("p", "", error.message), back);
+      root.replaceChildren(none);
+      return;
+    }
+    if (form !== mine) return;
+  }
+  const now = {id: aide?.id || "", name: aide?.name || "", icon: aide?.icon || icons[0], job: aide?.job || "", folder: aide?.folder_key || offers.projects[0]?.key || "",
+    agent: aide?.agent || offers.agents[0]?.id || "", model: aide?.model || "", effort: aide?.effort || "", asks: aide?.asks || "each"}, was = JSON.stringify(now);
+  mine.changed = () => JSON.stringify(now) !== was;
+  const box = make("form", "fl-edit hp-edit"), name = make("input"), job = make("textarea"), who = make("div", "hp-who"), wrong = make("p", "hp-wrong"), foot = make("div", "fl-bar"), ok = make("button", "btn", t("save"));
+  const write = (node, key, words) => { Object.assign(node, words); node.value = now[key]; node.addEventListener("input", () => { now[key] = node.value; }); };
+  write(name, "name", {maxLength: most.name, placeholder: t("f_name_ph"), required: true, autocomplete: "off"});
+  write(job, "job", {maxLength: most.job, placeholder: t("f_job_ph"), required: true, rows: 5});
+  const marks = make("fieldset", "hp-icons");
+  marks.append(make("legend", "", t("f_icon")), ...icons.map(one => {
+    const holder = make("label"), pick = make("input");
+    Object.assign(pick, {type: "radio", name: "icon", value: one, checked: one === now.icon});
+    holder.title = t("i_" + one);
+    pick.setAttribute("aria-label", holder.title);
+    pick.addEventListener("change", () => { now.icon = one; });
+    holder.append(pick, icon(one));
+    return holder;
+  }));
+  // The models are the agent's and the efforts the model's: another one of these draws them again.
+  function whose(on = "") {
+    const agent = offers.agents.find(a => a.id === now.agent), models = agent?.models || {}, efforts = models[now.model] || [];
+    if (agent && !agent.asks.includes(now.asks)) now.asks = "each";
+    const set = (key, clears = []) => value => { now[key] = value; clears.forEach(k => { now[k] = ""; }); whose(key); };
+    const parts = {agent: field(t("f_agent"), choose(offers.agents.map(a => [a.id, a.name]), now.agent, set("agent", ["model", "effort"]))),
+      model: field(t("f_model"), choose([["", t("f_usual")], ...Object.keys(models).map(m => [m, offers.names[m] || m])], now.model, set("model", ["effort"]))),
+      effort: efforts.length ? field(t("f_effort"), choose([["", t("f_usual")], ...efforts.map(e => [e, offers.efforts[e] || e])], now.effort, set("effort"))) : null,
+      asks: field(t("f_asks"), choose((agent?.asks || ["each"]).map(a => [a, offers.asks[a]]), now.asks, set("asks")))};
+    who.replaceChildren(...Object.values(parts).filter(Boolean));
+    if (on) parts[on]?.querySelector("select").focus();
+  }
+  whose();
+  wrong.setAttribute("role", "alert");
+  wrong.hidden = true;
+  ok.type = "submit";
+  foot.append(ok, Object.assign(link(aide ? {id: aide.id} : {}, "btn ghost"), {textContent: t("cancel")}));
+  box.append(make("h3", "", aide ? aide.name : t("new")), field(t("f_name"), name), marks, field(t("f_job"), job, "", t("f_job_hint")),
+    field(t("f_project"), choose(offers.projects.map(p => [p.key, named(p.label)]), now.folder, value => { now.folder = value; })), who, wrong, foot);
+  box.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (ok.getAttribute("aria-busy")) return;
+    ok.setAttribute("aria-busy", "true");
+    try {
+      const {id, ...rest} = await api("", now);
+      data = rest;
+      form = null;
+      go({id}, true);
+      tell(t("saved"));
+    } catch (error) {
+      wrong.textContent = error.message;
+      wrong.hidden = false;
+    }
+    ok.removeAttribute("aria-busy");
+  });
+  root.replaceChildren(box);
+  if (wide.matches || !aide) name.focus();       // on a phone the keyboard would cover what he came to change
+}
+
+// ------------------------------------------------------------------ what changes by itself
+async function refresh() {
+  clearTimeout(timer);
+  const mine = ++asked, id = place().id;
+  try {
+    const got = await api("?id=" + encodeURIComponent(id));
+    if (mine !== asked) return;
+    data = got;
+    if (!form) draw();
+  } catch (error) {
+    if (mine === asked && !form && data.one?.id !== id) tell(error.message, "bad");      // of a page that is already drawn, the next look says it
+  }
+  soon();
+}
+function soon() {
+  clearTimeout(timer);
+  if (!document.hidden) timer = setTimeout(refresh, data.aides.some(one => one.n.working) ? SOON : LATER);
+}
+document.addEventListener("visibilitychange", () => document.hidden ? clearTimeout(timer) : refresh());
+window.addEventListener("popstate", () => {
+  const to = location.href, was = form;
+  if (!leave()) { form = was; history.pushState({}, "", address({id: was.id, edit: was.id ? "1" : "new"})); return; }
+  if (location.href === to) draw(true);
+});
+window.addEventListener("beforeunload", event => { if (form?.changed()) event.preventDefault(); });
+wide.addEventListener("change", () => { if (!form) draw(true); });
+
+draw(true);
+soon();

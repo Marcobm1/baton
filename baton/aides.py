@@ -1,0 +1,171 @@
+"""HX-108: his helpers: an agent with a job of its own ("reviews my pull requests"), what it remembers and its conversations.
+
+In the code one is an *aide*, because "helper" already names the subagents of a conversation (`chat_helpers.py`).
+
+- **Its job** is a text he writes. It goes in front of the first message of each of its conversations, with what it remembers.
+- **What it remembers** is a note like his others (`chat_notes.py`, scope `aide:<id>`): the agent proposes a line and only his
+  click keeps it. A file that changed outside Huo is not sent until he reads it.
+- **Its conversations** are ordinary ones, with a mark. How each one stands (`stands`) is worked out from what Huo knows of
+  it, a turn, a question, a pull request. The agent is not asked to keep a list, so the list cannot be forgotten or invented.
+
+After Orca's bots (github.com/stablyai/orca, MIT, Copyright (c) 2026 Lovecast Inc.), only as an idea: see docs/helpers.md.
+"""
+
+from __future__ import annotations
+
+import re
+import secrets
+import time
+from collections import Counter
+from collections.abc import Iterable
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any
+
+from . import db
+from .chat_notes import PROPOSAL, Note
+
+MOST = 20
+MAX_NAME, MAX_JOB = 40, 4_000
+ID = re.compile(r"[0-9a-f]{12}")
+ICONS = ("bot", "pr", "activity", "book", "shield", "search", "chart", "flask", "wrench", "rocket", "clock", "trash")      # names of `icons.js`
+NEEDS, WORKING, WAITING, DONE = "needs", "working", "waiting", "done"
+STANDS = (NEEDS, WORKING, WAITING, DONE)
+_ASKS = {"approval": NEEDS, "question": NEEDS, "running": WORKING}
+PROPOSE = ("When you learn something this job will need the next time (how he wants it done, a command that works, what turned out to be a "
+           f"false alarm), propose it on a line of its own, written as `{PROPOSAL} <one sentence>`. He decides whether you keep it.")
+
+
+class AideError(ValueError):
+    """`key` names the message (`hp_err_<key>`)."""
+
+    def __init__(self, key: str, status: int = 400):
+        super().__init__(key)
+        self.key, self.status = key, status
+
+
+@dataclass(frozen=True)
+class Aide:
+    id: str
+    name: str
+    icon: str
+    job: str
+    agent: str
+    model: str
+    effort: str
+    folder_key: str
+    asks: str               # as in a scheduled message: "full", or a level of `chat_rules`
+    created_at: float
+
+    @property
+    def scope(self) -> str:
+        """Of what it remembers, for `Notes`."""
+        return scope(self.id)
+
+    def view(self) -> dict[str, Any]:
+        return asdict(self)
+
+    def short(self) -> dict[str, str]:
+        """What the chat needs to begin a conversation of it and to say whose one is."""
+        return {k: getattr(self, k) for k in ("id", "name", "icon", "agent", "model", "effort", "asks")}
+
+
+def scope(aide_id: str) -> str:
+    return "aide:" + aide_id
+
+
+def _one(row: Any) -> Aide | None:
+    return Aide(**{k: row[k] for k in Aide.__dataclass_fields__}) if row else None
+
+
+def every(data_dir: Path) -> list[Aide]:
+    """In the order he made them."""
+    with db.connect(data_dir) as conn:
+        return [_one(r) for r in conn.execute("SELECT * FROM aides ORDER BY created_at, id")]
+
+
+def get(data_dir: Path, aide_id: str) -> Aide | None:
+    with db.connect(data_dir) as conn:
+        return _one(conn.execute("SELECT * FROM aides WHERE id = ?", (str(aide_id or ""),)).fetchone())
+
+
+def of(data_dir: Path, thread_id: str) -> Aide | None:
+    """The one a conversation belongs to."""
+    with db.connect(data_dir) as conn:
+        return _one(conn.execute("SELECT a.* FROM aides a JOIN chat_threads t ON t.aide_id = a.id WHERE t.id = ?", (str(thread_id or ""),)).fetchone())
+
+
+def _text(value: Any, most: int, key: str, *, lines: bool = False) -> str:
+    text = value.replace("\r\n", "\n").replace("\x00", "").strip() if isinstance(value, str) else ""
+    text = text if lines else " ".join(text.split())
+    if not text:
+        raise AideError(key)
+    if len(text) > most:
+        raise AideError(key + "_long")
+    return text
+
+
+def said(raw: dict[str, Any]) -> dict[str, str]:
+    """The name, the picture and the job of what the page sent. Who does it, and where, is looked at by the route."""
+    icon = raw.get("icon") or ICONS[0]
+    if icon not in ICONS:
+        raise AideError("asked")
+    return {"name": _text(raw.get("name"), MAX_NAME, "name"), "icon": icon, "job": _text(raw.get("job"), MAX_JOB, "job", lines=True)}
+
+
+def save(data_dir: Path, fields: dict[str, str], aide_id: str = "") -> str:
+    """A new one, or the changes of one. Its open conversations keep the job they began with."""
+    keys = ("name", "icon", "job", "agent", "model", "effort", "folder_key", "asks")
+    values = [str(fields.get(k) or "") for k in keys]
+    with db.connect(data_dir) as conn:
+        names = {r["name"].casefold(): r["id"] for r in conn.execute("SELECT id, name FROM aides")}
+        if names.get(fields["name"].casefold(), aide_id) != aide_id:
+            raise AideError("taken", 409)
+        if aide_id:
+            if not conn.execute(f"UPDATE aides SET {', '.join(k + ' = ?' for k in keys)} WHERE id = ?", (*values, aide_id)).rowcount:
+                raise AideError("gone", 404)
+            return aide_id
+        if len(names) >= MOST:
+            raise AideError("many", 409)
+        aide_id = secrets.token_hex(6)
+        conn.execute(f"INSERT INTO aides (id, created_at, {', '.join(keys)}) VALUES (?, ?{', ?' * len(keys)})", (aide_id, time.time(), *values))
+    return aide_id
+
+
+def drop(data_dir: Path, notes: Any, aide_id: str) -> None:
+    """It goes, with what it remembers. Its conversations stay, as ordinary ones."""
+    with db.connect(data_dir) as conn:
+        if not conn.execute("DELETE FROM aides WHERE id = ?", (aide_id,)).rowcount:
+            raise AideError("gone", 404)
+        conn.execute("UPDATE chat_threads SET aide_id = '' WHERE aide_id = ?", (aide_id,))
+    notes.drop(scope(aide_id))
+
+
+def block(aide: Aide, memory: Note) -> str:
+    """What goes in front of the first message of one of its conversations."""
+    kept = memory.usable.strip()
+    parts = [f"You are \"{aide.name}\", one of the owner's helpers. He wrote this job for you, and it holds for the whole conversation:", aide.job]
+    if kept:
+        parts.append("What you remember from earlier conversations. He read and accepted every line:\n" + kept)
+    return "<helper>\n" + "\n\n".join([*parts, PROPOSE]) + "\n</helper>"
+
+
+def stands(thread: dict[str, Any], now: float) -> str:
+    """How one of its conversations is, from a row of the list (`_list_threads` in routes/chat.py)."""
+    state = thread.get("state") or ""
+    if state in _ASKS:
+        return _ASKS[state]
+    if thread.get("done"):
+        return DONE
+    if state in ("failed", "limit"):
+        return NEEDS
+    if state == "waiting" or float(thread.get("snoozed_until") or 0) > now or (thread.get("pull") or {}).get("state") in ("open", "draft"):
+        return WAITING
+    return DONE
+
+
+def count(threads: Iterable[dict[str, Any]], now: float) -> dict[str, Any]:
+    """How many of its conversations are in each place, the most pressing of them, and when one last moved."""
+    threads = list(threads)
+    n = Counter(stands(t, now) for t in threads)
+    return {"n": {k: n[k] for k in STANDS}, "stands": next((k for k in STANDS if n[k]), ""), "last": max((t["updated_at"] for t in threads), default=0)}

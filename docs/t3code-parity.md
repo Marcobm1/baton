@@ -62,6 +62,7 @@ Huo keeps its own name, logo, colours and words. What is copied is what it does.
 | HX-98 | Lighter to open: a chat in half the time on a slow phone ([numbers](performance.md)) | done |
 | HX-104 | What Marco likes most of that app: Working, Waiting and Done with their time ([list](chat-list.md)), the usage in lines and its limits ([usage](usage.md)), a calmer step | done |
 | HX-107 | Lighter to use: a letter and a piece of an answer touch only what changes ([numbers](performance.md)) | done |
+| HX-108 | Helpers: an agent with a job, a memory and its conversations. After Orca's bots, not T3 Code ([how](helpers.md)) | done |
 | HX-105 | A conversation in a window of its own with the drawn bar, and pictures copied or saved with the right button ([apps](apps.md)) | done |
 
 On the evening of the same day somebody who had built none of it went through the rows that were not whole in the morning: of 443, 238 were done, 55 were left

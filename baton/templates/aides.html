@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{# HX-108: his helpers, each with its job, its work and what it remembers. static/aides.js draws it. #}
+{% block title %}{{ t.hp_title }} · {{ title }}{% endblock %}
+{% block refresh %}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/chat.css?v={{ css_v }}">
+<link rel="stylesheet" href="/static/recurring.css?v={{ css_v }}">
+<link rel="stylesheet" href="/static/flows.css?v={{ css_v }}">
+<link rel="stylesheet" href="/static/aides.css?v={{ css_v }}">{% endblock %}
+{% block main %}
+<div class="page-head rt-head fl-head"><h2>{{ t.hp_title }}</h2><a class="btn ghost small" href="/helpers?edit=new" data-new-aide{% if not first.aides %} hidden{% endif %}>{{ icon('plus') }}{{ t.hp_new }}</a></div>
+<div class="fl hp" data-aides data-csrf="{{ csrf }}"></div>
+<script id="hp-strings" type="application/json">{{ texts|tojson }}</script>
+<script id="hp-first" type="application/json">{{ dict(first, icons=icons, most=most)|tojson }}</script>
+<script src="/static/menu.js?v={{ css_v }}" defer></script>
+<script type="module" src="/static/aides.js?v={{ css_v }}"></script>
+{% endblock %}

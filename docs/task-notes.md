@@ -195,6 +195,30 @@ its own copy (HX-39), its editor (HX-40), read aloud (HX-45) and the status of t
 
 Requires labelled examples of waits and actual loops. Keep raw logs private and do not automate intervention.
 
+## HX-109
+
+[Helpers](helpers.md) that work by themselves. A helper gets times ("every weekday at 8:00") and "when a pull request is opened", each with the text it starts with.
+Reuse Scheduled (`recurring.py`, its hours, its weekly cap, its hooks): a scheduled message that names a helper opens a conversation of it, with its job and memory.
+It shows in the helper's page, with the next time and a switch. A message that comes from GitHub is data: the same guard as the scheduled messages of today.
+
+Check: unit tests with an invented clock; one with a pull request opened twice, that starts one conversation; the page at 390 and 1440 px.
+
+## HX-110
+
+[Helpers](helpers.md) that propose. "Look now" runs the helper in read-only mode (`read_only`, as the side questions) and asks for at most five proposals: title, why, what
+it would do, link. Each has "Start" (a conversation with that text) and "Dismiss"; what was dismissed or started is told to it the next time and does not come back.
+By itself: off until he turns it on, with hours and a weekly cap. What it answers is data: it is read as fields with limits, and starts nothing.
+Orca's own text for this is `src/main/bots/bot-look-around-prompt.ts` (MIT; name it in a comment if any of it is used).
+
+Check: an answer that is not a list, one with twenty and one that repeats a dismissed one; that nothing was written in the folder.
+
+## HX-111
+
+Six [helpers](helpers.md) to begin from, on the empty page and in "New helper": reviews of pull requests, failures of CI, docs, dependencies, a briefing of the project, work nobody has
+reviewed. Each fills the form in his language and he saves it. Orca has 24 in `src/shared/bots/bot-template-catalog/` (MIT; say so where a text is taken).
+
+Check: each one fits the limits of the form in English and Spanish; choosing one saves nothing.
+
 ## HX-99
 
 While an update is tested, for about 25 minutes, the files on disk are the new ones and the process is the old one, so a page can

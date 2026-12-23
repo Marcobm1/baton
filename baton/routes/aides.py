@@ -1,0 +1,140 @@
+"""HX-108: the page of his helpers (`baton/aides.py`, docs/helpers.md).
+
+`static/aides.js` draws it from what these addresses say. Every change needs the page's token. The agent, the model and the
+project of a helper are looked at when it is saved, with the same rules as a scheduled message.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import time
+from typing import Any
+from urllib.parse import quote
+
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import HTMLResponse
+
+from .. import aides
+from ..agent_chat import EFFORTS
+from ..agents import AGENTS
+from ..aides import Aide, AideError
+from ..chat_history import MAX_LISTED
+from ..chat_notes import MAX_NOTE_CHARS, NoteError
+from ..task_models import readable_model_name
+from . import chat as chats
+from . import recurring as scheduled
+from .deps import CTX, AppContext
+from .flows import asks_words, usable_agents
+from .notes import _note_error
+from .pulls import private, sent
+from .tasks import Refused
+
+router = APIRouter()
+PAGE, API = "/helpers", "/api/aides"
+SHOWN = 12              # of those that are done; the rest are a number, and in the list of conversations
+
+
+def _no(ctx: AppContext, exc: AideError) -> HTTPException:
+    return HTTPException(exc.status, ctx.t["hp_err_" + exc.key].format(n=aides.MOST, name=aides.MAX_NAME, job=aides.MAX_JOB))
+
+
+def _view(ctx: AppContext, aide: Aide, labels: dict[str, str], asks: dict[str, str]) -> dict[str, Any]:
+    return aide.view() | {"agent_name": AGENTS.get(aide.agent, aide.agent), "model_name": readable_model_name(aide.model) if aide.model else "",
+                          "folder": labels.get(aide.folder_key, aide.folder_key.split("/")[-1]), "gone": aide.folder_key not in labels, "asks_name": asks.get(aide.asks, ""),
+                          "href": f"/chat?aide={aide.id}"}
+
+
+def _row(thread: dict[str, Any], now: float) -> dict[str, Any]:
+    keys = ("id", "agent", "title", "state", "waits", "since", "updated_at", "answered_at", "folder_label", "pull")
+    return {k: thread.get(k) for k in keys} | {"stands": aides.stands(thread, now), "away": thread["snoozed_until"] if thread["snoozed_until"] > now else 0,
+                                              "href": f"/chat?agent={quote(thread['agent'])}&thread={quote(thread['id'])}"}
+
+
+def _memory(ctx: AppContext, aide: Aide) -> dict[str, Any]:
+    note = ctx.notes.read(aide.scope)
+    return {"text": note.text.strip(), "sha256": note.sha256, "accepted": note.accepted, "path": str(ctx.notes.path(aide.scope)), "most": MAX_NOTE_CHARS}
+
+
+def _all(ctx: AppContext, one: str = "") -> dict[str, Any]:
+    """His helpers with how each one stands, and all of `one`."""
+    now, own = time.time(), aides.every(ctx.settings.data_dir)
+    if not own:
+        return {"aides": [], "one": None}
+    asks, labels = asks_words(ctx), {f["key"]: f["label"] for f in scheduled._folders(ctx)}
+    threads: dict[str, list[dict[str, Any]]] = {a.id: [] for a in own}
+    for thread in chats._list_threads(ctx, limit=MAX_LISTED, snoozed=None, done=None, aided=True):
+        threads.setdefault(thread["aide_id"], []).append(thread)
+    out: dict[str, Any] = {"aides": [_view(ctx, a, labels, asks) | aides.count(threads[a.id], now) for a in own], "one": None}
+    if aide := next((a for a in own if a.id == one), None):
+        rows = [_row(t, now) for t in threads[aide.id]]
+        rows.sort(key=lambda r: -r["updated_at"])
+        ended = [r for r in rows if r["stands"] == aides.DONE]
+        out["one"] = {"id": aide.id, "work": [*(r for r in rows if r["stands"] != aides.DONE), *ended[:SHOWN]], "more": max(0, len(ended) - SHOWN), "memory": _memory(ctx, aide)}
+    return out
+
+
+@router.get(PAGE, response_class=HTMLResponse)
+async def aides_page(request: Request, id: str = "", ctx: AppContext = CTX):
+    return ctx.page(request, "aides.html", "helpers", first=await asyncio.to_thread(_all, ctx, id), icons=aides.ICONS, most={"name": aides.MAX_NAME, "job": aides.MAX_JOB},
+                    texts={k[3:]: v for k, v in ctx.t.items() if k.startswith("hp_")} | {k[5:]: v for k, v in ctx.t.items() if k.startswith(("chat_waits_", "chat_pull_"))})
+
+
+@router.get(API)
+async def aides_all(id: str = "", ctx: AppContext = CTX):
+    return private(await asyncio.to_thread(_all, ctx, id))
+
+
+@router.get(API + "/options")
+async def aides_options(ctx: AppContext = CTX):
+    """What the form offers: the projects, and the agents with their models."""
+    folders, agents = await asyncio.gather(asyncio.to_thread(scheduled._folders, ctx), usable_agents(ctx))
+    efforts = {e: ctx.t.get("chat_effort_" + e) or ctx.t.get("ag_effort_" + e, e) for e in EFFORTS}
+    return private({"projects": folders, "agents": agents, "asks": asks_words(ctx), "efforts": efforts, "names": {m: readable_model_name(m) for a in agents for m in a["models"]}})
+
+
+@router.post(API)
+async def aides_save(request: Request, ctx: AppContext = CTX):
+    """{id, name, icon, job, folder, agent, model, effort, asks}: a new one without `id`. Saving starts nothing."""
+    body = await sent(request, ctx)
+    text = lambda key: str(body.get(key) or "")  # noqa: E731
+    try:
+        fields = aides.said(body)
+        _, agent, model, effort, folder = await scheduled._conversation(ctx, "", text("folder"), text("agent"), text("model"), text("effort"), text("model"), text("asks") or "each")
+        aide_id = await asyncio.to_thread(aides.save, ctx.settings.data_dir, fields | {"agent": agent, "model": model, "effort": effort, "folder_key": folder, "asks": text("asks") or "each"}, text("id"))
+    except AideError as exc:
+        raise _no(ctx, exc) from exc
+    except Refused as exc:
+        raise HTTPException(400, ctx.t.get(str(exc), str(exc))) from exc
+    return private({"id": aide_id} | await asyncio.to_thread(_all, ctx, aide_id))
+
+
+@router.post(API + "/{aide_id}/memory")
+async def aides_memory(request: Request, aide_id: str, ctx: AppContext = CTX):
+    """{text, was}: what it remembers, as he leaves it. `was`: the file he read; if it is another one by now, nothing is written over it."""
+    body = await sent(request, ctx)
+
+    def write() -> dict[str, Any]:
+        aide = aides.get(ctx.settings.data_dir, aide_id)
+        if aide is None:
+            raise AideError("gone", 404)
+        if ctx.notes.read(aide.scope).sha256 != str(body.get("was") or ""):
+            raise AideError("moved", 409)
+        ctx.notes.save(aide.scope, body.get("text"))
+        return _memory(ctx, aide)
+    try:
+        return private({"memory": await asyncio.to_thread(write)})
+    except AideError as exc:
+        raise _no(ctx, exc) from exc
+    except NoteError as exc:
+        raise HTTPException(400, _note_error(ctx, exc)) from exc
+
+
+@router.post(API + "/{aide_id}/delete")
+async def aides_delete(request: Request, aide_id: str, ctx: AppContext = CTX):
+    """It goes with what it remembers; its conversations stay in the list."""
+    await sent(request, ctx)
+    try:
+        await asyncio.to_thread(aides.drop, ctx.settings.data_dir, ctx.notes, aide_id)
+    except AideError as exc:
+        raise _no(ctx, exc) from exc
+    return private(await asyncio.to_thread(_all, ctx))

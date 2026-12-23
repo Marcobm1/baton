@@ -1612,7 +1612,17 @@ Marco asked for a review of the page and the apps, and to make lighter what can 
 - The two apps wait for news with one long request, and hidden they look at nothing else but a new version every few hours: nothing to change.
 - **For him:** `~/.baton/worktrees` has 270 folders of finished tasks, 21 GB. Settings has their clean-up, off until he turns it on. Nothing was deleted.
 
-**Next:** nothing of HX is open but what Marco has to do (HX-34, HX-101, HX-99).
+## HX-108 | Helpers (2026-12-23)
+
+Marco asked whether the bots of Orca would suit Huo, and approved four pieces, one pull request each. This is the first ([how and why](helpers.md)).
+
+- **What there is:** `/helpers`, the job and the memory in front of the first message, its conversations by how they stand, a section in the list, its name over the
+  title and over the question of a new chat, and "Keep it for …" in the card of a proposed note.
+- **In the code** it is an aide (`baton/aides.py`, `routes/aides.py`, `static/aides.js`), because "helper" names the subagents.
+- **Decided:** Huo works out how each conversation stands; the agent is not asked to note it. What it remembers goes through his click, as his notes do.
+- A run of `chat_list.along` is what makes a fork or a handover of the same helper: a new way to make one conversation out of another has to call it.
+
+**Next:** HX-109, HX-110 and HX-111, in that order ([notes](task-notes.md#hx-109)). The rest of HX is what Marco has to do (HX-34, HX-101, HX-99).
 
 ## Update protocol
 

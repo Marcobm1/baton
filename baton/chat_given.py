@@ -19,12 +19,13 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from . import db, plan_mcp, worker_requests
-from .chat_notes import GLOBAL, Notes, profile_scope
+from . import aides, db, plan_mcp, worker_requests
+from .chat_notes import GLOBAL, Note, Notes, profile_scope
 
 _log = logging.getLogger(__name__)
 
 EVERYWHERE, HERE, PROFILE, FOLDER, BEFORE, RULES = "everywhere", "here", "profile", "folder", "before", "rules"
+JOB, MEMORY = "job", "memory"          # of one of his helpers (HX-108)
 SKIPPABLE = (EVERYWHERE, HERE)
 MAX_KEPT = 60_000          # characters of one kept piece; what went is longer only for a long handover
 # The files each CLI looks for in the folder it works in.
@@ -81,6 +82,13 @@ def notes_pieces(notes: Notes, folder: str, label: str, chosen: Choice) -> list[
             pid in chosen.skip or not chosen.notes) else ""
         out.append(Piece(pid, "" if why == "review" else text, not why, why, where))
     return out
+
+
+def aide_pieces(aide: aides.Aide, memory: Note) -> list[Piece]:
+    """HX-108: the job of the helper it belongs to, and what that one remembers. They go even without his notes: they are why he chose it."""
+    kept = memory.text.strip()
+    why = "empty" if not kept else "" if memory.accepted else "review"
+    return [Piece(JOB, aide.job, True, "", aide.name), Piece(MEMORY, "" if why else kept, not why, why, aide.name)]
 
 
 def folder_piece(folder: Path, agent: str) -> Piece | None:

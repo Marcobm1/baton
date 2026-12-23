@@ -29,6 +29,9 @@ nothing left but to read it.
 What works or waits steps back (grey title, its logo softer); what has something for him is in full ink and a bit bolder. It is done with colours that pass the
 contrast, not with the opacity of the row: at 74 % the words of Paper were 3.8:1.
 
+**Helpers** (HX-108): a section with one folder for each of [his helpers](helpers.md), after his groups. A conversation that needs him, one he pinned and one in a
+group stay where they were; the rest of a helper's go in its folder and nowhere else.
+
 ## Where the data comes from
 
 `GET /api/chat-threads` (and the `threads` the page boots with) go through `_list_threads` in

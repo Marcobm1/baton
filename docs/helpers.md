@@ -114,8 +114,9 @@ On the corner of its picture, a dot when it needs him and a ring while it works.
 Marco asked for pictures as cute as those of Orca's bots. Huo has a family of its own, twelve animals drawn as one set, and the first is
 a flame, as the logo. None is Orca's: its sea animals are part of how that app is known, even if their licence allows copying them.
 
-- `aides.FACES` has the names and `baton/static/faces/<name>.webp` the pictures: 192 px, transparent, about 7 KB each. They were
-  drawn on one sheet by ChatGPT's image tool from a written brief, and cut from it. The column of the
+- `aides.FACES` has the names and `baton/static/faces/<name>.webp` the pictures: 192 px, transparent, about 9 KB each. They were
+  drawn on one sheet by ChatGPT's image tool from a written brief, and cut from it. A fine cream rim, half clear, keeps the dark line
+  of each one apart from a dark page; on a light one it is not seen. The column of the
   database is still `icon`; a name it does not know (an icon of before) reads as the first picture.
 - `HuoIcon.face(name)` draws one, in the list, on its page, in the form, over a new chat and in the top bar. Its text for a screen
   reader is empty because its name is always written beside it; in the form each choice says which animal it is.

@@ -1482,6 +1482,17 @@ Left out, and why:
 | e39 | `baton` on the PATH | it changes his system for a command he hardly writes; it runs from the `.venv` of its folder |
 | e40 | devices from the terminal | the list lives in the server; Settings, Devices does it from any of them |
 
+## HX-96 | The Windows app (2026-12-23)
+
+[Its README](../apps/desktop/README.md) has the options, what is where, the release and the security. For whoever goes on:
+
+- It is a window around the pages: a change of Huo reaches it with no new version of the app. A new version is only for what is in `apps/desktop`: the push to main makes it, tests
+  it and publishes it in the release `desktop`, which each installed copy looks at.
+- It opens at `/chat`. The clipboard may be read by the page itself (Paste in the terminal), never by a frame.
+- Its tests of the window, against a real Huo and of the installer run only on GitHub Actions. On his PC only `npm test`, the rules, which need nothing installed.
+- **Not seen yet by anybody:** an update brought from GitHub itself (it was tried with a server of the test), what SmartScreen shows, a real microphone, waking from sleep, starting with Windows.
+- A notice that comes while the app is closed is not shown later: it would tell of what he has already seen in the page.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

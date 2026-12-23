@@ -62,7 +62,8 @@ def read_page(conn, *, query, repo, agent, pr, status, page_number):
     size = ranking_view.PER_PAGE_TASKS
     page = ranking_view.paginate(range(total), page_number, size)
     where, values = predicate(base)
+    # By when it ended, which is the time a row shows (HX-125): by when it was made, the ages of the list went up and down.
     page["items"] = [_task_from_row(row) for row in conn.execute(
-        f"SELECT * FROM tasks WHERE {where} ORDER BY created_at DESC, rowid LIMIT ? OFFSET ?",
+        f"SELECT * FROM tasks WHERE {where} ORDER BY COALESCE(finished_at, created_at) DESC, rowid LIMIT ? OFFSET ?",
         [*values, size, (page["page"] - 1) * size])]
     return active, page, facets, repos, agents, repo, agent, any_pr

@@ -1,4 +1,5 @@
-"""Update the checkout used by the server, with exclusive local task admission."""
+"""Update the checkout used by the server. A new version is tested in a copy apart (HX-99, `update_copy.py`) while Huo
+goes on working; the checkout moves, with exclusive local task admission, only for a version that passed."""
 
 import calendar
 import json
@@ -11,6 +12,7 @@ from tempfile import TemporaryDirectory
 import time
 from typing import Callable
 
+from . import update_copy
 from .git_lock import GitLockError, is_lock_error, run_locked
 from .watchdog import stale_git_pins  # noqa: F401  (also used by tests)
 from .worktree import _remote_repo
@@ -28,6 +30,8 @@ class CommandFailure(RuntimeError):
 # stuck does not get here: each test has 180 seconds of its own (pyproject.toml).
 PYTEST_TIMEOUT = 3600
 # HX-107: a run cut by that limit says that the PC was busy, not that the version is bad: again, later.
+# HX-99: and so with a copy that could not be prepared (no network for pip, no room on the disk).
+NOT_ITS_FAULT = ("pytest -q timed out", update_copy.TROUBLE)
 SLOW_AGAIN = 2 * 3600
 SLOW_TRIES = 3                  # HX-124: how many runs in all may end like that before it waits for him
 # TL-10: building the app once in a fresh process takes seconds; this is generous.
@@ -77,6 +81,9 @@ class SelfUpdate:
         if self.python.name.lower() == "pythonw.exe":
             self.python = self.python.with_name("python.exe")
         self.history = runner.store.dir / "updates.jsonl"
+        # `command` is looked up when it runs, so that a test can put another in its place.
+        self.copy = update_copy.Copy(runner.store.dir / update_copy.FOLDER, self.python, lambda *a, **k: command(*a, **k))
+        self.proved = ""                     # the version whose tests passed in the copy and that has not gone in yet
         self.checked = None
         self.pending = ""
         self.error = ""
@@ -164,7 +171,7 @@ class SelfUpdate:
             self.came = (self.before, self.running)
 
     def only_slow(self, target: str) -> bool:
-        """Whether all that is known against `target` is a run or two that did not end in time, the last a while ago."""
+        """Whether what is known against `target` is only a run or two that say nothing of it (`NOT_ITS_FAULT`), the last a while ago."""
         tried = []
         for line in self.history.read_text(encoding="utf-8").splitlines() if self.history.is_file() else ():
             try:
@@ -173,7 +180,7 @@ class SelfUpdate:
                     tried.append((entry["result"], calendar.timegm(time.strptime(entry["date"], "%Y-%m-%dT%H:%M:%SZ"))))
             except (ValueError, KeyError, TypeError):
                 continue
-        return 0 < len(tried) < SLOW_TRIES and all(result.startswith("pytest -q timed out") for result, _ in tried) and time.time() - tried[-1][1] >= SLOW_AGAIN
+        return 0 < len(tried) < SLOW_TRIES and all(result.startswith(NOT_ITS_FAULT) for result, _ in tried) and time.time() - tried[-1][1] >= SLOW_AGAIN
 
     def disk_head(self) -> str:
         """HEAD of the checkout, read straight from .git (no subprocess, no lock)."""
@@ -228,22 +235,28 @@ class SelfUpdate:
             command(self.root, [self.python, "-m", "pip", "install", "--force-reinstall", "--no-deps", requirement],
                     "pip install", timeout=600)
 
-    def smoke(self):
-        """TL-10: the new commit must at least build the app before Huo restarts on it."""
+    def smoke(self, apart: bool = False):
+        """TL-10: the new commit must at least build the app before Huo restarts on it.
+
+        Twice (HX-99): `apart`, in the copy, and with the environment that Huo runs with once the files are there."""
+        root, python = (self.copy.repo, self.copy.python) if apart else (self.root, self.python)
         with TemporaryDirectory(prefix="baton-smoke-", ignore_cleanup_errors=True) as data:
-            command(self.root, [self.python, "-c", SMOKE_SCRIPT, data], "boot check",
-                    timeout=SMOKE_TIMEOUT, env={"BATON_DATA_DIR": data})
+            command(root, [python, "-c", SMOKE_SCRIPT, data], "boot check",
+                    timeout=SMOKE_TIMEOUT, env={"BATON_DATA_DIR": data} | (self.copy.around() if apart else {}))
 
     def validate(self):
+        """The whole suite, in the copy."""
+        root, around = self.copy.repo, self.copy.around()
         # A fresh pytest cache gives us only this run's failures, including
         # exact parametrized cases, independently of terminal summary settings.
         with TemporaryDirectory(prefix="baton-pytest-") as cache:
             # Node ID paths must be relative to the checkout where both runs start.
-            argv = [self.python, "-m", "pytest", "-q", "--rootdir=.", "-o", f"cache_dir={cache}"]
+            argv = [self.copy.python, "-m", "pytest", "-q", "--rootdir=.", "-o", f"cache_dir={cache}"]
             try:
-                command(self.root, argv, "pytest -q", timeout=PYTEST_TIMEOUT)
+                command(root, argv, "pytest -q", timeout=PYTEST_TIMEOUT, env=around)
             except CommandFailure as first:
                 if first.returncode != 1:  # pytest's exit code for failed tests
+                    self.copy.doubt()      # it could not even run them: perhaps for something missing there
                     raise
                 try:
                     failed = json.loads((Path(cache) / "v/cache/lastfailed").read_text(encoding="utf-8"))
@@ -258,10 +271,18 @@ class SelfUpdate:
                     raise RuntimeError(f"{first}. Could not select failed tests by ID") from first
                 names = list(dict.fromkeys(names))
                 try:
-                    command(self.root, [*argv, "--", *failed], "pytest retry", timeout=PYTEST_TIMEOUT)
+                    command(root, [*argv, "--", *failed], "pytest retry", timeout=PYTEST_TIMEOUT, env=around)
                 except (OSError, RuntimeError) as retry:
                     raise RuntimeError(f"{first} [{', '.join(names)}]. Retry failed ({retry})") from retry
                 self.flaky_tests = names
+
+    def not_as_it_was(self) -> str:
+        """Why the folder that runs cannot move by itself: "branch", "dirty" or "moved". Empty when it can."""
+        if self.git("branch", "--show-current") != "main":
+            return "branch"
+        if self.git("status", "--porcelain", "--untracked-files=all"):
+            return "dirty"
+        return "moved" if self.git("rev-parse", "HEAD") != self.running else ""
 
     def check(self, manual: bool = False):
         """Called by one worker shared by the timer, task completion and POST."""
@@ -275,12 +296,8 @@ class SelfUpdate:
             old = self.git("rev-parse", "HEAD")
             target = self.git("rev-parse", "origin/main")
             self.pending = target if self.git("rev-list", "-1", "HEAD..origin/main") else ""
-            if self.git("branch", "--show-current") != "main":
-                self.reason = "branch"
-            elif self.git("status", "--porcelain", "--untracked-files=all"):
-                self.reason = "dirty"
-            elif old != self.running:
-                self.reason = "moved"
+            if why := self.not_as_it_was():
+                self.reason = why
             elif not self.pending:
                 self.reason = "current"
             elif not force and self.failed_target and target == self.failed_target and not self.only_slow(target):
@@ -288,17 +305,23 @@ class SelfUpdate:
                 self.on_news("failed")           # also after the watchdog put the version before back
             elif sys.prefix == sys.base_prefix:
                 self.reason = "venv"
-            elif not force and self.asks():
+            elif not force and self.asks() and self.proved != target:        # one already tested is one he asked for
                 self.reason = "asked"
                 self.on_news("available")
-            elif not self.runner.reserve_update():
-                self.reason = "busy"
             else:
-                try:
-                    self.apply(old, target)
-                finally:
-                    if not self.restarting:
-                        self.runner.release_update()
+                # HX-99: he and the agents go on while it is tested; only the last step needs that nothing works.
+                if self.proved != target:
+                    self.prove(old, target)
+                if why := self.not_as_it_was():          # the tests took a while: this says nothing of the version
+                    self.reason = why
+                elif not self.runner.reserve_update():
+                    self.reason = "busy"
+                else:
+                    try:
+                        self.apply(old, target)
+                    finally:
+                        if not self.restarting:
+                            self.runner.release_update()
         except (OSError, RuntimeError) as exc:
             self.error = str(exc)
             self.reason = "failed"
@@ -306,40 +329,50 @@ class SelfUpdate:
                 self.on_news("failed")
 
     def settle(self):
-        """HX-76: a turn that began during the tests may be about to end. After that it is cut, and it
+        """HX-76: a turn that began during the last checks may be about to end. After that it is cut, and it
         goes on by itself in the new process (`chat_kept.py`)."""
         until = time.monotonic() + SETTLE
         while self.at_work() and time.monotonic() < until:
             time.sleep(1)
 
-    def apply(self, old, target):
-        new = None
-        dependencies = False
+    def failed(self, old, target, why, exc):
+        self.failed_target = target
+        self.record(old, target, why)
+        raise RuntimeError(why) from exc
+
+    def prove(self, old, target):
+        """HX-99: test `target` in the copy apart. Nothing of what runs is touched, whatever happens."""
         self.flaky_tests = []
         self.since = time.time()
+        self.reason = "testing"
         try:
-            self.reason = "testing"
             if self.git("rev-list", "-1", f"{target}..{old}"):
                 raise RuntimeError("Local main and origin/main have diverged; fast-forward is impossible")
-            # Check again after reserving the queue, immediately before the pull.
-            if (self.git("branch", "--show-current") != "main" or
-                    self.git("rev-parse", "HEAD") != old or self.git("status", "--porcelain")):
-                raise RuntimeError("Checkout changed during the check")
-            self.git("pull", "--ff-only", "--no-rebase", "--no-autostash", "origin", "main")
+            self.copy.ready(self.root, target)
+            self.validate()
+            self.smoke(apart=True)
+        except (OSError, RuntimeError) as exc:
+            self.copy.sweep()                # the workers of a run that was cut go on by themselves
+            self.failed(old, target, str(exc), exc)
+        self.proved, self.took = target, time.time() - self.since
+
+    def apply(self, old, target):
+        """Move the folder that runs to `target`, which passed its tests, and restart. It takes seconds."""
+        new = None
+        dependencies = False
+        try:
+            self.reason = "moving"
+            dependencies = bool(self.git("diff", "--name-only", old, target, "--", "pyproject.toml"))
+            self.git("merge", "--ff-only", "--no-autostash", target)          # the one tested, even if there is a newer one by now
             new = self.git("rev-parse", "HEAD")
-            self.pending = new
-            # The remote may have advanced again during pull.
-            dependencies = bool(self.git("diff", "--name-only", old, new, "--", "pyproject.toml"))
             if dependencies:
                 self.install()
-            self.validate()
             self.smoke()
             if (self.git("branch", "--show-current") != "main" or
                     self.git("rev-parse", "HEAD") != new or self.git("status", "--porcelain")):
                 raise RuntimeError("Checkout changed during validation")
             self.failed_target = ""
             self.error = ""
-            self.took = time.time() - self.since
             self.record(old, new, "validated", self.took)
             self.settle()
             # TL-10: the restart helper starts `baton watchdog`, which rolls back
@@ -361,6 +394,4 @@ class SelfUpdate:
                     result += " (rolled back)"
                 except (OSError, RuntimeError) as rollback:
                     result += f"; rollback failed: {rollback}"
-            self.failed_target = new or target
-            self.record(old, self.failed_target, result)
-            raise RuntimeError(result) from exc
+            self.failed(old, target, result, exc)

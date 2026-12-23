@@ -177,8 +177,11 @@ def quota_lines(available: dict[str, str], windows: list[dict], t: dict, now: fl
             continue
         views = {v["kind"]: v for v in own}
         exhausted = any(v.get("verdict") == "exhausted" for v in own)
-        left = min(v["left"] for v in own)
-        reset = next_reset(views)
+        tightest = min(own, key=lambda v: v["left"])
+        left = tightest["left"]
+        # HX-125: the time is that of the window the figure is of. With the soonest of the two, 39 % of a
+        # week read as if it came back in two hours, which is when the 5-hour one does.
+        reset = next_reset(views if exhausted else {tightest["kind"]: tightest})
         parts = [t["quota_exhausted"] if exhausted else t["quota_left"].format(pct=_pct(left))]
         if reset:
             parts.append(t["quota_resets_in"].format(time=short_duration(reset["resets_in_s"])))

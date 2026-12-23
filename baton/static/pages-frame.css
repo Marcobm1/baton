@@ -73,7 +73,7 @@
   .paper-night main :is(.btn, button.btn, button[type="submit"]) { min-height: 32px; padding-block: 0; font-size: var(--fs-md); font-weight: 500; border-radius: var(--radius-sm); }
   .paper-night main .btn.small { min-height: 28px; padding: 0 .65rem; }
   .paper-night main .needs-bar .btn { min-height: 28px; }
-  .paper-night main .btn.next-step-primary { min-height: 44px; }      /* the one thing a finished task asks for */
+  .paper-night main :is(.next-step, .task-actions) .btn { min-height: 32px; padding-inline: .8rem; }      /* HX-125: one height; the colour already says which one it asks for */
 }
 .paper-night main .chip { border-color: transparent; border-radius: var(--radius-sm); background: none; font-weight: 400; }
 .paper-night main .chip:hover { background: var(--row-hover); border-color: transparent; }

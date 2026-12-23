@@ -362,9 +362,9 @@ button.tm-chip[aria-pressed="true"] {
 .tm-s-owner .tm-badge, .tm-badge.st-owner { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
 /* DS-02: running and queued are told apart by the state colours (and lightness), and a
    queued card has a dashed border, like the queued rows on Tasks. */
-.tm-s-running { border-color: var(--warn); }
+.tm-s-running { border-color: var(--info); }
 .tm-s-queued { border-color: var(--queued); border-style: dashed; }
-.tm-s-running .tm-badge, .tm-badge.st-running { color: var(--warn); background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.tm-s-running .tm-badge, .tm-badge.st-running { color: var(--info); background: color-mix(in srgb, var(--info) 14%, transparent); }
 .tm-s-queued .tm-badge, .tm-badge.st-queued { color: var(--queued); background: var(--panel-2); }
 .tm-s-running .tm-badge::before {
   content: "";

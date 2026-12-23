@@ -509,7 +509,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     policy_bridge.recover()
     orchestration.recover_stops()
     updater = SelfUpdate(HERE.resolve().parent, runner, settings.self_update, restart)
-    updater.at_work = agent_chats.working        # HX-76: one that began during the tests gets a moment to end
+    updater.at_work = agent_chats.working        # HX-76: one that began during the last checks gets a moment to end
     update_requested = asyncio.Event()
 
     templates = Jinja2Templates(directory=HERE / "templates")
@@ -584,7 +584,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     for name in templates.env.list_templates(extensions=["html"]):
         templates.env.get_template(name)
     # HX-95: while a new version is being checked the folder has it already, and there is nothing to restart.
-    templates.env.globals["code_stale"] = lambda: updater.reason != "testing" and not updater.restarting and updater.stale()
+    templates.env.globals["code_stale"] = lambda: updater.reason != "moving" and not updater.restarting and updater.stale()
     update_view = UpdateView(updater)
     templates.env.globals["update_words"] = lambda: {k[4:]: v for k, v in t.items() if k.startswith("upd_") and "_note_" not in k} | {"now": update_view.state(notes=False)}
     shortcuts = keys.Keys(settings.data_dir)                               # HX-81

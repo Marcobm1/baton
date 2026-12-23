@@ -37,6 +37,17 @@ def test_quota_line_says_left_reset_and_age(lang):
     assert "codex" not in lines          # no reading, no invented number
 
 
+def test_the_time_is_that_of_the_window_the_figure_is_of():
+    """HX-125: "39 % left · resets in 2h" joined the week with the 5-hour window."""
+    t, day = strings("en"), 86400
+    both = [window("claude", "5h", 62, resets_in=2 * 3600), window("claude", "week", 39, resets_in=3 * day + 9 * 3600)]
+    text = next_step.quota_lines({"claude-code": ""}, both, t)["claude-code"]["text"]
+    assert text.startswith(f"{t['quota_left'].format(pct='39 %')} · {t['quota_resets_in'].format(time='3d 9h')}")
+    # One that has none left comes back when the last of the spent ones does, whichever has the least.
+    spent = [window("claude", "5h", 0, resets_in=2 * 3600), window("claude", "week", 3, resets_in=3 * day)]
+    assert t["quota_resets_in"].format(time="3d 0h") in next_step.quota_lines({"claude-code": ""}, spent, t)["claude-code"]["text"]
+
+
 def test_exhausted_agent_warns_and_offers_the_best_other():
     t = strings("en")
     windows = [window("claude", "week", 0), window("codex", "5h", 40), window("gemini", "5h", 80)]

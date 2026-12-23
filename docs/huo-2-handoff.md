@@ -1427,8 +1427,7 @@ against (HX-96, HX-97), and [self-update.md](self-update.md#what-he-sees-of-an-u
   the list asks nothing by itself.
 - **Every event of a chat has its time now** (`ts`), also with Claude Code and Codex. Without it a turn that was folded after a reload counted from the reload.
 - **Not tried:** a real update of his computer with the button in front of him. It is checked with an updater of the tests and real temporary checkouts.
-- **To think about (HX-99):** during the tests of an update the files on disk are new and the process is old, for 25 minutes. Testing in a copy apart would make the change a restart
-  of seconds, and a version that fails would never touch what runs.
+- **Done since (HX-99):** during the tests of an update the files on disk were new and the process old, for 25 minutes. They are tested in a copy apart now.
 - Tests: `tests/test_hx95_update.py`, `tests/test_hx95_update_browser.py`, `tests/test_hx95_rows_browser.py`.
 
 ## HX-98 | Lighter to open (2026-12-23)
@@ -1736,9 +1735,31 @@ With it, the pictures of "Begin from" have a size: since HX-115 they came at 192
 ## HX-124 | An update has time to finish (2026-12-23)
 
 Three versions in a row did not reach Marco's PC: `pytest -q timed out`. The suite grew from 4029 to 4908 tests in a day and he was using the PC, so runs that were going well were cut at 30 minutes. Now 60,
-and up to three tries two hours apart ([the evidence](self-update.md#test-time-limit-2026-12-03)). The version that brings this is still tested by the old limit. What would end it for good is HX-99, which is his to decide.
+and up to three tries two hours apart ([the evidence](self-update.md#test-time-limit-2026-12-03)). The version that brings this is still tested by the old limit. HX-99, below, ends it for good.
 
-**Next:** LE-11 is done (2026-12-23, [the format](learning.md)); LE-21 for an agent. What waits for Marco: HX-34, HX-101 and HX-99.
+## HX-99 | A new version is tested in a copy apart (2026-12-23)
+
+Marco said yes to it. `update_copy.py` makes the copy (`<data folder>/update-copy`: a clone with no remote and its own environment) and `self_update.py` has two halves: `prove` tests there while Huo works,
+`apply` moves the folder that runs, only if it passed and nothing is at work ([how, and why a clone](self-update.md#tested-in-a-copy-apart-hx-99-2026-12-23)).
+
+- The reason `testing` no longer means that the files are new: that is `moving`, and it lasts seconds. The 503 of a new task and the hidden "Restart to update" hang from `moving`.
+- A version tested while something works waits as `busy` and is not tested again (`self.proved`).
+- Checked with the whole suite inside a real copy, besides the tests with temporary checkouts.
+- **The version that brings this is still tested by the old way**, in the folder that runs. The first one tested apart is the next.
+- GN-213 (queue instead of a 503) is his, and is worth little now.
+
+## HX-125 | One word and one colour for "it works" (2026-12-24)
+
+From a review of Huo beside the app it takes after, and of Orca's repository, both asked for by Marco. The small and clear defects were mended here; the rest is
+[a list for him](task-notes.md#hx-126).
+
+- **Working is blue** in Tasks, the map and the Town Hall, as it was in the list of chats. Amber meant "it works" and "it waits for you" ([colours](design.md)). One word too: `st_running`, `tm_running`.
+- A task that works says so at the right of its row, with its time, instead of when it began.
+- **A wrong time:** "39 % left, comes back in 2 h" joined what is left of the week with the reset of the 5 hours. `quota_lines` gives the reset of the window of its figure.
+- **The history goes by when a task ended**, which is the age a row shows. By when it was made, the ages went up and down.
+- "Execution" of a task was a table full of "not recorded": now what was recorded, and one line for the rest. Its buttons have one height.
+
+**Next:** LE-11 is done (2026-12-23, [the format](learning.md)); LE-21 for an agent. What waits for Marco: HX-34, HX-101 and HX-126.
 
 ## Update protocol
 

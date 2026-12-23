@@ -192,10 +192,24 @@ Requires labelled examples of waits and actual loops. Keep raw logs private and 
 
 ## HX-99
 
-While an update is tested, for about 25 minutes, the files on disk are the new ones and the process is the old one, so a page can
-get a new script with an old answer. Testing in a copy apart (its own folder and environment) and then only moving `main` and
-restarting would make it seconds, and a version that fails would never touch what runs. The cost: a second environment on disk
-(about 1 GB), and the updater, which is what must never break, changed at its heart. That is why Marco decides.
+Done on 2026-12-23, when Marco said yes ([how it works](self-update.md#tested-in-a-copy-apart-hx-99-2026-12-23)). While an update was
+tested, for 15 to 60 minutes, the files on disk were the new ones and the process the old one, so a page could get a new script with
+an old answer. The cost was guessed at 1 GB of disk; measured, it is 261 MB.
+
+## HX-126
+
+What the review of 2026-12-24 found missing, in the order it is worth. Marco says which.
+
+1. **One frame.** The chat has its own sidebar (the list of threads) and the other pages have another (13 places), so leaving the chat takes
+   the list away. In the app we look at, the issues, the pull requests, the usage and the settings open beside the same list. The biggest
+   difference that is left, and the biggest piece: every page, the phone and the keyboard.
+2. **One inbox.** What finished, what waits for him and what the helpers found, newest first, read or not, answered there. Today it is in four places
+   (Tasks, Projects, the list of chats, Helpers).
+3. **Writing from Telegram** to a chat or a helper. `telegram_approvals.handle_update` only takes buttons. Only from his own chat number.
+4. **Secrets of a project** kept by Windows and given to its tasks as environment variables. Not the keys of the AI providers, which Huo never touches.
+5. **Sessions begun outside Huo**, in a terminal: to find them and go on with them. It needs reading what the CLIs keep of a conversation, and
+   the rule of `usage.py` is numbers only. His decision before any code.
+6. **Fewer places**: what is scheduled is in four (Scheduled, Tasks, Town Hall, Helpers).
 
 ## HX-101
 

@@ -960,7 +960,7 @@ async def task_retry_limit(request: Request, task_id: str, csrf: str = Form(""),
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from exc
     except UpdateInProgress as exc:
-        raise HTTPException(503, ctx.t["update_testing"]) from exc
+        raise HTTPException(503, ctx.t["update_moving"]) from exc
     if new is None:
         raise HTTPException(409, "Only a run stopped by a usage limit, not retried yet, can be retried here.")
     return RedirectResponse(f"/tasks/{quote(new.id)}", status_code=303)
@@ -1238,7 +1238,7 @@ async def task_create(
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from exc
     except UpdateInProgress as exc:
-        raise HTTPException(503, ctx.t["update_testing"]) from exc
+        raise HTTPException(503, ctx.t["update_moving"]) from exc
     for one in batch:
         await asyncio.to_thread(chat_work.adopt, ctx.chat_history, one)
     if debate:

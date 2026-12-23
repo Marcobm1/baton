@@ -12,7 +12,7 @@ from unittest.mock import Mock
 import pytest
 from fastapi.testclient import TestClient
 
-from baton import __main__ as cli, self_update
+from baton import __main__ as cli, self_update, update_copy
 from baton.config import Settings
 from baton.runner import UpdateInProgress
 from baton.self_update import SelfUpdate
@@ -34,7 +34,11 @@ def checkout(tmp_path, monkeypatch):
     _, runner = _runner(tmp_path, {}, tmp_path / "gates")
     updater = SelfUpdate(work, runner, True, Mock())
     # The boot check (TL-10) is exercised in test_tl10_boot_check.py.
-    updater.smoke = lambda: None
+    updater.smoke = lambda apart=False: None
+    # HX-99: the files of the copy are real; its environment (test_hx99_copy_apart.py) would need the network.
+    monkeypatch.setattr(update_copy.Copy, "environment", lambda self: None)
+    monkeypatch.setattr(update_copy.Copy, "sweep", lambda self: 0)
+    monkeypatch.setattr(update_copy.Copy, "python", Path(sys.executable))
     monkeypatch.setattr(sys, "base_prefix", "test-base")
     return updater, publisher
 
@@ -51,16 +55,22 @@ def test_update_validates_before_restart(checkout, dependency_change):
     steps = []
     update.install = lambda: steps.append("pip")
 
-    def validate():
+    def validate():                          # HX-99: in the copy, and the folder that runs is as it was
+        assert (update.copy.repo / "README.md").read_text() == "new"
+        assert (update.root / "README.md").read_text() != "new" and update.git("rev-parse", "HEAD") == old
+        assert update.runner.reserve_update()
+        update.runner.release_update()
+        steps.append("tests")
+
+    def restart(**_):
         assert (update.root / "README.md").read_text() == "new"
         with pytest.raises(UpdateInProgress):
             update.runner.submit(_task("late"))
-        steps.append("tests")
+        steps.append("restart")
 
-    update.validate = validate
-    update.restart = lambda **_: steps.append("restart")
+    update.validate, update.restart = validate, restart
     update.check()
-    assert steps == (["pip"] if dependency_change else []) + ["tests", "restart"]
+    assert steps == ["tests"] + (["pip"] if dependency_change else []) + ["restart"]
     assert update.restarting and update.running == old
     record = json.loads(update.history.read_text())
     assert record["date"] and record["old"] == old
@@ -85,8 +95,10 @@ def test_waits_without_changing_checkout(checkout, reason):
     else:
         git(update.root, "commit", "-q", "--allow-empty", "-m", "local")
         update.running = update.git("rev-parse", "HEAD")
+    update.validate = Mock()
     update.check()
     assert update.checked and update.pending and not update.restarting
+    assert update.validate.called == (reason in ("running", "queued"))       # HX-99: tested meanwhile, ready for when they end
     assert update.reason == {"running": "busy", "queued": "busy", "diverged": "failed"}.get(reason, reason)
     assert update.git("rev-parse", "HEAD") == update.running
     update.restart.assert_not_called()
@@ -103,6 +115,7 @@ def test_update_and_restart_wait_for_a_town_hall_session(checkout, tmp_path):
     slow = _Slow()
     svc = TownHallService(tmp_path / "townhall", adapter=CallableAdapter(slow))
     svc.bind_updates(update.runner)
+    update.validate = Mock()
     sid = svc.start_session(SessionConfig(topic="Ship?", participants=build_core_participants()))
     try:
         update.check()
@@ -113,28 +126,28 @@ def test_update_and_restart_wait_for_a_town_hall_session(checkout, tmp_path):
     finally:
         slow.release.set()
     _wait(lambda: svc.get_active(sid).done)
-    update.validate = lambda: None
     update.check()
     assert update.reason == "restart" and update.restarting
+    update.validate.assert_called_once()                     # not again: the version that waited is the one tested
     update.restart.assert_called_once()
 
 
-def test_failed_tests_restore_revision_and_dependencies(checkout, monkeypatch):
+def test_failed_tests_never_touch_what_runs(checkout, monkeypatch):
     update, publisher = checkout
     (publisher / "pyproject.toml").write_text("")
     (publisher / "test_candidate.py").write_text("def test_new(): assert False\n")
     git(publisher, "add", "-A")
     git(publisher, "commit", "-qm", "broken")
     git(publisher, "push")
-    installs = []
-    update.install = lambda: installs.append(update.git("rev-parse", "HEAD"))
+    update.install = Mock()
     monkeypatch.setenv("PYTHONDONTWRITEBYTECODE", "1")
     update.check()
-    assert installs == [update.pending, update.running]
-    assert update.git("rev-parse", "HEAD") == update.running
+    update.install.assert_not_called()
+    assert update.git("rev-parse", "HEAD") == update.running != update.pending == update.failed_target
+    assert not (update.root / "test_candidate.py").exists()
     assert "pytest -q (exit 1)" in update.error
     assert "test_candidate.py::test_new" in update.error
-    assert "pytest retry (exit 1)" in update.error and "rolled back" in update.error
+    assert "pytest retry (exit 1)" in update.error and "rolled back" not in update.error
     assert json.loads(update.history.read_text())["result"] == update.error
     assert update.runner.reserve_update()
     update.restart.assert_not_called()
@@ -153,6 +166,7 @@ def test_update_retries_only_the_failed_tests_once(checkout, monkeypatch, tmp_pa
         if argv[1:3] != ["-m", "pytest"]:
             return real_run(argv, **kwargs)
         calls.append(argv)
+        assert kwargs["cwd"] == update.copy.repo and argv[0] == update.copy.python and kwargs["env"]["PYTHONPATH"] == ""
         if len(calls) == 1:
             assert argv[3:6] == ["-q", "--rootdir=.", "-o"]
             cache_dir = Path(argv[6].removeprefix("cache_dir="))
@@ -173,7 +187,7 @@ def test_update_retries_only_the_failed_tests_once(checkout, monkeypatch, tmp_pa
     if retry_exit:
         assert update.git("rev-parse", "HEAD") == update.running
         assert update.failed_target == update.pending
-        assert "pytest retry (exit 1)" in update.error and "rolled back" in update.error
+        assert "pytest retry (exit 1)" in update.error and "rolled back" not in update.error
         assert name in update.error and other in update.error
         assert update.flaky_tests == []
         update.restart.assert_not_called()
@@ -277,14 +291,14 @@ def test_skips_automatic_retry_of_failed_sha_until_new_commit_or_manual(checkout
     attempts = []
 
     def flaky_validate():
-        attempts.append(update.git("rev-parse", "HEAD"))
+        attempts.append(1)
         if len(attempts) == 1:
             raise RuntimeError("pytest -q (exit 1): tests/test_x.py::test_fail")
 
     update.validate = flaky_validate
     update.restart = Mock()
 
-    # 1. First automatic check fails and rolls back, recording failed_target.
+    # 1. First automatic check fails, recording failed_target.
     update.check()
     assert len(attempts) == 1
     assert update.failed_target == broken_sha
@@ -301,7 +315,7 @@ def test_skips_automatic_retry_of_failed_sha_until_new_commit_or_manual(checkout
 
     # 3. After a Baton restart, updates.jsonl restores failed_target and still skips.
     restarted = SelfUpdate(update.root, update.runner, True, Mock())
-    restarted.validate = flaky_validate
+    restarted.validate, restarted.smoke = flaky_validate, update.smoke
     assert restarted.failed_target == broken_sha
     restarted.check()
     assert len(attempts) == 1
@@ -334,7 +348,7 @@ def test_a_run_that_was_only_slow_is_tried_again_later(checkout, monkeypatch):
     assert len(runs) == 1 and update.reason == "skipped"            # not at once
     monkeypatch.setattr(self_update.time, "time", lambda: now + self_update.SLOW_AGAIN + 60)
     after = SelfUpdate(update.root, update.runner, True, Mock())     # and a restart does not forget it
-    after.smoke, after.validate = (lambda: None), slow
+    after.smoke, after.validate = update.smoke, slow
     after.check()
     assert len(runs) == 2 and after.reason == "failed"
     after.check()
@@ -364,7 +378,7 @@ def test_retries_automatically_when_origin_main_advances(checkout):
     runs = []
 
     def fail_on_first_sha():
-        sha = update.git("rev-parse", "HEAD")
+        sha = update.copy.run(update.copy.repo, ["git", "rev-parse", "HEAD"], "git rev-parse")
         runs.append(sha)
         if len(runs) == 1:
             raise RuntimeError("pytest -q (exit 1): broken")

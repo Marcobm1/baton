@@ -80,11 +80,13 @@ def test_task_rows_fit_and_tick(chromium, tmp_path, monkeypatch, width, theme, l
         expect(page.locator(".pill.prio-normal").first).to_be_hidden()
         rows.last.locator(".queue-grip").drag_to(rows.first, target_position={"x": 20, "y": 2})
         expect(rows.first).to_have_attribute("data-queue-id", "q2")
-        # The quiet running row is amber.
+        # What is amber is that it has been quiet too long; that it works is blue, as in the list of chats (HX-125).
         assert page.locator(".task-card.is-stale .stale-text").count() == 2
         # Read at once: the page's own refresh can change the rows between two questions.
-        colours = page.evaluate("[...document.querySelectorAll('.st-running .st-word, .task-card.is-stale .stale-text')].map(e => getComputedStyle(e).color)")
-        assert len(colours) == 3 and len(set(colours)) == 1, colours
+        colours = page.evaluate("['.task-card.is-stale .stale-text', '.st-running .task-now'].map(q => [...document.querySelectorAll(q)].map(e => getComputedStyle(e).color))")
+        assert [len(some) for some in colours] == [2, 1] and len(set(colours[0])) == 1 and colours[1][0] not in colours[0], colours
+        info = page.evaluate("(() => { const e = document.body.appendChild(document.createElement('i')); e.style.color = 'var(--info)'; const c = getComputedStyle(e).color; e.remove(); return c; })()")
+        assert colours[1][0] == info
         visual.ARTIFACTS.mkdir(exist_ok=True)
         page.screenshot(path=visual.ARTIFACTS / f"task-rows-{width}-{theme}-{lang}.png", full_page=True)
 
@@ -94,7 +96,7 @@ def test_task_rows_fit_and_tick(chromium, tmp_path, monkeypatch, width, theme, l
         expect(page.locator("#task-idle")).to_have_class("stale-text")
         assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         if lang == "en":
-            expect(timing).to_have_text("running 25m · last step 11m ago")
+            expect(timing).to_have_text("working 25m · last step 11m ago")
         page.screenshot(path=visual.ARTIFACTS / f"task-timing-{width}-{theme}-{lang}.png")
     finally:
         context.close()

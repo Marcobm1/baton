@@ -198,7 +198,7 @@ async def _launch(ctx: AppContext, thread: dict[str, Any], title: str, details: 
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from exc
     except UpdateInProgress as exc:
-        raise HTTPException(503, ctx.t["update_testing"]) from exc
+        raise HTTPException(503, ctx.t["update_moving"]) from exc
     # Where it was launched, so a reload draws its card in the same place.
     await asyncio.to_thread(ctx.chat_history.append_message, thread_id, "system", title,
                             meta=chat_workers.launch_meta(task.id))

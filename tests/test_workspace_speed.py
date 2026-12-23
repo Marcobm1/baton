@@ -36,6 +36,17 @@ def test_history_matches_python_reference(tmp_path):
             assert facets == task_filter.facets(history, predicates)
 
 
+def test_the_history_goes_by_when_a_task_ended(tmp_path):
+    """HX-125: a row shows how long ago it ended; in the order they were made, the ages went up and down."""
+    store = TaskStore(tmp_path)
+    store.save_many([
+        Task("long", "x/a", "Made first, ended last", "", "codex", "local", 10.0, status="done", finished_at=90.0),
+        Task("short", "x/a", "Made last, ended first", "", "codex", "local", 50.0, status="done", finished_at=60.0),
+        Task("sent", "x/a", "Never says when it ended", "", "claude", "cloud", 70.0, status="sent")])
+    page = store.history_page(query="", repo="", agent="", pr=False, status="all", page_number=1)[1]
+    assert [t.id for t in page["items"]] == ["long", "sent", "short"]
+
+
 def test_overview_keeps_recent_failure_and_newer_delivery(tmp_path):
     store = TaskStore(tmp_path)
     store.save_many([Task(str(i), "x/Demo" if i % 2 else "x/demo", "Task", "", "codex", "local",

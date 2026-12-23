@@ -1652,6 +1652,14 @@ The last of the four ([how and why](helpers.md#six-to-begin-from-hx-111)). `bato
 - **Also fixed:** a new helper began with OpenCode, whose model has to be chosen, so saving was refused at the first press. It begins with the agent he talks to.
 - Not tried with a real agent: whether the six jobs give good work is for Marco to say, and each one can be changed on its page.
 
+## HX-112 | Helpers with the layout of Orca (2026-12-23)
+
+Marco: "los helpers tienen que tener el estilo que tuviera en orca pero adapta a T3 […] muy profesional y corporativo" ([what and why](helpers.md#how-it-looks-hx-112)).
+
+- `aide-parts.js` (small pieces), `aide-home.js` (one helper) and `workbench-aide.js` (its tab in the panel) came out of `aides.js`, which keeps the list, the form and the address.
+- `/api/aides?words=1` gives the texts of the page, so that the chat does not carry them until the tab opens. `huo:aide` says that the conversation is of another helper.
+- The side list gets `proposed` and `looking` of each helper; what waits and what works it counts from its own rows.
+
 **Next:** nothing of HX is left for an agent. What waits is for Marco: HX-34, HX-101 and HX-99.
 
 ## Update protocol

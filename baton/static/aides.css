@@ -1,43 +1,79 @@
-/* HX-108: his helpers. The frame is the one of the workflows (flows.css): the list beside the one that is open, and on a
-   phone one after the other. Here, only what a helper has of its own. */
-.hp-tile { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg); color: var(--muted); }
-.hp .fl-list a { min-height: 50px; gap: 0 .7rem; } .hp .fl-list .hp-tile { grid-row: 1 / 3; } .hp .fl-list strong { align-self: end; grid-column: 2 / -1; } .hp .fl-list small { align-self: start; } .hp .fl-list small.is-asks { color: var(--accent-text); }
-.hp .fl-none h3 { color: var(--ink); font: 600 var(--fs-lg)/1.35 var(--sans); }
-.hp-box { grid-template-columns: minmax(14rem, 19rem) minmax(0, 1fr); } .hp-box > .fl-one { grid-template-columns: minmax(0, 1fr); gap: 1.4rem; }
-.hp-head { display: grid; grid-template-columns: minmax(0, 1fr); gap: .55rem; } .hp .fl-title { align-items: center; gap: .7rem; } .hp .fl-title h3 { flex: 1; min-width: 0; }
-.paper-night main .hp-more { display: grid; place-items: center; flex: none; width: 32px; min-height: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); cursor: pointer; } .paper-night main .hp-more:hover { background: var(--row-hover); color: var(--ink); filter: none; }
-.hp .hp-job { display: -webkit-box; max-width: 44rem; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-height: 1.55; overflow-wrap: anywhere; white-space: pre-wrap; } .hp .hp-job.is-whole { display: block; }
-.paper-night main .hp-whole { justify-self: start; min-height: 0; padding: 0; border: 0; background: none; color: var(--accent-text); font: 400 var(--fs-sm)/1.5 var(--sans); cursor: pointer; }
-.hp :is(.hp-props, .hp-times, .hp-work, .hp-memory) { display: grid; grid-template-columns: minmax(0, 1fr); gap: .35rem; max-width: 48rem; } .hp :is(h4, h5) { margin: 0; font: 500 var(--fs-md)/1.6 var(--sans); } .hp h5 { margin-top: .3rem; color: var(--muted); font-size: var(--fs-sm); }
-.hp-rows li + li { border-top: 1px solid var(--line); } .hp-rows a { display: flex; align-items: center; gap: .65rem; min-height: 38px; margin: 0 -.5rem; padding: .3rem .5rem; border-radius: var(--radius-sm); color: var(--ink); text-decoration: none; } .hp-rows a:hover { background: var(--row-hover); }
-.hp-rows strong { flex: 1; min-width: 0; overflow: hidden; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; } .hp-rows small { flex: none; max-width: 42%; overflow: hidden; color: var(--muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; } .hp-rows small.is-asks { color: var(--accent-text); }
-.hp-line { display: flex; align-items: center; justify-content: space-between; gap: .8rem; }
-.hp-by li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 0 .2rem; min-height: 46px; padding: .3rem 0; } .hp-by li + li { border-top: 1px solid var(--line); } .hp-by :is(strong, small) { display: block; overflow-wrap: anywhere; } .hp-by strong { overflow: hidden; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
-.hp-by small { color: var(--muted); font-size: var(--fs-sm); } .hp-by small.is-bad { color: var(--bad); } .hp-by .is-off strong { color: var(--muted); }
-/* HX-110: what it proposes, each with what he can do about it. */
-.hp-offers li { gap: 0 1rem; min-height: 0; padding: .55rem 0; grid-template-columns: minmax(0, 1fr) auto; } .hp .hp-offers strong { overflow: visible; font-weight: 500; white-space: normal; } .hp-offers small { max-width: 36rem; line-height: 1.5; } .hp-offers small a { color: var(--accent-text); }
-.hp-acts { display: flex; gap: .3rem; } .paper-night main .hp-acts button { border-color: transparent; background: none; color: var(--muted); } .paper-night main .hp-acts button:hover { background: var(--row-hover); color: var(--ink); filter: none; } .hp-no li { min-height: 38px; grid-template-columns: minmax(0, 1fr) auto; } .hp-no strong { color: var(--muted); } .hp .hp-here { justify-self: start; }
-.hp-going { display: flex; align-items: center; gap: .5rem; margin: 0; color: var(--muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
-.hp .hp-plan { max-width: 40rem; gap: .9rem; } .hp-plan textarea { min-height: 4.6rem; max-height: 40dvh; line-height: 1.55; field-sizing: content; resize: vertical; } .hp-plan > label:has(select) { max-width: 18rem; } .hp-plan .rt-when { margin-top: 0; } .hp-plan .hp-most { max-width: 9rem; } .fl-edit .recurring-days label { place-content: center; }
-.hp-pull { display: inline-flex; align-items: center; flex: none; gap: .2rem; color: var(--ok); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; } .hp .hp-pull .icon { width: 13px; height: 13px; } .hp-pull[data-how="draft"] { color: var(--faint); } .hp-pull[data-how="merged"] { color: var(--merged); } .hp-pull[data-how="closed"] { color: var(--bad); }
-.hp-memory textarea { width: 100%; min-height: 4.2rem; max-height: 22rem; font: 400 var(--fs-base)/1.6 var(--sans); field-sizing: content; resize: vertical; } .hp-memory .fl-bar { margin-top: .2rem; }
+/* HX-108, HX-112: his helpers. Quiet as the rest: grey for what is there, colour only for how it stands. The frame of the
+   page is the one of the workflows (flows.css): the list beside the one that is open, and on a phone one after the other. */
 
-/* HX-111: six to begin from: cards on the empty page, and buttons in the form of a new one. */
-.hp-starts { max-width: 60rem; margin: 0 auto; } .hp-starts ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: .6rem; margin: .5rem 0 0; padding: 0; list-style: none; }
-.hp-starts a { display: flex; align-items: center; gap: .75rem; height: 100%; min-height: 62px; padding: .6rem .75rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--ink); text-decoration: none; } .hp-starts a:hover { background: var(--row-hover); }
+/* ---- a helper in a list, and its mark with how it stands on the corner ---- */
+.hp-tile { position: relative; display: grid; place-items: center; flex: none; width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); color: var(--muted); } .hp-tile .icon { width: 16px; height: 16px; }
+.hp-tile > i { position: absolute; right: -4px; bottom: -4px; width: 12px; height: 12px; border: 2px solid var(--hp-ground, var(--bg)); border-radius: 50%; } .hp-tile > i.is-asks { background: var(--accent); }
+.hp-tile > i.is-going { border: 0; background: var(--hp-ground, var(--bg)); } .hp-tile > i.is-going::after { content: ""; position: absolute; inset: 1.5px; border: 2px solid var(--accent-text); border-top-color: transparent; border-radius: 50%; animation: hp-turn 1.6s linear infinite; }
+@keyframes hp-turn { to { transform: rotate(1turn); } } @media (prefers-reduced-motion: reduce) { .hp-tile > i.is-going::after { animation: none; } }
+.fl-runs.hp-box { grid-template-columns: 17rem minmax(0, 1fr); border: 0; border-radius: 0; background: none; } .hp-box > .fl-list { padding: .1rem .8rem .4rem 0; } .hp-box > .fl-one { padding: .1rem 0 2rem 1.75rem; }
+.hp-box > .fl-list a { display: flex; gap: .7rem; min-height: 50px; padding: .4rem .55rem; } .hp-box > .fl-list li + li { margin-top: 2px; }
+.hp-said { flex: 1; min-width: 0; } .hp-said :is(strong, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .hp-said strong { font-weight: 500; line-height: 1.4; } .hp-said small { color: var(--muted); font-size: var(--fs-sm); line-height: 1.5; } .hp .hp-said small.is-asks { color: var(--accent-text); }
+.hp-box > .fl-list time { flex: none; align-self: flex-start; padding-top: .15rem; color: var(--faint); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+
+/* In the side list of the chat: its mark, its name over how it stands, and the arrow at the end of the row. */
+.paper-night .thread-folder[data-aide] > summary { gap: .6rem; min-height: 46px; padding: .3rem .5rem; border-radius: var(--radius-sm); list-style: none; --hp-ground: var(--sidebar); } .thread-folder[data-aide] > summary::-webkit-details-marker { display: none; }
+.thread-folder[data-aide] > summary > .hp-tile { width: 30px; height: 30px; overflow: visible; } .thread-folder[data-aide] > summary .hp-tile .icon { width: 15px; height: 15px; margin: 0; }
+.ls-aide-said { flex: 1; min-width: 0; } .ls-aide-said > span { display: block; } .ls-aide-said > span:first-child { color: var(--ink); font-weight: 500; line-height: 1.4; } .ls-aide-line { color: var(--muted); font-weight: 400; font-size: var(--fs-sm); line-height: 1.45; } .ls-aide-line.is-asks { color: var(--accent-text); }
+.paper-night .thread-folder[data-aide] > summary::before { order: 9; margin: 0 0 0 .1rem; opacity: .7; } .paper-night .thread-folder[data-aide] > summary > small { padding-left: 0; }
+.paper-night .thread-folder[data-aide] .thread-item { padding-left: 2.95rem; } .hp-list button, .hp-box > .fl-list a { width: 100%; }
+.paper-night main .hp-list button { display: flex; align-items: center; gap: .7rem; min-height: 50px; padding: .4rem .55rem; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink); font: 400 var(--fs-base)/1.4 var(--sans); text-align: left; cursor: pointer; } .paper-night main .hp-list button:hover { background: var(--row-hover); filter: none; } .hp-list time { align-self: flex-start; color: var(--faint); font-size: var(--fs-sm); } .hp-all > .btn { margin: .6rem 0 0 .55rem; }
+
+/* ---- the home of one: the same on its page and in the panel of its chat ---- */
+.hp-home { container: hp / inline-size; } .fl-one.hp-home { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.hp-head { display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; } .hp-top { display: flex; align-items: center; gap: .75rem; } .hp-top .hp-tile { width: 36px; height: 36px; } .hp-top .hp-tile .icon { width: 18px; height: 18px; }
+.hp-who-is { flex: 1; min-width: 0; } .hp .hp-who-is h3 { overflow: hidden; font: 600 var(--fs-lg)/1.35 var(--sans); text-overflow: ellipsis; white-space: nowrap; } .hp .hp-who-is p { overflow: hidden; margin: 0; color: var(--muted); font-size: var(--fs-sm); line-height: 1.5; text-overflow: ellipsis; white-space: nowrap; } .hp .hp-who-is p.is-asks { color: var(--accent-text); }
+.hp-cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem 2.25rem; align-items: start; } :is(.hp-main, .hp-side) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; min-width: 0; } .hp-main { max-width: 48rem; }
+@container hp (min-width: 46rem) { .hp-cols { grid-template-columns: minmax(0, 1fr) 17rem; } }
+.hp-sec { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; } .hp-sec[hidden], .hp-sec.is-shut > :not(.hp-h) { display: none; } .hp-sec > .rt-hint, .hp-sec > .hp-wrong, .hp-sec > .hp-going { padding: .15rem .5rem .3rem 1.7rem; }
+.hp-h { display: flex; align-items: center; gap: .4rem; min-height: 30px; } .hp .hp-h h4 { min-width: 0; margin: 0; font: 600 var(--fs-sm)/1.5 var(--sans); color: var(--muted); }
+.paper-night main .hp-fold { display: flex; align-items: center; gap: .6rem; min-height: 28px; padding: 0 .35rem 0 .2rem; border: 0; border-radius: var(--radius-sm); background: none; color: inherit; font: inherit; cursor: pointer; } .paper-night main .hp-fold:hover { color: var(--ink); filter: none; }
+.hp-fold .icon { width: 14px; height: 14px; color: var(--faint); transition: transform .12s; } .hp-fold[aria-expanded="true"] .icon { transform: rotate(90deg); } @media (prefers-reduced-motion: reduce) { .hp-fold .icon { transition: none; } }
+.hp-n { color: var(--faint); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; } .hp-h > :is(.hp-act, .hp-icon) { margin-left: auto; }
+.paper-night main .hp-act { display: inline-flex; align-items: center; gap: .35rem; min-height: 28px; padding: 0 .5rem; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); font: 500 var(--fs-sm)/1 var(--sans); cursor: pointer; } .hp-act .icon { width: 13px; height: 13px; }
+.paper-night main .hp-icon { display: grid; place-items: center; flex: none; width: 28px; min-height: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); cursor: pointer; } .hp-icon .icon { width: 15px; height: 15px; } .paper-night main :is(.hp-act, .hp-icon):hover { background: var(--row-hover); color: var(--ink); filter: none; }
+.hp-acts { display: flex; align-items: center; flex: none; gap: .25rem; }
+
+/* ---- its conversations ---- */
+.hp-rows a { display: flex; align-items: center; gap: .6rem; min-height: 32px; padding: .2rem .5rem .2rem .2rem; border-radius: var(--radius-sm); color: var(--ink); text-decoration: none; } .hp-rows a:hover { background: var(--row-hover); } .hp-rows a[aria-current] { background: var(--row-on); }
+.hp-rows a > .icon, .hp-by li > .icon { flex: none; width: 14px; height: 14px; } .hp-rows strong { flex: 1; min-width: 0; overflow: hidden; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; } .hp-ended .hp-rows strong { color: var(--muted); }
+.hp-rows small { flex: none; max-width: 45%; overflow: hidden; color: var(--muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; } .hp .hp-rows small.is-asks { color: var(--accent-text); }
+.hp-pull { display: inline-flex; align-items: center; flex: none; gap: .2rem; color: var(--ok); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; } .hp-pull .icon { width: 13px; height: 13px; } .hp-pull[data-how="draft"] { color: var(--faint); } .hp-pull[data-how="merged"] { color: var(--merged); } .hp-pull[data-how="closed"] { color: var(--bad); }
+.paper-night main .hp-whole { justify-self: start; min-height: 28px; margin-left: 1.7rem; padding: 0; border: 0; background: none; color: var(--muted); font: 400 var(--fs-sm)/1.5 var(--sans); cursor: pointer; } .paper-night main .hp-whole:hover { color: var(--ink); text-decoration: underline; filter: none; }
+
+/* ---- what it proposes (HX-110) and what it does by itself (HX-109) ---- */
+.hp-by li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 0 .6rem; padding: .35rem .5rem .35rem .2rem; border-radius: var(--radius-sm); } .hp-by li:is(:hover, :focus-within) { background: var(--row-hover); } .hp-by li > .icon { margin-top: .22rem; }
+.hp-by :is(strong, small) { display: block; overflow-wrap: anywhere; } .hp-by strong { font-weight: 400; line-height: 1.45; } .hp-by small { color: var(--muted); font-size: var(--fs-sm); line-height: 1.5; } .hp-by small a { color: inherit; text-underline-offset: 2px; } .hp-by small a:hover { color: var(--ink); }
+.hp-by small.is-bad { color: var(--bad); } .hp-by .is-off strong { color: var(--muted); } .hp-offers strong { font-weight: 500; } .hp-times-list li, .hp-no li { align-items: center; } .hp-times-list li > .icon, .hp-no li > .icon { margin-top: 0; } .hp-no strong { color: var(--muted); } .hp .hp-here { justify-self: start; margin-left: 1.7rem; }
+.hp-going { display: flex; align-items: center; gap: .5rem; margin: 0; color: var(--muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; } .hp-going .icon { width: 14px; height: 14px; } .hp .hp-wrong { color: var(--bad); }
+.hp .hp-plan { max-width: 40rem; gap: .9rem; padding: .3rem 0 .6rem .2rem; } .hp-plan textarea { min-height: 4.6rem; max-height: 40dvh; line-height: 1.55; field-sizing: content; resize: vertical; } .hp-plan > label:has(select) { max-width: 18rem; } .hp-plan .rt-when { margin-top: 0; } .hp-plan .hp-most { max-width: 9rem; } .fl-edit .recurring-days label { place-content: center; }
+
+/* ---- its job, and what it remembers ---- */
+.hp .hp-job { display: -webkit-box; margin: 0; padding: .1rem .2rem .3rem 1.7rem; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 6; font-size: var(--fs-md); line-height: 1.6; overflow-wrap: anywhere; white-space: pre-wrap; } .hp .hp-job.is-whole { display: block; } 
+.hp-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .3rem .9rem; margin: .35rem 0 0; padding: 0 .2rem 0 1.7rem; font-size: var(--fs-sm); line-height: 1.6; } .hp-facts dt { color: var(--muted); } .hp-facts dd { display: flex; align-items: center; gap: .35rem; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.hp-memory textarea { width: calc(100% - 1.7rem); min-height: 4.2rem; max-height: 22rem; margin-left: 1.7rem; font: 400 var(--fs-md)/1.6 var(--sans); field-sizing: content; resize: vertical; } .hp-memory .fl-bar { margin: .3rem 0 0 1.7rem; }
+
+/* ---- in the panel of the chat ---- */
+.hp-panel { --hp-ground: var(--bg); height: 100%; overflow: auto; overscroll-behavior: contain; padding: .75rem .9rem 1.5rem; } .hp-panel .hp-home { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; } .hp-panel .hp-main { max-width: none; }
+
+/* ---- six to begin from (HX-111): cards on the empty page, and buttons in the form of a new one ---- */
+.hp .fl-none h3 { color: var(--ink); font: 600 var(--fs-lg)/1.35 var(--sans); }
+.hp-starts { max-width: 60rem; margin: 0 auto; } .hp .hp-starts h4 { margin: 0; color: var(--muted); font: 600 var(--fs-sm)/1.5 var(--sans); } .hp-starts ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: .6rem; margin: .5rem 0 0; padding: 0; list-style: none; }
+.hp-starts a { display: flex; align-items: center; gap: .75rem; height: 100%; min-height: 62px; padding: .6rem .75rem; border: 1px solid var(--line); border-radius: var(--radius-md); color: var(--ink); text-decoration: none; } .hp-starts a:hover { background: var(--row-hover); }
 .hp-starts :is(strong, small) { display: block; } .hp-starts strong { font-weight: 500; } .hp-starts small { color: var(--muted); font-size: var(--fs-sm); line-height: 1.45; }
-.hp-begin { display: flex; flex-wrap: wrap; gap: .4rem; min-width: 0; margin: 0; padding: 0; border: 0; } .hp-begin legend { margin-bottom: .3rem; padding: 0; } .paper-night main .hp-begin [aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); }
+.hp-begin { display: flex; flex-wrap: wrap; gap: .4rem; min-width: 0; margin: 0; padding: 0; border: 0; } .hp-begin legend { margin-bottom: .3rem; padding: 0; } .paper-night main .hp-begin [aria-pressed="true"] { border-color: var(--outline); background: var(--row-on); color: var(--ink); }
 
 /* ---- writing one ---- */
 .hp-edit { max-width: 40rem; } .hp-edit > h3 { font: 600 var(--fs-lg)/1.35 var(--sans); } .hp-edit > label:has(input) { max-width: 24rem; } .hp-edit textarea { min-height: 8rem; max-height: 60dvh; line-height: 1.55; field-sizing: content; resize: vertical; }
 .hp-icons { display: flex; flex-wrap: wrap; gap: .3rem; min-width: 0; margin: 0; padding: 0; border: 0; } .hp-icons legend { margin-bottom: .3rem; padding: 0; }
 .fl-edit .hp-icons label { position: relative; display: grid; place-content: center; width: 36px; height: 36px; border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--muted); cursor: pointer; } .hp-icons label:hover { background: var(--row-hover); }
-.fl-edit .hp-icons input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; } .fl-edit .hp-icons label:has(:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); } .hp-icons label:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
-.hp-who { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1rem; } .hp .hp-wrong { color: var(--bad); }
+.fl-edit .hp-icons input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; } .fl-edit .hp-icons label:has(:checked) { border-color: var(--ink); background: var(--row-on); color: var(--ink); } .hp-icons label:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
+.hp-who { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1rem; }
 
 @media (max-width: 899px) {
-  .paper-night main .hp-more { width: 44px; height: 44px; } .hp .fl-title { flex-wrap: nowrap; } .hp .fl-title .btn { padding: 0 .8rem; } .hp-rows a { min-height: 48px; } :is(.hp-memory, .hp-plan) textarea { font-size: var(--fs-field); } .hp-line .btn { min-height: 44px; } .hp .fl-list a { min-height: 60px; }
-  .hp-offers li { grid-template-columns: minmax(0, 1fr); gap: .55rem; } .hp-acts { justify-content: flex-end; } :is(.hp-acts, .hp-no) .btn, .paper-night main .hp-props .hp-whole { min-height: 44px; }
-  .hp-begin .btn { min-height: 44px; }
+  .hp-box > .fl-list { padding: 0; } .hp-box > .fl-one { padding: 0 0 1.2rem; } .hp-box > .fl-list a { min-height: 60px; }
+  .paper-night main .hp-icon { width: 44px; height: 44px; } .paper-night main :is(.hp-act, .hp-fold, .hp-whole) { min-height: 44px; } .hp-h { min-height: 44px; } .hp-rows a { min-height: 48px; } .hp-by li { padding-block: .6rem; }
+  .hp .hp-top .btn { min-height: 44px; padding: 0 .8rem; } .hp-offers li { grid-template-columns: auto minmax(0, 1fr); } .hp-offers .hp-acts { grid-column: 2; justify-content: flex-end; } .hp-acts .btn { min-height: 44px; }
+  :is(.hp-memory, .hp-plan) textarea { font-size: var(--fs-field); } .hp-begin .btn { min-height: 44px; }
   .fl-edit .hp-icons label { width: 44px; height: 44px; } :is(.hp-edit, .hp-plan) .fl-bar .btn { flex: 1; justify-content: center; min-height: 44px; }
 }

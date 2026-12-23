@@ -165,6 +165,21 @@
       });
       return rows.filter(th => left.has(th));
     }
+    // HX-112: its mark with how it stands on the corner, and under its name what waits for him, or what it did last.
+    function dressAide(head, one, own) {
+      const n = states => own.filter(th => states.includes(th.state)).length, needs = n(["approval", "question", "failed", "limit"]), working = n(["running"]);
+      const line = el("span", "ls-aide-line" + (needs ? " is-asks" : "")), said = el("span", "ls-aide-said"), tile = el("span", "hp-tile"), name = head.querySelector("span"), count = head.querySelector("small");
+      const some = (n, key) => n ? say(t(`aide_${key}_${n === 1 ? 1 : "n"}`), {n}) : "", last = own.reduce((a, b) => !a || b.updated_at > a.updated_at ? b : a, null);
+      line.textContent = [some(needs, "needs"), some(working, "working"), one.looking ? t("aide_looking") : "", some(one.proposed, "proposed")].filter(Boolean).slice(0, 2).join(" · ") || last?.title || t("aide_quiet");
+      line.title = line.textContent;
+      tile.append(head.querySelector(".icon"));
+      if (needs || working || one.looking) tile.append(el("i", needs ? "is-asks" : "is-going"));
+      name.replaceWith(said);
+      said.append(name, line);
+      head.prepend(tile);
+      count.textContent = own.length || "";
+      head.querySelector(":scope > .thread-dot, :scope > [data-state]")?.remove();        // the corner of its mark says it
+    }
     // HX-108: his helpers, each with its conversations; the ones without any too, to begin one from here.
     function drawAides(rows, append, folder, heading) {
       if (!aides.length) return rows;
@@ -176,7 +191,8 @@
         const box = folder({key: `aide:${one.id}`, label: one.name, icon: one.icon, rows: own, add: `/chat?aide=${encodeURIComponent(one.id)}`, tools: dots => window.HuoMenu.open(dots, dots.title, [
           {text: say(t("aide_open"), {name: one.name}), icon: "helpers", run: () => { location.href = page; }},
           {text: t("aide_edit"), icon: "edit", run: () => { location.href = `${page}&edit=1`; }}])});
-        box.dataset.aide = one.id; box.firstChild.draggable = false; box.querySelector("small").textContent = own.length || "";
+        box.dataset.aide = one.id; box.firstChild.draggable = false;
+        dressAide(box.firstChild, one, own);
         own.forEach(th => { append(th, box, "aide"); });
       });
       return rows.filter(th => !of.has(th.aide_id));

@@ -1256,6 +1256,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-23 (baton status compact)
 
 ### Done recently
+- 2026-12-23: HX-109: a helper works by itself, at his times or when a pull request or an issue is opened ([how](docs/helpers.md#by-itself-hx-109))
 - 2026-12-23: HX-108: helpers, agents with a job, a memory and their conversations by how they stand ([how](docs/helpers.md))
 - 2026-12-23: HX-107: writing in a chat costs the page a fifth, an answer less than half, and Huo at rest 3 s every ten minutes, not a minute ([numbers](docs/performance.md))
 - 2026-12-23: HX-106: the logo Marco chose, a flame that talks, in the page, the phone and the two apps, all from one drawing ([design](docs/design.md))
@@ -1274,6 +1275,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-22: HX-92: a goal waits and goes on, a new agent gets the first request and where the rest is, :skill and @model:agent inside a sentence, three models compared, and files from outside the project to read
 
 ### Log
+- 2026-12-23 (claude-code): HX-106: huo-icon.svg, scripts/make_logo.py, huo-mask-512.png, the Android drawables and icon.ico; tests/test_hx106_logo.py
 - 2026-12-23 (claude-code): HX-105: apps/desktop (bar.js, more-windows.js, keys.js, permissions.js); test/app, test/unit
 - 2026-12-23 (claude-code): HX-104: chat.py (`_going_on`, `waits`), chat-common.js (`stateMark`), usage_page.py (`smooth`), quotas.html, `--merged`; tests/test_hx104_his_favourites.py
 - 2026-12-23 (claude-code): HX-103: `.tok-table.rows`, the filter `here`, conftest.py (`_requests_are_watched_from_the_start`); tests/test_hx103_look.py

@@ -512,7 +512,7 @@ async def chat_page(
     chat_js["vis"] = {k[4:]: v for k, v in ctx.t.items() if k.startswith("vis_")} | {"off": not own["chat_visuals"]}      # HX-63
     for part in ("read", "save", "fresh", "outbox"):                                        # HX-83, HX-82
         chat_js[part] = {k[len(part) + 1:]: v for k, v in ctx.t.items() if k.startswith(part + "_")}
-    chat_js["ls"] = {k[3:]: v for k, v in ctx.t.items() if k.startswith("ls_")} | {"icons": chat_list.ICONS}               # HX-91
+    chat_js["ls"] = {k[3:]: v for k, v in ctx.t.items() if k.startswith("ls_")} | {"icons": chat_list.ICONS} | {"aide_" + k: ctx.t["hp_" + k] for k in _AIDE_WORDS}               # HX-91, HX-112
     more = {k[5:]: v for k, v in ctx.t.items() if k.startswith("more_")} | {"steers": chat_js["steers"], "suggests": own["chat_suggest"]}
     # AO-13: the named checks a goal may end on, by chat folder (names only).
     goal_checks = await asyncio.to_thread(
@@ -533,6 +533,10 @@ async def chat_page(
         disk=os.name, terminal_ready=ctx.terminal_ready, editor_ready=is_agent and await asyncio.to_thread(here, request),
         card_strings={key: ctx.t[key] for key in ctx.t if key.startswith("cw_") and not key.startswith("cw_scope")},
     )
+
+
+# HX-112: how a helper stands, as its page says it, for its row in the list.
+_AIDE_WORDS = ("needs_1", "needs_n", "working_1", "working_n", "proposed_1", "proposed_n", "looking", "quiet")
 
 
 async def _start_with(ctx: AppContext, prefs: dict, own: dict | None = None) -> tuple[dict, str]:
@@ -765,7 +769,8 @@ def _strain(ctx: AppContext) -> list[dict]:
 def _list_facts(ctx: AppContext) -> dict:
     """HX-91: what the list is drawn with besides its conversations."""
     data = ctx.settings.data_dir
-    return {"groups": chat_list.groups(data), "aides": [a.short() for a in aides.every(data)], "project_order": chat_list.projects(data), "done_n": ctx.chat_history.count_threads()["done"],
+    waits = aide_looks.counts(data)
+    return {"groups": chat_list.groups(data), "aides": [a.short() | {"proposed": waits.get(a.id, 0), "looking": a.id in ctx.looks.now} for a in aides.every(data)], "project_order": chat_list.projects(data), "done_n": ctx.chat_history.count_threads()["done"],
             "moments": snooze.chosen(own_settings.get(data, "chat_snooze")), "strain": _strain(ctx)}
 
 

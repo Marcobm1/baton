@@ -1,4 +1,4 @@
-# Helpers (HX-108 to HX-111)
+# Helpers (HX-108 to HX-112)
 
 A helper is an agent with a job of its own: "review my pull requests", "look after the docs". It has a name, a job, an
 agent with its model and its project, what it asks him, what it remembers and its conversations. The page is `/helpers`
@@ -94,6 +94,20 @@ with a job, a memory and its threads. No code was copied; some words of what a l
 | Looks around by itself every four hours, on when it is made | Off until he gives it a time | It spends his quota and reads things from outside |
 
 Left out: Slack, Linear and mail, rooms where several bots talk, mascots and avatars.
+
+## How it looks (HX-112)
+
+Marco asked for the look of Orca's bots, dressed as the rest of Huo, professional and plain. What was copied is the layout, read from its
+panel (`BotPanelHeader`, `BotPanelSection`, `BotItemRow`, `BotUpNextSection`) and its style guide; the code is Huo's.
+
+- **In the chat**, three places at once: the helper with how it stands in the side list, its conversation, and its home in the panel on
+  the right (the **Helpers** tab, `workbench-aide.js`; pressing its name over the title opens it). The panel follows the conversation.
+- **Its home** (`aide-home.js`) is one piece for the panel and for `/helpers`: its mark, its name over how it stands, and parts under small
+  headings that fold: needs you, working, waiting, proposals, done, by itself, its job, what it remembers. What he folds stays folded.
+- **Rows** are one line of 32 px: how it stands, the title, the pull request, the time. **Colour is only for a state**; the one filled button is "New conversation".
+- **What is written has a page**: the job and a schedule open `/helpers`, so that a form is never squeezed beside a conversation.
+
+Instead of its mascots, an icon with a mark on the corner: a dot when it needs him, a ring while it works.
 
 ## Six to begin from (HX-111)
 

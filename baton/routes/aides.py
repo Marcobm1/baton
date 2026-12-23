@@ -48,6 +48,7 @@ def _no(ctx: AppContext, exc: AideError) -> HTTPException:
 
 def _view(ctx: AppContext, aide: Aide, labels: dict[str, str], asks: dict[str, str]) -> dict[str, Any]:
     return aide.view() | {"agent_name": AGENTS.get(aide.agent, aide.agent), "model_name": readable_model_name(aide.model) if aide.model else "",
+                          "effort_name": (ctx.t.get("chat_effort_" + aide.effort) or ctx.t.get("ag_effort_" + aide.effort, aide.effort)) if aide.effort else "",
                           "folder": labels.get(aide.folder_key, aide.folder_key.split("/")[-1]), "gone": aide.folder_key not in labels, "asks_name": asks.get(aide.asks, ""),
                           "href": f"/chat?aide={aide.id}"}
 
@@ -104,17 +105,21 @@ def _all(ctx: AppContext, one: str = "") -> dict[str, Any]:
     return out
 
 
+def _texts(ctx: AppContext) -> dict[str, str]:
+    """The words of the page, and of its tab in the panel of the chat (HX-112)."""
+    return ({k[3:]: v for k, v in ctx.t.items() if k.startswith("hp_")} | {k[5:]: v for k, v in ctx.t.items() if k.startswith(("chat_waits_", "chat_pull_"))}
+            | {k[3:]: ctx.t[k] for k in ("rt_days", "rt_time", "rt_more_times", "rt_less_time", "rt_run_now", "rt_turn_on", "rt_turn_off", "rt_cap", *(f"rt_day_{d}" for d in range(7)))})
+
+
 @router.get(PAGE, response_class=HTMLResponse)
 async def aides_page(request: Request, id: str = "", ctx: AppContext = CTX):
     return ctx.page(request, "aides.html", "helpers", first=await asyncio.to_thread(_all, ctx, id), icons=aides.ICONS, starts=aide_starts.every(ctx.lang), most={"name": aides.MAX_NAME, "job": aides.MAX_JOB},
-                    texts={k[3:]: v for k, v in ctx.t.items() if k.startswith("hp_")} | {k[5:]: v for k, v in ctx.t.items() if k.startswith(("chat_waits_", "chat_pull_"))}
-                    | {k[3:]: ctx.t[k] for k in ("rt_days", "rt_time", "rt_more_times", "rt_less_time", "rt_run_now", "rt_turn_on", "rt_turn_off", "rt_cap",
-                                                 *(f"rt_day_{d}" for d in range(7)))})
+                    texts=_texts(ctx))
 
 
 @router.get(API)
-async def aides_all(id: str = "", ctx: AppContext = CTX):
-    return private(await asyncio.to_thread(_all, ctx, id))
+async def aides_all(id: str = "", words: bool = False, ctx: AppContext = CTX):
+    return private(await asyncio.to_thread(_all, ctx, id) | ({"texts": _texts(ctx)} if words else {}))
 
 
 @router.get(API + "/options")

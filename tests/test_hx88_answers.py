@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
-from baton.agent_chat import _clip_output, _content
+from baton.agent_chat import _content
+from baton.step_output import clip
 from test_ao11_send_now_claude import _kinds, _open, _queue, _running_shell
 from test_ao11_send_now_claude import _start as _app
 from test_agents_phase2 import _wait
@@ -15,10 +16,10 @@ from test_hx25_composer_menu import _start, browser_only, chromium, huo  # noqa:
 # ------------------------------------------------------------------ the server
 def test_a_long_output_keeps_its_end():
     text = "".join(f"line {n}\n" for n in range(9000)) + "FAILED test_x"
-    kept = _clip_output(text)
+    kept = clip(text)
     assert kept.startswith("line 0\n") and kept.endswith("FAILED test_x") and len(kept) < 20_100
-    assert f"({len(text) - 20_000} more characters)" in kept and _clip_output("short") == "short" and _clip_output("x" * 20_000) == "x" * 20_000
-    assert _content([{"type": "content", "content": {"type": "text", "text": text}}])[0] == kept
+    assert f"({len(text) - 20_000} more characters)" in kept and clip("short") == "short" and clip("x" * 20_000) == "x" * 20_000
+    assert _content([{"type": "content", "content": {"type": "text", "text": text}}])[0] == text      # whole here: step_output.add() cuts it (HX-94)
 
 
 def test_a_message_in_a_turn_is_unread_until_the_agent_takes_it(tmp_path, monkeypatch):

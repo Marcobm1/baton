@@ -15,7 +15,6 @@ import math
 import os
 import platform
 import re
-import shutil
 import subprocess
 import threading
 import time
@@ -24,6 +23,8 @@ from pathlib import Path
 
 import httpx
 import psutil
+
+from . import programs
 
 CONFIG_NAME = "models.json"
 STATE_NAME = "models-state.json"
@@ -239,7 +240,7 @@ def load_config(data_dir: Path) -> Config:
     if not isinstance(raw, dict):
         cfg.problems.append(f"{CONFIG_NAME}: expected an object with \"server\" and \"models\"")
         return cfg
-    cfg.server = str(raw.get("server") or shutil.which("llama-server") or "")
+    cfg.server = str(raw.get("server") or programs.which("llama-server") or "")
     if not cfg.server:
         cfg.problems.append("\"server\": the path to llama-server is missing")
     elif not Path(cfg.server).is_file():
@@ -571,7 +572,7 @@ class LocalModels:
     def gpus(self) -> list[dict]:
         if time.time() - self._gpu_at < 2:
             return self._gpu
-        exe = shutil.which("nvidia-smi")
+        exe = programs.which("nvidia-smi")
         gpus = []
         if exe:
             try:

@@ -29,7 +29,7 @@ from ..chat_notify import viewing
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent, seen_path
 from ..learn_pages import part_for_chat
 from .. import agent_prefs, next_step, prompt_links, chat_approvals, chat_rules, chat_compare, chat_context, chat_continue, chat_files, chat_fork, chat_fresh, chat_given, chat_handover, chat_helpers, chat_limit, chat_list, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_stash, chat_steps, chat_workers, db, goal_check, outside, own_settings, projects, pull_watch, quotas, snooze, strain, worker_requests
-from .. import chat_goal
+from .. import chat_goal, step_output
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..agents import AGENTS, repo_key
 from ..chat_history import BY, HOOK, MAX_LISTED, TIMER, VALID_AGENTS, sent_meta
@@ -304,6 +304,17 @@ def _live_state(ctx: AppContext, thread_id: str) -> str:
     return "running" if chat.busy or helpers_running(chat) else ""
 
 
+def turn_since(chat: Any) -> float:
+    """When the turn that is running began, from what the chat has said; 0 when it does not say."""
+    began = 0.0
+    for event in reversed(getattr(chat, "events", None) or []):
+        if event["type"] in ("done", "closed"):
+            break
+        if event["type"] == "user" or event.get("key") == "ag_helper_woke":
+            began = event.get("ts") or 0.0
+    return began
+
+
 def _list_threads(ctx: AppContext, *, limit: int = 60, query: str = "", archived: bool = False,
                   snoozed: bool | None = False, done: bool | None = False, folders: tuple[str, ...] = ()) -> list[dict]:
     """The saved conversations, each with what it is doing now (GN-114).
@@ -321,6 +332,8 @@ def _list_threads(ctx: AppContext, *, limit: int = 60, query: str = "", archived
         thread["state"] = _live_state(ctx, thread["id"]) or ("limit" if thread["limited"] else "failed" if thread.get("failed") else "")
         live = ctx.agent_chats.for_thread(thread["id"])
         thread["at_work"] = bool(live is not None and getattr(live, "alive", True) and getattr(live, "busy", False))      # a turn of its own, not only a subagent
+        if thread["at_work"] and (since := turn_since(live)):
+            thread["since"] = since                         # HX-95: the row counts it
         goal = getattr(live, "goal", None) or {}
         if goal.get("state") == "active":
             thread["goal"] = f"{goal.get('used', 0)}/{goal.get('max', 0)}"
@@ -421,7 +434,7 @@ async def chat_page(
         )
         listed = await asyncio.to_thread(groups, ctx, agent, *in_use, families=active_families)
         oc = {"available": True, "groups": listed["groups"], "model_labels": listed["labels"],
-              "fav": listed["fav"], "folders": folders, "sandbox_ready": not setup, "sandbox_setup": setup_text(ctx.t, setup),
+              "fav": listed["fav"], "new": listed["new"], "folders": folders, "sandbox_ready": not setup, "sandbox_setup": setup_text(ctx.t, setup),
               "confirm_setup": setup_text(ctx.t, confirm_setup), "sessions": []}
     elif agent in ("gemini", "claude-code", "codex"):
         finder = {"gemini": ctx.find_agy_fn, "claude-code": ctx.find_claude_fn, "codex": ctx.find_codex_fn}[agent]
@@ -436,7 +449,7 @@ async def chat_page(
             oc = {
                 "available": True,
                 "folders": folders,
-                "groups": listed["groups"], "model_labels": listed["labels"], "efforts": listed["efforts"], "fav": listed["fav"], "fast": listed["fast"],
+                "groups": listed["groups"], "model_labels": listed["labels"], "efforts": listed["efforts"], "fav": listed["fav"], "fast": listed["fast"], "new": listed["new"],
                 "sandbox_ready": not setup,
                 "sandbox_setup": setup_text(ctx.t, setup),
                 "sessions": sessions,
@@ -519,7 +532,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         "linked_prompt_note": t["linked_prompt_note"],   # GN-168
         "stop": t["chat_stop"], "send": t["chat_send"], "reasoning": t["chat_reasoning"],
         "thinking": t["chat_thinking"], "writing": t["chat_writing"], "stopped": t["chat_stopped"],
-        "error": t["chat_error"], "copy": t["chat_copy"], "copied": t["chat_copied"],
+        "error": t["chat_error"], "model_new": t["agm_new"], "copy": t["chat_copy"], "copied": t["chat_copied"],
         "said_outside": t["chat_said_outside"], "code_run": t["chat_code_run"], "code_run_all": t["chat_code_run_all"], "table_copy": t["chat_table_copy"],
         "table_as_table": t["chat_table_as_table"], "table_as_csv": t["chat_table_as_csv"], "table_name": t["chat_table_name"],  # HX-55
         "table_as_picture": t["chat_table_as_picture"], "table_as_chat": t["chat_table_as_chat"],
@@ -540,7 +553,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         # GN-114: time and state in the conversation list.
         **{key: t["chat_" + key] for key in (
             "group_today", "group_yesterday", "group_earlier", "state_running", "state_approval",
-            "state_failed", "state_unread", "mark_unread", "word_running", "word_approval", "word_failed",
+            "state_failed", "state_unread", "mark_unread", "word_running", "word_approval", "word_failed", "pull_open", "pull_draft", "pull_merged", "pull_closed",
             "name_again", "name_none", "sn_hour", "sn_tonight", "sn_tomorrow", "sn_day", "sn_done", "sn_pick", "sn_title", "sn_ok", "sn_cancel", "sn_menu", "sn_wake", "bulk", "bulk_n", "bulk_delete", "bulk_sure", "bulk_archived", "bulk_stop", "bulk_select", "gl_you", "gl_merged",
             "gl_messages", "new_in", "new_here", "new_window", "pin_project", "open_project", "only_this", "only_off", "copy_menu", "copy_link", "copy_branch", "copy_all", "copy_id", "group_away", "word_question", "word_limit", "word_draft", "word_back", "state_question", "state_limit",
             "group_needs", "group_pinned", "pin", "unpin", "archive", "unarchive", "archived_done", "place_failed",
@@ -559,7 +572,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         **{"q_" + key: t["ag_q_" + key] for key in (
             "title", "of", "multi", "other", "other_label", "next", "back", "send", "send_one", "skip",
             "expires", "replied", "skipped", "timeout", "attach")},
-        "input": t["ag_input"], "output": t["ag_output"], "tall": t["ag_tall"], "command": t["ag_command"],
+        "input": t["ag_input"], "output": t["ag_output"], "tall": t["ag_tall"], "whole": t["ag_whole"], "command": t["ag_command"],
         "st_pending": t["ag_st_pending"], "st_in_progress": t["ag_st_in_progress"],
         "st_completed": t["ag_st_completed"], "st_failed": t["ag_st_failed"],
         "grp_read": t["ag_grp_read"], "grp_search": t["ag_grp_search"], "grp_steps": t["ag_grp_steps"],
@@ -1222,6 +1235,7 @@ async def chat_threads_delete(request: Request, thread_id: str, workers: bool = 
     await workers_routes.forget_requests(ctx, thread_id)
     thread = await asyncio.to_thread(ctx.chat_history.get_thread, thread_id)
     folder = await _chat_folder(ctx, thread.get("folder_key") or "") if thread else None
+    left = await asyncio.to_thread(step_output.folders, ctx.settings.data_dir, thread_id)
     ok = await asyncio.to_thread(ctx.chat_history.delete_thread, thread_id)
     if thread and thread["agent"] in CHAT_AGENTS:
         try:                    # HX-22: the pictures of its folder go with it
@@ -1230,7 +1244,7 @@ async def chat_threads_delete(request: Request, thread_id: str, workers: bool = 
             _log.warning("Could not remove the checkpoints of a deleted chat (%s)", exc.key)
     if not ok:
         raise HTTPException(404, "Unknown thread")
-    await asyncio.to_thread(chat_files.forget, ctx.settings.data_dir, chat_files.folders_of(thread["messages"] if thread else []))
+    await asyncio.to_thread(chat_files.forget, ctx.settings.data_dir, chat_files.folders_of(thread["messages"] if thread else []) + left)
     return JSONResponse({"ok": True, "workers_cancelled": cancelled})
 
 

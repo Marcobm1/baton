@@ -8,7 +8,7 @@ import subprocess
 import sys
 import time
 
-from baton import agent_chat, delegate, ping
+from baton import agent_chat, delegate, ping, programs
 from baton.runner import LocalRepos, Runner, Task, TaskStore
 from test_runner import make_repo
 
@@ -420,7 +420,7 @@ def test_find_codex_prefers_native_exe_on_path_over_cmd(tmp_path, monkeypatch):
     cmd.write_text("")
     monkeypatch.delenv("BATON_CODEX_BIN", raising=False)
     monkeypatch.setattr(ping.os, "name", "nt")
-    monkeypatch.setattr(ping.shutil, "which", lambda name: str(exe) if name == "codex.exe" else str(cmd))
+    monkeypatch.setattr(programs.shutil, "which", lambda name: str(exe) if name == "codex.exe" else str(cmd))
 
     assert ping.find_codex() == str(exe)
 
@@ -435,7 +435,7 @@ def test_find_codex_resolves_native_exe_next_to_npm_wrapper(tmp_path, monkeypatc
     monkeypatch.delenv("BATON_CODEX_BIN", raising=False)
     monkeypatch.setattr(ping.os, "name", "nt")
     monkeypatch.setattr(ping.platform, "machine", lambda: "AMD64")
-    monkeypatch.setattr(ping.shutil, "which", lambda name: None if name == "codex.exe" else str(wrapper))
+    monkeypatch.setattr(programs.shutil, "which", lambda name: None if name == "codex.exe" else str(wrapper))
 
     assert ping.find_codex() == str(native)
 
@@ -451,7 +451,7 @@ def test_find_codex_resolves_nested_arm64_native_exe(tmp_path, monkeypatch):
     monkeypatch.delenv("BATON_CODEX_BIN", raising=False)
     monkeypatch.setattr(ping.os, "name", "nt")
     monkeypatch.setattr(ping.platform, "machine", lambda: "ARM64")
-    monkeypatch.setattr(ping.shutil, "which", lambda name: None if name == "codex.exe" else str(wrapper))
+    monkeypatch.setattr(programs.shutil, "which", lambda name: None if name == "codex.exe" else str(wrapper))
 
     assert ping.find_codex() == str(native)
 
@@ -468,7 +468,7 @@ def test_find_codex_resolves_vendor_bin_codex_exe(tmp_path, monkeypatch):
     monkeypatch.delenv("BATON_CODEX_BIN", raising=False)
     monkeypatch.setattr(ping.os, "name", "nt")
     monkeypatch.setattr(ping.platform, "machine", lambda: "AMD64")
-    monkeypatch.setattr(ping.shutil, "which", lambda name: None if name == "codex.exe" else str(wrapper))
+    monkeypatch.setattr(programs.shutil, "which", lambda name: None if name == "codex.exe" else str(wrapper))
 
     assert ping.find_codex() == str(native)
 
@@ -478,7 +478,7 @@ def test_find_codex_falls_back_to_cmd_only_when_no_native_binary_exists(tmp_path
     wrapper.write_text("")
     monkeypatch.delenv("BATON_CODEX_BIN", raising=False)
     monkeypatch.setattr(ping.os, "name", "nt")
-    monkeypatch.setattr(ping.shutil, "which", lambda name: None if name == "codex.exe" else str(wrapper))
+    monkeypatch.setattr(programs.shutil, "which", lambda name: None if name == "codex.exe" else str(wrapper))
 
     assert ping.find_codex() == str(wrapper)
 

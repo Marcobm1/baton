@@ -74,6 +74,29 @@ failure IDs also takes the rollback path when validation cannot complete.
 verify the retry selection, successful restart handoff, rollback and restored
 Machines card.
 
+## What he sees of an update, and when it goes in (HX-95, 2026-12-23)
+
+Marco asked for a notice each time something changes, as T3 Code gives. An update of Huo takes about
+25 minutes, nearly all of it tests, so "there is a new version" is not enough: he wants to know that it
+is coming, how far it is, and what it brought.
+
+- **The round button** at the foot of the list and of every page (`static/update.js`) is there only when
+  there is something to say: being tested (its ring fills with the time the last one took), ready to go in,
+  failed, or in since he last looked. It opens one card: the version, what it brings (the titles of the merge
+  commits) and one action. One who has read it does not see it again on that device.
+- **One notice says it is in**, with what it brings (Settings > Updates > "Tell me"), and one that a
+  version failed its tests. One for each version, restarts included (meta key `update_told`).
+- **By itself or when he says** (`updates_when`, "auto" from the start). With "ask" the check still
+  fetches and says which version waits; nothing is pulled until **Update now** (`POST /api/update`).
+  The tests and the rollback are the same both ways: the choice is when, never whether it is checked.
+- `update_view.py` turns what the updater knows into words for the page, the notice and
+  [the apps](apps.md): `GET /api/update`. The updater keeps who asked, since when and how long it took,
+  and `updates.jsonl` has the time (`took`) for the next one's ring.
+- "Restart to update" is not shown while the new version is tested: the files are new and the process is
+  not, which is what is expected then.
+
+Not done: a version number for each change. The commit is the version, as it says exactly what runs.
+
 ## Code on disk newer than the running process
 
 Templates are loaded once at start-up, like the Python code and the strings,

@@ -296,7 +296,7 @@ def test_the_terminal_says_it_too(logs, monkeypatch, capsys):
     assert cli.main(["usage", "--json", "--days", "30"]) == 0
     got = json.loads(capsys.readouterr().out)
     assert got["total"]["cost_usd"] == 4 and got["models_without_price"] == ["odd"] and got["unit"] == "day" and "estimate" in got["note"]
-    assert got["periods"] == [{"start": dt.date.today().isoformat(), "agents": {"claude-code": got["total"]}}]
+    assert got["periods"] == [{"start": dt.date.fromtimestamp(NOW).isoformat(), "agents": {"claude-code": got["total"]}}]
     assert cli.main(["usage"]) == 0
     out = capsys.readouterr().out
     assert re.search(r"claude-opus-5-6 +claude-code +1M +\$4.00\n", out) and "no price" in out and "estimate" in out

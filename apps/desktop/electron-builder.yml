@@ -1,0 +1,43 @@
+# How the installer is made (README.md, "Build"). The version comes from the workflow.
+appId: io.github.marcobm1.huo # Windows ties notices, shortcuts and updates to it: never change it
+productName: Huo
+copyright: MIT, Marcobm1
+directories:
+  output: dist
+  buildResources: assets
+files:
+  - src/**
+  - assets/**
+  - package.json
+asar: true
+electronDist: node_modules/electron/dist # the one npm has already checked, not a second download
+electronLanguages: [en-US, es]
+npmRebuild: false # nothing native
+
+# What an Electron program can be asked to do from outside, taken out: it is only Huo's window.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableCookieEncryption: true
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
+
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: assets/icon.ico
+nsis:
+  oneClick: true
+  perMachine: false # in his own folder: no administrator, neither now nor at each update
+  artifactName: Huo-Setup-${version}.${ext}
+  shortcutName: Huo
+  uninstallDisplayName: Huo
+  include: installer.nsh
+  deleteAppDataOnUninstall: false
+publish:
+  provider: generic
+  url: https://github.com/Marcobm1/baton/releases/download/desktop/
+  useMultipleRangeRequest: false # GitHub answers one piece at a time

@@ -46,9 +46,8 @@ from .agent_chat import (
     Permission,
     _as_text,
     _clip,
-    _clip_output,
 )
-from . import worker_requests
+from . import step_output, worker_requests
 from .chat_rules import ASK, Ask, Asks
 from .chat_settings import SETTINGS_TIMEOUT, SettingsChange, SettingsError
 from .chat_commands import OfferedCommands
@@ -99,7 +98,7 @@ def _codex_tool_kind(item_type: str) -> str:
         return "execute"
     if item_type == "fileChange":
         return "edit"
-    if item_type in ("fileRead", "webSearch"):
+    if item_type in ("fileRead", "webSearch", "imageView"):
         return "read"
     return "other"
 
@@ -199,7 +198,7 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
     def emit(self, event_type: str, /, **data) -> None:
         with self.cond:
             if len(self.events) < MAX_EVENTS:
-                self.events.append({"seq": len(self.events), "type": event_type, **data})
+                self.events.append({"seq": len(self.events), "type": event_type, "ts": round(time.time(), 1), **data})
             self.cond.notify_all()
 
     def wait(self, after: int, timeout: float) -> tuple[list[dict], bool]:
@@ -750,11 +749,10 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
             return ASK
         return Ask("command", command, cwd=str(params.get("cwd") or ""))
 
-    @staticmethod
-    def _codex_step(item: dict, method: str, tools: dict[str, dict]) -> dict | None:
+    def _codex_step(self, item: dict, method: str, tools: dict[str, dict]) -> dict | None:
         """A step as the page draws it, kept in `tools`; None for what is not one."""
         itype = str(item.get("type") or "")
-        if itype not in ("commandExecution", "fileChange", "mcpToolCall", "webSearch", "toolCall"):
+        if itype not in ("commandExecution", "fileChange", "mcpToolCall", "webSearch", "toolCall", "imageView", "imageGeneration"):
             return None
         tid = str(item.get("id") or secrets.token_hex(4))
         cmd = _command_text(item.get("command"))
@@ -764,13 +762,20 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
         )
         locs = _codex_locations(item)
         name, title, given = itype, (cmd or (locs[0] if locs else "") or itype)[:300], cmd
+        seen: Any = None                        # HX-94: the pictures it brings
+        if itype == "imageView" and locs and not self.container_name:
+            seen = step_output.of_file(locs[0], self.folder)
+        elif itype == "imageGeneration":
+            title = str(item.get("revisedPrompt") or itype)[:300]
+            seen = [{"type": "image", "data": item.get("result")}]
         out = str(item.get("aggregatedOutput") or item.get("output") or "")
         if itype == "mcpToolCall":              # HX-69: "github: create_issue", what it was given and what it said
             name, title = _server_tool(item), f"{item.get('server')}: {item.get('tool')}"[:300]
             given = _as_text(item["arguments"]) if item.get("arguments") else ""
             result, error = item.get("result"), item.get("error")
             parts = result.get("content") if isinstance(result, dict) else None
-            out = "\n".join(str(p.get("text") or "") for p in parts or [] if isinstance(p, dict)) or (str(error.get("message") or "") if isinstance(error, dict) else "")
+            seen = parts
+            out = "\n".join(str(p.get("text") or "") for p in parts or [] if isinstance(p, dict) and p.get("text")) or (str(error.get("message") or "") if isinstance(error, dict) else "")
         t = tools.setdefault(tid, {
             "id": tid, "name": name[:300], "title": title, "kind": _codex_tool_kind(itype),
             "status": status, "input": _clip(given, 5000) if given else "",
@@ -781,8 +786,7 @@ class CodexChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange,
             t["title"] = title
         if locs:
             t["locations"] = locs
-        if out:
-            t["output"] = _clip_output(out)
+        step_output.add(getattr(self, "upload_dir", None), t, out, seen)
         return dict(t)
 
     def _approval(self, rid: Any, method: str, params: dict, child: str = "") -> None:

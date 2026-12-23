@@ -36,7 +36,8 @@ def served(tmp_path, monkeypatch):
 
 def test_another_build_shows_the_pill_keeps_text_and_reloads_once(chromium, served):  # noqa: F811
     browser, expect = chromium
-    context = browser.new_context(viewport={"width": 1200, "height": 800})
+    # A narrow window: in a wide one the round button of the list says it (test_hx95_update_browser.py).
+    context = browser.new_context(viewport={"width": 800, "height": 800})
     context.add_init_script("window.EventSource = undefined")
     context.route(f"{BASE}/**", served)
     page = context.new_page()

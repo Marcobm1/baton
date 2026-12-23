@@ -271,6 +271,7 @@
       words.append(make("span", "", m.label));
       if (m.label !== m.id) words.append(make("code", "", m.id));
       if (m.own) words.append(make("span", "agent-own", T.agm_own));
+      else if (m.new) words.append(make("span", "agent-own is-new", T.agm_new));
       row.append(star, words);
       if (m.own) row.append(iconButton("x", say(T.agm_remove, {model: m.id}), () => change(m.id, "own", false, "[data-add]")));
       else {

@@ -1,0 +1,29 @@
+{
+  "name": "huo-desktop",
+  "productName": "Huo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Huo in a window of its own",
+  "author": "Marcobm1",
+  "license": "MIT",
+  "homepage": "https://github.com/Marcobm1/baton",
+  "type": "module",
+  "main": "src/main.js",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test \"test/unit/*.test.js\"",
+    "test:app": "node --test --test-concurrency=1 \"test/app/*.test.js\"",
+    "build": "electron-builder --win nsis --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "playwright-core": "1.66.1"
+  }
+}

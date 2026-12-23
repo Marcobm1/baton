@@ -1,0 +1,51 @@
+/* The shell's own pages. The values are those of baton/static/paper-night.css (Paper and Night). */
+:root {
+  color-scheme: light;
+  --ground: #fbf8f1; --bar: #f3eee3; --surface: #fffdf8; --line: #e4dccb; --outline: #b9af9c;
+  --text: #1c1b19; --muted: #6b665d; --accent: #a9502f; --on-accent: #fff; --bad: #8a2a22; --ok: #1c4428;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ground: #171614; --bar: #121110; --surface: #1f1e1b; --line: #2e2c28; --outline: #5c574e;
+  --text: #ede8dd; --muted: #a39c8e; --accent: #e08a66; --on-accent: #2a120a; --bad: #f08a7f; --ok: #a3ddb3;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; background: var(--ground); color: var(--text); font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; user-select: none; }
+/* The window's own bar: where it is held, with the system's buttons at its right. */
+.bar { flex: none; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 150px 0 14px; background: var(--bar); color: var(--muted); font-size: 12px; -webkit-app-region: drag; }
+.bar img { width: 16px; height: 16px; }
+main { flex: 1; min-height: 0; overflow: auto; }
+h1, h2, p { margin: 0; }
+button, input { font: inherit; color: inherit; }
+button { min-height: 34px; padding: 0 14px; border: 1px solid transparent; border-radius: 8px; background: var(--accent); color: var(--on-accent); font-weight: 600; cursor: pointer; }
+button.plain { background: transparent; color: var(--text); border-color: var(--outline); font-weight: 500; }
+button:hover:not(:disabled) { filter: brightness(1.08); }
+button.plain:hover:not(:disabled) { filter: none; background: color-mix(in srgb, var(--text) 6%, transparent); }
+button:disabled { opacity: .55; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.muted { color: var(--muted); }
+.small { font-size: 12.5px; }
+.bad { color: var(--bad); }
+.ok { color: var(--ok); }
+
+/* ------------------------------------------------ Huo does not answer */
+.away { display: grid; place-content: center; justify-items: center; gap: 12px; padding: 24px; text-align: center; }
+.away img { width: 64px; height: 64px; }
+.away h1 { font-size: 22px; font-weight: 620; letter-spacing: -.01em; }
+.away p { max-width: 30rem; overflow-wrap: anywhere; }
+.away .do { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
+
+/* ------------------------------------------------------------- Options */
+.options { padding: 18px 22px 22px; }
+.options section { padding: 14px 0; border-top: 1px solid var(--line); }
+.options section:first-child { padding-top: 0; border-top: 0; }
+.options h2 { margin-bottom: 8px; font-size: 13px; font-weight: 650; }
+.row { display: flex; gap: 8px; }
+.row input { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid var(--outline); border-radius: 8px; background: var(--surface); user-select: text; }
+.options .said { min-height: 19px; margin-top: 6px; }
+.tick { display: flex; align-items: center; gap: 10px; min-height: 32px; cursor: pointer; }
+.tick input { flex: none; width: 17px; height: 17px; margin: 0; accent-color: var(--accent); }
+.tick:has(:disabled) { color: var(--muted); cursor: default; }
+.version { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }

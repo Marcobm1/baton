@@ -240,7 +240,12 @@
       list[list.length - 1].focus();
     }
   });
-  document.addEventListener("click", function (ev) { if (more.open && !more.contains(ev.target)) close(false); });
+  // A press outside only closes it, as in any phone: it does not open what was under the finger. The other tabs do go.
+  document.addEventListener("click", function (ev) {
+    if (!more.open || more.contains(ev.target)) return;
+    close(false);
+    if (!ev.target.closest || !ev.target.closest(".tab-bar")) { ev.preventDefault(); ev.stopPropagation(); }
+  }, true);
   document.addEventListener("keydown", function (ev) {
     if (ev.key === "Escape" && more.open && !ev.defaultPrevented) {
       ev.preventDefault();

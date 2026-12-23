@@ -256,6 +256,8 @@ Now the page and the server compare builds:
 - **`review-loader.js`**: when the import fails it asks `/healthz` which build runs;
   another build means reload once or a "Reload to update" toast, otherwise the old
   "Could not open" message.
+- **The round button says it first** (HX-95): `live.js` sends `huo:build` before it shows the pill. Where the
+  button is, it takes the event (`preventDefault`) and offers Reload in [its card](self-update.md).
 
 Alternatives: reloading on every mismatch (it would lose text and could loop while a
 proxy mixes old and new answers); a version endpoint polled on a timer (one more

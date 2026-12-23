@@ -215,7 +215,8 @@ async def models(agent: str = "", keep: str = "", ctx: AppContext = CTX):
                  **{mark: m in kept.get(mark, ()) for mark in agent_prefs.MARKS}} for m, v in whole.items()]
         order = {m: i for i, m in enumerate(kept.get("fav", ()))}
         rows.sort(key=lambda r: (r["hidden"], not r["fav"], order.get(r["id"], 0)))
-        return {**groups(ctx, agent, keep[:200], families=families), "all": rows}
+        listed = groups(ctx, agent, keep[:200], families=families)
+        return {**listed, "all": [row | {"new": row["id"] in listed["new"]} for row in rows]}
 
     return JSONResponse(await asyncio.to_thread(read), headers=_PRIVATE)
 

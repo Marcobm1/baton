@@ -177,10 +177,13 @@ class Ended:
                 return                          # what is left of GitHub's hour is his
             self._asked[(repo, branch)] = time.time()
             try:
-                pull = chat_list.which_ended(await ctx.pulls.of_branch(repo, branch))
+                pulls = await ctx.pulls.of_branch(repo, branch)
             except PullError as exc:
                 _log.info("The pull requests of a branch could not be read (%s)", exc.key)
                 continue
+            pull, shown = chat_list.which_ended(pulls), chat_list.which_shown(pulls)
+            for row in rows if shown else ():               # HX-95: its row says it
+                await asyncio.to_thread(chat_list.saw, ctx.settings.data_dir, row["id"], repo, shown["number"], "draft" if shown.get("draft") and shown["state"] == "open" else shown["state"])
             for row in rows if pull else ():
                 if not _live_state(ctx, row["id"]):
                     await asyncio.to_thread(_end, ctx, row["id"], repo, pull, row["said"])

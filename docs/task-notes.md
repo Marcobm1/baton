@@ -184,3 +184,20 @@ fix small, colours only in `static/paper-night.css`; add the rest as DS tasks.
 
 Check: a browser test that fails on sideways scroll at 390 px on each of those pages; the audit page lists every page
 and mode looked at; at most six small screenshots in the repository.
+
+## HX-34
+
+With the real Claude Code and Codex: live answers, "Compare two answers", "Another opinion", a race (AO-15), a chat in
+its own copy (HX-39), its editor (HX-40), read aloud (HX-45) and the status of the providers.
+[What each one does](huo-2-handoff.md).
+
+## WS-10
+
+Requires labelled examples of waits and actual loops. Keep raw logs private and do not automate intervention.
+
+## HX-99
+
+While an update is tested, for about 25 minutes, the files on disk are the new ones and the process is the old one, so a page can
+get a new script with an old answer. Testing in a copy apart (its own folder and environment) and then only moving `main` and
+restarting would make it seconds, and a version that fails would never touch what runs. The cost: a second environment on disk
+(about 1 GB), and the updater, which is what must never break, changed at its heart. That is why Marco decides.

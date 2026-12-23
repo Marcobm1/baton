@@ -1414,6 +1414,85 @@ The rows of [recount.md](t3code-parity/recount.md) are in brackets.
 - Found right after: his computer refused this version at night. `test_learn_reminder` read the real time and failed in quiet hours, and `test_hx81_keys_browser` failed now and then because
   the list, drawn again with something new, lost the row he was on with the keyboard. It keeps it now (`render` in `chat-common.js`).
 
+## HX-95 | An update that is told, and a page ready for its apps (2026-12-23)
+
+Marco asked for a desktop app and one for Android, and for a notice whenever something changes. [apps.md](apps.md) is the contract the two apps are made
+against (HX-96, HX-97), and [self-update.md](self-update.md#what-he-sees-of-an-update-and-when-it-goes-in-hx-95-2026-12-23) what he sees of an update.
+
+- **The apps are a shell.** The pages stay on the server, so a change of Huo needs no new app. Rewriting them for each system would be two more Huos to keep.
+- **Server:** `update_view.py`, `app_feed.py` (table `app_notices`), `routes/app.py`. **Page:** `static/update.js` (button and card), `static/shell.js` (`window.HuoApp`).
+  A page must never need the shell: `HuoApp.is` is "" in a browser and all works.
+- **The bars leave room for the window's buttons** with `--wco-right`, `--wco-left` and `--wco-high` (`style.css`), which are 0 in a browser. A new bar at the top right has to use them.
+- **A row of the list counts its turn** and has the number and the colour of its pull request. What it knows of it is kept (`chat_threads.pull`) when Huo asks GitHub anyway:
+  the list asks nothing by itself.
+- **Every event of a chat has its time now** (`ts`), also with Claude Code and Codex. Without it a turn that was folded after a reload counted from the reload.
+- **Not tried:** a real update of his computer with the button in front of him. It is checked with an updater of the tests and real temporary checkouts.
+- **To think about (HX-99):** during the tests of an update the files on disk are new and the process is old, for 25 minutes. Testing in a copy apart would make the change a restart
+  of seconds, and a version that fails would never touch what runs.
+- Tests: `tests/test_hx95_update.py`, `tests/test_hx95_update_browser.py`, `tests/test_hx95_rows_browser.py`.
+
+## HX-98 | Lighter to open (2026-12-23)
+
+[performance.md](performance.md#opening-a-page-on-a-slow-phone-hx-98-2026-12-23) has the causes, the numbers and what was left. For whoever goes on:
+
+- Several settings at once: `own_settings.everything()` or `db.meta_values()`. A program of the PATH in something a page asks: `programs.which()`, not `shutil.which()`.
+- `python -m scripts.bench_open --only chat` before and after a change of the chat page. `tests/test_hx98_light.py` fails if a page opens the database many more times.
+
+## HX-94 | What was left, by eye (2026-12-23)
+
+The two windows side by side, and every page measured in five looks at 1440 and 390 px (contrast, what is cut, what has no name, the size of what is pressed).
+
+- **Answers:** headings a step bigger, and a file that opens has the picture of its kind and the colour of a link. The picture is out of the line (`position: absolute`): inside it, it was
+  left alone at the end of a line on a phone.
+- **A new model is marked** for 14 days (`new_models.py`, meta `models_seen_<agent>`). The first list ever seen marks nothing.
+- **Back and forward** (`.lk-steps`) only where Huo has a window of its own; a browser has them already.
+- **The whole row of a task opens it** (`.task-title::after` over the row). It lit up under the pointer and only its title did anything. A row of the queue keeps only its title: it is dragged.
+- **On a phone, 40 px** for what is pressed outside the chat, in one rule at the end of `style.css`. It is inside `:where()` so that it weighs nothing and a page that asks for 44 keeps them.
+- **A press outside "More" only closes it.** Before, it also opened what was under the finger.
+- **For its Windows app:** every page says its colours (`shell.js` is also in the pages of signing in, a new device and an error), and in a narrow window `.mobile-top` leaves room for
+  the window's buttons.
+- Tests: `tests/test_hx94_look.py`, `tests/test_hx94_models.py`.
+
+## HX-94 | The rest of the comparison (2026-12-23)
+
+- **Pictures and the whole output of a step** (`step_output.py`). What a tool answers with besides text (a screenshot of an MCP server, a picture that Codex looked at or made) was thrown away.
+  - `add()` is the one way in, for Claude Code, Codex and ACP. A step gets `pictures` and `whole`: names under `<data>/chat-uploads/<chat>/`, which `chat_files.find()` serves.
+  - A picture is named by what is in it, so the same one twice is one file; six a step, checked as his own are. An SVG is not kept.
+  - The page takes both ends of a long output. All of it is kept from 4,000 characters to 4 MB, but not of a file that was read (it is there) nor of anything that names a `.env`.
+  - They go with the conversation: `chat_files.forget()` asks `step_output.used()`, which looks at saved messages and saved subagents.
+- **The side panel:** the list of what it opens takes a letter or the arrows. Its tabs are carried with the mouse, or moved from their menu (a finger, the keyboard). No library: 30 lines of pointer events.
+- **What an update stops:** `/api/update` has `stops`, the conversations at work and whether each goes on by itself (Claude Code and Codex, with the switch on). The feed of the apps does not have it.
+- Tests: `tests/test_hx94_steps.py`, `tests/test_hx94_panel.py`.
+
+Left out, and why:
+
+| row | what | why |
+|---|---|---|
+| a55, a74 | a card where the agent asks him to open a link or use a template | a link in an answer already opens in the panel with a press; a card would bring what a web told the agent one press closer |
+| a73 | what the agent says in the middle of its work, apart | it is already between its steps, and the fold shows it |
+| a81 | a box of its own for each subagent | they run inside the agent's process; the conversation has the box, and a task its own copy |
+| c127 | settings of every project, and what each changes | what a project can set already starts from Huo's own; a third place to look for one is worse |
+| d1, d4 | more sources of quota, or one by address and token | only what the official programs say (`AGENTS.md`), and no more tokens to keep |
+| d30, d31 | variables and launch options of each agent | with them an agent could be started with less protection than the page says |
+| d44, d45 | Codex's extras, OpenCode's own agents | Huo starts OpenCode with its `baton` agent, which denies first; another would drop that |
+| d62 | 12 or 24 hours | the hour follows the language |
+| d73, d74 | less in the background on battery or locked | his is a desktop computer with no battery, and a page out of sight already asks for nothing |
+| e12 | what each device shows | how the list is grouped is already of each device; the rest is the same everywhere, on purpose |
+| e28 | a port of the PC on the phone | the web view already shows it, and nothing is opened to the network |
+| e39 | `baton` on the PATH | it changes his system for a command he hardly writes; it runs from the `.venv` of its folder |
+| e40 | devices from the terminal | the list lives in the server; Settings, Devices does it from any of them |
+
+## HX-96 | The Windows app (2026-12-23)
+
+[Its README](../apps/desktop/README.md) has the options, what is where, the release and the security. For whoever goes on:
+
+- It is a window around the pages: a change of Huo reaches it with no new version of the app. A new version is only for what is in `apps/desktop`: the push to main makes it, tests
+  it and publishes it in the release `desktop`, which each installed copy looks at.
+- It opens at `/chat`. The clipboard may be read by the page itself (Paste in the terminal), never by a frame.
+- Its tests of the window, against a real Huo and of the installer run only on GitHub Actions. On his PC only `npm test`, the rules, which need nothing installed.
+- **Not seen yet by anybody:** an update brought from GitHub itself (it was tried with a server of the test), what SmartScreen shows, a real microphone, waking from sleep, starting with Windows.
+- A notice that comes while the app is closed is not shown later: it would tell of what he has already seen in the page.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

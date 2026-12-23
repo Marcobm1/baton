@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import shutil
 import subprocess
 import threading
 import time
@@ -13,6 +12,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Callable
 
+from . import programs
 from .outbox import prompt_rule
 from .ping import _NO_WINDOW, agent_env, find_agy, find_claude, find_codex
 from .project_detail import DEFAULT_OWNER_TAG, normalize_owner_tag
@@ -109,7 +109,7 @@ def find_opencode() -> str | None:
     explicit = os.environ.get("BATON_OPENCODE_BIN")
     if explicit:
         return explicit
-    found = shutil.which("opencode")
+    found = programs.which("opencode")
     if found and found.lower().endswith((".cmd", ".ps1", ".bat")):
         exe = Path(found).parent / "node_modules" / "@opencode" / "cli" / "bin" / "opencode.exe"
         return str(exe) if exe.is_file() else None

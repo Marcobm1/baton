@@ -65,6 +65,8 @@
 .thread-line { display: flex; align-items: center; gap: .5rem; } .thread-line > .thread-title { flex: 1; min-width: 0; }
 .thread-branch { display: inline-flex; align-items: center; gap: .3rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .thread-branch .icon { flex: none; width: 12px; height: 12px; }
+.thread-pull { flex: none; display: inline-flex; align-items: center; gap: .2rem; margin-left: auto; color: var(--ok); font-size: var(--fs-sm); line-height: 16px; font-variant-numeric: tabular-nums; } .thread-pull .icon { width: 12px; height: 12px; }
+.thread-pull[data-how="draft"] { color: var(--faint); } .thread-pull[data-how="merged"] { color: var(--accent-text); } .thread-pull[data-how="closed"] { color: var(--bad); }
 .paper-night .thread-item .thread-act { top: .3rem; right: .35rem; width: 24px; height: 24px; }
 .paper-night .thread-item .thread-act:hover { background: var(--row-on); }
 .paper-night .thread-folder { margin-top: .35rem; }
@@ -530,7 +532,6 @@
 .setup-acts { display: flex; flex-wrap: wrap; gap: .4rem; padding: .35rem .75rem .65rem; }
 @media (max-width: 899px) { .setup-head { min-height: 44px; } .setup-tool { width: 40px; min-height: 40px; } .setup-line { flex-wrap: wrap; min-height: 40px; } .setup-line > .setup-note { order: 1; flex: 1 0 calc(100% - 1.5rem); margin: -.45rem 0 .3rem 1.5rem; white-space: normal; } .setup-line > .setup-note:empty { display: none; } .setup-line > .setup-name { flex: 1; min-width: 0; } .setup-stages:has(.setup-tool) > [data-key="copy"] .setup-time { margin-right: 6rem; } .setup-acts { display: grid; grid-template-columns: 1fr 1fr; } .setup-acts .btn:last-child:nth-child(odd) { grid-column: 1 / -1; } .setup-acts .btn { min-height: 44px; justify-content: center; text-align: center; white-space: normal; } }
 /* HX-91: the list in his hands: done, groups, drag and drop, projects, last searches, what weighs on this computer. */
-.lk-steps { display: inline-flex; margin-left: auto; } .lk-steps[hidden] { display: none; }
 [data-list-projects].is-on { color: var(--accent-text); background: var(--accent-soft); }
 .ls-strain { color: var(--warn); }
 .thread-folder > summary > .icon:first-child { flex: none; width: 14px; height: 14px; margin-right: .45rem; color: var(--muted); }
@@ -576,3 +577,8 @@
 .ls-new { justify-self: start; } .ls-wrong { color: var(--bad); }
 .ls-dialog .worker-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; padding: 0; border: 0; }
 @media (pointer: coarse) { .ls-filter-row, .ls-place, .ls-filter-all, .ls-past-one, .ls-past-head button { min-height: 44px; } .ls-icon { width: 44px; height: 44px; } }
+
+/* HX-95: the bar at the right edge of the window leaves room for its buttons (style.css has the measures). */
+.paper-night .chat-shell:not(.has-panel) .chat .chat-topbar { padding-right: calc(.65rem + var(--wco-right)); }
+.paper-night .chat-shell.has-panel .wb-head { padding-right: calc(.5rem + var(--wco-right)); }
+@media (max-width: 959px) { .paper-night .chat-shell:not(.has-panel) .chat .chat-topbar { padding-right: calc(.35rem + var(--wco-right)); } }

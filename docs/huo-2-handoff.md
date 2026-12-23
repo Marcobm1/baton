@@ -1541,6 +1541,8 @@ The look of HX-102 was at pages with little in them. With tasks in every state, 
   The six limits of a mandate are one group, with room before the boxes.
 - Smaller: the project of a task with a long title was one letter in the bar, "Priority: low" was pale, "Cancel task" and "PR open" were small for a finger, the three
   things over Tasks did not fit at 320 px, a button of Learn touched its text.
+- **A chat took him back to its end** when something grew in the moment between his scroll up and the event that tells of it (3518 px in the test). `follow()` in
+  `chat-common.js` looks at where he is first. GitHub found it: a drawing up there was never made.
 - **139 checks of "it fits the screen" could not fail** on a phone: they compared with `innerWidth`, which in the emulator grows with the page.
   They use `documentElement.clientWidth`; `tests/test_hx103_look.py` refuses the other.
 - **A test that held a request sometimes never got it** (`test_hx60_writing.py`, twice on GitHub). Repeated 1,150 times there with a record of the page: Huo sent the

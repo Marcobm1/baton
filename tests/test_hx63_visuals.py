@@ -438,6 +438,20 @@ def test_one_out_of_sight_does_not_hold_the_hung_one(chromium, server):  # noqa:
 
 
 @browser_only
+def test_what_grows_as_he_goes_up_does_not_take_him_back_down(chromium, server):  # noqa: F811
+    browser, _expect = chromium
+    context, page = _open(browser, *server, "Un párrafo.\n\n" * 120)
+    try:
+        page.wait_for_function("(() => { const s = document.querySelector('[data-chat-scroll]'); return s.scrollTop > 300 && s.scrollHeight - s.scrollTop - s.clientHeight < 2; })()")
+        # HX-103: the browser tells of a scroll a moment later, and what grew in that moment put him at the end again.
+        at = page.evaluate("""() => { const s = document.querySelector('[data-chat-scroll]'); s.scrollTop = 0; document.dispatchEvent(new Event('huo:grew'));
+            return new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(s.scrollTop)))); }""")
+        assert at == 0
+    finally:
+        context.close()
+
+
+@browser_only
 def test_out_of_sight_it_waits(chromium, server):  # noqa: F811
     browser, expect = chromium
     count = "<p id=p>0</p><style>@keyframes g{to{opacity:.5}} p{animation:g 1s infinite}</style><script>let n = 0; setInterval(() => { p.textContent = ++n }, 40); (function f() { p.dataset.f = +(p.dataset.f || 0) + 1; requestAnimationFrame(f) })()</script>"

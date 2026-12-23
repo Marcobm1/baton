@@ -50,11 +50,14 @@ class PromptQueue:
         self.queue_held = False
         self.queue_left: list[dict] = []        # what waited when it closed, for who keeps it (chat_kept)
         self._send_next = ""     # id of the item to deliver once the interrupted turn ends
+        self._queue_rev = 0      # HX-118: how many times it was told, so a page knows which telling is the later
 
     # ---------------------------------------------------------------- views
     def queue_state(self) -> dict:
         with self.cond:
+            self._queue_rev += 1
             return {
+                "rev": self._queue_rev,
                 "items": [{"id": q["id"], "text": q["note"], "attachments": q["attachments"],
                            "step": q.get("flags", {}).get("step", ""),
                            **{k: q["flags"][k] for k in ("by", "sched") if q.get("flags", {}).get(k)}} for q in self.queue],

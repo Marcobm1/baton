@@ -111,6 +111,7 @@ from .terminals import Terminals
 from .update_view import UpdateView, tell as tell_update
 from .web_push import WebPush
 from .web_view import WebViews
+from .web_view import sweep as sweep_visits
 from .tongue import Language, PerDevice, Words, now
 from .townhall_bridge import TownHallService
 from .colleague_transport import contained_adapters
@@ -911,6 +912,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
             telegram_approvals.start()               # idle until a reminder carries buttons
         keep_awake.start()                           # holds nothing while the switch is off
         keeper.start()                               # HX-76: first, the chats the last stop cut
+        threading.Thread(target=sweep_visits, name="web-view-sweep", daemon=True).start()      # HX-119
         stopping = asyncio.Event()
         monitor = asyncio.create_task(thermal_loop(stopping))
         # Background loop keeps token usage and quota cards fresh without blocking pages.

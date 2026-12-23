@@ -190,6 +190,9 @@ CASES = [
      "'gone'"),
     ("ref-quiz-term", f"{TOPIC}/quiz.yml", "terms: [shallow-copy]", "terms: [deep-copy]", "quiz.yml",
      "'deep-copy'"),
+    ("ref-check-term", PART2, "answer: [2, 3]", "answer: [2, 3]\nterms: [deep-copy]", PART2, "'deep-copy'"),
+    ("check-terms-not-a-list", PART2, "answer: [2, 3]", "answer: [2, 3]\nterms: mutable", PART2,
+     "'terms' must be a list"),
     ("ref-malformed", PART2, "When you need", "See [[Copy Rules]]. When you need", PART2, "is not a reference"),
     # answer within range and 1-based
     ("answer-high", PART1, "answer: 2\n", "answer: 4\n", PART1, "out of range"),

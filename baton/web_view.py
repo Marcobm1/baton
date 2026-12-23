@@ -7,7 +7,8 @@ addresses of the page work because it is really open on the PC.
 
 The browser is driven through a pair of pipes only Huo holds (`--remote-debugging-pipe`), never a
 port that another program of the computer could use. It has its own empty profile, deleted when it
-ends: none of his sessions. It ends when nobody has looked for some minutes.
+ends: none of his sessions. It ends when nobody has looked for some minutes. If Huo is ended at once,
+nobody deletes it: the next Huo does as it starts (`sweep`, HX-119).
 
 HX-70: he goes where he likes, but never to Huo's own page; while an agent uses the page, it opens only
 addresses of this computer (`outside()`), wherever the address comes from: what is written, a link, a
@@ -51,6 +52,8 @@ QUALITY = 70
 SIZE = (120, 5120)            # of the page: at 50 % of zoom it has twice the pixels of the screen
 SCALE = (.5, 4.0)
 MAX_ORIGINS = 50
+PROFILE = re.compile(r"huo-web-(?:(\d{1,9})-)?[a-z0-9_]{8}")       # and the Huo that made it (HX-119)
+DAY = 86400.0
 INSIDE = Path(__file__).with_name("static") / "web-inside.js"
 MAX_TEXT = 5000
 KEYS = {"Enter": (13, "\r"), "Tab": (9, "\t"), "Backspace": (8, ""), "Delete": (46, ""), "Escape": (27, ""),
@@ -228,6 +231,35 @@ def arguments(browser: str, profile: Path) -> list[str]:
     return [*argv, "about:blank"]
 
 
+def _in_use(folder: Path, huo: str) -> bool:
+    """Whether the Huo that made this profile is still running. Those of before HX-119 do not say which: after a day, no."""
+    made = folder.stat().st_mtime
+    if not huo:
+        return time.time() - made < DAY
+    try:
+        return psutil.Process(int(huo)).create_time() <= made + 1      # its number may be of another program by now
+    except psutil.Error:                         # silent: it is not there any more
+        return False
+
+
+def sweep(where: Path | None = None) -> int:
+    """HX-119: delete the profiles of browsers whose Huo was ended before it could (an update, the power)."""
+    gone = 0
+    for one in (where or Path(tempfile.gettempdir())).glob("huo-web-*"):
+        name = PROFILE.fullmatch(one.name)
+        try:
+            if not name or one.is_symlink() or not one.is_dir() or _in_use(one, name[1] or ""):
+                continue
+        except OSError as exc:
+            log.debug("Web view: %s could not be looked at (%s)", one.name, type(exc).__name__)
+            continue
+        shutil.rmtree(one, ignore_errors=True)
+        gone += not one.exists()
+    if gone:
+        log.info("Web view: deleted what %d earlier browsers had left", gone)
+    return gone
+
+
 class Browser:
     """One browser process: calls with their answers, and events to whoever has the page."""
 
@@ -235,7 +267,7 @@ class Browser:
         found = find_browser()
         if not found:
             raise WebError("web_missing", 501)
-        self.profile = Path(tempfile.mkdtemp(prefix="huo-web-"))
+        self.profile = Path(tempfile.mkdtemp(prefix=f"huo-web-{os.getpid()}-"))
         self._lock, self._next = threading.Lock(), 0
         self._waiting: dict[int, dict[str, Any]] = {}
         self.listeners: dict[str, Callable[[str, dict[str, Any]], None]] = {}
@@ -266,10 +298,18 @@ class Browser:
                 break
             *whole, rest = (rest + data).split(b"\0")
             for raw in whole:
-                self._message(json.loads(raw))
-        self.alive = False
+                try:
+                    self._message(json.loads(raw))
+                except WebError as exc:          # an event that was on its way when it was closed
+                    log.debug("Web view: an event after the end (%s)", exc.key)
+                except Exception as exc:         # HX-119: this thread also deletes the visit: one odd event does not end it
+                    log.warning("Web view: an event was not dealt with (%s)", type(exc).__name__)
         with self._lock:
             waiting = list(self._waiting.values())
+            if self.alive:                       # it ended by itself
+                self.alive = False
+                os.close(self.proc.write)
+        os.close(self.proc.read)
         for slot in waiting:
             if "done" in slot:
                 slot["done"].set()

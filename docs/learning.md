@@ -101,10 +101,11 @@ readable without Baton:
 | `$…$`, `$$…$$` (or `\(…\)`, `\[…\]`) | A formula in TeX, drawn in the page; `$5` and `$HOME` stay text ([HX-63](visuals.md#formulas)) |
 
 **A `check` block / a `quiz.yml` question**: `id`, `type` (`single`, `multi`),
-`prompt`, `options`, `answer` (1-based index, or a list for `multi`), `explain`.
+`prompt`, `options`, `answer` (1-based index, or a list for `multi`), `explain` and
+an optional `terms` (a list of glossary ids, as in `terms: [reference, mutable]`): a
+miss brings them to the [review](#review-queue-le-09-2026-12-13) with the question.
 `quiz.yml` is a mapping with one field, `questions`, the list. Quiz questions add
-`part` (file name without `.md`) and `terms` (glossary ids) so a miss links back to
-what to review. `prompt`, `options` and `explain` are inline
+`part` (file name without `.md`), so a miss links back to what to read again. `prompt`, `options` and `explain` are inline
 Markdown. Optional `shuffle` (`true` or `false`): the options are shown in a shuffled
 order unless it is `false`; use `false` for options that only make sense as written
 ("all of the above", "both A and B", ranges in order). See
@@ -586,7 +587,7 @@ answers; every page fit 380 px in both themes with long code and output; the fol
 **Leitner boxes.** A card sits in a box, and box n waits 1, 3, 7, 16, 35, 90 or 180 days. A miss
 puts it in the first box (back tomorrow); a right review moves it one box on; right in the
 180-day box, it is learned and leaves the queue. A missed check or quiz question enters with
-the glossary terms it names (a quiz question's `terms`, and every `[[id]]` in its prompt,
+the glossary terms it names (its `terms`, and every `[[id]]` in its prompt,
 options and explanation). Alternatives not taken:
 
 - **SM-2 / Anki** (a "how hard was it" grade from 0 to 5 and an ease factor per card): finer
@@ -638,8 +639,10 @@ What Marco's course showed that the example did not (checked read-only on 2026-1
 temporary data folder and a moved clock): 132 questions (82 checks, 50 quiz questions). **None of the
 82 checks names a term**: his checks never write `[[id]]` in the prompt, options or explanation (the
 example's does), so a missed check brings no term and only quiz questions do (73 of his 242 terms,
-up to 3 per question, `broadcasting` and `model-capacity` named by 4). Task LE-11 proposes an optional
-`terms` on checks. Definitions are plain text with `*`, `+=` and `@` in them (`matmul`, `in-place`), so
+up to 3 per question, `broadcasting` and `model-capacity` named by 4). So since LE-11 (2026-12-23) a check
+may have `terms` too. They are for review only: the page does not show them (they could give the answer
+away), nor does the glossary say that the part cites them. Terms given to a check he had already missed
+come to the review; the check's own card stays in its box. Definitions are plain text with `*`, `+=` and `@` in them (`matmul`, `in-place`), so
 the card shows them as text, never as Markdown (`*` would turn into italics). 10 terms have the same
 Spanish and English name (`buffer`, `transformer`): the card then asks only for the definition in practice.
 Every one of the 132 questions (form and graded) and 73 term cards, the longest Spanish name 50 characters,

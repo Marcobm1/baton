@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Let a check name its glossary terms (LE-11)"
+next: "Read a part by sections, each a step (LE-21)"
 updated: 2026-12-23
 updated_by: claude-code
 open_source: true
@@ -18,9 +18,9 @@ links:
 ---
 
 ## Done recently
-- 2026-12-23: HX-117: an old process of Huo that does not end no longer spoils an update ([what happened](docs/self-update.md))
-- 2026-12-23: HX-116: a notice when a helper that looked by itself proposes something new ([when](docs/helpers.md))
-- 2026-12-23: HX-114: once a month the tests run with the clock 40 days ahead; none expires, as was thought ([why](docs/testing.md))
+- 2026-12-23: HX-119: the web view always deletes the data of the visit, also after Huo was ended at once ([what was left](docs/workbench.md))
+- 2026-12-23: HX-118: a late answer no longer wipes what he writes in another chat, nor brings back a sent message ([how](docs/agents-chat.md))
+- 2026-12-23: LE-11: a check of a part may name its glossary terms, and a miss brings them to the review ([format](docs/learning.md))
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -78,11 +78,9 @@ links:
   [Checks](docs/task-notes.md#le-25)
 - [ ] [LE-27] (Marco) Live check: give Readings the next thing he reads (after: LE-26)
   [Checks](docs/task-notes.md#le-27)
-- [ ] [LE-11] Let a check name its glossary terms (after: LE-09)
-  [Checks](docs/task-notes.md#le-11)
-  Recommended: claude-code, sonnet, medium
 - [ ] [LE-21] Read a part by sections, each a step (after: LE-20)
   [Checks](docs/task-notes.md#le-21)
+  Recommended: claude-code, opus, high
 - [ ] [LE-22] Python blocks he edits, checked by hidden tests (after: LE-07)
   [Checks](docs/task-notes.md#le-22)
 ### Team collaboration (TC)
@@ -146,9 +144,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-23 (claude-code): HX-119: `sweep` and `Browser._listen` in web_view.py, web.py; tests/test_hx24_web_view.py
+- 2026-12-23 (claude-code): HX-118: `rev` in chat_queue.py, `renderQueue` and `landed` in agents-chat.js, drafts.js; tests/test_hx118_order.py
+- 2026-12-23 (claude-code): LE-11: `terms` on a check (learning.py), docs/learning.md; tests/test_learn_review.py, tests/test_learning.py
 - 2026-12-23 (claude-code): HX-117: watchdog.py (`end_old`), `LEAVE_SECONDS` in __main__.py; tests/test_tl10_boot_check.py
 - 2026-12-23 (claude-code): HX-116: `Looks.on_news`, notify.py (`notify_aide`), aide_looks.py; tests/test_hx116_told.py
 - 2026-12-23 (claude-code): HX-114: .github/workflows/clock.yml, tests/test_docker_watch.py
-- 2026-12-23 (claude-code): HX-115: static/faces, `aides.FACES`, `HuoIcon.face`, aides.css, chat-list.js, agents-chat.js; tests/test_hx115_faces.py
-- 2026-12-23 (claude-code): HX-113: `.page-head`, `.page-tabs`, `.empty-state` in pages-frame.css, `m.up`, the heads of 14 templates, `marks` of a debate; tests/test_hx113_frame.py
-- 2026-12-23 (claude-code): HX-112: aide-parts.js, aide-home.js, workbench-aide.js, aides.css, chat-list.js (`dressAide`), `/api/aides?words=1`; tests/test_hx112_look.py

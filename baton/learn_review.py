@@ -102,7 +102,7 @@ def questions(course: Course) -> dict[tuple[str, str, str], Found]:
 
 
 def question_terms(course: Course, question: Question) -> list[str]:
-    """The glossary terms a question names: a quiz question's ``terms``, then every
+    """The glossary terms a question names: its ``terms``, then every
     ``[[id]]`` in its prompt, options and explanation, each once, only those the
     glossary has."""
     glossary = course.library.glossary

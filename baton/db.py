@@ -584,7 +584,9 @@ _SCHEMA_SQL = (
         asks TEXT NOT NULL,
         created_at REAL NOT NULL,
         looked_at REAL NOT NULL DEFAULT 0,
-        look_note TEXT NOT NULL DEFAULT ''
+        look_note TEXT NOT NULL DEFAULT '',
+        origin TEXT NOT NULL DEFAULT '',
+        skills TEXT NOT NULL DEFAULT ''
     )""",
     # HX-110: what a helper proposed when it looked around, and what he decided (`aide_looks.py`).
     """CREATE TABLE IF NOT EXISTS aide_proposals (
@@ -1149,6 +1151,10 @@ def _migrate_schema(conn: sqlite3.Connection) -> None:
                        ("look", "INTEGER NOT NULL DEFAULT 0")):            # HX-110: it looks around and proposes, with no conversation
         if name not in rt_cols:
             conn.execute(f"ALTER TABLE recurring_templates ADD COLUMN {name} {kind}")
+    aide_cols = {row[1] for row in conn.execute("PRAGMA table_info(aides)")}
+    for name in ("origin", "skills"):                      # HX-120: the card it was made from; HX-121: what it knows (JSON)
+        if name not in aide_cols:
+            conn.execute(f"ALTER TABLE aides ADD COLUMN {name} TEXT NOT NULL DEFAULT ''")
     run_cols = {row[1] for row in conn.execute("PRAGMA table_info(recurring_runs)")}
     for name, kind in (("thread_id", "TEXT NOT NULL DEFAULT ''"), ("ended", "TEXT NOT NULL DEFAULT ''"), ("times", "INTEGER NOT NULL DEFAULT 1")):
         if name not in run_cols:

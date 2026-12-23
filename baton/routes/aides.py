@@ -19,11 +19,12 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse
 
 from .. import aide_looks, aide_starts, aides, recurring as rc, recurring_when as when
-from ..agent_chat import EFFORTS
+from ..agent_chat import CHAT_AGENTS, EFFORTS
 from ..agents import AGENTS
 from ..aides import Aide, AideError
 from ..chat_history import MAX_LISTED
 from ..chat_notes import MAX_NOTE_CHARS, NoteError
+from ..prompt_links import chat_href
 from ..task_models import readable_model_name
 from ..task_store import UpdateInProgress
 from . import chat as chats
@@ -39,11 +40,11 @@ router = APIRouter()
 PAGE, API = "/helpers", "/api/aides"
 SHOWN = 12              # of those that are done; the rest are a number, and in the list of conversations
 BY_HAND = 7             # "Now" of a week, over the times he chose: that number is the most of a week
-OPENS = {"pr", "issue"}
+OPENS = set(rc.WAKES)
 
 
-def _no(ctx: AppContext, exc: AideError) -> HTTPException:
-    return HTTPException(exc.status, ctx.t["hp_err_" + exc.key].format(n=aides.MOST, name=aides.MAX_NAME, job=aides.MAX_JOB))
+def refusal(ctx: AppContext, exc: AideError) -> HTTPException:
+    return HTTPException(exc.status, ctx.t["hp_err_" + exc.key].format(n=aides.MOST, name=aides.MAX_NAME, job=aides.MAX_JOB, some=aides.MOST_SKILLS, skill=aides.MAX_SKILL, skills=aides.MAX_SKILLS))
 
 
 def _view(ctx: AppContext, aide: Aide, labels: dict[str, str], asks: dict[str, str]) -> dict[str, Any]:
@@ -111,9 +112,15 @@ def _texts(ctx: AppContext) -> dict[str, str]:
             | {k[3:]: ctx.t[k] for k in ("rt_days", "rt_time", "rt_more_times", "rt_less_time", "rt_run_now", "rt_turn_on", "rt_turn_off", "rt_cap", *(f"rt_day_{d}" for d in range(7)))})
 
 
+def _ask(ctx: AppContext) -> str:
+    """HX-120: a new conversation with the agent he starts them with, and the question in the box."""
+    his = ctx.agent_prefs["chat"].get("agent", "")
+    return chat_href(ctx.t["hp_c_ask_text"], agent=his if his in CHAT_AGENTS else usual_agent(ctx))
+
+
 @router.get(PAGE, response_class=HTMLResponse)
 async def aides_page(request: Request, id: str = "", ctx: AppContext = CTX):
-    return ctx.page(request, "aides.html", "helpers", first=await asyncio.to_thread(_all, ctx, id), icons=aides.FACES, starts=aide_starts.every(ctx.lang), most={"name": aides.MAX_NAME, "job": aides.MAX_JOB},
+    return ctx.page(request, "aides.html", "helpers", first=await asyncio.to_thread(_all, ctx, id), ask=await asyncio.to_thread(_ask, ctx), icons=aides.FACES, starts=aide_starts.every(ctx.lang), most={"name": aides.MAX_NAME, "job": aides.MAX_JOB, "skill_name": aides.MAX_SKILL_NAME, "skill": aides.MAX_SKILL, "skills": aides.MOST_SKILLS, "all": aides.MAX_SKILLS},
                     texts=_texts(ctx))
 
 
@@ -134,7 +141,7 @@ async def aides_options(ctx: AppContext = CTX):
 
 @router.post(API)
 async def aides_save(request: Request, ctx: AppContext = CTX):
-    """{id, name, icon, job, folder, agent, model, effort, asks}: a new one without `id`. Saving starts nothing."""
+    """{id, name, icon, job, skills, folder, agent, model, effort, asks}: a new one without `id`. Saving starts nothing."""
     body = await sent(request, ctx)
     text = lambda key: str(body.get(key) or "")  # noqa: E731
     try:
@@ -142,7 +149,7 @@ async def aides_save(request: Request, ctx: AppContext = CTX):
         _, agent, model, effort, folder = await scheduled._conversation(ctx, "", text("folder"), text("agent"), text("model"), text("effort"), text("model"), text("asks") or "each")
         aide_id = await asyncio.to_thread(aides.save, ctx.settings.data_dir, fields | {"agent": agent, "model": model, "effort": effort, "folder_key": folder, "asks": text("asks") or "each"}, text("id"))
     except AideError as exc:
-        raise _no(ctx, exc) from exc
+        raise refusal(ctx, exc) from exc
     except Refused as exc:
         raise HTTPException(400, ctx.t.get(str(exc), str(exc))) from exc
     return private({"id": aide_id} | await asyncio.to_thread(_all, ctx, aide_id))
@@ -164,44 +171,50 @@ async def aides_memory(request: Request, aide_id: str, ctx: AppContext = CTX):
     try:
         return private({"memory": await asyncio.to_thread(write)})
     except AideError as exc:
-        raise _no(ctx, exc) from exc
+        raise refusal(ctx, exc) from exc
     except NoteError as exc:
         raise HTTPException(400, _note_error(ctx, exc)) from exc
 
 
-def _refusal(ctx: AppContext, exc: ValueError) -> HTTPException:
+def by_itself(ctx: AppContext, aide: Aide, body: dict[str, Any], was: rc.Template | None = None) -> rc.Template:
+    """The row of Scheduled for {id, text, look, starts, days, at, cap}. Who does it and how free are the helper's."""
+    some, starts = lambda key: [str(x) for x in body[key]] if isinstance(body.get(key), list) else [], body.get("starts")
+    if starts in OPENS and not aide.repo:
+        raise AideError("repo")
+    words, look = str(body.get("text") or "").replace("\r\n", "\n").strip(), body.get("look") is True
+    if look and (starts in OPENS or aide.agent not in aide_looks.READERS):
+        raise AideError("asked" if starts in OPENS else "reader")
+    first = textwrap.shorten(words.split("\n")[0], 60, placeholder="…") or ctx.t["hp_t_look"] * look
+    one = rc.Template(id=was.id if was else rc.new_template_id(), title=first or "?", details=words, repo=aide.repo if starts in OPENS else "", base="", agent=aide.agent, model=aide.model,
+                      effort=aide.effort, folder=aide.folder_key, asks=aide.asks, aide_id=aide.id, look=look, kind=rc.CHAT, enabled=was.enabled if was else True,
+                      **({"timing": rc.OPENED, "opened": starts, "weekly_cap": rc.parse_cap(str(body.get("cap") or ""), rc.MAX_CHAT_CAP)} if starts in OPENS else
+                         {"weekdays": rc.parse_weekdays(some("days")), "at": when.parse_times(some("at"))}))
+    return one if starts in OPENS else replace(one, weekly_cap=when.a_week(one) + BY_HAND)
+
+
+def refusal_of_time(ctx: AppContext, exc: ValueError) -> HTTPException:
     return HTTPException(400, ctx.t.get(str(exc), str(exc) if isinstance(exc, rc.Refused) else ctx.t["rt_invalid"]))
 
 
 @router.post(API + "/{aide_id}/times")
 async def aides_time(request: Request, aide_id: str, ctx: AppContext = CTX):
-    """HX-109. {id, text, look, starts, days, at, cap}: what it does by itself, and when. `starts`: "days", or what is opened in
-    its repository ("pr", "issue"). `look` (HX-110): it looks around and proposes, and `text` is what to look at, or nothing. Who does it and how free are the helper's, so they are not asked here."""
+    """HX-109. {id, text, look, starts, days, at, cap}: what it does by itself, and when. `starts`: "days", or what happens in
+    its repository (`recurring.WAKES`). `look` (HX-110): it looks around and proposes, and `text` is what to look at, or nothing. Who does it and how free are the helper's, so they are not asked here."""
     body = await sent(request, ctx)
-    svc, some = scheduled._service(ctx), lambda key: [str(x) for x in body[key]] if isinstance(body.get(key), list) else []
+    svc = scheduled._service(ctx)
 
     def save() -> None:
-        aide, which, starts = aides.get(ctx.settings.data_dir, aide_id), str(body.get("id") or ""), body.get("starts")
+        aide, which = aides.get(ctx.settings.data_dir, aide_id), str(body.get("id") or "")
         was = svc.get(which) if which else None
         if aide is None or which and (was is None or was.aide_id != aide_id):
             raise AideError("gone" if aide is None else "time", 404)
-        if starts in OPENS and not aide.repo:
-            raise AideError("repo")
-        words, look = str(body.get("text") or "").replace("\r\n", "\n").strip(), body.get("look") is True
-        if look and (starts in OPENS or aide.agent not in aide_looks.READERS):
-            raise AideError("asked" if starts in OPENS else "reader")
-        first = textwrap.shorten(words.split("\n")[0], 60, placeholder="…") or ctx.t["hp_t_look"] * look
-        one = rc.Template(id=which or rc.new_template_id(), title=first or "?", details=words, repo=aide.repo if starts in OPENS else "", base="", agent=aide.agent, model=aide.model,
-                          effort=aide.effort, folder=aide.folder_key, asks=aide.asks, aide_id=aide.id, look=look, kind=rc.CHAT, enabled=was.enabled if was else True,
-                          **({"timing": rc.OPENED, "opened": starts, "weekly_cap": rc.parse_cap(str(body.get("cap") or ""), rc.MAX_CHAT_CAP)} if starts in OPENS else
-                             {"weekdays": rc.parse_weekdays(some("days")), "at": when.parse_times(some("at"))}))
-        svc.save(one if starts in OPENS else replace(one, weekly_cap=when.a_week(one) + BY_HAND))
+        svc.save(by_itself(ctx, aide, body, was))
     try:
         await asyncio.to_thread(save)
     except AideError as exc:
-        raise _no(ctx, exc) from exc
+        raise refusal(ctx, exc) from exc
     except ValueError as exc:
-        raise _refusal(ctx, exc) from exc
+        raise refusal_of_time(ctx, exc) from exc
     return private(await asyncio.to_thread(_all, ctx, aide_id))
 
 
@@ -226,11 +239,11 @@ async def aides_time_do(request: Request, aide_id: str, which: str, ctx: AppCont
     try:
         await asyncio.to_thread(act)
     except AideError as exc:
-        raise _no(ctx, exc) from exc
+        raise refusal(ctx, exc) from exc
     except UpdateInProgress as exc:
         raise HTTPException(409, ctx.t["rt_run_updating"]) from exc
     except ValueError as exc:
-        raise _refusal(ctx, exc) from exc
+        raise refusal_of_time(ctx, exc) from exc
     return private(await asyncio.to_thread(_all, ctx, aide_id))
 
 
@@ -246,7 +259,7 @@ async def aides_look(request: Request, aide_id: str, ctx: AppContext = CTX):
         else:
             raise AideError("asked")
     except AideError as exc:
-        raise _no(ctx, exc) from exc
+        raise refusal(ctx, exc) from exc
     return private(await asyncio.to_thread(_all, ctx, aide_id))
 
 
@@ -260,7 +273,7 @@ async def aides_proposal(request: Request, aide_id: str, which: str, ctx: AppCon
         if not await asyncio.to_thread(aide_looks.decide, ctx.settings.data_dir, aide_id, which, state):
             raise AideError("time", 404)
     except AideError as exc:
-        raise _no(ctx, exc) from exc
+        raise refusal(ctx, exc) from exc
     return private(await asyncio.to_thread(_all, ctx, aide_id))
 
 
@@ -277,5 +290,5 @@ async def aides_delete(request: Request, aide_id: str, ctx: AppContext = CTX):
     try:
         await asyncio.to_thread(drop)
     except AideError as exc:
-        raise _no(ctx, exc) from exc
+        raise refusal(ctx, exc) from exc
     return private(await asyncio.to_thread(_all, ctx))

@@ -161,7 +161,8 @@ class Chats:
             except aides.AideError as exc:
                 raise Refused("hp_err_" + exc.key) from exc
             return ""
-        which = f" · #{said.about['number']}" if said and said.about.get("number") else ""          # HX-109: the pull request that began it
+        about = said.about if said else {}
+        which = f" · {about['which']}" if about.get("which") else f" · #{about['number']}" if about.get("number") else ""          # HX-109: what began it
         what: dict[str, Any] = {"sched": {"id": t.id, "name": " ".join(t.title.split())[:80] + which, "hook": said is not None}, "given": said.given if said else ""}
         body = {"text": said.shown if said else t.details}
         if t.thread_id:

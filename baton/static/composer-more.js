@@ -207,8 +207,8 @@
   box.addEventListener("input", warn);
 
   // ------------------------------------------------------------------ his next message
-  let next = null, asked = 0;
-  function forget() { asked++; next?.remove(); next = null; }
+  let next = null, asked = 0, came = null;              // `came`: the line that says a link brought what is in the box
+  function forget() { asked++; next?.remove(); came?.remove(); next = came = null; }
   function accept() {
     const words = next?.dataset.words;
     forget();
@@ -248,7 +248,7 @@
   function linked(boot, note) {
     if (brought) { take(brought); return; }
     if (!boot.linked_prompt) return;
-    const line = document.createElement("p");
+    const line = came = document.createElement("p");
     line.className = "small muted linked-prompt-note";
     const put = () => {
       box.value = boot.linked_prompt;

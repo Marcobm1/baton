@@ -5,6 +5,8 @@ In the code one is an *aide*, because "helper" already names the subagents of a 
 - **Its job** is a text he writes. It goes in front of the first message of each of its conversations, with what it remembers.
 - **What it remembers** is a note like his others (`chat_notes.py`, scope `aide:<id>`): the agent proposes a line and only his
   click keeps it. A file that changed outside Huo is not sent until he reads it.
+- **Its skills** (HX-121) are texts too, each with a name: how to do a part of the job. They are copies he read, never a file of a
+  folder that can change under them, and they go whole after the job.
 - **It works by itself** (HX-109) at the times he gave it, or when something is opened in its repository: those are messages of
   Scheduled (`recurring.py`, `Template.aide_id`) that begin a conversation of it. This file has nothing that starts anything.
 - **It proposes** (HX-110) when he asks it to look around: `aide_looks.py`.
@@ -16,6 +18,7 @@ After Orca's bots (github.com/stablyai/orca, MIT, Copyright (c) 2026 Lovecast In
 
 from __future__ import annotations
 
+import json
 import re
 import secrets
 import time
@@ -27,9 +30,11 @@ from typing import Any
 
 from . import db
 from .chat_notes import PROPOSAL, Note
+from .prompt_links import clean_prompt
 
 MOST = 20
 MAX_NAME, MAX_JOB = 40, 4_000
+MOST_SKILLS, MAX_SKILL_NAME, MAX_SKILL, MAX_SKILLS = 6, 60, 12_000, 24_000         # HX-121: of one helper; characters of a skill, and of all of them
 ID = re.compile(r"[0-9a-f]{12}")
 _REPO = re.compile(r"[A-Za-z0-9][\w.-]*/[\w.-]+")        # "_local/x" is a folder of this computer
 # HX-115: its picture, one of `static/faces/<name>.webp`. The first is the one of whoever chooses none.
@@ -63,6 +68,8 @@ class Aide:
     created_at: float
     looked_at: float = 0.0      # HX-110: when its last look ended, and what went wrong in it
     look_note: str = ""
+    origin: str = ""            # HX-120: the conversation and the card it was made from, "<thread>:<hash>"
+    skills: tuple[dict[str, str], ...] = ()     # HX-121: {name, text}
 
     @property
     def scope(self) -> str:
@@ -72,7 +79,7 @@ class Aide:
     @property
     def repo(self) -> str:
         """The repository of its project on GitHub, or ""."""
-        return self.folder_key if _REPO.fullmatch(self.folder_key) else ""
+        return self.folder_key if is_repo(self.folder_key) else ""
 
     def view(self) -> dict[str, Any]:
         return asdict(self) | {"repo": self.repo}
@@ -82,6 +89,10 @@ class Aide:
         return {k: getattr(self, k) for k in ("id", "name", "icon", "agent", "model", "effort", "asks")}
 
 
+def is_repo(folder_key: str) -> bool:
+    return bool(_REPO.fullmatch(folder_key))
+
+
 def scope(aide_id: str) -> str:
     return "aide:" + aide_id
 
@@ -89,7 +100,7 @@ def scope(aide_id: str) -> str:
 def _one(row: Any) -> Aide | None:
     if not row:
         return None
-    one = Aide(**{k: row[k] for k in Aide.__dataclass_fields__})
+    one = Aide(**{k: row[k] for k in Aide.__dataclass_fields__} | {"skills": tuple(json.loads(row["skills"] or "[]"))})
     return one if one.icon in FACES else replace(one, icon=FACES[0])       # one of before HX-115 has the name of an icon there
 
 
@@ -110,6 +121,13 @@ def of(data_dir: Path, thread_id: str) -> Aide | None:
         return _one(conn.execute("SELECT a.* FROM aides a JOIN chat_threads t ON t.aide_id = a.id WHERE t.id = ?", (str(thread_id or ""),)).fetchone())
 
 
+def made(data_dir: Path, thread_id: str) -> dict[str, Aide]:
+    """HX-120: the ones he created from the cards of a conversation, each under the hash of its card."""
+    with db.connect(data_dir) as conn:
+        rows = [_one(r) for r in conn.execute("SELECT * FROM aides WHERE origin LIKE ? || ':%'", (str(thread_id),))]
+    return {a.origin.rpartition(":")[2]: a for a in rows}
+
+
 def _text(value: Any, most: int, key: str, *, lines: bool = False) -> str:
     text = value.replace("\r\n", "\n").replace("\x00", "").strip() if isinstance(value, str) else ""
     text = text if lines else " ".join(text.split())
@@ -120,17 +138,30 @@ def _text(value: Any, most: int, key: str, *, lines: bool = False) -> str:
     return text
 
 
+def _skills(raw: Any) -> str:
+    """As they are kept. Many come from a file, so what cannot be seen in it does not stay."""
+    if not isinstance(raw, list) or not all(isinstance(one, dict) for one in raw):
+        raise AideError("asked")
+    if len(raw) > MOST_SKILLS:
+        raise AideError("skills")
+    out = [{"name": _text(one.get("name"), MAX_SKILL_NAME, "skill"), "text": _text(clean_prompt(str(one.get("text") or ""), MAX_SKILL + 1), MAX_SKILL, "skill", lines=True)} for one in raw]
+    if sum(len(one["text"]) for one in out) > MAX_SKILLS:
+        raise AideError("skill_long")
+    return json.dumps(out, ensure_ascii=False) if out else ""
+
+
 def said(raw: dict[str, Any]) -> dict[str, str]:
-    """The name, the picture and the job of what the page sent. Who does it, and where, is looked at by the route."""
+    """The name, the picture, the job and the skills of what the page sent. Who does it, and where, is looked at by the route."""
     icon = raw.get("icon") or FACES[0]
     if icon not in FACES:
         raise AideError("asked")
-    return {"name": _text(raw.get("name"), MAX_NAME, "name"), "icon": icon, "job": _text(raw.get("job"), MAX_JOB, "job", lines=True)}
+    out = {"name": _text(raw.get("name"), MAX_NAME, "name"), "icon": icon, "job": _text(raw.get("job"), MAX_JOB, "job", lines=True)}
+    return out | ({"skills": _skills(raw["skills"])} if "skills" in raw else {})         # without them, it keeps the ones it has
 
 
-def save(data_dir: Path, fields: dict[str, str], aide_id: str = "") -> str:
-    """A new one, or the changes of one. Its open conversations keep the job they began with."""
-    keys = ("name", "icon", "job", "agent", "model", "effort", "folder_key", "asks")
+def save(data_dir: Path, fields: dict[str, str], aide_id: str = "", *, origin: str = "") -> str:
+    """A new one, or the changes of one. Its open conversations keep the job they began with. `origin`: the card a new one is made from."""
+    keys = ("name", "icon", "job", "agent", "model", "effort", "folder_key", "asks", *(["skills"] if "skills" in fields else []))
     values = [str(fields.get(k) or "") for k in keys]
     with db.connect(data_dir) as conn:
         names = {r["name"].casefold(): r["id"] for r in conn.execute("SELECT id, name FROM aides")}
@@ -143,7 +174,7 @@ def save(data_dir: Path, fields: dict[str, str], aide_id: str = "") -> str:
         if len(names) >= MOST:
             raise AideError("many", 409)
         aide_id = secrets.token_hex(6)
-        conn.execute(f"INSERT INTO aides (id, created_at, {', '.join(keys)}) VALUES (?, ?{', ?' * len(keys)})", (aide_id, time.time(), *values))
+        conn.execute(f"INSERT INTO aides (id, created_at, origin, {', '.join(keys)}) VALUES (?, ?, ?{', ?' * len(keys)})", (aide_id, time.time(), origin, *values))
     return aide_id
 
 
@@ -164,10 +195,22 @@ def opened_by(data_dir: Path, aide_id: str, repo: str, number: int) -> bool:
                             (aide_id, repo, number)).fetchone() is not None
 
 
+def asked_for(data_dir: Path, aide_id: str, thread_id: str) -> bool:
+    """HX-122: the same with a task: whether one of its own conversations asked for it."""
+    with db.connect(data_dir) as conn:
+        return bool(thread_id) and conn.execute("SELECT 1 FROM chat_threads WHERE id = ? AND aide_id = ?", (thread_id, aide_id)).fetchone() is not None
+
+
+def skills_text(aide: Aide) -> str:
+    return "\n\n".join(f"## {one['name']}\n\n{one['text']}" for one in aide.skills)
+
+
 def block(aide: Aide, memory: Note, *, propose: bool = True) -> str:
     """What goes in front of the first message of one of its conversations. `propose`: how to propose what to remember."""
     kept = memory.usable.strip()
     parts = [f"You are \"{aide.name}\", one of the owner's helpers. He wrote this job for you, and it holds for the whole conversation:", aide.job]
+    if aide.skills:
+        parts.append("Your skills for this job, that he chose. Follow the one that fits what you are doing:\n\n" + skills_text(aide))
     if kept:
         parts.append("What you remember from earlier conversations. He read and accepted every line:\n" + kept)
     return "<helper>\n" + "\n\n".join([*parts, PROPOSE] if propose else parts) + "\n</helper>"

@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="/static/flows.css?v={{ css_v }}">
 <link rel="stylesheet" href="/static/aides.css?v={{ css_v }}">{% endblock %}
 {% block main %}
-<div class="page-head rt-head fl-head"><h2>{{ t.hp_title }}</h2><a class="btn ghost small" href="/helpers?edit=new" data-new-aide{% if not first.aides %} hidden{% endif %}>{{ icon('plus') }}{{ t.hp_new }}</a></div>
+<div class="page-head rt-head fl-head"><h2>{{ t.hp_title }}</h2><a class="btn ghost small" href="{{ ask }}" data-ask-aide{% if not first.aides %} hidden{% endif %}>{{ icon('spark') }}{{ t.hp_c_ask }}</a><a class="btn ghost small" href="/helpers?edit=new" data-new-aide{% if not first.aides %} hidden{% endif %}>{{ icon('plus') }}{{ t.hp_new }}</a></div>
 <div class="fl hp" data-aides data-csrf="{{ csrf }}"></div>
 <script id="hp-strings" type="application/json">{{ texts|tojson }}</script>
 <script id="hp-first" type="application/json">{{ dict(first, icons=icons, most=most, starts=starts)|tojson }}</script>

@@ -25,7 +25,8 @@ from .chat_notes import GLOBAL, Note, Notes, profile_scope
 _log = logging.getLogger(__name__)
 
 EVERYWHERE, HERE, PROFILE, FOLDER, BEFORE, RULES = "everywhere", "here", "profile", "folder", "before", "rules"
-JOB, MEMORY = "job", "memory"          # of one of his helpers (HX-108)
+JOB, SKILLS, MEMORY = "job", "skills", "memory"          # of one of his helpers (HX-108, HX-121)
+PROJECTS = "projects"                  # what an agent that recommends helpers is told of his projects (HX-120)
 SKIPPABLE = (EVERYWHERE, HERE)
 MAX_KEPT = 60_000          # characters of one kept piece; what went is longer only for a long handover
 # The files each CLI looks for in the folder it works in.
@@ -88,7 +89,8 @@ def aide_pieces(aide: aides.Aide, memory: Note) -> list[Piece]:
     """HX-108: the job of the helper it belongs to, and what that one remembers. They go even without his notes: they are why he chose it."""
     kept = memory.text.strip()
     why = "empty" if not kept else "" if memory.accepted else "review"
-    return [Piece(JOB, aide.job, True, "", aide.name), Piece(MEMORY, "" if why else kept, not why, why, aide.name)]
+    skills = [Piece(SKILLS, aides.skills_text(aide), True, "", aide.name)] if aide.skills else []
+    return [Piece(JOB, aide.job, True, "", aide.name), *skills, Piece(MEMORY, "" if why else kept, not why, why, aide.name)]
 
 
 def folder_piece(folder: Path, agent: str) -> Piece | None:
@@ -128,6 +130,15 @@ def record(data_dir: Path, thread_id: str, pieces: list[Piece]) -> None:
     with db.connect(data_dir) as conn:
         conn.execute("INSERT OR IGNORE INTO chat_given (thread_id, at, pieces) VALUES (?, ?, ?)",
                      (thread_id, time.time(), json.dumps(kept, ensure_ascii=False)))
+
+
+def add(data_dir: Path, thread_id: str, piece: Piece) -> None:
+    """HX-120: what went with a later message, beside what went with the first; the last one of its kind."""
+    with db.connect(data_dir) as conn:
+        row = conn.execute("SELECT pieces FROM chat_given WHERE thread_id = ?", (thread_id,)).fetchone()
+        if row:
+            kept = [p for p in json.loads(row["pieces"]) if p["id"] != piece.id] + [{**piece.view(), "text": piece.text[:MAX_KEPT]}]
+            conn.execute("UPDATE chat_given SET pieces = ? WHERE thread_id = ?", (json.dumps(kept, ensure_ascii=False), thread_id))
 
 
 def forget(data_dir: Path, thread_id: str) -> None:

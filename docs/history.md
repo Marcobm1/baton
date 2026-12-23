@@ -1256,6 +1256,9 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-23 (baton status compact)
 
 ### Done recently
+- 2026-12-23: HX-120: he asks for helpers in the chat and creates the ones he likes from their cards ([how](docs/helpers.md))
+- 2026-12-23: HX-119: the web view always deletes the data of the visit, also after Huo was ended at once ([what was left](docs/workbench.md))
+- 2026-12-23: HX-118: a late answer no longer wipes what he writes in another chat, nor brings back a sent message ([how](docs/agents-chat.md))
 - 2026-12-23: LE-11: a check of a part may name its glossary terms, and a miss brings them to the review ([format](docs/learning.md))
 - 2026-12-23: HX-117: an old process of Huo that does not end no longer spoils an update ([what happened](docs/self-update.md))
 - 2026-12-23: HX-116: a notice when a helper that looked by itself proposes something new ([when](docs/helpers.md))
@@ -1284,6 +1287,9 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-22: HX-92: a goal waits and goes on, a new agent gets the first request and where the rest is, :skill and @model:agent inside a sentence, three models compared, and files from outside the project to read
 
 ### Log
+- 2026-12-23 (claude-code): LE-11: `terms` on a check (learning.py), docs/learning.md; tests/test_learn_review.py, tests/test_learning.py
+- 2026-12-23 (claude-code): HX-117: watchdog.py (`end_old`), `LEAVE_SECONDS` in __main__.py; tests/test_tl10_boot_check.py
+- 2026-12-23 (claude-code): HX-116: `Looks.on_news`, notify.py (`notify_aide`), aide_looks.py; tests/test_hx116_told.py
 - 2026-12-23 (claude-code): HX-114: .github/workflows/clock.yml, tests/test_docker_watch.py
 - 2026-12-23 (claude-code): HX-115: static/faces, `aides.FACES`, `HuoIcon.face`, aides.css, chat-list.js, agents-chat.js; tests/test_hx115_faces.py
 - 2026-12-23 (claude-code): HX-113: `.page-head`, `.page-tabs`, `.empty-state` in pages-frame.css, `m.up`, the heads of 14 templates, `marks` of a debate; tests/test_hx113_frame.py

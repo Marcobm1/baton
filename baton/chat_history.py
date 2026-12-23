@@ -618,6 +618,17 @@ class ChatHistory:
             )
         return self.get_thread(thread_id)
 
+    def who(self, thread_id: str) -> dict[str, str] | None:
+        """HX-120: the agent and the model of a conversation, without reading what was said in it."""
+        with db.connect(self.data_dir) as conn:
+            row = conn.execute("SELECT id, agent, model FROM chat_threads WHERE id = ?", (thread_id,)).fetchone()
+        return dict(row) if row else None
+
+    def used(self, since: float) -> dict[str, int]:
+        """HX-120: how many conversations of each folder moved since then."""
+        with db.connect(self.data_dir) as conn:
+            return dict(tuple(r) for r in conn.execute("SELECT folder_key, COUNT(*) FROM chat_threads WHERE updated_at >= ? GROUP BY folder_key", (since,)))
+
     def titles(self, thread_ids: list[str]) -> dict[str, str]:
         """The names of some conversations, without reading their messages."""
         ids = list(dict.fromkeys(thread_ids))[:200]

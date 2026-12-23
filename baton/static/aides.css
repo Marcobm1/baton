@@ -57,7 +57,7 @@
 .hp-panel { --hp-ground: var(--bg); height: 100%; overflow: auto; overscroll-behavior: contain; padding: .75rem .9rem 1.5rem; } .hp-panel .hp-home { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; } .hp-panel .hp-main { max-width: none; }
 
 /* ---- six to begin from (HX-111): cards on the empty page, and buttons in the form of a new one ---- */
-.hp .fl-none h3 { color: var(--ink); font: 600 var(--fs-lg)/1.35 var(--sans); }
+@media (min-width: 900px) { .page-head > [data-ask-aide] { margin-left: auto; } .page-head > [data-ask-aide]:not([hidden]) + a { margin-left: 0; } } .hp-both { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; } .hp .fl-none h3 { color: var(--ink); font: 600 var(--fs-lg)/1.35 var(--sans); }
 .hp-starts { max-width: 60rem; margin: 0 auto; } .hp .hp-starts h4 { margin: 0; color: var(--muted); font: 600 var(--fs-sm)/1.5 var(--sans); } .hp-starts ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: .6rem; margin: .5rem 0 0; padding: 0; list-style: none; }
 .hp-starts a { display: flex; align-items: center; gap: .75rem; height: 100%; min-height: 62px; padding: .6rem .75rem; border: 1px solid var(--line); border-radius: var(--radius-md); color: var(--ink); text-decoration: none; } .hp-starts a:hover { background: var(--row-hover); }
 .hp-starts .hp-tile { width: 44px; height: 44px; border-radius: 12px; } .hp-starts :is(strong, small) { display: block; } .hp-starts strong { font-weight: 500; } .hp-starts small { color: var(--muted); font-size: var(--fs-sm); line-height: 1.45; }
@@ -70,10 +70,37 @@
 .fl-edit .hp-icons input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; } .fl-edit .hp-icons label:has(:checked) { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); } .hp-icons label:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
 .hp-who { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1rem; }
 
+/* ---- the ones an agent recommends in the chat (HX-120) ---- */
+.hp-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: .6rem; margin: .75rem 0 .3rem; }
+.hp-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: .65rem; padding: .85rem .95rem; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--panel); }
+.hp-card :is(h4, p) { margin: 0; } .hp-card-top { display: flex; align-items: center; gap: .75rem; } .hp-card-top .hp-tile { width: 40px; height: 40px; border-radius: 11px; } .hp-card-top > div { flex: 1; min-width: 0; }
+.hp-card-top h4 { overflow: hidden; color: var(--ink); font: 600 var(--fs-base)/1.4 var(--sans); text-overflow: ellipsis; white-space: nowrap; } .hp-card-top p { overflow: hidden; color: var(--muted); font-size: var(--fs-sm); line-height: 1.45; text-overflow: ellipsis; white-space: nowrap; }
+.hp-card-made { display: inline-flex; align-items: center; flex: none; gap: .3rem; color: var(--ok); font-size: var(--fs-sm); font-weight: 500; } .hp-card-made .icon { width: 14px; height: 14px; }
+.hp-card-why { color: var(--ink); font-size: var(--fs-md); line-height: 1.55; overflow-wrap: anywhere; }
+.hp-card-job { display: grid; justify-items: start; gap: .1rem; padding-left: .75rem; border-left: 2px solid var(--line); } .hp-card-job p { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; color: var(--muted); font-size: var(--fs-md); line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; } .hp-card-job p.is-whole { display: block; }
+.paper-night main .hp-card-more { min-height: 26px; padding: 0; border: 0; background: none; color: var(--ink); font: 500 var(--fs-sm)/1.5 var(--sans); cursor: pointer; } .hp-card-more[hidden] { display: none; } .hp-card-more:hover { text-decoration: underline; }
+.hp-card-plan { display: flex; align-items: flex-start; gap: .6rem; padding: .55rem .7rem; border: 1px solid var(--line); border-radius: var(--radius-sm); cursor: pointer; } .hp-card-plan:hover { background: var(--row-on); } .hp-card-plan input { flex: none; width: 16px; height: 16px; margin: .15rem 0 0; } .hp-card-plan :is(strong, small) { display: block; overflow-wrap: anywhere; }
+.hp-card-plan strong { color: var(--ink); font-size: var(--fs-md); font-weight: 500; line-height: 1.5; } .hp-card-plan small { color: var(--muted); font-size: var(--fs-sm); line-height: 1.5; }
+.hp-card-acts { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; } .hp-card-acts small { flex: 1 1 14rem; color: var(--faint); font-size: var(--fs-sm); line-height: 1.45; text-align: right; }
+.hp-card-form { display: grid; gap: .75rem; } .hp-card-form label { display: grid; gap: .3rem; min-width: 0; color: var(--muted); font-size: var(--fs-sm); } .hp-card-form :is(input, select, textarea), .hp-card-pick { width: 100%; min-width: 0; }
+.hp-card-form textarea { min-height: 7rem; max-height: 45dvh; line-height: 1.55; field-sizing: content; resize: vertical; } .hp-card-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .75rem; } .hp-card .hp-card-pick { max-width: 18rem; min-height: 32px; margin-top: .25rem; padding-block: .25rem; font-size: var(--fs-md); }
+.hp-c-wrong { margin: 0; color: var(--bad); font-size: var(--fs-sm); } .hp-c-wrong[hidden] { display: none; } .hp-c-raw { max-height: 16rem; margin: 0; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.hp-c-wait { display: flex; align-items: center; gap: .5rem; margin: 0; color: var(--muted); font-size: var(--fs-sm); } .hp-c-wait .icon { width: 14px; height: 14px; animation: hp-turn 1.4s linear infinite; } @media (prefers-reduced-motion: reduce) { .hp-c-wait .icon { animation: none; } }
+
+/* ---- its skills (HX-121): in the form and on a card ---- */
+.hp-skills { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; min-width: 0; margin: 0; padding: 0; border: 0; } .hp-skills legend { padding: 0; } .hp-skills > .rt-hint { margin: 0; } .hp-skill-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: .4rem; } .hp-skill-list[hidden], .hp-find[hidden] { display: none; }
+.hp-skill summary { display: flex; align-items: center; gap: .45rem; min-height: 34px; color: var(--ink); font-size: var(--fs-md); font-weight: 500; list-style: none; cursor: pointer; } .hp-skill summary::-webkit-details-marker { display: none; } .hp-card .hp-skill summary:focus-visible { outline-offset: -2px; } .hp-skill summary > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hp-skills .hp-skill { padding: 0 .7rem; border: 1px solid var(--line); border-radius: var(--radius-sm); } .hp-skills .hp-skill > div { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: .7rem; padding: .3rem 0 .75rem; } .hp-skills .hp-skill label { width: 100%; }
+.hp-find { display: grid; grid-template-columns: minmax(0, 1fr); gap: .35rem; } .hp-find ul { display: grid; gap: 1px; max-height: 18rem; margin: 0; padding: 0; overflow: auto; list-style: none; } .hp-find .rt-hint { margin: 0; } .hp-find .rt-hint:empty { display: none; }
+.paper-night main .hp-found { display: block; width: 100%; min-height: 44px; padding: .35rem .55rem; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink); text-align: left; cursor: pointer; } .paper-night main .hp-found:is(:hover, :focus-visible) { background: var(--row-on); } .hp-found :is(strong, small) { display: block; } .hp-found strong { font-size: var(--fs-md); font-weight: 500; } .hp-found small { color: var(--muted); font-size: var(--fs-sm); line-height: 1.45; }
+.hp-card-skills { display: grid; grid-template-columns: minmax(0, 1fr); } .hp-card-skills > p { padding-bottom: .2rem; color: var(--muted); font-size: var(--fs-sm); } .hp-card-skills summary { min-height: 30px; font-weight: 400; } .hp-skill-text { margin: 0 0 .4rem; padding: .1rem 0 .1rem 1.4rem; color: var(--muted); font-size: var(--fs-md); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+
 @media (max-width: 899px) {
   .hp-box > .fl-list { padding: 0; } .hp-box > .fl-one { padding: 0 0 1.2rem; } .hp-box > .fl-list a { min-height: 60px; }
   .paper-night main .hp-icon { width: 44px; height: 44px; } .paper-night main :is(.hp-act, .hp-fold, .hp-whole) { min-height: 44px; } .hp-h { min-height: 44px; } .hp-rows a { min-height: 48px; } .hp-by li { padding-block: .6rem; }
   .hp .hp-top .btn { min-height: 44px; padding: 0 .8rem; } .hp-offers li { grid-template-columns: auto minmax(0, 1fr); } .hp-offers .hp-acts { grid-column: 2; justify-content: flex-end; } .hp-acts .btn { min-height: 44px; }
   :is(.hp-memory, .hp-plan) textarea { font-size: var(--fs-field); } .hp-begin .btn { min-height: 44px; }
   :is(.hp-edit, .hp-plan) .fl-bar .btn { flex: 1; justify-content: center; min-height: 44px; }
+  .hp-skill summary, .hp-skills .btn { min-height: 44px; }
+  .hp-card-acts .btn { flex: 1; justify-content: center; min-height: 44px; } .hp-card-acts small { flex-basis: 100%; text-align: left; } .paper-night main .hp-card-more { min-height: 44px; } .hp-card-plan { min-height: 44px; } .hp-card-form :is(input, select, textarea), .hp-card .hp-card-pick { min-height: 44px; font-size: var(--fs-field); }
 }

@@ -349,7 +349,7 @@ describe("other starts", only, () => {
 
     app = await launch(data);
     page = await app.firstWindow();
-    await page.waitForURL(`${huo.address}/`); // still signed in
+    await page.waitForURL(`${huo.address}/chat`); // still signed in
     const now = await app.evaluate(({ BrowserWindow }) => { const win = BrowserWindow.getAllWindows()[0]; return { ...win.getBounds(), zoom: win.webContents.getZoomFactor() }; });
     assert.deepEqual({ ...now, zoom: now.zoom.toFixed(2) }, { x: 60, y: 40, width: 900, height: 640, zoom: "1.10" });
     await app.close();

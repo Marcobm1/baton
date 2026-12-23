@@ -48,8 +48,8 @@ a broken commit does not loop `pytest -q` and block task submission with HTTP
 `origin/main` advances to a new commit, or immediately when you click **Update
 now** (`POST /self-update`).
 
-One exception (HX-107): when the only thing against that commit is that its tests went past the time limit, they run once more
-two hours later. That happens when the PC is busy with something else, and says nothing of the version.
+One exception (HX-107): when the only thing against that commit is that its tests went past the time limit, they run again
+two hours later, up to three times in all (HX-124). That happens when the PC is busy with something else, and says nothing of the version.
 
 ## Retrying failed tests once (GN-104, 2026-12-03)
 
@@ -192,6 +192,11 @@ about 14 minutes on Marco's PC, and after five merges in a day (drafts, task
 cards, notification settings, Docker watch) the update to `cf73234` passed the
 limit and rolled back ("pytest -q timed out"). The limit only stops a hung run;
 GN-122 is the real fix (a faster suite).
+
+**60 minutes since HX-124 (2026-12-23).** Five versions of that day were cut at 30 minutes, three of them in a row. The folders the tests leave
+(one for each, with its time) said why: nothing was stuck. The last one had begun 4070 of 4908 tests, at 600 every two minutes when the PC was free
+and at 150 while it was not, with a game engine, a renderer and other agents at work. At that pace a run needs up to 46 minutes. It protects no less, because what hangs is cut by the limit of each test. The
+cost: on a busy PC new tasks may wait up to an hour. A run that is cut is tried up to three times in all (`SLOW_TRIES`), two hours apart, so that one of them falls at night.
 
 A hang no longer reaches this limit: each test has its own 180-second limit
 (GN-212, [testing.md](testing.md#time-limit-per-test)), so a stuck test fails

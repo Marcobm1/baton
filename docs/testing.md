@@ -152,7 +152,7 @@ When one test (setup, call and teardown) passes 180 seconds, pytest prints
 the stack of every thread, so the log names the line that is stuck, and that
 worker process exits. With xdist the run goes on with a new worker and ends
 red: `worker 'gw3' crashed while running 'tests/test_x.py::test_y'`. A hang
-now costs 3 minutes, not Huo's 30. The slowest test took 26 s with 16 workers
+now costs 3 minutes, not the hour that an update may take. The slowest test took 26 s with 16 workers
 on Marco's PC, so 180 s leaves room for a busy PC or CI runner.
 
 Why not `pytest-timeout`: on Windows it can only use its `thread` method,

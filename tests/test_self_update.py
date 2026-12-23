@@ -317,7 +317,7 @@ def test_skips_automatic_retry_of_failed_sha_until_new_commit_or_manual(checkout
     restarted.restart.assert_called_once()
 
 
-def test_a_run_that_was_only_slow_is_tried_once_more_later(checkout, monkeypatch):
+def test_a_run_that_was_only_slow_is_tried_again_later(checkout, monkeypatch):
     """The PC was busy with something else and the tests went past their limit (2026-12-23)."""
     update, _publisher = checkout
     runs = []
@@ -327,7 +327,8 @@ def test_a_run_that_was_only_slow_is_tried_once_more_later(checkout, monkeypatch
         raise RuntimeError("pytest -q timed out")
 
     update.validate = slow
-    now = self_update.time.time()
+    now, gmtime = self_update.time.time(), self_update.time.gmtime
+    monkeypatch.setattr(self_update.time, "gmtime", lambda at=None: gmtime(self_update.time.time() if at is None else at))      # what is noted has the hour of the test
     update.check()
     update.check()
     assert len(runs) == 1 and update.reason == "skipped"            # not at once
@@ -336,9 +337,26 @@ def test_a_run_that_was_only_slow_is_tried_once_more_later(checkout, monkeypatch
     after.smoke, after.validate = (lambda: None), slow
     after.check()
     assert len(runs) == 2 and after.reason == "failed"
+    after.check()
+    assert len(runs) == 2 and after.reason == "skipped"             # each one waits as long as the first
+    monkeypatch.setattr(self_update.time, "time", lambda: now + 2 * self_update.SLOW_AGAIN + 120)
+    after.check()
+    assert len(runs) == 3 and after.reason == "failed"
     monkeypatch.setattr(self_update.time, "time", lambda: now + 9 * self_update.SLOW_AGAIN)
     after.check()
-    assert len(runs) == 2 and after.reason == "skipped"             # twice is enough
+    assert len(runs) == self_update.SLOW_TRIES and after.reason == "skipped"      # that is enough: it waits for him
+
+
+def test_one_that_failed_for_something_else_is_not_tried_again_for_having_been_slow_too(checkout):
+    update, _publisher = checkout
+    old = "2026-12-23T10:00:00Z"
+    line = '{"date": "%s", "old": "a", "new": "b", "result": "%s"}\n'
+    update.history.parent.mkdir(parents=True, exist_ok=True)
+    update.history.write_text(line % (old, "pytest -q timed out (rolled back)"), encoding="utf-8")
+    assert update.only_slow("b") and not update.only_slow("c")
+    with update.history.open("a", encoding="utf-8") as file:
+        file.write(line % (old, "pytest -q (exit 1) [tests/test_x.py::test_y]. Retry failed (rolled back)"))
+    assert not update.only_slow("b")
 
 
 def test_retries_automatically_when_origin_main_advances(checkout):

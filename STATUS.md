@@ -18,9 +18,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-23: HX-117: an old process of Huo that does not end no longer spoils an update ([what happened](docs/self-update.md))
 - 2026-12-23: HX-116: a notice when a helper that looked by itself proposes something new ([when](docs/helpers.md))
 - 2026-12-23: HX-114: once a month the tests run with the clock 40 days ahead; none expires, as was thought ([why](docs/testing.md))
-- 2026-12-23: HX-115: each helper has a picture of its own, twelve animals drawn for Huo ([how](docs/helpers.md#its-picture-hx-115))
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -146,9 +146,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-23 (claude-code): HX-117: watchdog.py (`end_old`), `LEAVE_SECONDS` in __main__.py; tests/test_tl10_boot_check.py
 - 2026-12-23 (claude-code): HX-116: `Looks.on_news`, notify.py (`notify_aide`), aide_looks.py; tests/test_hx116_told.py
 - 2026-12-23 (claude-code): HX-114: .github/workflows/clock.yml, tests/test_docker_watch.py
 - 2026-12-23 (claude-code): HX-115: static/faces, `aides.FACES`, `HuoIcon.face`, aides.css, chat-list.js, agents-chat.js; tests/test_hx115_faces.py
 - 2026-12-23 (claude-code): HX-113: `.page-head`, `.page-tabs`, `.empty-state` in pages-frame.css, `m.up`, the heads of 14 templates, `marks` of a debate; tests/test_hx113_frame.py
 - 2026-12-23 (claude-code): HX-112: aide-parts.js, aide-home.js, workbench-aide.js, aides.css, chat-list.js (`dressAide`), `/api/aides?words=1`; tests/test_hx112_look.py
-- 2026-12-23 (claude-code): HX-111: aide_starts.py, aides.js (`write`, the empty page), routes/aides.py (`usual`); tests/test_hx111_starts.py, test_hx111_pages.py

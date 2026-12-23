@@ -1690,6 +1690,12 @@ expire in a year: they do not. `faketime` leaves the dates of files alone, and a
 `Looks.on_news` (`aide_looks.py`) and `notify_aide` (`notify.py`), joined in `web.py` ([when](helpers.md)). `Look.alone` is only for a look
 at one of its times; `take` returns the titles that are new, so a list that comes out the same each morning says nothing.
 
+## HX-117 | An update that did not start (2026-12-23)
+
+`164da26` passed its tests on Marco's PC and was rolled back: "failed to start". Nothing was wrong in it ([what happened](self-update.md)).
+The watchdog runs with the code of the new commit, so the first update that brings this already ends an old process that hangs.
+Open: which thread it was. The next time, `baton.log` says it after "still here 10 s after closing".
+
 **Next:** LE-11, for an agent. What waits for Marco: HX-34, HX-101 and HX-99.
 
 ## Update protocol

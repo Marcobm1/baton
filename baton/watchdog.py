@@ -35,6 +35,7 @@ import urllib.request
 BOOT_TIMEOUT = 120
 POLL_SECONDS = 2
 SECOND_START = 45      # seconds with nobody there before it is started once more; a start takes 5 to 15
+_PYTHON = ("python.exe", "pythonw.exe")
 FAILED = "failed to start"
 _SHA = re.compile(r"[0-9a-f]{40}")
 _SAFE_TASK_NAME = re.compile(r"^[A-Za-z0-9 _.-]{1,128}$")
@@ -126,11 +127,31 @@ def wait_for(url: str, new: str, timeout: float = BOOT_TIMEOUT, poll: float = PO
         sleep(poll)
 
 
-def start_again(task: str) -> None:
-    """Ask Task Scheduler once more. While an instance runs it changes nothing (`MultipleInstances IgnoreNew`), so a
-    server that is only slow stays the only one."""
+def end_old(pid: int) -> bool:
+    """HX-117: the old server said goodbye long ago; while its process lives, its task counts as running and Windows starts
+    no other. Only that number, and only while it is a Python: the number of one that ended may be another program's."""
+    if pid <= 0:
+        return False
+    try:
+        found = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/FO", "CSV", "/NH"], capture_output=True, timeout=30,
+                               creationflags=_NO_WINDOW, encoding="utf-8", errors="replace").stdout or ""
+        if not found.strip().lower().startswith(tuple(f'"{name}","{pid}"' for name in _PYTHON)):
+            return False
+        code = subprocess.run(["taskkill", "/F", "/PID", str(pid)], capture_output=True, timeout=30, creationflags=_NO_WINDOW).returncode
+    except (OSError, subprocess.SubprocessError) as exc:
+        log(f"the old server could not be ended ({type(exc).__name__})")
+        return False
+    log(f"the old server was still there after {SECOND_START} s: ended it (exit {code})")
+    return code == 0
+
+
+def start_again(task: str, pid: int = 0, sleep=time.sleep) -> None:
+    """Ask Task Scheduler once more, without the old server if that is what holds the task. While an instance runs it
+    changes nothing (`MultipleInstances IgnoreNew`), so a server that is only slow stays the only one."""
     if not _SAFE_TASK_NAME.fullmatch(task or ""):
         return
+    if end_old(pid):
+        sleep(3)            # Task Scheduler takes a moment to see it
     try:
         code = subprocess.run(["schtasks", "/Run", "/TN", task], capture_output=True, timeout=30, creationflags=_NO_WINDOW).returncode
     except (OSError, subprocess.SubprocessError) as exc:
@@ -249,8 +270,8 @@ def watch(*, old: str, new: str, root: Path, data_dir: Path, url: str, python: s
     if not (_SHA.fullmatch(old or "") and _SHA.fullmatch(new or "")) or old == new:
         raise ValueError("--old and --new must be two different full commit SHAs")
     log(f"waiting for {new[:7]} on {url}")
-    task = (restart_args or {}).get("task", "")
-    if wait(url, new, timeout, **({"again": lambda: start_again(task)} if os.name == "nt" and task else {})):
+    task, pid = (restart_args or {}).get("task", ""), (restart_args or {}).get("pid", 0)
+    if wait(url, new, timeout, **({"again": lambda: start_again(task, pid)} if os.name == "nt" and task else {})):
         log(f"{new[:7]} started")
         return "started"
     log(f"{new[:7]} did not answer in {timeout:.0f} s")

@@ -7,6 +7,7 @@ from pathlib import Path
 import subprocess
 import sys
 import threading
+import time
 from unittest.mock import Mock
 
 import pytest
@@ -126,8 +127,59 @@ def test_the_second_start_asks_the_task_and_never_stops_the_check(monkeypatch, c
     watchdog.start_again("Baton")
     assert "could not start the task again (OSError)" in capsys.readouterr().out
     ran.reset_mock()
-    watchdog.start_again("Baton & calc")
+    watchdog.start_again("Baton & calc", 41)
     ran.assert_not_called()
+
+
+@pytest.mark.parametrize(("listed", "ends"), [('"pythonw.exe","41","Console","6","5.752 KB"', True), ('"notepad.exe","41","Console","6","5 KB"', False),
+                                              ('"python.exe","412","Console","6","5 KB"', False), ("INFO: No tasks are running which match", False), (None, False)])
+def test_the_old_server_that_does_not_end_is_ended_before(monkeypatch, capsys, listed, ends):
+    """HX-117: on 2026-12-23 it lived two minutes after closing, its task counted as running and the good commit went back."""
+    ran = Mock(side_effect=lambda argv, **_more: Mock(returncode=0, stdout=listed if argv[0] == "tasklist" else ""))
+    monkeypatch.setattr(watchdog.subprocess, "run", ran)
+    slept = []
+    watchdog.start_again("Baton", 41, sleep=slept.append)
+    asked = [call.args[0] for call in ran.call_args_list]
+    assert (["taskkill", "/F", "/PID", "41"] in asked) is ends and asked[-1] == ["schtasks", "/Run", "/TN", "Baton"] and bool(slept) is ends
+    assert ("was still there" in capsys.readouterr().out) is ends
+
+
+def test_the_check_knows_the_old_server(monkeypatch, tmp_path):
+    again = []
+    monkeypatch.setattr(watchdog.os, "name", "nt")
+    monkeypatch.setattr(watchdog, "start_again", lambda task, pid: again.append((task, pid)))
+    watchdog.watch(old="a" * 40, new="b" * 40, root=tmp_path, data_dir=tmp_path, url="u", restart_args={"task": "Baton", "pid": 41},
+                   wait=lambda _url, _new, _timeout, again: again() or True)
+    assert again == [("Baton", 41)]
+
+
+SLOW = """
+import sys, threading, time
+from baton import __main__ as cli
+
+cli.LEAVE_SECONDS = .5
+
+async def app(scope, receive, send):
+    assert scope["type"] == "lifespan"
+    await receive()
+    await send({"type": "lifespan.startup.complete"})
+    import asyncio
+    asyncio.get_running_loop().run_in_executor(None, time.sleep, 60)
+    server.should_exit = True
+    await receive()
+    await send({"type": "lifespan.shutdown.complete"})
+
+server = cli._server(app, "127.0.0.1", 0, lambda: cli.os._exit(7))
+server.run()
+"""
+
+
+def test_a_thread_that_works_does_not_keep_the_process(tmp_path):
+    """Python waits for it up to five minutes. The log says which one it was."""
+    began = time.monotonic()
+    done = subprocess.run([sys.executable, "-c", SLOW], cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True, timeout=50)
+    assert done.returncode == 7 and time.monotonic() - began < 45, done.stderr
+    assert "what it waits for" in done.stderr and "Thread" in done.stderr
 
 
 def test_health_probe_reads_the_build_header():

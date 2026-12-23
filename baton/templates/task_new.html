@@ -13,9 +13,8 @@
 {% block refresh %}{% endblock %}
 {% block main %}
 {% import "_macros.html" as m with context %}
-<div class="page-head page-head-back"><a class="back-link" href="/tasks">← {{ t.tasks_nav }}</a>{% if status_project_id %}<a class="back-link back-to-map" href="/p/{{ status_project_id|urlencode }}?tab=map{% if status_task_id %}#{{ status_task_id|urlencode }}{% endif %}">← {{ t.back_to_map }}</a>{% endif %}</div>
-<div class="page-head"><h2>{{ t.task_title }}</h2>
-  <a class="chip" target="_blank" rel="noopener" href="/ranking/evidence?repo={{ (crumb_repo or '')|urlencode }}">{{ t.evidence }} ↗</a></div>
+<div class="page-head">{{ m.up('/tasks', t.tasks_nav) }}<h2>{{ t.task_title }}</h2><div class="page-links">{% if status_project_id %}<a class="back-link back-to-map" href="/p/{{ status_project_id|urlencode }}?tab=map{% if status_task_id %}#{{ status_task_id|urlencode }}{% endif %}">← {{ t.back_to_map }}</a>{% endif %}
+  <a class="chip" target="_blank" rel="noopener" href="/ranking/evidence?repo={{ (crumb_repo or '')|urlencode }}">{{ t.evidence }} ↗</a></div></div>
 {% if error %}{{ m.notice('bad', error, true) }}{% endif %}
 {% if shared %}<p class="small muted share-note">{{ t.share_note }}{% if ask_in_chat %} <a class="ask-in-chat" href="{{ ask_in_chat }}">{{ t.ask_in_chat }}</a>{% endif %}</p>{% endif %}
 {% if map_link_dropped %}<p class="small muted map-link-dropped">{{ t.followup_map_dropped|format(map_link_dropped) }}</p>{% endif %}

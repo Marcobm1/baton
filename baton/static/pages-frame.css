@@ -31,14 +31,42 @@
   .paper-night:not([data-sidebar="collapsed"]) .side-foot .conn-sidebar { flex: 1; width: auto; margin: 0; padding: 0 .4rem; border: 0; background: none; }
   .paper-night .side-foot .icon { width: 16px; height: 16px; }
   .paper-night:not([data-sidebar="collapsed"]) .side-foot .side-update { justify-content: center; width: 30px; min-height: 30px; margin: 0; padding: 0; }
-  .paper-night main { padding-top: 0; }
 }
 
-/* --- the head of a page ---------------------------------------------------------------- */
-.paper-night .page-head { min-height: 52px; margin-bottom: 1rem; padding-bottom: 0; border-bottom: 0; }
-.paper-night main :is(.page-head h2, h2:first-child, section:first-child > h2:first-child) { font-size: var(--fs-xl); font-weight: 600; letter-spacing: -.02em; }
+/* --- one frame for every page (HX-113) --------------------------------------------------
+   A bar at the top, as high as the list's own and as the chat's: where the page hangs from, its name, its tabs, and at the
+   end what can be done here. It stays while the page moves under it. All that follows has the same width. */
+.paper-night .page-head { justify-content: flex-start; gap: .4rem .75rem; margin-bottom: 1rem; padding-bottom: 0; border-bottom: 0; }
+.paper-night main :is(h2, h2:first-child, section:first-child > h2:first-child) { font-size: var(--fs-base); font-weight: 600; letter-spacing: -.01em; }      /* under the name of the page, never as big */
+.paper-night main .page-head-back + h2 { margin: 0 0 .35rem; font-size: var(--fs-xl); letter-spacing: -.02em; }
+.paper-night main .page-head h2 { min-width: 0; margin: 0; font-size: var(--fs-lg); font-weight: 600; line-height: 1.4; letter-spacing: -.015em; }
+.page-head > :last-child:not(:first-child, h2) { margin-left: auto; }
+.page-up-sep { color: var(--faint); margin-inline: -.3rem; } .paper-night .page-head .back-link { padding: 0; font-weight: 400; font-size: var(--fs-base); }
+.page-links { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; } .paper-night main .page-links .chip { min-height: 30px; }
+.page-filters { margin-bottom: 1rem; } .paper-night main .warn { border-color: var(--line); } .page-lead { max-width: 46rem; margin: 0 0 1rem; color: var(--muted); font-size: var(--fs-md); }
+.page-tabs { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--radius-sm); background: var(--row-hover); }
+.page-head > .page-tabs, .page-head > .page-tabs:last-child:not(:first-child) { margin-left: .15rem; margin-right: auto; }
+.page-tabs a { display: inline-flex; align-items: center; min-height: 26px; padding: 0 .7rem; border-radius: var(--radius-xs); color: var(--muted); font: 400 var(--fs-md)/1 var(--sans); text-decoration: none; white-space: nowrap; }
+.page-tabs a:hover { color: var(--ink); } .page-tabs a[aria-current] { background: var(--raised); box-shadow: 0 0 0 1px var(--line); color: var(--ink); font-weight: 500; }
+@media (min-width: 900px) {
+  .paper-night { --page-pad: max(2.2rem, calc((100vw - var(--side-w) - 1180px) / 2 + 2.2rem)); scroll-padding-top: calc(var(--wco-high) + 68px); }
+  .paper-night .shell { background: linear-gradient(to right, var(--sidebar) var(--side-w), transparent 0); }      /* the line between them is the list's own */
+  .paper-night .shell > main { max-width: none; padding: 0 var(--page-pad) 3rem; }
+  .paper-night main :is(.page-head, .task-top) { position: sticky; top: var(--wco-high); z-index: 6; box-sizing: border-box; min-height: 52px; margin: 0 calc(-1 * var(--page-pad)) 1.25rem; padding: .5rem var(--page-pad); border-bottom: 1px solid var(--line); background: var(--bg); }
+  .paper-night main .task-top > .page-head { position: static; min-height: 0; margin: 0; padding: 0; border: 0; }
+  .paper-night main .page-head :is(.btn, .chip) { min-height: 30px; }
+}
+@media (max-width: 899px) { .page-tabs { flex: 1 1 100%; } .page-tabs a { flex: 1; justify-content: center; min-height: 40px; } .page-lead { margin-top: .9rem; } }
+
+/* Nothing here yet: a drawing, what this is, and the way to begin. The same on every page, with no box of its own. */
+.paper-night .empty-state { align-items: center; gap: .35rem; margin: 0; padding: 4rem 1rem; border: 0; border-radius: 0; background: none; box-shadow: none; text-align: center; }
+.paper-night .empty-state .empty-icon { width: auto; height: auto; margin-bottom: .35rem; border: 0; background: none; color: var(--faint); } .empty-state .empty-icon .icon { width: 20px; height: 20px; }
+.paper-night .empty-state .empty-title { font-size: var(--fs-base); font-weight: 500; letter-spacing: 0; } .paper-night .empty-state .empty-body { max-width: 30rem; font-size: var(--fs-md); text-wrap: balance; }
+.paper-night .empty-state .empty-actions { justify-content: center; margin-top: .6rem; } .paper-night .empty-state .empty-cmd { margin-top: .4rem; background: none; }
+.paper-night .empty-state.is-compact { align-items: flex-start; padding: .35rem 0 .5rem; background: none; text-align: left; } .paper-night .empty-state.is-compact .empty-icon { display: none; } .paper-night .empty-state.is-compact .empty-actions { justify-content: flex-start; }
+.paper-night .empty-state.is-compact .btn.ghost { background: none; } .paper-night .empty-state.is-compact .btn.ghost:hover { background: var(--row-hover); }
+
 .paper-night main :is(h3, h3.group, .eyebrow) { font-size: var(--fs-base); font-weight: 600; letter-spacing: -.01em; } .paper-night h3.group::after { content: none; }
-.paper-night .page-head .btn { min-height: 32px; } .page-head > h2 + .chip { margin-left: auto; }
 
 /* --- controls ------------------------------------------------------------------------ */
 @media (min-width: 900px) {
@@ -85,13 +113,13 @@
 .paper-night article.detail[data-task-id] > details.card > summary:hover { background: var(--row-hover); } .paper-night article.detail[data-task-id] > details.card > :not(summary, script) { margin-inline: 1.1rem; } .paper-night article.detail[data-task-id] > details.card > :last-child:not(summary) { margin-bottom: 1.1rem; }
 .task-top .next-for-you { margin: 0 0 1rem; }
 @media (min-width: 900px) {
-  .task-top { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; margin-bottom: 1.4rem; } .task-top > .page-head { flex: none; margin: 0; } .task-top .next-for-you { min-width: 0; margin: 0; }
+  .task-top { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; } .task-top > .page-head { flex: none; } .task-top .next-for-you { min-width: 0; margin: 0; }
   .paper-night .task-top .next-for-you-link { min-height: 32px; padding: 0 .7rem; border: 0; } .paper-night .task-top .next-for-you-link:hover { background: var(--row-hover); }
 }
 /* HX-50: a new task is written as a message in the chat: what to do in one box, and who does it in a line under it. */
 .paper-night .task-form:has(> .task-compose) { grid-template-columns: minmax(0, 1fr) auto; gap: 1rem 1.5rem; max-width: 52rem; padding: 0; border: 0; background: none; box-shadow: none; }
 .task-form > label.wide:has(> select[name="repo"]) { grid-column: 1; max-width: 22rem; } .task-form > .recent-tasks:not([open]) { grid-column: 2; align-self: end; }
-.task-compose { overflow: hidden; border: 1px solid var(--outline); border-radius: var(--radius); background: var(--raised); } .task-compose:focus-within { border-color: var(--focus); }
+.task-compose { overflow: hidden; border: 1px solid var(--outline); border-radius: var(--radius); background: var(--raised); } .task-compose:focus-within { border-color: var(--muted); }
 .paper-night main .task-compose :is(input, textarea) { border: 0; border-radius: 0; background: none; box-shadow: none; outline: 0; resize: vertical; }
 .paper-night main .task-compose input { padding: .85rem 1.1rem .3rem; font: 500 var(--fs-lg)/1.4 var(--sans); } .paper-night main .task-compose textarea { padding: .35rem 1.1rem .9rem; font: 400 var(--fs-base)/1.6 var(--sans); }
 .task-compose .similar-tasks { margin: .2rem 1.1rem .4rem; }
@@ -136,24 +164,23 @@
 /* --- fields and choices ---------------------------------------------------------------- */
 .paper-night main :is(input:not([type=radio], [type=checkbox]), select, textarea) { background-color: var(--panel); }
 .paper-night main :is(input, select, textarea):focus { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
-.paper-night .task-form .choice { background: none; } .paper-night .task-form .choice:has(input:checked) { background: var(--row-hover); border-color: var(--accent); }
+.paper-night .task-form .choice { background: none; } .paper-night .task-form .choice:has(input:checked) { background: var(--row-on); border-color: var(--muted); }
 .paper-night .task-search button[type="submit"] { border-color: var(--line); background: none; color: var(--ink) !important; } .paper-night .task-search button[type="submit"]:hover { background: var(--row-hover); }
 
 /* --- switches, tabs and the team's pages ------------------------------------------------ */
 .paper-night main :is(.tm-view button, .review-tabs .btn)[aria-pressed="true"] { background: var(--row-on); color: var(--ink); }
 .paper-night main #projects .chip[aria-current], .paper-night main #projects .chip:hover { border-color: transparent; color: var(--ink); }
-.paper-night main #projects .attn-eyebrow .count { background: none; color: var(--muted); font-weight: 400; }
-.paper-night main .team-nav { margin-bottom: 1rem; } .paper-night main .team-nav a { padding: .7rem .7rem; border-bottom-width: 2px; font-weight: 400; } .paper-night main .team-nav a[aria-current] { font-weight: 500; }
-.paper-night main .team-nav svg { width: 16px; height: 16px; }
+.paper-night main #projects :is(.group, .attn-eyebrow) { font: 600 var(--fs-base)/1.5 var(--sans); letter-spacing: -.01em; } .paper-night main #projects :is(.attn-eyebrow, .chip) .count { background: none; color: var(--muted); font-weight: 400; }
 .paper-night main .th-item { padding: .6rem .7rem; border: 0; background: none; } .paper-night main .th-item:hover { background: var(--row-hover); }
 .paper-night main .th-item a:first-child { color: var(--ink); text-decoration: none; } .paper-night main .th-item a:first-child:hover { text-decoration: underline; } .paper-night main .th-item strong { font-weight: 500; }
 .paper-night main .th-item code, .paper-night main .th-pill { font-family: var(--sans); } .paper-night main .th-item code { padding: 0; border: 0; background: none; color: inherit; font-size: inherit; }
 .paper-night main .th-pill { padding: 0; border: 0; background: none; font-weight: 400; font-size: var(--fs-sm); text-transform: lowercase; }
-.paper-night main .th-head h1 { font-size: var(--fs-xl); font-weight: 600; letter-spacing: -.02em; }
+.paper-night main .th-head h1 { margin: 0 0 .35rem; font-size: var(--fs-xl); font-weight: 600; letter-spacing: -.02em; }
 
 /* --- on a phone: the bar at the top already says the page's name ------------------------- */
 @media (max-width: 899px) {
-  .paper-night .page-head { min-height: 0; } .page-head > h2 + .chip { margin-left: 0; } .paper-night main .page-head > h2:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .paper-night .page-head { min-height: 0; margin-bottom: .9rem; } .paper-night main .page-head > h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .page-up-sep, .paper-night .page-head .back-link:not(.back-to-map) { display: none; } .page-head > :last-child:not(:first-child, h2) { margin-left: 0; } .page-head-back > :last-child:not(:first-child, .back-link) { margin-left: auto; } .page-tasks .page-links > .chip { display: none; }
   .paper-night main .page-head-actions { flex: 1; flex-wrap: nowrap; gap: .5rem; } .paper-night main .page-head-actions .live-status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .paper-night main .page-head-actions .live-status.is-failed { overflow: visible; white-space: normal; }     /* its Retry button */
   .paper-night .mobile-top .mark, .paper-night .mobile-top .mark-img { width: 26px; height: 26px; border-radius: var(--radius-xs); }

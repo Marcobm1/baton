@@ -9,8 +9,8 @@
 <div class="page-head">
   <h2>{{ t.models_nav }}</h2>
   <div class="page-links">
-    <a class="btn ghost small" href="/tools">{{ t.tools_nav }}</a>
-    <a class="btn ghost small" href="/machines">{{ t.m_machine }} ↗</a>
+    <a class="chip" href="/tools">{{ t.tools_nav }}</a>
+    <a class="chip" href="/machines">{{ t.m_machine }}</a>
   </div>
 </div>
 {% if error %}{{ m.notice('bad', error) }}{% endif %}
@@ -57,7 +57,7 @@
 <div class="m-family-group" data-family-group="{{ g.key }}">
   {% if view.groups|length > 1 %}
   <h3 class="group m-family-head">
-    <span class="badge m-family" data-family="{{ g.key }}">{{ g.label }}</span>
+    <span class="m-family-name">{{ g.label }}</span>
     <span class="m-family-count">{{ g.models|length }}</span>
     {% if g.active %}<span class="badge m-active-badge">{{ t.m_in_use }}</span>{% endif %}
   </h3>
@@ -69,7 +69,7 @@
         <div class="m-head-main">
           <span class="c-name m-name">{{ m.name }}</span>
           <div class="m-badges">
-            <span class="badge m-family" data-family="{{ m.family_key }}">{{ m.family }}</span>
+            {% if view.groups|length == 1 %}<span class="badge m-family">{{ m.family }}</span>{% endif %}
             {% if m.abliterated %}<span class="badge m-ablit">{{ t.m_abliterated }}</span>{% endif %}
             {% if m.uses_gpu %}<span class="badge m-active-badge">{{ t.m_in_use }}</span>{% endif %}
           </div>
@@ -102,7 +102,7 @@
         <form method="post" action="/models/{{ m.id }}/{{ 'stop' if m.uses_gpu else 'start' }}"
               {% if m.uses_gpu %}data-confirm="{{ t.m_stop_confirm }}"{% endif %}>
           <input type="hidden" name="csrf" value="{{ csrf }}">
-          <button type="submit" class="btn{% if m.uses_gpu %} ghost{% endif %}"
+          <button type="submit" class="btn ghost"
                   {% if not m.uses_gpu and (not m.file_ok or m.status == 'port_busy') %}disabled{% endif %}>
             {{ t.m_stop if m.uses_gpu else t.m_start }}</button>
         </form>

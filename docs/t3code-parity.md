@@ -67,6 +67,7 @@ Huo keeps its own name, logo, colours and words. What is copied is what it does.
 | HX-110 | A helper looks around without changing anything and proposes; he starts or dismisses. After Orca's bots ([how](helpers.md#what-it-proposes-hx-110)) | done |
 | HX-111 | Six helpers to begin from. After Orca's bots ([how](helpers.md#six-to-begin-from-hx-111)) | done |
 | HX-112 | A helper in the side list and its home in the panel beside its conversation, laid out as Orca's ([how](helpers.md#how-it-looks-hx-112)) | done |
+| HX-113 | Every page with the same bar at the top, one width, one filled button and no box inside a box ([rules](design.md)) | done |
 | HX-105 | A conversation in a window of its own with the drawn bar, and pictures copied or saved with the right button ([apps](apps.md)) | done |
 
 On the evening of the same day somebody who had built none of it went through the rows that were not whole in the morning: of 443, 238 were done, 55 were left

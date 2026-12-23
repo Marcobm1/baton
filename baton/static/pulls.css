@@ -104,7 +104,9 @@
   .pl-body:not(.pl-code) { width: 100%; max-width: 56rem; }
 }
 @media (min-width: 900px) {
-  .paper-night .page-pulls main { max-width: none; height: 100dvh; padding: 0; }
+  .paper-night .page-pulls .shell > main { height: 100dvh; padding: 0; }
+  /* HX-113: alone, its bar and its rows keep the width of every other page. */
+  .page-pulls .pl:not(.has-one) > .pl-side { max-width: none; padding-inline: calc(var(--page-pad) - .75rem); } .page-pulls .pl:not(.has-one) > .pl-side > .pl-top { margin: 0 calc(.75rem - var(--page-pad)) 1rem; padding-inline: var(--page-pad); border-bottom: 1px solid var(--line); }
   .page-pulls .pl-root { height: 100%; } .page-pulls .pl { height: 100%; } .page-pulls :is(.pl-side, .pl-one) { height: 100dvh; overflow: auto; overscroll-behavior: contain; }
 }
 @media (max-width: 899px) { .page-pulls main { padding: 0 0 calc(var(--tab-h) + 2rem); } .page-pulls .pl { --pl-top: calc(52px + env(safe-area-inset-top)); } }

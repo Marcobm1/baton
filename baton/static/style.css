@@ -273,7 +273,7 @@ progress::-moz-progress-bar { background: var(--accent); border-radius: 999px; }
 .tok-table th { font: 600 var(--fs-sm) var(--sans); color: var(--faint); }
 .tok-table th, .tok-table td { text-align: left; padding: .45rem .5rem; border-bottom: 1px solid var(--line); }
 .tok-table td:not(:first-child), .tok-table th:not(:first-child) { text-align: right; } .tok-table.rows td:first-child + th, .tok-table.rows th:first-child:not([scope]) + th.name { text-align: left; }
-.tok-table tbody th { font: 550 .85rem var(--mono); text-transform: none; letter-spacing: 0; color: var(--ink); }
+.tok-table tbody th { font: 500 var(--fs-md)/1.5 var(--sans); text-transform: none; letter-spacing: 0; color: var(--ink); }
 /* HX-103: on a phone each row is a small list, "column: value"; a table of six or nine columns made the page wider than the screen. */
 @media (max-width: 899px) {
   .tok-table.rows, .tok-table.rows :is(tbody, th) { display: block; } .tok-table.rows thead { display: none; }
@@ -745,7 +745,6 @@ ol.upcoming li:hover .btn.small, ol.upcoming .btn.small:focus-visible { opacity:
 .kpi strong small { font-size: var(--fs-sm); color: var(--muted); font-weight: 500; }
 .kpi .kpi-model { font-size: var(--fs-lg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kpi-label { font: 600 var(--fs-sm) var(--sans); color: var(--faint); }
-.kpi-action { border-color: color-mix(in srgb, var(--ink) 22%, var(--line)); }
 .kpi-action:hover { background: var(--panel-2); }
 .kpi-action .small { color: var(--accent); }
 .board-head { display: flex; justify-content: space-between; align-items: center; gap: .6rem; flex-wrap: wrap; }
@@ -776,10 +775,10 @@ ol.upcoming li:hover .btn.small, ol.upcoming .btn.small:focus-visible { opacity:
 .jobs-head h2 { margin: 0; }
 .jobs-head h2 a { font-weight: 500; margin-left: .4rem; }
 .ranking-entry .entry-main { flex: 1; min-width: 0; }
-.model-chip { font: 600 .7rem var(--mono); padding: .08rem .45rem; border-radius: 999px; background: var(--panel-2);
+.model-chip { font: 500 var(--fs-xs)/1.5 var(--sans); padding: .08rem .45rem; border-radius: 999px; background: var(--panel-2);
   border: 1px solid var(--line); color: var(--ink); margin-right: .25rem; }
 .entry-scores { display: flex; gap: .8rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.entry-scores strong { font-family: var(--mono); }
+.entry-scores strong { font-weight: 600; }
 @media (max-width: 760px) {
   .board-row { grid-template-columns: 1.6rem 1fr; }
   .board-scores, .board-meta { grid-column: 2; }
@@ -1043,13 +1042,13 @@ pre.patch { margin: 0; padding: .3rem 0; max-height: 70vh; overflow: auto; borde
 pre.patch code { display: block; font: inherit; background: none; padding: 0; border-radius: 0; }
 @media (max-width: 899px) { pre.patch { max-height: none; overflow: visible; } }   /* GN-120: no nested scroller */
 /* Wrapped, not scrolled sideways: a 360 px phone reads the whole line. The +/- sign stays in the text. */
-.pl { display: block; min-height: 1.45em; padding: 0 .55rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+pre.patch .pl { display: block; min-height: 1.45em; padding: 0 .55rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .pl-add { background: color-mix(in srgb, var(--diff-add) 13%, transparent); }
 .pl-del { background: color-mix(in srgb, var(--diff-del) 13%, transparent); }
 .pl-hunk { color: var(--info); background: color-mix(in srgb, var(--info) 8%, transparent); }
 .pl-meta { color: var(--muted); font-style: italic; }
 /* GN-159: new-side line numbers in a gutter; tapping one opens a review note under the line. */
-.pl:has(> .pl-n) { display: flex; padding-left: 0; }
+pre.patch .pl:has(> .pl-n) { display: flex; padding-left: 0; }
 .pl-t { flex: 1; min-width: 0; }
 /* The base `button` rule makes it inline-flex, so the number is pushed right with justify-content. */
 .pl-n { flex: none; display: flex; justify-content: flex-end; align-items: flex-start; box-sizing: border-box; width: 3.2em;
@@ -1217,7 +1216,6 @@ button.pl-n:hover, button.pl-n:focus-visible { color: var(--ink); background: va
 }
 
 /* Tools page (CH-11) */
-.page-links { display: flex; gap: .4rem; flex-wrap: wrap; }
 .tools-h { font-size: var(--fs-lg); margin: 1.6rem 0 .35rem; }
 .tools-examples { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin: .6rem 0 1rem; }
 .tool-file { margin: .7rem 0; padding: 1rem 1.15rem; }
@@ -1402,7 +1400,6 @@ html[data-tab-hidden] :is(.ag-dot, .conn-dot, .thread-dot .icon), html[data-tab-
 #tasks-live h3 { margin-bottom: .6rem; }
 #tasks-live .queue-help { margin-bottom: .65rem; }
 #projects .project-filter { display: none; }
-#projects .page-head { border: 0; padding: 0; margin-bottom: .75rem; }
 #projects > .chips { gap: 1.25rem; border-bottom: 1px solid var(--line); margin-bottom: 1.45rem;
   flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
 #projects .chip { background: transparent; border: 0; border-bottom: 2px solid transparent;
@@ -1460,8 +1457,6 @@ html[data-tab-hidden] :is(.ag-dot, .conn-dot, .thread-dot .icon), html[data-tab-
 .project-extra .btn { min-height: 42px; }
 .project-extra .btn.icon { display: inline-flex; min-width: 44px; justify-content: center; }
 @media (max-width: 740px) {
-  .page-tasks main:has(> .task-form) > .page-head-back:not(:has(.back-to-map)) { display: none; }
-  .page-tasks main:has(> .task-form) > .page-head:not(.page-head-back),
   #projects .page-head h2 { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
   #projects .proj-head-actions { width: 100%; gap: .45rem; }
   #projects .proj-head-actions .live-status { flex: 1; }

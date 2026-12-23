@@ -1,6 +1,6 @@
 /* HX-80: workflows. The runs beside the one that is open, as T3 Code has them: thin rows, one size of text, and colour
    only for what waits for him or went wrong. The editor is a list of rows that open in place. */
-.fl-head { max-width: none; } .fl-views { display: inline-flex; gap: 2px; margin-left: auto; } .fl-views a { display: inline-flex; align-items: center; gap: .4rem; min-height: 28px; padding: 0 .7rem; border-radius: var(--radius-xs); color: var(--muted); font: 400 var(--fs-md)/1 var(--sans); text-decoration: none; white-space: nowrap; }
+.fl-views { display: inline-flex; gap: 2px; margin-left: auto; } .fl-views a { display: inline-flex; align-items: center; gap: .4rem; min-height: 28px; padding: 0 .7rem; border-radius: var(--radius-xs); color: var(--muted); font: 400 var(--fs-md)/1 var(--sans); text-decoration: none; white-space: nowrap; }
 .fl-views a:hover { background: var(--row-hover); color: var(--ink); } .fl-views a[aria-current] { background: var(--row-on); color: var(--ink); font-weight: 500; } .fl-count { color: var(--accent-text); font-weight: 500; font-variant-numeric: tabular-nums; }
 .fl { font-size: var(--fs-base); } .fl :is(h3, h4, p, ul, ol) { margin: 0; } .fl :is(ul, ol) { padding: 0; list-style: none; } .fl .icon { flex: none; width: 15px; height: 15px; } .fl .btn .icon { width: 14px; height: 14px; }
 .fl-none { display: grid; justify-items: center; gap: .8rem; max-width: 34rem; margin: 0 auto; padding: 4rem 1rem 1.5rem; color: var(--muted); text-align: center; } .fl-none > .icon { width: 22px; height: 22px; }

@@ -10,18 +10,7 @@
 
 {% block main %}
 {% import "_macros.html" as m with context %}
-<div class="th-head">
-  <div>
-    <a href="/townhall" class="back-link">← {{ t.th_back }}</a>
-    <h1>{{ session.topic }}</h1>
-    <div class="muted small">
-      <span class="th-pill is-{{ session.status }}">{{ t.get('th_st_' ~ session.status, session.status) }}</span>
-      {% if session.budget_reached %}<span class="th-pill is-running">{{ t.th_budget_hit }}</span>{% endif %}
-      · {{ t.get('th_mode_name_' ~ session.mode, session.mode) }} · {{ session.started_at|when }}{% if ends %} · <span data-ends>{{ ends }}</span>{% endif %}
-
-      · {% for p in session.participants %}{{ p.name }}{% if p.model %} (<code>{{ p.model }}</code>){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}
-    </div>
-  </div>
+<div class="page-head page-head-back"><a href="/townhall" class="back-link">← {{ t.townhall_nav }}</a>
   <div class="th-head-actions">
     {% if session.status == 'running' %}
     <form method="post" action="/townhall/{{ session.id }}/cancel">
@@ -38,6 +27,18 @@
     {% endif %}
     <a class="btn ghost small" href="/townhall/{{ session.id }}.md">Markdown</a>
     <a class="btn ghost small" href="/api/townhall/{{ session.id }}">JSON</a>
+  </div>
+</div>
+<div class="th-head">
+  <div>
+    <h1>{{ session.topic }}</h1>
+    <div class="muted small">
+      <span class="th-pill is-{{ session.status }}">{{ t.get('th_st_' ~ session.status, session.status) }}</span>
+      {% if session.budget_reached %}<span class="th-pill is-running">{{ t.th_budget_hit }}</span>{% endif %}
+      · {{ t.get('th_mode_name_' ~ session.mode, session.mode) }} · {{ session.started_at|when }}{% if ends %} · <span data-ends>{{ ends }}</span>{% endif %}
+
+      · {% for p in session.participants %}{{ p.name }}{% if p.model %} (<code>{{ p.model }}</code>){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}
+    </div>
   </div>
   {% if came_out %}<p class="small thh-tasks" data-came-out>{{ t.thh_tasks }}: {% for one in came_out %}<a href="/tasks/{{ one.id|urlencode }}">{{ one.title }}</a> <span class="muted">{{ t.get('st_' ~ one.status, one.status) }}</span>{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
 </div>
@@ -148,7 +149,7 @@
     {% set part = tr.phase ~ (' ' ~ tr.round_num if tr.phase == 'debate' else '') %}
     {% if part != here.part %}{% set here.part = part %}<h3 class="th-part" data-part="{{ part }}">{{ t.get('th_part_' ~ tr.phase, tr.phase)|replace('%s', tr.round_num) }}</h3>{% endif %}
     <article class="th-turn{% if tr.error %} is-failed{% endif %}" data-turn='{{ [tr.phase, tr.round_num, tr.participant_id, tr.model] | tojson }}' data-who="{{ tr.participant_id }}" data-part="{{ part }}">
-      <header class="th-turn-head"><span class="th-face" data-tone="{{ people.get(tr.participant_id, 0) }}" aria-hidden="true">{{ tr.participant_name[:1]|upper }}</span><strong>{{ tr.participant_name }}</strong>
+      <header class="th-turn-head"><span class="th-face{% if marks.get(tr.participant_id) %} is-mark{% endif %}" data-tone="{{ people.get(tr.participant_id, 0) }}" aria-hidden="true">{% if marks.get(tr.participant_id) %}<i class="agent-mark" data-mark="{{ marks[tr.participant_id] }}"></i>{% else %}{{ tr.participant_name[:1]|upper }}{% endif %}</span><strong>{{ tr.participant_name }}</strong>
         <span class="th-turn-meta">{{ tr.model }}{% if tr.duration_seconds >= 1 %} · {{ tr.duration_seconds|round|int }} s{% endif %}</span></header>
       <div class="th-turn-body">{% if tr.error %}Error: {{ tr.error }}{% else %}{{ tr.content }}{% endif %}</div>
     </article>

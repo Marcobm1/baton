@@ -8,13 +8,8 @@
 {% block main %}
 {% import "_macros.html" as m with context %}
 <section class="notes-page">
-<div class="page-head page-head-back"><a class="back-link" href="/chat">← {{ t.chat_nav }}</a></div>
-<div class="page-head">
-  <div>
-    <h2>{{ t.notes_nav }}</h2>
-    <p class="muted small">{{ t.notes_intro }}</p>
-  </div>
-</div>
+<div class="page-head">{{ m.up('/chat', t.chat_nav) }}<h2>{{ t.notes_nav }}</h2></div>
+<p class="page-lead">{{ t.notes_intro }}</p>
 {% if error %}{{ m.notice('bad', error) }}{% endif %}
 {% if saved %}<p class="ok-msg small" role="status">{{ t.notes_saved }}</p>{% endif %}
 
@@ -33,7 +28,7 @@
     <div class="note-foot">
       <span class="muted small">{{ t.notes_size|format(note.text|trim|length, limit) }} {% if path %} · <code>{{ path }}</code>{% endif %}</span>
       {% if name %}<button type="submit" class="btn ghost" name="drop" value="1" formnovalidate>{{ t.notes_profile_drop }}</button>{% endif %}
-      <button type="submit" class="btn">{{ t.notes_accept if not note.accepted else t.notes_save }}</button>
+      <button type="submit" class="btn{% if name is not none %} ghost{% endif %}">{{ t.notes_accept if not note.accepted else t.notes_save }}</button>
     </div>
   </form>
   {% if origins.get(scope) %}<details class="note-origins"><summary>{{ t.notes_origins }}</summary>

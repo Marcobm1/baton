@@ -1660,7 +1660,18 @@ Marco: "los helpers tienen que tener el estilo que tuviera en orca pero adapta a
 - `/api/aides?words=1` gives the texts of the page, so that the chat does not carry them until the tab opens. `huo:aide` says that the conversation is of another helper.
 - The side list gets `proposed` and `looking` of each helper; what waits and what works it counts from its own rows.
 
-**Next:** nothing of HX is left for an agent. What waits is for Marco: HX-34, HX-101 and HX-99.
+## HX-113 | One frame for every page (2026-12-23)
+
+Marco: "quiero que la app tenga un estilo muy profesional y corporativo, al estilo de t3code o orca" ([the rules](design.md)).
+
+- Every page was drawn with data in it and put side by side. What was wrong was always the same: six kinds of head, boxes inside boxes, and the accent on buttons that repeat in each row.
+- The head is one bar (`pages-frame.css`, `m.up` in `_macros.html`); Town Hall, Pull requests, a debate and an objective have it now too. The tab "Town Hall" inside Town Hall is "Sessions": the section keeps its name.
+- A debate shows the logo of each agent: Codex and Claude Code were both a "C".
+- Found on the way: `.pl`, the class of a line of a patch, was also the box of Pull requests, which got its padding and its `pre-wrap`. It is `pre.patch .pl` now.
+- Learn keeps its own shell; there only today's card and an empty review lost their colour.
+- Not changed: the chat, which already was the model of the frame.
+
+**Next:** HX-114, for an agent. What waits for Marco: HX-34, HX-101 and HX-99.
 
 ## Update protocol
 

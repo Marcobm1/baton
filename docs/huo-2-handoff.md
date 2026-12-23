@@ -1583,7 +1583,18 @@ drops the old channel first; `test_hx92_goal.py` holds that channel open on purp
 - Left out: a menu bar with Alt (the page has the search of everything), Ctrl+, (the page has it), pasting without format (Ctrl+Shift+V is Chromium's), SSH, WSL,
   accounts, telemetry, release channels, macOS and Linux.
 
-**Next:** the logo (HX-106).
+## HX-106 | The logo (2026-12-23)
+
+Marco asked for something more minimal that goes with the interface, and chose among nine drafts (six drawn by hand, three with an image
+generator that was told of a flame and a message and never the name of the project).
+
+- **The chosen one** is a green flame with the tail of a message and two eyes, on a near-black tile. It was traced to one path (98.7 % of it is the same) and two colours.
+- **One source:** `baton/static/huo-icon.svg`. `python scripts/make_logo.py` makes the PNGs, the badge and the icons of the Windows app with the Chromium of the tests;
+  the Android drawables hold the same path. `tests/test_hx106_logo.py` fails when one of them is of another flame.
+- The phone gets `huo-mask-512.png`, without corners of its own: the old one was cut twice.
+- An installed page changes its icon when the browser reads the manifest again, which may take a day.
+
+**Next:** nothing of HX is open but what Marco has to do (HX-34, HX-101, HX-99).
 
 ## Update protocol
 

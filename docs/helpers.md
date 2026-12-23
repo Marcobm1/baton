@@ -1,4 +1,4 @@
-# Helpers (HX-108 to HX-112)
+# Helpers (HX-108 to HX-120)
 
 A helper is an agent with a job of its own: "review my pull requests", "look after the docs". It has a name, a job, an
 agent with its model and its project, what it asks him, what it remembers and its conversations. The page is `/helpers`
@@ -125,6 +125,26 @@ a flame, as the logo. None is Orca's: its sea animals are part of how that app i
 - `HuoIcon.face(name)` draws one, in the list, on its page, in the form, over a new chat and in the top bar. Its text for a screen
   reader is empty because its name is always written beside it; in the form each choice says which animal it is.
 - **Only a helper has one.** The agents (Claude, Codex, Gemini) keep their logo, so a picture always means "one of your helpers".
+
+## Recommended in the chat (HX-120)
+
+Marco asked on 2026-12-23 whether he could write "recommend me a couple of helpers" in the chat and get a button that makes them, chosen
+for his projects. He writes it to Claude Code, Codex, Gemini or OpenCode, in any message, and each helper of the answer is a card: its picture, its
+project, why, its job, a schedule and "Create". "Recommend me" on the page of helpers opens a new chat with the question in the box.
+
+- **When:** some patterns over his own words, in the two languages (`aide_cards.asked`). Never those of another agent, a schedule or a call from outside. "A helper
+  function" is code and does not count, and if it still gets it wrong the agent is told to pass over it.
+- **What the agent is told** (`routes/aide_cards.brief`): each project with what its `STATUS.md` says (summary, status, next, tasks left), **how many** pull requests, failing checks
+  and issues are open, how much he has used it in 30 days, and the helpers he has. Titles and texts of GitHub are not there: anyone writes those. It goes to the
+  provider of the agent he is talking to, and the Context tab shows it whole. GitHub has six seconds; after that it goes without its numbers.
+- **What it answers is data** (`aide_cards.read`): a block with a JSON list, read on the server with limits and without hidden characters or keys. The page draws what the
+  server read, so what is on the card is what is made. A block that is not a list is shown as it came.
+- **A card makes nothing until he presses it**, and then with the rules of the form. The agent decides neither what the helper may do without asking ("Everything", always)
+  nor who does it (the agent of that conversation), and the schedule is off until he ticks it. "Change" edits the name, the project and the job on the card.
+- **Once each:** the helper keeps the conversation and the card it came from (`aides.origin`), so after a reload, or on another device, the card says "Created" and leads to it. If
+  he deletes the helper, he can create it again.
+
+Left out: the chat with a local model (its answers do not pass through the server in the same way), and a tool with which the agent makes them itself: then what it reads could make one.
 
 ## Six to begin from (HX-111)
 

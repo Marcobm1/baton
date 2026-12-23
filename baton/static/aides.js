@@ -2,7 +2,7 @@
 // The address says which one is open and whether it is being written, so Back works.
 const from = new URL(import.meta.url), use = name => import(new URL(name + from.search, from).href);
 const {make, icon, face, button, field, choose, named, tell, tile, standing, brief, words, server} = await use("aide-parts.js"), {home} = await use("aide-home.js");
-const root = document.querySelector("[data-aides]"), fresh = document.querySelector("[data-new-aide]");
+const root = document.querySelector("[data-aides]"), fresh = document.querySelector("[data-new-aide]"), advice = document.querySelector("[data-ask-aide]");
 const read = id => JSON.parse(document.getElementById(id).textContent), t = words(read("hp-strings")), api = server(root.dataset.csrf, t);
 const wide = matchMedia("(min-width: 900px)"), SOON = 5000, LATER = 20000;
 
@@ -47,13 +47,16 @@ document.addEventListener("click", event => {
 
 function draw(moved = false) {
   const at = place();
-  fresh.hidden = !data.aides.length || !!at.edit || at.asked && !wide.matches;
+  fresh.hidden = advice.hidden = !data.aides.length || !!at.edit || at.asked && !wide.matches;
   if (at.edit) return write(at.edit === "new" ? null : known(at.id));
   form = null;
   if (!data.aides.length) {
-    const none = make("div", "fl-none"), first = link({edit: "new"}, "btn");
+    const none = make("div", "fl-none"), first = link({edit: "new"}, "btn"), both = make("div", "hp-both"), other = advice.cloneNode(true);       // HX-120
     first.append(icon("plus"), t("new"));
-    none.append(icon("helpers"), make("h3", "", t("none_title")), make("p", "", t("none")), first);
+    other.hidden = false;
+    other.classList.remove("small");
+    both.append(first, other);
+    none.append(icon("helpers"), make("h3", "", t("none_title")), make("p", "", t("none")), both);
     const some = make("section", "hp-starts"), list = make("ul");
     list.append(...starts.map(one => {
       const item = make("li"), a = link({edit: "new", from: one.id}), words = make("span");

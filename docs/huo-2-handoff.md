@@ -1708,6 +1708,13 @@ The profile of the browser behind the web view is deleted when it ends, by the t
 being closed ended that thread first, and a Huo that is ended at once deletes nothing: 26 profiles (155 MB) were on Marco's PC. An event that
 fails no longer ends the thread, and Huo deletes as it starts what an earlier one left (`sweep` in `web_view.py`): the name of the folder says which Huo made it.
 
+## HX-120 | Helpers recommended in the chat (2026-12-23)
+
+Marco: "recomiéndame un par de helpers" in the chat should give him a button, chosen for his projects; that is the first of three pieces he said yes to
+([how it works](helpers.md#recommended-in-the-chat-hx-120)). `aide_cards.py` says when he asks, what the agent is told and what is read of its answer; `routes/aide_cards.py`
+gathers his projects and makes the one he presses; `static/aide-cards.js` draws the cards. Tried with two cheap models over invented projects: both answered with a valid block.
+With it, the line "Filled from a link… nothing has been sent" goes when the message does; it stayed. **Next of it:** HX-121, skills of a helper, and HX-122, more events that wake one.
+
 **Next:** LE-11 is done (2026-12-23, [the format](learning.md)); LE-21 for an agent. What waits for Marco: HX-34, HX-101 and HX-99.
 
 ## Update protocol

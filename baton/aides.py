@@ -63,6 +63,7 @@ class Aide:
     created_at: float
     looked_at: float = 0.0      # HX-110: when its last look ended, and what went wrong in it
     look_note: str = ""
+    origin: str = ""            # HX-120: the conversation and the card it was made from, "<thread>:<hash>"
 
     @property
     def scope(self) -> str:
@@ -72,7 +73,7 @@ class Aide:
     @property
     def repo(self) -> str:
         """The repository of its project on GitHub, or ""."""
-        return self.folder_key if _REPO.fullmatch(self.folder_key) else ""
+        return self.folder_key if is_repo(self.folder_key) else ""
 
     def view(self) -> dict[str, Any]:
         return asdict(self) | {"repo": self.repo}
@@ -80,6 +81,10 @@ class Aide:
     def short(self) -> dict[str, str]:
         """What the chat needs to begin a conversation of it and to say whose one is."""
         return {k: getattr(self, k) for k in ("id", "name", "icon", "agent", "model", "effort", "asks")}
+
+
+def is_repo(folder_key: str) -> bool:
+    return bool(_REPO.fullmatch(folder_key))
 
 
 def scope(aide_id: str) -> str:
@@ -110,6 +115,13 @@ def of(data_dir: Path, thread_id: str) -> Aide | None:
         return _one(conn.execute("SELECT a.* FROM aides a JOIN chat_threads t ON t.aide_id = a.id WHERE t.id = ?", (str(thread_id or ""),)).fetchone())
 
 
+def made(data_dir: Path, thread_id: str) -> dict[str, Aide]:
+    """HX-120: the ones he created from the cards of a conversation, each under the hash of its card."""
+    with db.connect(data_dir) as conn:
+        rows = [_one(r) for r in conn.execute("SELECT * FROM aides WHERE origin LIKE ? || ':%'", (str(thread_id),))]
+    return {a.origin.rpartition(":")[2]: a for a in rows}
+
+
 def _text(value: Any, most: int, key: str, *, lines: bool = False) -> str:
     text = value.replace("\r\n", "\n").replace("\x00", "").strip() if isinstance(value, str) else ""
     text = text if lines else " ".join(text.split())
@@ -128,8 +140,8 @@ def said(raw: dict[str, Any]) -> dict[str, str]:
     return {"name": _text(raw.get("name"), MAX_NAME, "name"), "icon": icon, "job": _text(raw.get("job"), MAX_JOB, "job", lines=True)}
 
 
-def save(data_dir: Path, fields: dict[str, str], aide_id: str = "") -> str:
-    """A new one, or the changes of one. Its open conversations keep the job they began with."""
+def save(data_dir: Path, fields: dict[str, str], aide_id: str = "", *, origin: str = "") -> str:
+    """A new one, or the changes of one. Its open conversations keep the job they began with. `origin`: the card a new one is made from."""
     keys = ("name", "icon", "job", "agent", "model", "effort", "folder_key", "asks")
     values = [str(fields.get(k) or "") for k in keys]
     with db.connect(data_dir) as conn:
@@ -143,7 +155,7 @@ def save(data_dir: Path, fields: dict[str, str], aide_id: str = "") -> str:
         if len(names) >= MOST:
             raise AideError("many", 409)
         aide_id = secrets.token_hex(6)
-        conn.execute(f"INSERT INTO aides (id, created_at, {', '.join(keys)}) VALUES (?, ?{', ?' * len(keys)})", (aide_id, time.time(), *values))
+        conn.execute(f"INSERT INTO aides (id, created_at, origin, {', '.join(keys)}) VALUES (?, ?, ?{', ?' * len(keys)})", (aide_id, time.time(), origin, *values))
     return aide_id
 
 

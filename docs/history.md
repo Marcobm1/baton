@@ -1283,6 +1283,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-22: HX-92: a goal waits and goes on, a new agent gets the first request and where the rest is, :skill and @model:agent inside a sentence, three models compared, and files from outside the project to read
 
 ### Log
+- 2026-12-23 (claude-code): HX-114: .github/workflows/clock.yml, tests/test_docker_watch.py
 - 2026-12-23 (claude-code): HX-115: static/faces, `aides.FACES`, `HuoIcon.face`, aides.css, chat-list.js, agents-chat.js; tests/test_hx115_faces.py
 - 2026-12-23 (claude-code): HX-113: `.page-head`, `.page-tabs`, `.empty-state` in pages-frame.css, `m.up`, the heads of 14 templates, `marks` of a debate; tests/test_hx113_frame.py
 - 2026-12-23 (claude-code): HX-112: aide-parts.js, aide-home.js, workbench-aide.js, aides.css, chat-list.js (`dressAide`), `/api/aides?words=1`; tests/test_hx112_look.py

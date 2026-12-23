@@ -256,6 +256,20 @@
     import(compareUrl).then(function (m) { m.open(asked); })
       .catch(function () { window.BatonNotify.toast(T.error, { kind: "bad" }); });
   }
+  // HX-120: the helpers it recommends, as cards after its text. What draws them is loaded with the first one.
+  var cardsUrl = compareUrl.replace("workbench-compare.js", "aide-cards.js"), cardsUse = null;
+  function helperCards(anchor, found) {
+    var holder = anchor.parentNode.querySelector(":scope > .hp-cards");
+    if (!found.blocks.length && !found.open) { if (holder) holder.remove(); return; }
+    if (!holder) {
+      holder = el("section", "hp-cards");
+      (anchor.parentNode.querySelector(":scope > .step-cards") || anchor.parentNode.querySelector(":scope > .note-proposals") || anchor).after(holder);
+    }
+    cardsUse = cardsUse || import(cardsUrl);
+    cardsUse.then(function (m) {
+      m.draw(holder, found, { csrf: csrf, coming: T.helpers_coming, thread: function () { return threadId; }, made: function () { sidebar.refresh(threadId); } });
+    }).catch(function () { cardsUse = null; holder.textContent = T.error; });
+  }
   function compareFrom(question, before, box) {
     var words = $("[data-text]");
     compare({
@@ -2020,10 +2034,12 @@
           m.tools.forEach(function (ev) { saved.onTool(ev); });
         }
         var savedParts = notes.split(slText(m.content || ""));
-        var savedSteps = BC.splitSteps(BC.splitWorkerRequests(savedParts.text, true), true);
+        var savedCards = BC.splitHelpers(savedParts.text, true);
+        var savedSteps = BC.splitSteps(BC.splitWorkerRequests(savedCards.text, true), true);
         drawSaved(b.body, savedSteps.text, all.length - index);
         notes.renderProposals(b.body, savedParts.proposals);
         BC.renderStepCards(b.body, savedSteps.steps, stepOpts);
+        helperCards(b.body, savedCards);
         if (m.content) {
           b.attachCopy(function () { return m.content; });
           workers.attach(b.meta, function () { return m.content; });
@@ -2170,10 +2186,12 @@
       var parts = notes.split(slText(m.text));
       // A step for the owner (CH-06) becomes a card; a block still arriving stays hidden.
       // A worker request (AO-08) is drawn as its own card from what the server saved.
-      var stepped = BC.splitSteps(BC.splitWorkerRequests(parts.text, !!m.final), !!m.final);
+      var carded = BC.splitHelpers(parts.text, !!m.final);
+      var stepped = BC.splitSteps(BC.splitWorkerRequests(carded.text, !!m.final), !!m.final);
       BC.drawMd(m.bubble.body, stepped.text, !m.final);
       notes.renderProposals(m.bubble.body, parts.proposals);
       BC.renderStepCards(m.bubble.body, stepped.steps, stepOpts);
+      helperCards(m.bubble.body, carded);
       if (m.text) {
         m.bubble.attachCopy(function () { return m.text; });
         workers.attach(m.bubble.meta, function () { return m.text; });

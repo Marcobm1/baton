@@ -103,7 +103,7 @@ def prompt(aide: Aide, memory: Note, *, focus: str = "", github: list[dict[str, 
 
 # ------------------------------------------------------------------ what it answers
 
-def _said(value: Any, most: int, *, lines: bool = False) -> str:
+def said(value: Any, most: int, *, lines: bool = False) -> str:
     text = clean_prompt(secret_scrub.scrub(value), most * 4) if isinstance(value, str) else ""
     text = text if lines else " ".join(text.split())
     return text if len(text) <= most else text[:most - 1].rstrip() + "…"
@@ -115,7 +115,7 @@ def _link(value: Any, repo: str) -> str:
     return value.strip() if found and ".." not in value else ""
 
 
-def _lists(answer: str) -> list[list[Any]]:
+def lists(answer: str) -> list[list[Any]]:
     """The lists in an answer that can be one of proposals: it may have put words or a fence around it."""
     read, at, out = json.JSONDecoder(), 0, []
     for _ in range(MAX_TRIES):
@@ -135,12 +135,12 @@ def _lists(answer: str) -> list[list[Any]]:
 
 def parse(answer: str, repo: str = "") -> list[Proposal] | None:
     """The proposals of an answer, or None when there is no list in it. One without a title or without what to do is left out."""
-    lists = _lists((answer or "")[:MAX_ANSWER])
-    if not lists:
+    found = lists((answer or "")[:MAX_ANSWER])
+    if not found:
         return None
     out: list[Proposal] = []
-    for one in lists[-1]:
-        p = Proposal(_said(one.get("title"), MAX_TITLE), _said(one.get("why"), MAX_WHY), _said(one.get("ask"), MAX_ASK, lines=True), _link(one.get("link"), repo))
+    for one in found[-1]:
+        p = Proposal(said(one.get("title"), MAX_TITLE), said(one.get("why"), MAX_WHY), said(one.get("ask"), MAX_ASK, lines=True), _link(one.get("link"), repo))
         if p.title and p.ask and not any(same(p, had) for had in out):
             out.append(p)
     return out

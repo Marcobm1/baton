@@ -28,7 +28,7 @@ from ..chat_fork import ForkError
 from ..chat_notify import viewing
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent, seen_path
 from ..learn_pages import part_for_chat
-from .. import agent_prefs, aide_looks, aides, next_step, prompt_links, chat_approvals, chat_rules, chat_compare, chat_context, chat_continue, chat_files, chat_fork, chat_fresh, chat_given, chat_handover, chat_helpers, chat_limit, chat_list, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_stash, chat_steps, chat_workers, db, goal_check, outside, own_settings, projects, pull_watch, quotas, snooze, strain, worker_requests
+from .. import agent_prefs, aide_cards, aide_looks, aides, next_step, prompt_links, chat_approvals, chat_rules, chat_compare, chat_context, chat_continue, chat_files, chat_fork, chat_fresh, chat_given, chat_handover, chat_helpers, chat_limit, chat_list, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_stash, chat_steps, chat_workers, db, goal_check, outside, own_settings, projects, pull_watch, quotas, snooze, strain, worker_requests
 from .. import chat_goal, step_output
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..agents import AGENTS, repo_key
@@ -557,7 +557,7 @@ async def _start_with(ctx: AppContext, prefs: dict, own: dict | None = None) -> 
 def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
     """Single i18n payload shared by the unified /chat component (local & agents)."""
     base: dict = {
-        "linked_prompt_note": t["linked_prompt_note"], "aide_proposed": t["hp_start_note"],   # GN-168, HX-110
+        "linked_prompt_note": t["linked_prompt_note"], "aide_proposed": t["hp_start_note"], "helpers_coming": t["hp_c_coming"],   # GN-168, HX-110, HX-120
         "stop": t["chat_stop"], "send": t["chat_send"], "reasoning": t["chat_reasoning"],
         "thinking": t["chat_thinking"], "writing": t["chat_writing"], "stopped": t["chat_stopped"],
         "error": t["chat_error"], "model_new": t["agm_new"], "copy": t["chat_copy"], "copied": t["chat_copied"],
@@ -1796,6 +1796,8 @@ async def _start_went(ctx: AppContext, chat: Any, first: bool, pieces: list[chat
         # HX-06: what went with it, as it was; his notes may change tomorrow.
         pieces.append(chat_given.Piece(chat_given.RULES, chat_given.rules(chat.agent, getattr(chat, "isolated", False), getattr(chat, "hint", worker_requests.CHAT_HINT)), True))
         await asyncio.to_thread(chat_given.record, ctx.store.dir, tid, pieces)
+    elif tid and (told := next((p for p in pieces if p.id == chat_given.PROJECTS), None)):
+        await asyncio.to_thread(chat_given.add, ctx.store.dir, tid, told)
 
 
 async def say(ctx: AppContext, chat: Any, body: dict, *, by: str = "", sched: dict | None = None, given: str = "") -> str:
@@ -1835,11 +1837,19 @@ async def say(ctx: AppContext, chat: Any, body: dict, *, by: str = "", sched: di
     command = not cap and not by and not given and chat.is_command(clean) if hasattr(chat, "is_command") else False
     if told := "" if by or given or command else worker_requests.told(clean):       # HX-92: "@model" in his own words
         prompt_text = f"{prompt_text}\n\n{told}"
+    helpers = ""
+    if not (by or given or sched or command) and aide_cards.asked(clean):          # HX-120: he asks which helpers would suit him
+        from . import aide_cards as card_routes            # it uses this module through the page of helpers
+
+        helpers = await card_routes.brief(ctx, chat.agent)
+        prompt_text = f"{prompt_text}\n\n{helpers}"
     first = not getattr(chat, "_notes_sent", True) and not command
     pieces: list[chat_given.Piece] = []
     if not command:
         prompt_text, pieces, carried = await _with_start(ctx, chat, prompt_text, chat_given.choice(body.get("notes")))
         files += carried
+    if helpers:
+        pieces.append(chat_given.Piece(chat_given.PROJECTS, helpers, True))
     saved_note = clean or (f"[{len(attached_paths)} image(s)]" if attached_paths else "")
     if documents or file_paths:
         named = [d.name for d in documents] + [chat_files.shown_name(p.name) for p in file_paths]

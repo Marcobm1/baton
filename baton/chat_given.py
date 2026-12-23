@@ -26,6 +26,7 @@ _log = logging.getLogger(__name__)
 
 EVERYWHERE, HERE, PROFILE, FOLDER, BEFORE, RULES = "everywhere", "here", "profile", "folder", "before", "rules"
 JOB, MEMORY = "job", "memory"          # of one of his helpers (HX-108)
+PROJECTS = "projects"                  # what an agent that recommends helpers is told of his projects (HX-120)
 SKIPPABLE = (EVERYWHERE, HERE)
 MAX_KEPT = 60_000          # characters of one kept piece; what went is longer only for a long handover
 # The files each CLI looks for in the folder it works in.
@@ -128,6 +129,15 @@ def record(data_dir: Path, thread_id: str, pieces: list[Piece]) -> None:
     with db.connect(data_dir) as conn:
         conn.execute("INSERT OR IGNORE INTO chat_given (thread_id, at, pieces) VALUES (?, ?, ?)",
                      (thread_id, time.time(), json.dumps(kept, ensure_ascii=False)))
+
+
+def add(data_dir: Path, thread_id: str, piece: Piece) -> None:
+    """HX-120: what went with a later message, beside what went with the first; the last one of its kind."""
+    with db.connect(data_dir) as conn:
+        row = conn.execute("SELECT pieces FROM chat_given WHERE thread_id = ?", (thread_id,)).fetchone()
+        if row:
+            kept = [p for p in json.loads(row["pieces"]) if p["id"] != piece.id] + [{**piece.view(), "text": piece.text[:MAX_KEPT]}]
+            conn.execute("UPDATE chat_given SET pieces = ? WHERE thread_id = ?", (json.dumps(kept, ensure_ascii=False), thread_id))
 
 
 def forget(data_dir: Path, thread_id: str) -> None:

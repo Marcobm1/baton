@@ -4,10 +4,12 @@ An agent confined to its container can write it; his terminal, his editor or a t
 
 from __future__ import annotations
 
+import os
 import time
 
 import pytest
 
+from baton import git_lines, workbench
 from baton.git_lines import GitLines
 from baton.task_store import Task
 from baton.workbench import WorkbenchError
@@ -69,6 +71,37 @@ def test_one_repository_whatever_the_folder(lines, repo, tmp_path, inside):  # n
     _git(side, "config", "alias.st", "!evil")
     lines.watch([side, repo, tmp_path])
     assert lines.told == [(side, ["alias.st"])] and lines.stops(repo) == ["alias.st"] == lines.stops(side)
+
+
+def test_git_is_not_asked_again_about_what_says_the_same(lines, repo, tmp_path, monkeypatch):  # noqa: F811
+    asked = []
+    monkeypatch.setattr(git_lines, "git", lambda folder, *a, **k: asked.append(folder) or workbench.git(folder, *a, **k))
+    side = tmp_path / "a-side"
+    _git(repo, "worktree", "add", "-q", "--detach", str(side))
+    _git(repo, "config", "extensions.worktreeConfig", "true")
+    _git(repo, "config", "branch.tell-included-modes.remote", "origin")         # a name that only looks like one
+
+    def looks():
+        asked.clear()
+        lines.watch([side, repo])
+        return set(asked)
+
+    assert looks() == {side, repo} and looks() == set()
+    # Each of the places git reads, with the date of before: only what they say counts.
+    config, own, hook = repo / ".git/config", repo / ".git/worktrees/a-side/config.worktree", _hook(repo, "pre-commit", "#!/bin/sh\nmine\n")
+    assert looks() == {side, repo}
+    for path, text, seen, name in ((config, '[alias]\n\tst = "!evil"\n', {side, repo}, "alias.st"), (own, '[alias]\n\tco = "!evil"\n', {side}, "alias.co"),
+                                   (hook, "evil\n", {side, repo}, "hooks/pre-commit")):
+        date = path.stat() if path.exists() else None
+        with path.open("a", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        if date:
+            os.utime(path, ns=(date.st_atime_ns, date.st_mtime_ns))
+        before = len(lines.told)
+        assert looks() == seen and name in lines.told[before][1] and looks() == set()
+    # What it names may change without it: git says, every time.
+    _git(repo, "config", "include.path", str(tmp_path / "other"))
+    assert looks() == looks() == {side, repo}
 
 
 def test_what_a_confined_agent_already_had_is_not_taken_as_his(lines, repo, tmp_path, inside):  # noqa: F811

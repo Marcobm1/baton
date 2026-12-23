@@ -144,26 +144,44 @@ def _git(*args: str, cwd: Path | None = None) -> subprocess.CompletedProcess:
 
 def find_repos(roots: Iterable[Path], max_depth: int = 4) -> list[Path]:
     """Folders under `roots` that hold a `.git` (folder, or file for worktrees)."""
-    found: list[Path] = []
+    found: set[str] = set()
     skip = {"node_modules", ".venv", "venv", "Library", "__pycache__"}
     for root in roots:
-        root = Path(root)
-        if not root.is_dir():
-            continue
-        stack = [(root, 0)]
+        stack = [(os.fspath(root), 0)]
         while stack:
             folder, depth = stack.pop()
-            if (folder / ".git").exists():
-                found.append(folder)
+            if os.path.exists(os.path.join(folder, ".git")):
+                found.add(folder)
             if depth >= max_depth:
                 continue
             try:
-                children = [c for c in folder.iterdir() if c.is_dir() and c.name not in skip
-                            and not c.name.startswith(".")]
+                # The listing already says what is a folder: asking the disk about each file of
+                # 270 worktrees took ten seconds, every ten minutes (HX-107).
+                with os.scandir(folder) as entries:
+                    stack.extend((e.path, depth + 1) for e in entries
+                                 if not e.name.startswith(".") and e.name not in skip and e.is_dir())
             except OSError:
                 continue
-            stack.extend((c, depth + 1) for c in children)
-    return sorted(set(found))
+    return sorted(map(Path, found))
+
+
+def _shared_config(repo: Path) -> tuple[str, bytes] | None:
+    """What git reads in `repo` for its remotes: the worktrees of one repository have the same.
+    None when only git can tell: a file it includes may depend on the folder."""
+    try:
+        place = repo / ".git"
+        if place.is_file():
+            place = repo / place.read_text(encoding="utf-8").strip().removeprefix("gitdir:").strip()
+        common = place
+        if (place / "commondir").is_file():
+            common = place / (place / "commondir").read_text(encoding="utf-8").strip()
+        own = place / "config.worktree"
+        written = own.read_bytes() if own.is_file() else b""
+        if re.search(rb"\[\s*include", (common / "config").read_bytes() + b"\n" + written, re.IGNORECASE):
+            return None
+        return os.path.realpath(common), written
+    except (OSError, ValueError):
+        return None
 
 
 def repo_remotes(repo: Path) -> dict[str, str]:
@@ -286,11 +304,17 @@ def audit(roots: Iterable[Path], home: Path | None = None) -> list[dict]:
     known = _load_known(h)
     first_run = not known
     remotes: dict[Path, dict[str, str]] = {}
+    asked: dict[tuple[str, bytes], tuple[str, dict[str, str]]] = {}
     for repo in find_repos(roots):
-        local = _git("config", "--local", "--get", "core.hooksPath", cwd=repo).stdout.strip()
+        shared = _shared_config(repo)
+        said = asked.get(shared) if shared else None
+        if said is None:
+            said = _git("config", "--local", "--get", "core.hooksPath", cwd=repo).stdout.strip(), repo_remotes(repo)
+            if shared and said[1]:          # none may be a git that did not answer: the next one is asked
+                asked[shared] = said
+        local, by_name = said
         if local:
             findings.append({"kind": "local_hooks_path", "repo": str(repo), "detail": local})
-        by_name = repo_remotes(repo)
         remotes[repo] = by_name
         before = known.get(str(repo), {})
         for name, url in by_name.items():

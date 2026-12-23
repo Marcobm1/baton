@@ -18,9 +18,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-23: HX-107: writing in a chat costs the page a fifth, an answer less than half, and Huo at rest 3 s every ten minutes, not a minute ([numbers](docs/performance.md))
 - 2026-12-23: HX-106: the logo Marco chose, a flame that talks, in the page, the phone and the two apps, all from one drawing ([design](docs/design.md))
 - 2026-12-23: HX-105: a conversation in a window of its own has the drawn bar too; pictures are copied and saved from the desktop app ([apps](docs/apps.md))
-- 2026-12-23: HX-104: in the list Working, Waiting and Done with their time; the usage in lines, by model or day, with the mark of an even spend ([list](docs/chat-list.md), [usage](docs/usage.md))
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -145,9 +145,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-23 (claude-code): HX-107: chat.css and style.css without `:has()` on large elements, agent_guard.py (`_shared_config`), git_lines.py (`_written`), scripts/bench_use.py; tests/test_hx107_use.py
 - 2026-12-23 (claude-code): HX-106: huo-icon.svg, scripts/make_logo.py, huo-mask-512.png, the Android drawables and icon.ico; tests/test_hx106_logo.py
 - 2026-12-23 (claude-code): HX-105: apps/desktop (bar.js, more-windows.js, keys.js, permissions.js); test/app, test/unit
 - 2026-12-23 (claude-code): HX-104: chat.py (`_going_on`, `waits`), chat-common.js (`stateMark`), usage_page.py (`smooth`), quotas.html, `--merged`; tests/test_hx104_his_favourites.py
 - 2026-12-23 (claude-code): HX-103: `.tok-table.rows`, the filter `here`, conftest.py (`_requests_are_watched_from_the_start`); tests/test_hx103_look.py
 - 2026-12-23 (claude-code): HX-102: model_lists.py, `/api/workflows/examples`, error_pages.py (`lost`), the apps in Settings; tests/test_hx102_*.py
-- 2026-12-23 (claude-code): HX-100: tests/conftest.py (`_host_programs_do_not_start`, 20 s for a page), web.py (499), terminals.py, chat.js (`steer`); tests/test_hx100_quality.py

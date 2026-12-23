@@ -44,7 +44,7 @@
     var disk = card.querySelector('[data-field="disk"]');
     if (disk) {
       disk.textContent = x.disk_pct != null
-        ? Math.round(x.disk_pct) + "% (" + Math.round(x.disk_free_gb || 0) + " GiB free)"
+        ? Math.round(x.disk_pct) + "% (" + T.free.replace("{n}", Math.round(x.disk_free_gb || 0)) + ")"
         : "—";
     }
     var gpu = card.querySelector('[data-field="gpu"]');

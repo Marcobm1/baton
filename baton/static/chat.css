@@ -30,7 +30,7 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 /* Use spare height below the dock only on a fresh chat. Keep short screens
    and expanded editors free to use the whole viewport. */
 @media (min-height: 640px) and (min-width: 720px) {
-  .chat:has(.chat-empty:not([hidden])):not(:has(.attach-bar:not([hidden]), .cc-plan:not([hidden]), .cc-queue:not([hidden]))) .chat-dock {
+  .chat.is-blank .chat-dock:not(:has(.attach-bar:not([hidden]), .cc-plan:not([hidden]), .cc-queue:not([hidden]))) {
     padding-bottom: clamp(1rem, 30dvh - 5rem, 18rem);
   }
   .chat-empty:not([hidden]) { margin-bottom: 0; }
@@ -533,12 +533,6 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 
 /* Local model tool-calling harness bar, warning banner, and inline tool/permission cards. */
 .local-tools-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .7rem; }
-.lh-pill-on:has(input:checked) { color: var(--warn); }
-.lh-folder-wrap { display: inline-flex; align-items: center; gap: .4rem; min-width: 0; max-width: 100%; }
-.lh-folder-wrap[hidden] { display: none; }
-.lh-folder-wrap select { font: inherit; font-size: var(--fs-md); padding: .3rem .5rem; border-radius: var(--radius-sm);
-                         border: 1px solid var(--line); background: var(--panel); color: var(--ink);
-                         max-width: min(17rem, 70vw); text-overflow: ellipsis; }
 .local-harness-warn { margin: 0; padding: .48rem .75rem; border: 1.5px solid var(--warn); border-radius: var(--radius-sm);
                       background: color-mix(in srgb, var(--warn) 10%, var(--panel)); color: var(--ink); }
 .local-harness-warn.is-abliterated { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 10%, var(--panel)); }
@@ -1018,11 +1012,6 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 }
 
 /* HX-03: a local view of the same history, including search results. */
-.history-heading { display: flex; align-items: center; justify-content: space-between; gap: .3rem; }
-.history-heading .chat-recents { margin: 0 .45rem; }
-.history-heading select { width: auto; min-width: 0; max-width: 64%; background: transparent;
-  font-size: var(--fs-sm); color: var(--muted); border-color: transparent; padding: .35rem; }
-.history-heading select:hover { border-color: var(--line); }
 .thread-folder { flex: none; min-width: 0; }
 .thread-folder > summary { display: flex; align-items: center; padding: .45rem; cursor: pointer;
   font-size: var(--fs-sm); font-weight: 600; color: var(--ink); }
@@ -1035,7 +1024,7 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
   color: var(--muted); background: transparent; border: 0; cursor: pointer; }
 .thread-more:hover, .thread-folder > summary:hover { background: var(--panel-2); color: var(--ink); }
 @media (max-width: 959px), (pointer: coarse) {
-  .history-heading select, .thread-folder > summary, .thread-more { min-height: 44px; }
+  .thread-folder > summary, .thread-more { min-height: 44px; }
 }
 
 .thread-folder .thread-title { white-space: normal; overflow-wrap: anywhere; display: -webkit-box;
@@ -1053,9 +1042,8 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .msg-meta .msg-act { display: inline-flex; align-items: center; gap: .35rem; }
 .msg-meta .msg-act:first-of-type { margin-inline-start: -.5rem; }
 .msg-act .icon { width: 1rem; height: 1rem; }
-.msg-assistant:has(~ .msg-assistant) .msg-act-word { display: none; }
 @media (hover: hover) and (pointer: fine) {
-  .msg-assistant:has(~ .msg-assistant) .msg-act { opacity: 0; transition: opacity .12s ease; }
+  .msg-assistant.msg-assistant:not(:where(:nth-last-child(1 of .msg-assistant))) .msg-act { opacity: 0; transition: opacity .12s ease; }
   .msg-assistant:is(:hover, :focus-within) .msg-act { opacity: 1; }
 }
 @media (pointer: coarse) {
@@ -1113,7 +1101,7 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
    page follows an answer, so its heights must be real. Painting stops at the box, so the box grows by what its actions stick out. Only
    where the browser holds the reading place while heights settle (overflow-anchor). */
 @supports (overflow-anchor: auto) {
-  .chat-log > .msg-assistant:has(~ .msg-assistant ~ .msg-assistant) { content-visibility: auto; contain-intrinsic-size: auto 240px;
+  .chat-log > .msg-assistant:not(:nth-last-child(-n + 2 of .msg-assistant)) { content-visibility: auto; contain-intrinsic-size: auto 240px;
     padding-inline: .7rem; margin-inline: -.7rem; max-width: calc(100% + 1.4rem); }
   .chat-log.is-read > .msg-assistant.msg-assistant { content-visibility: visible !important; }
 }

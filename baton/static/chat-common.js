@@ -561,6 +561,7 @@ SOFTWARE.
     function num(n) { return Number(n).toLocaleString(T.lang || undefined); }
     function sync() {
       var n = textarea.value.length;
+      if (counter.hidden && n < max * 0.9) return;                 // nothing to say yet: the page is not touched
       counter.hidden = n < max * 0.9;
       counter.classList.toggle("is-over", n > max);
       label.textContent = num(n) + " / " + num(max);
@@ -1900,6 +1901,14 @@ SOFTWARE.
   // and the "⋯" overflow menu (Convert to task, Rename, Delete).
   function initHeader(opts) {
     var root = opts.root || document;
+    // HX-107: `is-blank` while the greeting is there. A class, because with `.chat:has(.chat-empty)` the browser
+    // looked at every message again with each letter he wrote (docs/performance.md).
+    var greeting = root.querySelector("[data-empty]");
+    if (greeting && root.classList) {
+      var blank = function () { root.classList.toggle("is-blank", !greeting.hidden); };
+      new MutationObserver(blank).observe(greeting, { attributes: true, attributeFilter: ["hidden"] });
+      blank();
+    }
     var titleEl = root.querySelector("[data-chat-title]");
     var folderBadge = root.querySelector("[data-chat-folder-badge]");
     var branchBadge = root.querySelector("[data-chat-branch-badge]");
@@ -3314,6 +3323,8 @@ SOFTWARE.
     var tip = mode === "queue" ? (T.queue_add || label) : label;
     var icon = btn.querySelector(".cc-send-icon"), text = btn.querySelector(".cc-send-text");
     var glyph = mode === "stop" ? "stop" : mode === "queue" ? "plus" : "send";
+    if (btn.dataset.mode === mode && btn.title === tip && btn._huoSend === label) return;     // with each letter: nothing changed
+    btn._huoSend = label;
     if (icon && text) { icon.innerHTML = iconHtml(glyph); text.textContent = label; }
     else btn.textContent = label;
     btn.setAttribute("aria-label", tip);

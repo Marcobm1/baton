@@ -188,3 +188,49 @@ and they are read again behind it; a program that does not answer leaves the one
 
 One reading each, seven pages at a time before and one at a time after, so the first column is a little high: alone, New
 task took 5.3 s. What is left in the chat is Docker being asked whether the sandbox is signed in.
+
+# Using it, and leaving it alone (HX-107, 2026-12-23)
+
+The passes above measured how a page opens. This one measures what comes after: writing, an answer that arrives, and Huo
+with nobody in front. `python -m scripts.bench_use` does the first two in the same slow browser as `bench_open`.
+
+## With each letter the browser looked at every message again
+
+| Milliseconds the page is busy, processor four times slower, a chat of 60 messages | Before | After |
+|---|---:|---:|
+| Each letter he writes | 94 | 20 |
+| Each piece of an answer that arrives | 64 | 28 |
+
+Nearly all of it was working out styles: 730 elements for each letter and 380 for each piece, now 5 and 16.
+The cause was a few rules with `:has()` on something large, such as `.chat:has(.thread-card:not([hidden])) .chat-dock`. When
+anything inside `.chat` changes, the browser cannot know whether the rule still holds, and it looks again at **every element
+that any rule with `:has()` in the sheet could reach**, not only at the ones of that rule. The buttons under each message had one.
+
+- What a large element must know is now a class that a script puts: `is-blank`, `has-card`, `has-run-bar`.
+- "The last answer" is `:nth-last-child(1 of .msg-assistant)`, not `:has(~ .msg-assistant)`.
+- The Send button and the count of letters are not drawn again when they say the same.
+
+**The rule to keep:** `:has()` on a row, a field or a box is fine. On `body`, `.chat`, `.chat-scroll` or a message, use a class.
+`tests/test_hx107_use.py` counts the elements, so it fails on any computer, fast or slow. The other pages were looked at the
+same way: none goes over 90 elements.
+
+## Every ten minutes, one minute of processor
+
+agent-guard looks at the remotes of each repository under his folders, and at what would make git run a program. With 292
+folders (270 of them worktrees of finished tasks) that was 10 s of a whole core and some 1,500 `git`, 7 % of a core on average.
+
+| Each check | Before | After |
+|---|---:|---:|
+| Finding the repositories | 9.8 s | 0.7 to 1.3 s |
+| Programs started for the remotes | 584 | 42 |
+| Programs started for what git would run | some 900 | 0 while the files say the same |
+
+- `os.scandir` says what is a folder with the listing; `Path.is_dir()` asked the disk about each file.
+- The worktrees of one repository read the same config, so git is asked once for all of them.
+- `git_lines._written` is a digest of all that the answer depends on. One byte more, and git is asked again.
+- Both ask git as before when a config includes another file: only git knows what that one says.
+
+## Left as is
+
+- `nvidia-smi` every 5 s is about 1 % of a core. It is what stops everything when the graphics card is too hot.
+- A very long chat is drawn whole. His have 14 messages at most, and the browser already skips what is off screen (HX-16).

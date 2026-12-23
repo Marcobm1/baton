@@ -69,7 +69,7 @@
     changes = c; work = w?.work || []; managed = w?.managed || ""; draw();
   }
   function show(on, keep) {
-    card.hidden = !on; toggle.setAttribute("aria-expanded", String(on));
+    card.hidden = !on; root.classList.toggle("has-card", on); toggle.setAttribute("aria-expanded", String(on));
     if (on) { draw(); look(); }
     if (keep) try { localStorage.setItem(key, on ? "1" : "0"); } catch { /* This page only. */ }
   }

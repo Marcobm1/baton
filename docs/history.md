@@ -1256,6 +1256,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-23 (baton status compact)
 
 ### Done recently
+- 2026-12-23: HX-104: in the list Working, Waiting and Done with their time; the usage in lines, by model or day, with the mark of an even spend ([list](docs/chat-list.md), [usage](docs/usage.md))
 - 2026-12-23: HX-103: the pages once they have data (Ranking on a phone, objectives), and 139 checks that could not fail ([how](docs/testing.md))
 - 2026-12-23: HX-102: no page waits for the agents after a start (8 s to under 1, [why](docs/performance.md)); Settings says where the apps are; a look at every page
 - 2026-12-23: HX-100: no test starts a program of his PC ([why](docs/testing.md)); Ctrl+C in a terminal, "Send now" at the start of an answer, a drawing that hangs
@@ -1269,6 +1270,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-22: HX-92: a goal waits and goes on, a new agent gets the first request and where the rest is, :skill and @model:agent inside a sentence, three models compared, and files from outside the project to read
 
 ### Log
+- 2026-12-23 (claude-code): HX-100: tests/conftest.py (`_host_programs_do_not_start`, 20 s for a page), web.py (499), terminals.py, chat.js (`steer`); tests/test_hx100_quality.py
 - 2026-12-23 (claude-code): HX-97: apps/android (Kotlin), .github/workflows/android.yml, the release `android`
 - 2026-12-23 (claude-code): HX-96: apps/desktop (Electron), .github/workflows/desktop.yml, the release `desktop`
 - 2026-12-23 (claude-code): HX-94: step_output.py, new_models.py, workbench.js (letters, order), routes/app.py (`stops`), what was left out; tests/test_hx94_*.py

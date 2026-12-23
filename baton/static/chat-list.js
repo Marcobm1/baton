@@ -350,12 +350,6 @@
       if (location.pathname !== "/chat" || id === ctx.active()) return;
       if (id) ctx.show({id, agent: asked.get("agent") || ""}); else ctx.blank();
     });
-    const steps = document.querySelector("[data-list-steps]");
-    if (steps && window.matchMedia("(display-mode: standalone), (display-mode: window-controls-overlay)").matches) {      // installed, there is no bar with them
-      steps.hidden = false;
-      steps.querySelector("[data-step-back]").addEventListener("click", () => history.back());
-      steps.querySelector("[data-step-on]").addEventListener("click", () => history.forward());
-    }
 
     // ---------------------------------------------------------------- too much on this computer
     const size = bytes => bytes >= 1e9 ? `${(bytes / 1e9).toLocaleString(T.lang, {maximumFractionDigits: 1})} GB` : `${Math.round(bytes / 1e6)} MB`;

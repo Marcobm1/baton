@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: Make the pages lighter to open (HX-98)
+next: An Android app with its own updates (HX-97)
 updated: 2026-12-23
 updated_by: claude-code
 open_source: true
@@ -18,9 +18,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-23: HX-94: the comparison with T3 Code is closed: pictures and whole outputs in the steps, letters and order in the side panel, what an update stops
+- 2026-12-23: HX-98: a chat opens in half the time on a slow phone
 - 2026-12-23: HX-95: an update is told (a round button with what it brings, a notice, by itself or when he says), each row counts its turn and shows its pull request, and the page is ready for its apps
-- 2026-12-22: HX-93: what is wrong with an agent and its order, `baton doctor`, `status` and `service`, a device that only looks, the language of each one, more colours and contrast
-- 2026-12-22: HX-90: a copy is seen while it is prepared, rules (all off) clean the copies without losing what is only there, and a saved command has icon, key and address
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -31,14 +31,8 @@ links:
   [Contract](docs/apps.md), being made.
 - [ ] [HX-97] An Android app with its own updates
   [Contract](docs/apps.md), being made.
-- [ ] [HX-98] Make the pages lighter to open (after: HX-95)
-  [Numbers](docs/performance.md)
-  Recommended: claude-code, opus, high
 - [ ] [HX-99] (Marco) Decide: test each update in a copy apart
   [Why](docs/task-notes.md#hx-99)
-- [ ] [HX-94] What is still open of the comparison with T3 Code
-  The [rows](docs/t3code-parity/recount.md#closed-since) worth it, each with its test.
-  Recommended: claude-code, opus, high
 ### Agents and orchestrator (AO)
 - [ ] [AO-25] (Marco) Live check: Plan first with the real Claude Code and Codex (after: AO-07)
   [Plan](docs/agents-plan.md#ao-07)
@@ -152,9 +146,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-23 (claude-code): HX-94: step_output.py, new_models.py, workbench.js (letters, order), routes/app.py (`stops`), what was left out; tests/test_hx94_*.py
+- 2026-12-23 (claude-code): HX-98: programs.py, db.meta_values and held_open, scripts/bench_open.py, docs/performance.md; tests/test_hx98_light.py
 - 2026-12-23 (claude-code): HX-95: update_view.py, app_feed.py, routes/app.py, static/update.js, static/shell.js, docs/apps.md; every event of a chat has its time; tests/test_hx95_*.py
 - 2026-12-22 (claude-code): The list keeps the keyboard's place when it is drawn again; the Learn reminder's test no longer fails from 23:00 to 7:30; chat-common.js, tests/test_hx81_keys_browser.py
 - 2026-12-22 (claude-code): HX-93: agent_health.py, doctor.py, service.py, processes.py, tongue.py, devices.py (only looks), docs/command-line.md; tests/test_hx93_*.py
 - 2026-12-22 (claude-code): HX-90: copy_rules.py, copy_setup.py, copy_place.py, old_files.py, routes/cleaning.py, static/chat-setup.js; tests/test_hx90_*.py
-- 2026-12-22 (claude-code): HX-92: chat_goal.py (keep), chat_handover.py, chat_skills.py, elsewhere.py, static/chat-words.js, dictation's microphone and words; tests/test_hx92_*.py
-- 2026-12-22 (claude-code): HX-91: chat_list.py, snooze.py, strain.py, routes/chat_list.py, static/chat-list.js, static/settings-moments.js, docs/chat-list.md; tests/test_hx91_list.py, tests/test_hx91_pages.py

@@ -27,7 +27,7 @@ from typing import Any
 
 import httpx
 
-from . import own_settings
+from . import own_settings, programs
 from .models import NO_WINDOW, load_config
 from .proc import attach_job, close_job, kill_tree
 
@@ -212,7 +212,7 @@ class Voice:
 
     def server(self) -> str:
         """llama.cpp's program: the one of the local models, or the one on the PATH."""
-        found = load_config(self.data_dir).server or shutil.which("llama-server") or ""
+        found = load_config(self.data_dir).server or programs.which("llama-server") or ""
         return found if found and Path(found).is_file() else ""
 
     def state(self) -> dict[str, Any]:

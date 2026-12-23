@@ -9,6 +9,7 @@
   // ------------------------------------------------------------------ files
   // Like a path: a folder in it, or a name with an extension; its line may follow.
   var LIKE = /^(?=.{3,300}$)(?!https?:)(?:[\w@.~+()\[\]{}$ -]*[\/\\])*[\w@.~+()\[\]{}$-]+(?:\.[A-Za-z][\w]{0,9}|\/)?(?::\d+(?:[:-]\d+)?|#L\d+(?:-L?\d+)?|\(\d+(?:,\d+)?\))?$/;
+  var PICTURE = /\.(?:png|jpe?g|gif|webp|svg|avif|bmp|ico)$/i;
   var NAMED = /[\/\\]|\.[A-Za-z][\w]{0,9}(?:$|[:#(])/;
   // HX-92: a file named from the root of the disk. Out of the folder, it asks before it opens.
   var DISK = (document.querySelector("[data-workbench]") || { dataset: {} }).dataset.disk, DRIVE = /^[A-Za-z]:(?=[\\/])/;
@@ -65,6 +66,8 @@
     node.tabIndex = 0;
     node.title = found.outside ? (T.said_outside || "{path}").replace("{path}", found.outside) : found.path + (found.line ? ":" + found.line : "");
     node._said = found;
+    // Its kind goes in front, as in the list of files. One dressed again has its picture already.
+    if (window.HuoIcon && !node.querySelector("svg")) node.prepend(window.HuoIcon.el(found.folder ? "folder" : PICTURE.test(found.outside || found.path) ? "image" : "file"));
   }
   function nameOf(node) {
     if (node.dataset.said !== undefined) return node.dataset.said;

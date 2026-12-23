@@ -18,7 +18,7 @@ from collections.abc import AsyncIterator, Iterable
 from pathlib import Path
 from typing import Any
 
-from . import db
+from . import db, step_output
 from .chat_documents import DocumentError, is_env_name, safe_name
 
 FOLDER = "chat-uploads"
@@ -78,7 +78,7 @@ def find(data_dir: Path, at: str) -> tuple[Path, str] | None:
     if target.is_symlink() or not target.is_file():
         return None
     name = target.name
-    plain = "text/plain; charset=utf-8" if name.startswith("doc_") else "application/octet-stream"
+    plain = "text/plain; charset=utf-8" if name.startswith(("doc_", "out_")) else "application/octet-stream"
     return target, MIMES.get(target.suffix.lower(), plain)
 
 
@@ -166,5 +166,5 @@ def forget(data_dir: Path, folders: Iterable[str]) -> None:
             continue
         with db.connect(data_dir) as conn:
             used = conn.execute("SELECT 1 FROM chat_messages WHERE files LIKE ? LIMIT 1", (f'%"at": "{name}/%',)).fetchone()
-        if used is None:
+        if used is None and not step_output.used(data_dir, Path(data_dir) / FOLDER / name):
             shutil.rmtree(Path(data_dir) / FOLDER / name, ignore_errors=True)

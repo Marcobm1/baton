@@ -142,7 +142,7 @@ def test_the_page_and_its_app_talk(chromium, huo):  # noqa: F811
         page.wait_for_function("said.some(x => x.do === 'viewing')")
         said = page.evaluate("said")
         look = next(x for x in said if x["do"] == "look")
-        assert said[0] == {"do": "hello"} and look["dark"] is True and look["high"] == 40
+        assert said[0] == {"do": "hello"} and look["dark"] is True and look["high"] == 52
         assert all(len(look[key]) == 7 and look[key][0] == "#" for key in ("bar", "ink")) and look["bar"] != look["ink"]
         assert {"do": "viewing", "link": "/chat"} in said
         page.evaluate("document.documentElement.dataset.theme = 'light'")

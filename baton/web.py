@@ -35,7 +35,7 @@ from jinja2 import BytecodeCache
 from markdown_it import MarkdownIt
 from townhall.workflow import ResourceKind
 
-from . import (__version__, agent_guard, agent_prefs, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_kept, chat_quota, chat_resend, chat_visuals, chat_workers, error_pages, hooks, keys, maths, next_step, old_files, outside, own_settings, project_commands, project_sources, projects, pull_watch, pwa, quotas,
+from . import (__version__, agent_guard, agent_prefs, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_kept, chat_quota, chat_resend, chat_visuals, chat_workers, db, error_pages, hooks, keys, maths, next_step, old_files, outside, own_settings, project_commands, project_sources, projects, pull_watch, pwa, quotas,
                restart_continue, stored_text, task_card, task_plan, task_questions, usage, worker_requests)
 from .agent_chat import AgentChats
 from .agent_health import AgentHealth
@@ -889,7 +889,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
                     logging.getLogger(__name__).exception("GPU temperature check failed")
 
     @contextlib.asynccontextmanager
-    async def lifespan(_app):
+    async def serving(_app):
         await asyncio.to_thread(chat_copies.sweep, settings.data_dir)       # HX-39
         await asyncio.to_thread(lambda: project_sources.sweep([r["path"] for r in projects.roots(settings)]))
         ctx.loop = asyncio.get_running_loop()        # AO-08: chat turns and Telegram reach the routes
@@ -949,6 +949,12 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
             update_task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await update_task
+
+    @contextlib.asynccontextmanager
+    async def lifespan(_app):
+        with db.held_open(settings.data_dir):        # HX-98
+            async with serving(_app):
+                yield
 
     app = FastAPI(title="Baton", version=__version__, docs_url=None, redoc_url=None,
                   lifespan=lifespan)

@@ -5,6 +5,11 @@
 // it is and how its own update goes ("huo:shell", which update.js draws).
 (() => {
   "use strict";
+  // Back and forward, where there is no browser bar with them (style.css shows them).
+  document.addEventListener("click", event => {
+    const past = event.target.closest?.("[data-past]")?.dataset.past;
+    if (past === "back") history.back(); else if (past === "forward") history.forward();
+  });
   const shell = window.HuoShell, page = document.documentElement;
   const say = message => { try { shell?.postMessage(JSON.stringify(message)); } catch (error) { console.warn("The app did not take a message:", error.name); } };
   const api = window.HuoApp = { is: "", now: null, say };
@@ -30,9 +35,9 @@
   }
   let last = "";
   function look() {
-    const chat = document.body.classList.contains("page-chat"), bar = hex(chat ? "--bg" : "--sidebar"), n = parseInt(bar.slice(1), 16);
+    const chat = !!document.querySelector(".chat-shell"), bar = hex("--bg"), n = parseInt(bar.slice(1), 16);
     const dark = (n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11 < 128;
-    const text = JSON.stringify({ do: "look", dark, bar, ink: hex("--ink"), high: 40 });
+    const text = JSON.stringify({ do: "look", dark, bar, ink: hex("--ink"), high: chat ? 52 : 40 });      // its top bar, or the strip over the page
     if (text !== last) { last = text; say(JSON.parse(text)); }
   }
   new MutationObserver(look).observe(page, { attributes: true, attributeFilter: ["data-theme", "data-look", "class"] });

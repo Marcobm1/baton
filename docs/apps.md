@@ -73,7 +73,7 @@ Electron gives the same two from its preload, in the main frame and for the orig
 | Message | What the shell does |
 |---|---|
 | `{"do":"hello"}` | answers with its state (below) |
-| `{"do":"look","dark":true,"bar":"#131312","ink":"#e8e6df","high":40}` | paints its bars with those colours; `high` is the height of the page's own top bar, where the window's buttons go |
+| `{"do":"look","dark":true,"bar":"#131312","ink":"#e8e6df","high":40}` | paints its bars with those colours; `high` is the height of the page's own top bar, where the window's buttons go (52 in the chat, 40 in the rest). Every page says it, also the ones to sign in, to add a device and of an error |
 | `{"do":"badge","n":2}` | the count on its icon |
 | `{"do":"viewing","link":"/chat?thread=ab12"}` | that page is the one in front (`""` for none) |
 | `{"do":"check"}`, `{"do":"download"}`, `{"do":"install"}` | look for a new version of the app, get it, put it in |

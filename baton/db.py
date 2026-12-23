@@ -15,6 +15,7 @@ import json
 import logging
 import sqlite3
 import threading
+from collections.abc import Iterable
 from contextlib import closing, contextmanager
 from pathlib import Path
 
@@ -944,6 +945,13 @@ def meta_value(data_dir: Path, key: str, default: str = "") -> str:
     return default if value is None else value
 
 
+def meta_values(data_dir: Path, keys: Iterable[str]) -> dict[str, str]:
+    """Several of them in one question: each `meta_value` opens and closes the file, 2 ms on Windows (HX-98)."""
+    asked = tuple(keys)
+    with connect(data_dir) as conn:
+        return {row[0]: row[1] for row in conn.execute(f"SELECT key, value FROM meta WHERE key IN ({','.join('?' * len(asked))})", asked)}
+
+
 def set_meta_value(data_dir: Path, key: str, value: str) -> None:
     with connect(data_dir) as conn:
         _meta_set(conn, key, value)
@@ -1332,6 +1340,17 @@ def _resolved_db_path(data_dir: Path | str) -> Path:
         if len(_resolved_paths) < 256:
             _resolved_paths[key] = path
     return path
+
+
+@contextmanager
+def held_open(data_dir: Path):
+    """While Huo serves, one connection that asks nothing stays open (HX-98). Whoever closes the last one has to copy the
+    journal into the file, so without it every small read paid for that: 2.3 ms each instead of 1.4."""
+    path = _resolved_db_path(data_dir)
+    _ensure_initialized(Path(data_dir), path)
+    with closing(sqlite3.connect(path, timeout=BUSY_TIMEOUT_MS / 1000.0, check_same_thread=False)) as conn:
+        conn.execute("SELECT 1 FROM meta LIMIT 1").fetchall()
+        yield
 
 
 @contextmanager

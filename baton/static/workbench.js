@@ -68,6 +68,7 @@ const here = new URL(import.meta.url);
 const views = await import(new URL("workbench-views.js" + here.search, here).href);
 const {reading} = await import(new URL("workbench-diff.js" + here.search, here).href);
 const surfaces = new Map();
+const LETTERS = {terminal: "T", web: "B", files: "F", changes: "D", pulls: "P", work: "W", agents: "A", context: "C", find: "S"};
 // HX-92: what is not of the folder and is only read: a file that went with a message, or one outside
 // that he opened by hand. Tab -> where it is asked for. They are not kept for the next visit.
 const loose = new Map();
@@ -107,6 +108,7 @@ const panel = {
     this.width(saved("width", 540));
     this.dragging();
     this.root.addEventListener("keydown", event => {
+      if (!this.active) this.letter(event);
       if (event.key !== "Escape" || event.defaultPrevented || !this.sheet()) return;
       event.preventDefault();
       event.stopPropagation();
@@ -186,6 +188,8 @@ const panel = {
     this.strip.replaceChildren(...this.tabs.map(id => {
       const info = this.info(id), on = id === this.active;
       const tab = make("div", "wb-tab" + (on ? " is-active" : ""));
+      tab.dataset.tab = id;
+      tab.addEventListener("pointerdown", event => this.carry(event, tab));
       const pick = make("button", "wb-tab-name");
       pick.type = "button";
       pick.id = "wb-tab-" + id.replace(/[^\w-]/g, "_");
@@ -205,6 +209,44 @@ const panel = {
     this.strip.querySelector(".is-active")?.scrollIntoView({block: "nearest", inline: "nearest"});
     save("tabs", this.tabs.filter(id => !loose.has(id)));
     save("active", this.active);
+  },
+  // HX-94: a tab goes to another place with the mouse. With a finger or the keyboard, from its menu.
+  carry(event, tab) {
+    if (event.button || event.pointerType !== "mouse" || this.tabs.length < 2 || event.target.closest(".wb-icon")) return;
+    const from = event.clientX, strip = this.strip;
+    let moving = false;
+    const move = e => {
+      if (!tab.isConnected) return;
+      if (!moving) {
+        if (Math.abs(e.clientX - from) < 6) return;
+        moving = true;
+        strip.setPointerCapture(e.pointerId);              // and the press that ends it picks nothing
+        tab.classList.add("is-carried");
+      }
+      const edge = strip.getBoundingClientRect();
+      if (e.clientX > edge.right - 24) strip.scrollLeft += 12; else if (e.clientX < edge.left + 24) strip.scrollLeft -= 12;
+      const next = [...strip.children].find(one => { const r = one.getBoundingClientRect(); return one !== tab && e.clientX < r.left + r.width / 2; }) || null;
+      if (next !== tab.nextElementSibling) strip.insertBefore(tab, next);
+    };
+    const end = () => {
+      removeEventListener("pointermove", move);
+      removeEventListener("pointerup", end);
+      removeEventListener("pointercancel", end);
+      if (moving && tab.isConnected) this.order([...strip.children].map(one => one.dataset.tab));
+    };
+    addEventListener("pointermove", move);
+    addEventListener("pointerup", end);
+    addEventListener("pointercancel", end);
+  },
+  order(ids) {
+    this.tabs = ids;
+    this.draw();
+  },
+  shift(id, step) {
+    const ids = this.tabs.filter(one => one !== id);
+    ids.splice(this.tabs.indexOf(id) + step, 0, id);
+    this.order(ids);
+    this.strip.querySelector(`[data-tab="${CSS.escape(id)}"] .wb-tab-name`)?.focus();
   },
   keys(event) {
     const step = {ArrowRight: 1, ArrowLeft: -1}[event.key];
@@ -243,6 +285,9 @@ const panel = {
       {text: t("tab_close"), icon: "x", run: () => this.drop(id)},
       ...(this.tabs.length > 1 ? [{text: t("tab_others"), icon: "x", run: () => shut(this.tabs.filter(one => one !== id))}] : []),
       ...(at < this.tabs.length - 1 ? [{text: t("tab_right"), icon: "x", run: () => shut(this.tabs.slice(at + 1))}] : []),
+      ...(this.tabs.length > 1 ? [null] : []),
+      ...(at > 0 ? [{text: t("tab_before"), icon: "left", run: () => this.shift(id, -1)}] : []),
+      ...(at < this.tabs.length - 1 ? [{text: t("tab_after"), icon: "right", run: () => this.shift(id, 1)}] : []),
       ...(this.closed.length ? [null, {text: t("tab_back", {name: this.info(this.closed.at(-1)).title}), icon: "undo", run: () => this.pick(this.closed.pop())}] : []),
       ...(/^(?:file|outside):/.test(id) ? [null, {text: t("copy_path"), icon: "copy", run: () => window.BatonNotify.copyAndTell(id.slice(id.indexOf(":") + 1))}] : []),
     ]);
@@ -271,10 +316,33 @@ const panel = {
       const row = make("button", "wb-start-row");
       row.type = "button";
       row.append(window.HuoIcon.el(info.icon), make("span", "", info.title));
-      row.addEventListener("click", () => this.pick(id));
+      if (LETTERS[id]) {
+        const key = make("kbd", "", LETTERS[id]);
+        key.setAttribute("aria-hidden", "true");
+        row.append(key);
+        row.setAttribute("aria-keyshortcuts", LETTERS[id]);
+      }
+      row.dataset.surface = id;
+      row.addEventListener("click", () => this.start(id));
       box.append(row);
     }
     this.body.append(box);
+  },
+  start(id) {
+    this.pick(id);
+    this.strip.querySelector("[aria-selected=true]")?.focus();
+  },
+  // HX-94: with that list in sight, a letter opens one and the arrows go through it.
+  letter(event) {
+    if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.target.closest("input, textarea, select, [contenteditable]")) return;
+    const rows = [...this.body.querySelectorAll(".wb-start-row")], step = {ArrowDown: 1, ArrowUp: -1}[event.key];
+    const one = event.shiftKey ? null : rows.find(row => LETTERS[row.dataset.surface] === event.key.toUpperCase());
+    if (!rows.length || !(one || step)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (one) { this.start(one.dataset.surface); return; }
+    const at = rows.indexOf(document.activeElement);
+    rows[at < 0 ? (step > 0 ? 0 : rows.length - 1) : (at + step + rows.length) % rows.length].focus();
   },
   show(id) {
     this.root.hidden = false;

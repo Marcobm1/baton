@@ -27,13 +27,13 @@ import glob
 import json
 import os
 import platform
-import shutil
 import subprocess
 import tempfile
 import time
 from collections.abc import Mapping
 from pathlib import Path
 
+from . import programs
 from .quotas import claude_statusline_windows, codex_windows
 from .statusline import save
 
@@ -71,7 +71,7 @@ def find_claude() -> str | None:
     explicit = os.environ.get("BATON_CLAUDE_BIN")
     if explicit:
         return explicit
-    found = shutil.which("claude")
+    found = programs.which("claude")
     if found:
         return found
     # The VS Code extension ships its own copy of the CLI.
@@ -116,14 +116,14 @@ def find_codex() -> str | None:
     if explicit:
         return explicit
     if os.name != "nt":
-        return shutil.which("codex")
+        return programs.which("codex")
     # Check for a native codex.exe directly on PATH first.
-    native = shutil.which("codex.exe")
+    native = programs.which("codex.exe")
     if native:
         return native
     wrapper: str | None = None
     for name in ("codex", "codex.cmd"):
-        found = shutil.which(name)
+        found = programs.which(name)
         if not found:
             continue
         if not found.lower().endswith(_WRAPPER_EXTS):
@@ -144,7 +144,7 @@ def find_agy() -> str | None:
     explicit = os.environ.get("BATON_AGY_BIN")
     if explicit:
         return explicit
-    found = shutil.which("agy")
+    found = programs.which("agy")
     if found and not found.lower().endswith((".cmd", ".ps1", ".bat")):
         return found
     local = os.environ.get("LOCALAPPDATA")

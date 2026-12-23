@@ -10,11 +10,12 @@ import json
 import logging
 import os
 import re
-import shutil
 import subprocess
 import threading
 import time
 from typing import Any
+
+from . import programs
 
 _log = logging.getLogger(__name__)
 KEEP = 60.0
@@ -23,7 +24,7 @@ WAIT = 8
 
 def program() -> str | None:
     """Where `tailscale` is: on PATH, or where its Windows installer puts it."""
-    found = shutil.which("tailscale")
+    found = programs.which("tailscale")
     if found or os.name != "nt":
         return found
     usual = os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), "Tailscale", "tailscale.exe")

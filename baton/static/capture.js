@@ -1,8 +1,8 @@
 // HX-84: "/capture" puts a picture of a window, or of the whole screen, of the computer he is at in the message. The
-// browser asks him which one each time, and Huo takes one frame and lets go. A phone has no such thing: it is not offered.
+// browser asks him which one each time, and Huo takes one frame and lets go. A phone has no such thing, nor has Huo's own app: it is not offered.
 (() => {
   const media = navigator.mediaDevices, words = JSON.parse(document.getElementById("wb-strings")?.textContent || "{}");
-  if (!media?.getDisplayMedia) return;
+  if (!media?.getDisplayMedia || window.HuoShell) return;
   const WAIT = 8000;              // a window that is minimised gives no picture
   let busy = false;
 

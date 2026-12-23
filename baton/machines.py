@@ -17,7 +17,6 @@ import os
 import platform
 import re
 import secrets
-import shutil
 import socket
 import subprocess
 import threading
@@ -27,7 +26,7 @@ from typing import Any
 
 import psutil
 
-from . import db
+from . import db, programs
 
 GIB = 1024 ** 3
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -91,7 +90,7 @@ def _read_gpu_apps(exe: str) -> list[dict[str, Any]]:
 
 
 def _read_gpu() -> dict[str, Any] | None:
-    exe = shutil.which("nvidia-smi")
+    exe = programs.which("nvidia-smi")
     if not exe:
         return None
     try:

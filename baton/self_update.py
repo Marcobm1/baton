@@ -23,11 +23,13 @@ class CommandFailure(RuntimeError):
 
 
 # The whole suite took about 14 minutes on Marco's PC on 2026-12-03 and the next
-# update (cf73234) went past the old 15-minute limit and rolled back. 30 minutes
-# leaves room while GN-122 makes the suite faster.
-PYTEST_TIMEOUT = 1800
-# HX-107: a run cut by that limit says that the PC was busy, not that the version is bad: once more, later.
+# update (cf73234) went past the old 15-minute limit and rolled back. HX-124: 30 minutes
+# cut runs that were going well while he used the PC (4070 tests of 4908 in one of them). What is
+# stuck does not get here: each test has 180 seconds of its own (pyproject.toml).
+PYTEST_TIMEOUT = 3600
+# HX-107: a run cut by that limit says that the PC was busy, not that the version is bad: again, later.
 SLOW_AGAIN = 2 * 3600
+SLOW_TRIES = 3                  # HX-124: how many runs in all may end like that before it waits for him
 # TL-10: building the app once in a fresh process takes seconds; this is generous.
 SMOKE_TIMEOUT = 180
 SETTLE = 180
@@ -162,7 +164,7 @@ class SelfUpdate:
             self.came = (self.before, self.running)
 
     def only_slow(self, target: str) -> bool:
-        """Whether all that is known against `target` is one run that did not end in time, a while ago."""
+        """Whether all that is known against `target` is a run or two that did not end in time, the last a while ago."""
         tried = []
         for line in self.history.read_text(encoding="utf-8").splitlines() if self.history.is_file() else ():
             try:
@@ -171,7 +173,7 @@ class SelfUpdate:
                     tried.append((entry["result"], calendar.timegm(time.strptime(entry["date"], "%Y-%m-%dT%H:%M:%SZ"))))
             except (ValueError, KeyError, TypeError):
                 continue
-        return len(tried) == 1 and tried[0][0].startswith("pytest -q timed out") and time.time() - tried[0][1] >= SLOW_AGAIN
+        return 0 < len(tried) < SLOW_TRIES and all(result.startswith("pytest -q timed out") for result, _ in tried) and time.time() - tried[-1][1] >= SLOW_AGAIN
 
     def disk_head(self) -> str:
         """HEAD of the checkout, read straight from .git (no subprocess, no lock)."""

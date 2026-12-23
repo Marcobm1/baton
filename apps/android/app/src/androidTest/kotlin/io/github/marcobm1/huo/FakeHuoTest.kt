@@ -239,8 +239,7 @@ class FakeHuoTest {
         app.contentResolver.openOutputStream(one)!!.use { it.write("hello".toByteArray()) }
         val chooser = phone.run.addMonitor(IntentFilter(Intent.ACTION_CHOOSER), Instrumentation.ActivityResult(Activity.RESULT_OK, Intent().setData(one)), true)
         try {
-            phone.screen { page.view.evaluateJavascript("document.getElementById('files').scrollIntoView()", null) }
-            phone.find(By.text(java.util.regex.Pattern.compile(".*choose file.*", java.util.regex.Pattern.CASE_INSENSITIVE))).click()
+            phone.tap(page, "#files")
             phone.until("the page has the file") { phone.js(page, "got.join()") == "given.md:5" }
         } finally {
             phone.run.removeMonitor(chooser)

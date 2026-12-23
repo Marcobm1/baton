@@ -122,6 +122,15 @@ object Phone {
         return JSONArray("[$said]").opt(0)?.toString()
     }
 
+    /** A finger on something of the page: a page may only ask for files after one. */
+    fun tap(page: Page, what: String) {
+        val at = JSONArray(js(page, "(() => { const e = document.querySelector('$what'); e.scrollIntoView(); const r = e.getBoundingClientRect(); return JSON.stringify([r.left + 20, r.top + r.height / 2]); })()"))
+        val corner = IntArray(2)
+        screen { page.view.getLocationOnScreen(corner) }
+        val dots = app.resources.displayMetrics.density
+        device.click(corner[0] + (at.getDouble(0) * dots).toInt(), corner[1] + (at.getDouble(1) * dots).toInt())
+    }
+
     /** Waits until what the page is now is on the glass, and a little more for what it brings in afterwards. */
     fun painted(page: Page) {
         Thread.sleep(1500)

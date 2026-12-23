@@ -1,5 +1,6 @@
 package io.github.marcobm1.huo
 
+import android.util.Log
 import android.webkit.CookieManager
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
@@ -46,8 +47,18 @@ class LastTest {
         throw AssertionError("still the old version: ${Updater.state}")
     }
 
-    /** Only asks through the VPN of Tunnel.java; the script reads whether the question went out. */
+    /**
+     * Only asks through the VPN of Tunnel.java; the script reads whether the question went out. The other question, to the
+     * computer of the emulator, is the proof that Android does close the local network to this app.
+     */
     @Test fun asks_through_a_vpn() {
+        val local = try {
+            Socket().use { it.connect(InetSocketAddress("10.0.2.2", 8790), 4000) }
+            "open"
+        } catch (error: IOException) {
+            "closed: ${error.message}"
+        }
+        Log.i("HuoTunnel", "the local network is $local")
         try {
             Socket().use { it.connect(InetSocketAddress("100.100.100.100", 443), 4000) }
         } catch (_: IOException) {

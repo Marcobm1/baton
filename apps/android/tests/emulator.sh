@@ -120,7 +120,12 @@ outside)
   step "a new version over this one"
   adb shell input keyevent 82
   tests LastTest#installs_the_new_version install || true       # its process ends with the old version
-  number=$(adb shell dumpsys package "$app" | grep -o 'versionCode=[0-9]*' | head -1)
+  # Android closes the app first and puts the new one in its place a moment later.
+  for _ in $(seq 30); do
+    number=$(adb shell dumpsys package "$app" | grep -o 'versionCode=[0-9]*' | head -1)
+    [ "$number" = "versionCode=2" ] && break
+    sleep 2
+  done
   echo "now: $number"
   [ "$number" = "versionCode=2" ] || wrong "the new version was not installed: $number"
   over

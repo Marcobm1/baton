@@ -21,10 +21,12 @@ Everything is built on GitHub Actions ([android.yml](../../.github/workflows/and
 Android SDK and a JDK 17 or later, `./gradlew testDebugUnitTest assembleDebug` does the same here. A copy built by hand
 has another name (`….huo.debug`), sits beside the real one and never looks for new versions.
 
-1. **On the runner:** the rules of `core` with a pretend network and clock, and lint with no warning left.
+1. **On the runner:** the rules of `core` with a pretend network and clock, lint with no warning left, and the release
+   rehearsed: built and signed with a key that is thrown away, and `publish.sh` against a pretend GitHub.
 2. **On an emulator with Android 17** (`tests/emulator.sh`): the app against `tests/fake_huo.py`, a small Huo that can be
    told to sign it out, fall silent or send a notice; against the real Huo of the same commit (`tests/real_huo.py`), for
-   the session, sharing and the photos; and from outside, starting the phone again and putting a new version over it.
+   the session, sharing and the photos; and from outside, starting the phone again, putting a new version over it, and
+   asking through a VPN with Tailscale's addresses.
 
 The run keeps the debug apk, the photos and the logs for two weeks.
 
@@ -74,6 +76,9 @@ minutes goes on underneath.
 - **Other apps have three doors:** the icon, "share" and `huo://`. The window itself is not exported, so only the app's
   own notices and shortcuts choose a page. A `huo://` with another address asks first, with the address in full.
 - **The session stays in the WebView's storage**, out of backups. The feed uses that cookie and follows no redirect.
+- **No permission for the local network**, which Android 17 asks of the apps that use it: Tailscale's addresses are not
+  one for Android, though its list has them. So a Huo at a plain address of the home network does not open; with
+  `https` it would hardly be there anyway.
 - **Nothing is told to Google:** the WebView's metrics and its list of bad sites are off. Only one address opens, and
   it is his.
 - **Updates** are checked by sum, and Android refuses another key or an older version. The sum comes from the same place

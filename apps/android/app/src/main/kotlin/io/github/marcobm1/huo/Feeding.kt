@@ -35,7 +35,13 @@ class FeedWorker(context: Context, given: WorkerParameters) : Worker(context, gi
             if (store.notices == Store.Notices.OFF || store.stopped.isNotEmpty() || !Notices.allowed(context)) return
             val feed = Feed(store.position)
             store.asked = System.currentTimeMillis()
-            when (val turn = feed.took(Asker(address, store.agent).get(feed.path(0), 0))) {
+            fun ask() = feed.took(Asker(address, store.agent).get(feed.path(0), 0))
+            var turn = ask()
+            if (turn is Turn.Failed) {              // a radio that has just woken often misses the first one
+                Thread.sleep(turn.pause)
+                turn = ask()
+            }
+            when (turn) {
                 is Turn.News -> took(context, store, feed, turn)
                 is Turn.Failed -> Log.i(TAG, "feed: Huo did not answer; asked again in 15 minutes")
                 Turn.SignedOut -> Notices.stopped(context, "out")

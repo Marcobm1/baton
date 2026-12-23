@@ -33,7 +33,7 @@ class RealHuoTest {
         val page = phone.page()
         if (phone.js(page, "location.pathname") == "/login") {
             phone.js(page, "document.querySelector('#access-key').value = 'a key of the emulator'; document.querySelector('#access-key').form.submit()")
-            phone.until("the session") { phone.js(page, "location.pathname") != "/login" }
+            phone.until("the session") { phone.js(page, "document.readyState + location.href").orEmpty().let { it.startsWith("complete$huo/") && "/login" !in it } }
         }
         return page
     }
@@ -49,7 +49,8 @@ class RealHuoTest {
         val page = signIn()
         phone.until("the page follows the phone") { phone.js(page, "matchMedia('(prefers-color-scheme: dark)').matches") == (mode == "dark").toString() }
         phone.screen { page.open("/chat") }
-        phone.page("/chat")
+        // Its address changes by itself afterwards, to the agent and the model he used last.
+        phone.until("a new conversation") { phone.js(page, "location.pathname + !!document.querySelector('[data-text]')") == "/chattrue" }
         phone.painted(page)
         phone.photo("$mode-new-conversation")
         assertEquals("the page keeps clear of the line of gestures", "true", phone.js(page, "(() => { const e = document.body.appendChild(document.createElement('i')); " +

@@ -808,7 +808,18 @@ without explaining it, for what he read before. Something noted for later has no
 he starts it. What an earlier log kept about a reading goes in its `record`: its page here and in the
 library shows it, and it is not in the prompt.
 
-**Explained is not read.** An explanation puts a reading in "Reading now"; "Read" is a button only he
+**The page of all of them** (LE-28, 2026-12-23). It was one column of 136 rows, and he said it was ugly.
+Now, from 900 px: the box to give one, under it "Ready to read" (first what has its explanation here,
+then what an earlier log began) and "Pending" folded; beside them, quiet, the titles of what he has
+read, the last one first. A phone has the same in one column, with the read ones at the end. The first 6
+to read and the first 12 read are in sight, and "See all" is a `<details>` that `learn-log.css` looks at
+with `:has()`: no script, and a browser without `:has()` shows them all. The search looks in the three
+lists, also in what is folded, and the server answers `?q=` too, so Back and a page without scripts keep
+it. The address he pasted is the title only until its text is downloaded. Not taken: tabs (one more
+press, and a search in one tab hides what is in another); a column with its own scroll (two bars on one
+page); a page for the read ones (they would be out of sight, and he asked for them beside).
+
+**Explained is not read.** An explanation puts a reading in "Ready to read"; "Read" is a button only he
 presses. The page starts with how to read the original and links to it, ends with three questions that
 only the original answers, and offers no answer to them: he writes his in the question box and is told
 what is missing. His note is in his own words and is never sent.

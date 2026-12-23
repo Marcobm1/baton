@@ -10,6 +10,7 @@ the address of the form and a reload would land there."""
 
 from __future__ import annotations
 
+import shutil
 import threading
 
 import pytest
@@ -111,6 +112,71 @@ def test_from_an_address_to_its_explanation(chromium, client, base, width, schem
         expect(page.locator(".learn-log-row:visible")).to_have_count(1)
         page.screenshot(path=str(ARTIFACTS / f"learn-log-{width}-{scheme}.png"), full_page=True)
         assert not errors
+    finally:
+        context.close()
+
+
+@pytest.fixture
+def many(tmp_path, monkeypatch):
+    """A log as his: more ready ones and more read ones than the page shows at first."""
+    async def no_projects(self, force=False):
+        return [], []
+
+    monkeypatch.setattr(github.Hub, "load", no_projects)
+    copy = tmp_path / "course"
+    shutil.copytree(EXAMPLE, copy)
+    with (copy / "library" / "papers.yml").open("a", encoding="utf-8") as file:
+        for n in range(10, 40):
+            status = "read" if n % 2 else "reading"
+            file.write(f"- {{id: p{n}, n: {n}, title: 'Paper {n} about something with a rather long title', authors: Doe, year: 2026, "
+                       f"status: {status}, read_on: '2026-11-{n - 9:02}', summary: What it says in one line}}\n")
+    app = web.create_app(Settings(data_dir=tmp_path / "data", lang="es", self_update=False, learning_dir=str(copy)))
+    with_reader(TestClient(app))
+    server, worker, sock = _serve_on(app)
+    yield f"http://127.0.0.1:{sock.getsockname()[1]}"
+    _stop_server(server, worker, sock)
+
+
+@pytest.mark.parametrize("width,scripts", [(380, True), (900, True), (1280, True), (1280, False)])
+def test_what_he_has_read_is_beside_and_a_long_list_waits_for_see_all(chromium, many, width, scripts):  # noqa: F811
+    browser, expect = chromium
+    context = browser.new_context(viewport={"width": width, "height": 860}, java_script_enabled=scripts, reduced_motion="reduce")
+    try:
+        page = context.new_page()
+        page.goto(many + HOME)
+        box = {name: page.locator(sel).bounding_box() for name, sel in (
+            ("give", ".learn-log-give"), ("lists", ".learn-log-lists"), ("read", ".learn-log-read"), ("find", ".learn-log-find"))}
+        assert box["give"]["y"] + box["give"]["height"] <= box["lists"]["y"]
+        if width >= 900:
+            assert box["read"]["x"] >= box["give"]["x"] + box["give"]["width"] and box["read"]["y"] == box["give"]["y"]
+            assert box["read"]["width"] < box["give"]["width"] / 2 and box["find"]["y"] < box["give"]["y"]
+        else:
+            assert box["read"]["y"] >= box["lists"]["y"] + box["lists"]["height"]
+        if scripts:
+            assert _fits(page) and not _small(page)
+        ready, read = page.locator('[data-learn-group="reading"] .learn-log-row:visible'), page.locator(".learn-log-read .learn-log-row:visible")
+        expect(ready).to_have_count(6)
+        expect(read).to_have_count(12)
+        page.click('[data-learn-group="reading"] .learn-log-more summary')
+        expect(ready).to_have_count(15)
+        expect(page.locator('[data-learn-group="reading"] .learn-log-more')).to_have_text(ES["learn_log_fewer"], use_inner_text=True)
+        page.click('[data-learn-group="reading"] .learn-log-more summary')
+        expect(ready).to_have_count(6)
+
+        # What waits behind "See all" is found all the same, and so is what is folded.
+        page.fill(".learn-log-find input", "paper 11")
+        if not scripts:
+            page.press(".learn-log-find input", "Enter")
+        expect(read).to_have_count(1)
+        expect(ready).to_have_count(0)
+        expect(page.locator(".learn-count")).to_have_text(ES["learn_shown"] % (1, 31))
+        assert not page.locator(".learn-log-more:visible").count()
+        if width >= 900:
+            assert page.locator(".learn-log-give").bounding_box()["y"] == box["give"]["y"]      # nothing moves
+        page.locator(".learn-log-read .learn-log-row:visible a").click()
+        expect(page.locator("h1")).to_contain_text("Paper 11")
+        page.go_back()
+        expect(read).to_have_count(1)
     finally:
         context.close()
 

@@ -18,9 +18,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-23: LE-28: Readings in two columns: the box and what is ready to read, and what he has read beside it, quiet ([how](docs/learning.md#readings-le-26-2026-12-22))
 - 2026-12-23: HX-119: the web view always deletes the data of the visit, also after Huo was ended at once ([what was left](docs/workbench.md))
 - 2026-12-23: HX-118: a late answer no longer wipes what he writes in another chat, nor brings back a sent message ([how](docs/agents-chat.md))
-- 2026-12-23: LE-11: a check of a part may name its glossary terms, and a miss brings them to the review ([format](docs/learning.md))
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -144,9 +144,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-23 (claude-code): LE-28: learn_readings.html, learn-log.css, `_group` in routes/learn_log.py, `plain_address` in learn_log.py; tests/test_learn_log.py, tests/test_learn_log_browser.py
 - 2026-12-23 (claude-code): HX-119: `sweep` and `Browser._listen` in web_view.py, web.py; tests/test_hx24_web_view.py
 - 2026-12-23 (claude-code): HX-118: `rev` in chat_queue.py, `renderQueue` and `landed` in agents-chat.js, drafts.js; tests/test_hx118_order.py
 - 2026-12-23 (claude-code): LE-11: `terms` on a check (learning.py), docs/learning.md; tests/test_learn_review.py, tests/test_learning.py
 - 2026-12-23 (claude-code): HX-117: watchdog.py (`end_old`), `LEAVE_SECONDS` in __main__.py; tests/test_tl10_boot_check.py
 - 2026-12-23 (claude-code): HX-116: `Looks.on_news`, notify.py (`notify_aide`), aide_looks.py; tests/test_hx116_told.py
-- 2026-12-23 (claude-code): HX-114: .github/workflows/clock.yml, tests/test_docker_watch.py

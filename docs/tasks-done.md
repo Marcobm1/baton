@@ -360,6 +360,7 @@ to these IDs; agents do not need to read it.
 - [x] [LE-07] 2026-12-13 Runnable Python blocks, in the Docker sandbox ([design](docs/learning.md#runnable-python-blocks-le-07-2026-12-13))
 - [x] [LE-18] 2026-12-14 Shuffle the options of checks and topic tests in Learn
 - [x] [LE-11] 2026-12-23 Let a check name its glossary terms (after: LE-09)
+- [x] [LE-28] 2026-12-23 Readings: what is ready to read under the box, what he has read in a column beside it (after: LE-26)
 
 ### Design system (DS)
 - [x] [DS-01] 2026-12-13 (Marco) Graphite (#344) is dropped in favour of Paper and Night

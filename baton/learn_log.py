@@ -38,6 +38,7 @@ import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from . import db
 from .learn_correct import _LIMIT_WORDS, _WRAPPERS, LANGUAGES, QUOTA_FLOOR, clean, find_agent
@@ -260,9 +261,15 @@ def log_of(course: Course, readings: Iterable[Reading]) -> list[Row]:
             ", ".join(map(str, authors)) if isinstance(authors, list) else _text(authors), _text(fields.get("year")),
             reading.summary if reading and reading.summary else _text(fields.get("summary")) or _text(fields.get("why")), paper.id,
             reading.read_on if reading and reading.read_on else str(fields.get("read_on") or ""), reading))
-    rows += [Row(r.n, r.title or r.url, r.url_page, r.url, r.status, summary=r.summary, read_on=r.read_on or "", reading=r)
+    rows += [Row(r.n, r.title or plain_address(r.url), r.url_page, r.url, r.status, summary=r.summary, read_on=r.read_on or "", reading=r)
              for r in readings if r.id not in known]
     return sorted(rows, key=lambda row: (row.n is None, -(row.n or 0)))
+
+
+def plain_address(url: str) -> str:
+    """How an address is shown while it is all there is for a title: no ``https://``, ``www.``, ``#part`` or final slash."""
+    parts = urlsplit(url)
+    return parts.netloc.removeprefix("www.") + parts.path.rstrip("/") + (f"?{parts.query}" if parts.query else "")
 
 
 def next_number(rows: Iterable[Row]) -> int:
@@ -675,9 +682,13 @@ class LogReader:
                 kept = self.store.texts(reading.id) if again and given is None else []
                 sources = kept or self._sources(given or self._get(reading.url), model)
                 self.store.keep_texts(reading.id, sources)
+                named = reading.title
+                if named in ("", reading.url, plain_address(reading.url)) and sources[0].title:
+                    named = sources[0].title                   # its own name already while it is being explained
+                    self.store.change(reading.id, title=named)
                 self._busy[reading.id] = "reading"
                 result = self._written(reading, desk, sources, model, effort)
-            values = {"title": result.pop("title") or reading.title or sources[0].title, "summary": result["summary"]}
+            values = {"title": result.pop("title") or named, "summary": result["summary"]}
             self.store.change(reading.id, **values, state="ready", reason="", result=result, done_at=self.clock(), sources=[
                 {"url": s.url, "read_from": s.read_from, "title": s.title, "kind": s.kind, "chars": len(s.text), "total": s.total}
                 for s in sources])

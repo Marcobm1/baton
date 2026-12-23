@@ -248,6 +248,57 @@ def test_the_list_says_when_he_read_one_and_why_he_noted_another(tmp_path, cours
     assert '<p class="learn-lib-blurb">It repeats the first one</p>' in page
 
 
+def _course_with(course_copy, *entries):                                          # noqa: F811
+    with (course_copy / "library" / "papers.yml").open("a", encoding="utf-8") as file:
+        file.writelines("- " + json.dumps({"authors": "Doe", "year": 2026} | entry) + "\n" for entry in entries)
+
+
+def _lists(page: str) -> dict[str, list[str]]:
+    """The numbers in each list of the page, in order; the ones behind "See all" with a "+", the hidden ones left out."""
+    out = {}
+    for part in page.split('data-learn-group="')[1:]:
+        rows = re.findall(r'<li class="learn-lib-row learn-log-row"( data-more)? data-search="[^"]*"(?: id="[^"]*")?( hidden)?>\s*<span[^>]*>([^<]+)<', part)
+        out[part.split('"')[0]] = [n + ("+" if more else "") for more, hidden, n in rows if not hidden]
+    return out
+
+
+def test_what_is_ready_goes_first_and_what_he_has_read_goes_apart(tmp_path, course_copy):  # noqa: F811
+    _course_with(course_copy, *({"id": f"half-{n}", "n": n, "title": f"Half {n}", "status": "reading"} for n in range(10, 18)),
+                 {"id": "old", "n": 30, "title": "Old one", "status": "read", "read_on": "2026-11-01"},
+                 {"id": "new", "n": 20, "title": "New one", "status": "read", "read_on": "2026-12-01"})
+    client = make_client(tmp_path, course_copy)
+    with_reader(client)
+    give(client, "https://arxiv.org/abs/2601.00001")
+    store(client).change(1, n=2)                                                # explained here, with the lowest number
+    page = main_of(client.get(HOME).text)
+    assert _lists(page) == {"reading": ["2", "17", "16", "15", "14", "13", "12+", "11+", "10+"], "pending": ["1"], "read": ["20", "30"]}
+    assert EN["learn_log_all"] % 9 in page and page.count("learn-log-more") == 1 and " has-read" in page
+    assert page.index('data-learn-group="reading"') < page.index('data-learn-group="pending"') < page.index('data-learn-group="read"')
+
+    found = main_of(client.get(HOME, params={"q": "  ONE new "}).text)           # without scripts too, and after Back
+    assert _lists(found) == {"reading": [], "pending": [], "read": ["20"]} and EN["learn_shown"] % (1, 12) in found
+    assert 'value="ONE new"' in found and re.search(r'data-learn-none>', found) is None
+    assert re.search(r'data-learn-none>', main_of(client.get(HOME, params={"q": "nobody"}).text))
+    assert re.search(r'data-learn-group="pending" open>', main_of(client.get(HOME, params={"q": "numpy"}).text))
+
+
+def test_an_address_is_a_title_only_until_its_text_is_here(tmp_path):
+    client = make_client(tmp_path)
+    fake = with_reader(client, ReadingUnavailable("failed"))
+    address = "https://www.example.org/blog/2026-traps/#overview"
+    post(client, HOME, url=address, later="1")
+    page = main_of(client.get(HOME).text)
+    assert ">example.org/blog/2026-traps</a>" in page and '<span>example.org</span>' not in page      # said once
+    assert "<h1>example.org/blog/2026-traps</h1>" in client.get(f"{HOME}/1").text
+    fake.pages = {address: SourceUnavailable("missing")}
+    post(client, f"{HOME}/1/explain")
+    assert store(client).get(1).title == "example.org/blog/2026-traps"
+    fake.pages = {address: source(address)}
+    post(client, f"{HOME}/1/explain")
+    kept = store(client).get(1)
+    assert kept.state == "failed" and kept.title == source(address).title and fake.calls      # its name, though nothing was written
+
+
 def test_a_paper_of_the_library_keeps_its_number_and_its_page_offers_the_explanation(tmp_path):
     client = make_client(tmp_path)
     entry = "/learn/library/papers/numpy-array-programming"

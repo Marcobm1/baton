@@ -7,7 +7,7 @@
 {% set base = '/learn/readings/' ~ reading.id %}
 {% set ready = state == 'ready' %}
 {% block refresh %}{% endblock %}
-{% block title %}{{ reading.title or t.learn_readings }} · {{ t.learn_readings }}{% endblock %}
+{% block title %}{{ title or t.learn_readings }} · {{ t.learn_readings }}{% endblock %}
 {% block styles %}<link rel="stylesheet" href="/static/learn.css?v={{ css_v }}">
 <link rel="stylesheet" href="/static/learn-log.css?v={{ css_v }}">
 <script src="/static/learn.js?v={{ css_v }}" defer></script>
@@ -18,8 +18,8 @@
 {% if failed %}{{ m.notice('bad', failed) }}{% endif %}
 
 <header class="learn-head">
-  {% if n %}<p class="learn-meta">{{ t.learn_log_n|format(n) }}</p>{% endif %}
-  <h1>{{ reading.title or reading.url }}</h1>
+  {% if n or read_on %}<p class="learn-meta">{% if n %}{{ t.learn_log_n|format(n) }}{% endif %}{% if n and read_on %} · {% endif %}{% if read_on %}{{ t.learn_log_read_on|format(read_on) }}{% endif %}</p>{% endif %}
+  <h1>{{ title }}</h1>
   {% if reading.summary %}<p class="learn-lead">{{ reading.summary }}</p>{% endif %}
 </header>
 <div class="learn-log-bar">

@@ -62,6 +62,7 @@ def one_waits(page, expect) -> None:
     box.fill("Also bump the retry count")
     box.press("Control+Enter")
     expect(page.locator(".cc-queue-item")).to_have_count(1)
+    expect(box).to_have_value("")          # the queue is told by an event: until its answer is here too, the button is not "Stop"
 
 
 @browser_only

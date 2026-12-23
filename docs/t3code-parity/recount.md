@@ -23,13 +23,13 @@ The tables below are kept as they were counted. What was built after:
 - HX-91: b4, b5, b7, b8, b13, b16, b21, b22, b29, b31, b32, b34. Left out with the reason in the handoff: b14, b66.
 - HX-92: a1, a2, a4, a10, a17, a19, a25, a27, a30, a33, a62, a63, a65, a69, a86, a88, a95, c20, c30, d20, e5. Left out with the reason in the handoff: a39, and parts of a86 and e5.
 - HX-93: a72, d50, d55 (contrast), d83, d84, e14, e24, e36, e37, e41. Left out with the reason in the handoff: b69, b47, d51, d52, d53, the transparency of d55, e23.
+- HX-94: a98 and d40 (the mark of a new model; one that is gone is not in the list at all).
 
 Rows that HX-88 to HX-93 also closed without naming them above: a21, a43, a49, a54, a56, a58, a60, a61, a77, d21, d72, e26; a57 was left out in HX-88.
 
 **Still open** (HX-94), none of them asked for by Marco yet: a55 and a74 (a card from the agent: a template, a link to open), a59 (pictures and searches in the output of a
 tool), a73 (what an agent says in the middle of its work, apart), a81 (a subagent with a box of its own), c1 and c3 (letters in the launcher, order of the panel's tabs), c127
-(settings with a default for every project), d1 and d4 (more places to read a quota), d30 and d31 (variables and launch options of each agent), d40 and a98 (mark of a new model or one
-that is gone), d44 and d45 (Codex extras, OpenCode's own agents), d62 (12 or 24 hours), d73 and d74 (less work in the background on battery or locked), d81 (which chats an update
+(settings with a default for every project), d1 and d4 (more places to read a quota), d30 and d31 (variables and launch options of each agent), d44 and d45 (Codex extras, OpenCode's own agents), d62 (12 or 24 hours), d73 and d74 (less work in the background on battery or locked), d81 (which chats an update
 stops), e4, e12, e28, e39 and e40 (the last three chats on the icon, what each device shows, a port of the PC on the phone, the command on PATH, devices from the terminal).
 
 ## Missing and half, most useful for Marco first

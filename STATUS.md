@@ -18,9 +18,9 @@ links:
 ---
 
 ## Done recently
-- 2026-12-23: HX-98: a chat opens in half the time on a slow phone; the server answers in 60 ms and not in 215
+- 2026-12-23: HX-98 and HX-94 (first half): a chat opens in half the time on a slow phone; new models marked, files with their picture, a whole row opens its task, buttons for a finger
 - 2026-12-23: HX-95: an update is told (a round button with what it brings, a notice, by itself or when he says), each row counts its turn and shows its pull request, and the page is ready for its apps
-- 2026-12-22: HX-93: what is wrong with an agent and its order, `baton doctor`, `status` and `service`, a device that only looks, the language of each one, more colours and contrast
+- 2026-12-22: HX-93: what is wrong with an agent and its order, `baton doctor`, `status` and `service`, a device that only looks, more colours and contrast
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next

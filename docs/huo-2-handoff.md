@@ -1438,6 +1438,21 @@ against (HX-96, HX-97), and [self-update.md](self-update.md#what-he-sees-of-an-u
 - Several settings at once: `own_settings.everything()` or `db.meta_values()`. A program of the PATH in something a page asks: `programs.which()`, not `shutil.which()`.
 - `python -m scripts.bench_open --only chat` before and after a change of the chat page. `tests/test_hx98_light.py` fails if a page opens the database many more times.
 
+## HX-94 | What was left, by eye (2026-12-23)
+
+The two windows side by side, and every page measured in five looks at 1440 and 390 px (contrast, what is cut, what has no name, the size of what is pressed).
+
+- **Answers:** headings a step bigger, and a file that opens has the picture of its kind and the colour of a link. The picture is out of the line (`position: absolute`): inside it, it was
+  left alone at the end of a line on a phone.
+- **A new model is marked** for 14 days (`new_models.py`, meta `models_seen_<agent>`). The first list ever seen marks nothing.
+- **Back and forward** (`.lk-steps`) only where Huo has a window of its own; a browser has them already.
+- **The whole row of a task opens it** (`.task-title::after` over the row). It lit up under the pointer and only its title did anything. A row of the queue keeps only its title: it is dragged.
+- **On a phone, 40 px** for what is pressed outside the chat, in one rule at the end of `style.css`. It is inside `:where()` so that it weighs nothing and a page that asks for 44 keeps them.
+- **A press outside "More" only closes it.** Before, it also opened what was under the finger.
+- **For its Windows app:** every page says its colours (`shell.js` is also in the pages of signing in, a new device and an error), and in a narrow window `.mobile-top` leaves room for
+  the window's buttons.
+- Tests: `tests/test_hx94_look.py`, `tests/test_hx94_models.py`.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

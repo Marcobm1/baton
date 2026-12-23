@@ -1680,7 +1680,12 @@ Marco: "haz como en orca y ponle a los agentes imágenes así monas" ([how](help
 - The twelve icons a helper could have are gone: a picture and an icon to choose would be two answers to one question. One that had an icon shows the flame until he chooses.
 - Verified: at 390 and 1440 px, light and dark, with the keyboard; the twelve weigh 113 KB together, and a page loads only those it shows.
 
-**Next:** HX-114, for an agent. What waits for Marco: HX-34, HX-101 and HX-99.
+## HX-114 | The tests with the clock ahead (2026-12-23)
+
+`clock.yml` runs the suite once a month 40 days ahead ([testing](testing.md)). The note of this task said that fifteen tests of usage
+expire in a year: they do not. `faketime` leaves the dates of files alone, and a log that looks over a year old is not read.
+
+**Next:** HX-116, for an agent. What waits for Marco: HX-34, HX-101 and HX-99.
 
 ## Update protocol
 

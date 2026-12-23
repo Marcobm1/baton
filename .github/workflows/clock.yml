@@ -1,0 +1,29 @@
+# HX-114: a test with a date written in it passes until that date is old, and then fails everywhere on the same day, updates of
+# Huo included (2026-12-23). Once a month the suite runs with the clock 40 days ahead, so that it fails here first.
+name: clock
+
+on:
+  schedule:
+    - cron: "23 4 1 * *"
+  workflow_dispatch:
+  pull_request:
+    paths: [".github/workflows/clock.yml"]
+
+permissions: {}
+
+jobs:
+  ahead:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - run: pip install -e ".[dev]"
+      - run: sudo apt-get install -y faketime
+      - run: faketime -f "+40d" pytest -q
+        env:
+          PYTEST_XDIST_AUTO_NUM_WORKERS: "4"

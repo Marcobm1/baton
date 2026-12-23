@@ -46,6 +46,9 @@ More workers than cores is slower and makes timing tests flaky, so `-n auto`
   they cost nothing when the test passes and parallel workers slow things down.
 - A date that the app compares with now is worked out from now (`ago(30)` in `test_hx67_watch_pull.py`), never written. On 2026-12-23
   at 12:05 UTC two tests began to fail everywhere: the watch reads the last day, and their comments were of the 22nd.
+- `.github/workflows/clock.yml` runs the suite on the 1st of each month with the clock 40 days ahead (`faketime`), to find such a date
+  before it comes. `faketime` does not move the dates of files: one just written looks 40 days old, so a test about the age of a file
+  sets it (`os.utime`). At +400 days fifteen tests of usage fail for that reason alone, since what is over a year old is not read: they do not expire.
 - A loop interval in the app that a test must wait for belongs in a module
   constant the test can shorten (`web.THERMAL_CHECK_SECONDS`).
 

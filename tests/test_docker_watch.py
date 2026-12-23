@@ -7,6 +7,7 @@ list of answers and Docker's backend log is a file written by the test.
 from __future__ import annotations
 
 import json
+import os
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -191,6 +192,7 @@ def test_log_reading_is_safe(tmp_path):
 def test_a_line_without_a_time_falls_back_to_the_files_age(tmp_path):
     log = _log(tmp_path, "backend crashed with no time at all")
     now = time.time()
+    os.utime(log, (now, now))        # with the clock moved (clock.yml) a new file keeps the real date
     assert last_crash_line(log, HOME, since=now - 3600) != ""
     assert last_crash_line(log, HOME, since=now + 3600) == ""
 

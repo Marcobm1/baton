@@ -4,7 +4,7 @@
 import { execFile } from "node:child_process";
 import path from "node:path";
 import { BrowserWindow, Menu, Notification, app, clipboard, dialog, ipcMain, powerMonitor, session, shell } from "electron";
-import { callIn, inside, insideWindow, isHere, outside, readAddress, readCall } from "./address.js";
+import { HOME, callIn, inside, insideWindow, isHere, outside, readAddress, readCall } from "./address.js";
 import { Feed } from "./feed.js";
 import { isTools, keyAction, menuFor, spellingFor } from "./keys.js";
 import { openLog } from "./log.js";
@@ -178,7 +178,7 @@ async function run() {
     tray.show(options.data.tray, { waiting: count, version: updates.now });
   }
 
-  function moveTo(origin, link = "/") {
+  function moveTo(origin, link = HOME) {
     if (origin !== address()) {
       options.set({ address: origin });
       waiting = 0;
@@ -256,7 +256,7 @@ async function run() {
 
   // -------------------------------------------------- what a page may
   pages.setPermissionRequestHandler((_contents, permission, done, details) => done(allows(permission, details, address())));
-  pages.setPermissionCheckHandler((_contents, permission, origin, details) => allows(permission, { requestingUrl: origin, mediaType: details?.mediaType }, address()));
+  pages.setPermissionCheckHandler((_contents, permission, origin, details) => allows(permission, { requestingUrl: origin, mediaType: details?.mediaType, isMainFrame: details?.isMainFrame }, address()));
   pages.setDevicePermissionHandler(() => false);
   pages.setSpellCheckerLanguages(spellingFor(app.getPreferredSystemLanguages(), pages.availableSpellCheckerLanguages));
   pages.on("will-download", (_event, item) => {

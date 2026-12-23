@@ -66,7 +66,7 @@ test("huo:// opens a page, and says when the address is another", () => {
   assert.deepEqual(readCall(pair, now), { address: "https://pc.example.ts.net", link: "/pair#abc", known: false });
   assert.deepEqual(readCall(pair, "https://pc.example.ts.net"), { address: "https://pc.example.ts.net", link: "/pair#abc", known: true });
   assert.deepEqual(readCall("huo://open?path=%2Fchat", now), { address: now, link: "/chat", known: true });
-  assert.deepEqual(readCall("huo://open/?address=http%3A%2F%2F127.0.0.1%3A8787", now), { address: now, link: "/", known: true });
+  assert.deepEqual(readCall("huo://open/?address=http%3A%2F%2F127.0.0.1%3A8787", now), { address: now, link: "/chat", known: true });
   for (const bad of [
     "huo://quit", "https://open?path=/", "huo://open?path=%2F%2Fevil.example", "huo://open?path=https%3A%2F%2Fevil.example",
     "huo://open?address=http%3A%2F%2Fevil.example&path=%2F", "huo://open?address=javascript%3Aalert(1)", "", null,

@@ -555,3 +555,4 @@ to these IDs; agents do not need to read it.
 - [x] [HX-95] 2026-12-23 An update that is told, and a page ready for its apps
 - [x] [HX-98] 2026-12-23 Make the pages lighter to open
 - [x] [HX-94] 2026-12-23 What is still open of the comparison with T3 Code
+- [x] [HX-96] 2026-12-23 A desktop app for Windows with its own updates

@@ -2,6 +2,7 @@
 // Nothing here knows about Electron, so the tests run with Node alone.
 
 export const DEFAULT_ADDRESS = "http://127.0.0.1:8787";
+export const HOME = "/chat"; // where the window opens when nobody says a page
 const HERE = new Set(["127.0.0.1", "localhost", "[::1]"]);
 const LONGEST = 2048;
 
@@ -72,7 +73,7 @@ export function readCall(text, current) {
   const said = url.searchParams.get("address");
   const path = url.searchParams.get("path");
   const address = said === null ? current : readAddress(said).origin;
-  const link = path === null ? "/" : readLink(path);
+  const link = path === null ? HOME : readLink(path);
   return address && link ? { address, link, known: address === current } : null;
 }
 

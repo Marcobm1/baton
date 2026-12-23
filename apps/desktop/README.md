@@ -74,7 +74,8 @@ address; `latest.yml` goes up last, and the installer before it stays for whoeve
 - **The page is a web page.** Sandbox, context isolation, no Node, no webview. It gets two functions, in its
   main frame and at Huo's origin; the main process looks at who speaks each time and ignores what is not in
   the contract. An agent's drawing runs in a frame, so it gets nothing.
-- **What it may ask of the computer:** the microphone, for dictation, and writing to the clipboard. No more.
+- **What it may ask of the computer:** the microphone, for dictation, and the clipboard. Reading it is for Paste in the
+  terminal's menu: only the page itself, never a frame in it. No more.
 - **No keys here.** You sign in on Huo's page; the session is its cookie, encrypted with your Windows account.
 - **`huo://` links** can come from any web page. Another address is taken only after a question with its
   name in full, and "No" is what Enter presses.
@@ -84,6 +85,6 @@ address; `latest.yml` goes up last, and the installer before it stays for whoeve
 ## Left out
 
 - **Signing**, as above.
-- **Sharing the screen** (`/capture`) and **reading the clipboard** (Paste in the terminal's menu; Ctrl+V works).
+- **Sharing the screen** (`/capture`). The page does not offer it there.
 - Other systems, and Windows on ARM (it runs the x64 one).
 - The dictionaries for the spelling come from Google, once for each language, as in Chrome. No text goes there.

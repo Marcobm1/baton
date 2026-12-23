@@ -61,6 +61,9 @@ test("a page may dictate and copy, only if it is Huo's", () => {
   assert.ok(!allows("media", { mediaTypes: [], securityOrigin: huo }, huo));
   assert.ok(!allows("media", { mediaTypes: ["audio"], securityOrigin: "https://evil.example" }, huo));
   assert.ok(!allows("clipboard-sanitized-write", { requestingUrl: "null" }, huo)); // an agent's drawing
+  assert.ok(allows("clipboard-read", { requestingUrl: `${huo}/chat`, isMainFrame: true }, huo));
+  assert.ok(!allows("clipboard-read", { requestingUrl: huo, isMainFrame: false }, huo));
+  assert.ok(!allows("clipboard-read", { requestingUrl: "https://evil.example", isMainFrame: true }, huo));
   for (const other of ["notifications", "clipboard-read", "geolocation", "display-capture", "openExternal", "fullscreen", "usb", "unknown"]) assert.ok(!allows(other, { requestingUrl: huo }, huo), other);
 });
 

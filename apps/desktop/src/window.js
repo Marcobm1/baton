@@ -2,7 +2,7 @@
 
 import path from "node:path";
 import { BrowserWindow, nativeImage, nativeTheme, screen } from "electron";
-import { inside, readLink, samePage } from "./address.js";
+import { HOME, inside, readLink, samePage } from "./address.js";
 import { SMALLEST, fit } from "./bounds.js";
 import { stale } from "./history.js";
 import { keyAction, nextZoom } from "./keys.js";
@@ -72,7 +72,7 @@ export class MainWindow {
   open(link = "") {
     const made = !this.win;
     if (made) this.#make();
-    if (made || (link && !this.#isAt(link))) this.go(link || "/");
+    if (made || (link && !this.#isAt(link))) this.go(link || HOME);
     if (!made) this.#reveal();
   }
 

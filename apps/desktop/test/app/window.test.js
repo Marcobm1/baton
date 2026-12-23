@@ -189,12 +189,12 @@ describe("the window", only, () => {
     await until("as usual", async () => (await size()) === 1);
   });
 
-  test("dictation and copying are allowed; notices, the camera and reading what is copied are not", async () => {
+  test("dictation and the clipboard are allowed; notices and the camera are not", async () => {
     const seen = await page.evaluate(async () => {
       const get = (what) => navigator.mediaDevices.getUserMedia(what).then((stream) => { stream.getTracks().forEach((one) => one.stop()); return "yes"; }, (error) => error.name);
       return { voice: await get({ audio: true }), camera: await get({ video: true }), both: await get({ audio: true, video: true }), notices: Notification.permission, copy: (await navigator.permissions.query({ name: "clipboard-write" })).state, read: (await navigator.permissions.query({ name: "clipboard-read" })).state, place: (await navigator.permissions.query({ name: "geolocation" })).state };
     });
-    assert.deepEqual(seen, { voice: "yes", camera: "NotAllowedError", both: "NotAllowedError", notices: "denied", copy: "granted", read: "denied", place: "denied" });
+    assert.deepEqual(seen, { voice: "yes", camera: "NotAllowedError", both: "NotAllowedError", notices: "denied", copy: "granted", read: "granted", place: "denied" });
   });
 
   test("a file is downloaded where he says", async () => {
@@ -272,11 +272,11 @@ describe("the window", only, () => {
     assert.equal(kept().address, huo.address);
     await said(other.address, "Saved");
     assert.equal(kept().address, other.address);
-    await page.waitForURL(`${other.address}/`); // signed in: a cookie is of the computer, not of the port
+    await page.waitForURL(`${other.address}/chat`); // signed in: a cookie is of the computer, not of the port
     await until("its feed", () => other.asked.length >= 2);
     assert.deepEqual(other.asked[0], { wait: "0" }); // from the beginning: another Huo, another count
     await said(huo.address, "Saved");
-    await page.waitForURL(`${huo.address}/`);
+    await page.waitForURL(`${huo.address}/chat`);
     await page.waitForFunction(() => window.heard?.length);
     await options.keyboard.press("Escape").catch(() => {}); // silent: the window goes before the key comes up
     await until("closed", () => app.windows().length === 1);

@@ -94,7 +94,7 @@ def test_he_opens_a_file_and_copies_a_table(chromium, huo, width):  # noqa: F811
             answer.get_by_role("button", name="Copy the table").click()
             menu = page.get_by_role("menu", name="Copy the table")
             menu.get_by_role("menuitem", name="Markdown").click()
-            assert page.evaluate("navigator.clipboard.readText()").startswith("| Archivo | Líneas |\n| --- | --- |\n")
+            assert page.evaluate("navigator.clipboard.readText()").replace("\r\n", "\n").startswith("| Archivo | Líneas |\n| --- | --- |\n")
             answer.get_by_role("button", name="Copy the table").click()
             page.keyboard.press("Enter")                      # the first: the table itself
             page.wait_for_function("navigator.clipboard.readText().then(t => t.startsWith('Archivo\\tLíneas'))")
@@ -135,6 +135,9 @@ def test_a_command_goes_to_the_terminal_without_running(chromium, monkeypatch, t
 
             # Several lines: as one text where the shell takes them so, and otherwise he is asked.
             page.get_by_role("button", name="To the terminal").nth(1).click()
+            page.wait_for_function("document.querySelector('[data-code-run][data-sure]') || document.querySelector('.xterm-rows').innerText.includes('main.py:2')")
+            if page.locator("[data-code-run][data-sure]").count():          # PowerShell
+                page.locator("[data-code-run][data-sure]").click()
             expect(rows).to_contain_text("echo src/main.py:2")
             page.keyboard.press("Enter")
             expect(rows).to_contain_text("y ya")

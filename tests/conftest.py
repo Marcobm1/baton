@@ -11,12 +11,23 @@ with "quota" whenever his Codex window was under 10 % (GN-98).
 """
 
 import os
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
-from baton import agent_chat, config, egress, ping, plain_report, quotas, usage
+from baton import agent_chat, agents, config, egress, ping, plain_report, quotas, reach, usage
+
+try:
+    from playwright.sync_api import expect
+except ImportError:         # silent: the tests that need a browser skip themselves and say so
+    pass
+else:
+    # HX-100: what a page must come to show has 20 s, not 5. It costs nothing when it comes, and a PC that runs eight
+    # tests at once (his, at each update) takes over 5 s to start a program or make a copy of a folder.
+    expect.set_options(timeout=20_000)
 
 
 def _host_codex_homes() -> set[Path]:
@@ -179,8 +190,6 @@ def _host_docker_hidden_from_egress(monkeypatch):
     # and a proxy container) before it starts. No test may touch the host's Docker:
     # every docker command the gateway runs "succeeds" here and the proxy says it
     # is ready. Tests of the gateway itself inject their own ``run``.
-    import subprocess
-
     calls: list[list[str]] = []
 
     def fake_docker(argv):
@@ -257,6 +266,61 @@ def _host_agents_hidden_from_conversations(monkeypatch):
 
     for module, find in ((agent_chat, "find_opencode"), (agent_chat, "find_agy"), (chat_claude, "find_claude"), (chat_codex, "find_codex")):
         monkeypatch.setattr(module, find, lambda: None)
+
+
+# Where the programs of whoever runs the tests are, before any test changes the PATH.
+_HOST_AGENTS = {path for path in (ping.find_claude(), ping.find_codex(), ping.find_agy(), agents.find_opencode()) if path}
+
+
+def _not_the_hosts(find):
+    """`find`, but it finds nothing where it would give the program of this computer. A pretend one is given as always."""
+    def hidden():
+        path = find()
+        return None if path in _HOST_AGENTS else path
+
+    return hidden
+
+
+# The programs that have an account of his, start containers or read the computer.
+_HOST_PROGRAMS = ("agy", "claude", "codex", "docker", "gh", "nvidia-smi", "opencode", "tailscale")
+_which = shutil.which           # tests patch the other one
+_HOST_FILES = {os.path.normcase(path) for path in (*map(_which, _HOST_PROGRAMS), *_HOST_AGENTS, reach.program()) if path}
+
+
+@pytest.fixture(autouse=True)
+def _host_programs_do_not_start(request, monkeypatch):
+    """The net under the fixtures of this file: whatever a test forgets, it finds no such program on this computer.
+
+    HX-100 looked at every program that the suite starts on the owner's PC: his graphics card was asked 1400 times, his
+    GitHub token was read, and one test ran three containers with the accounts of his agents.
+    """
+    if request.module.__name__.rpartition(".")[2] == "test_sandbox":
+        return              # one of its tests is of a real container, where there is one
+    real = subprocess.Popen.__init__
+
+    def start(self, args, *rest, **kwargs):
+        first = str(args if isinstance(args, (str, bytes, os.PathLike)) else args[0])
+        if os.path.basename(first).lower().partition(".")[0] in _HOST_PROGRAMS:
+            path = first if os.path.dirname(first) else _which(first)
+            if path and os.path.normcase(path) in _HOST_FILES:
+                raise FileNotFoundError(2, "no test starts this program of the computer (tests/conftest.py)", first)
+        real(self, args, *rest, **kwargs)
+
+    monkeypatch.setattr(subprocess.Popen, "__init__", start)
+
+
+@pytest.fixture(autouse=True)
+def _host_agents_hidden_from_the_lists_of_models(monkeypatch):
+    # HX-100: every task asks each agent which models it has, and that started the host's own `codex` and `agy`:
+    # 6 of the 8 seconds of each of these tests on the owner's PC, and none on GitHub, which has no agents. It made his
+    # updates long, and failed in turn the tests that wait for something.
+    from baton import task_models
+
+    for name in ("find_claude", "find_codex", "find_agy"):
+        monkeypatch.setattr(task_models, name, _not_the_hosts(getattr(task_models, name)))
+    monkeypatch.setattr(agents, "find_opencode", _not_the_hosts(agents.find_opencode))
+    monkeypatch.setattr(task_models, "_cache", {})
+    monkeypatch.setattr(agents, "_models_cache", None)
 
 
 @pytest.fixture(autouse=True)

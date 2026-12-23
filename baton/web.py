@@ -27,7 +27,7 @@ from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse, Response
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -1014,7 +1014,14 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     app.add_middleware(_StaticCacheAndMarkerMiddleware)
 
     @app.middleware("http")
-    async def require_auth(request: Request, call_next):
+    async def require_auth(request: Request, answer):
+        async def call_next(request: Request) -> Response:
+            try:
+                return await answer(request)
+            except RuntimeError:           # Starlette's "No response returned."
+                if await request.is_disconnected():
+                    return Response(status_code=499)       # a page that was reloaded or closed: nobody is there, nothing failed
+                raise
         if not auth_enabled:
             return await call_next(request)
         path = request.url.path

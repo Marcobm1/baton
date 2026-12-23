@@ -8,7 +8,7 @@ import zlib
 
 import pytest
 
-from baton import chat_files, chat_helpers, step_output
+from baton import chat_helpers, step_output
 from baton.agent_chat import AgentChat
 from baton.chat_codex import CodexChat
 from baton.chat_history import clean_tools
@@ -87,8 +87,7 @@ def test_they_live_as_long_as_what_shows_them(huo):  # noqa: F811
     text = client.get("/api/chat-files/" + step["whole"])
     assert text.text.endswith("frame 2999 drawn\n") and text.headers["content-type"].startswith("text/plain")
     tid = chat._thread_id
-    app.state.agent_chats.close(cid)
-    chat_files.forget(data, [cid])                                                     # its agent closed: the conversation still shows them
+    assert client.post(f"/api/agents/{cid}/close", headers=headers).status_code == 200   # its agent closed: the conversation still shows them
     assert client.get("/api/chat-files/" + step["whole"]).status_code == 200
     assert client.get(f"/api/chat-threads/{tid}").json()["messages"][-1]["tools"][0]["pictures"] == step["pictures"]
     assert client.delete(f"/api/chat-threads/{tid}", headers=headers).status_code == 200

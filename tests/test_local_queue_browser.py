@@ -3,7 +3,7 @@ import os
 from http.server import ThreadingHTTPServer
 import socket
 import time
-from threading import Thread
+from threading import Event, Thread
 
 import pytest
 import uvicorn
@@ -20,16 +20,19 @@ pytestmark = pytest.mark.skipif(
     os.environ.get("BATON_VISUAL_SMOKE") != "1", reason="Set BATON_VISUAL_SMOKE=1 to run chat visual checks"
 )
 
+GO = Event()
 chromium = visual.chromium   # the same browser fixture as the chat's visual checks
 
 
 def _script(call_num, body):
-    """Answers what it was last told. "slow" makes it think for two seconds; "tool" makes
-    it ask for a calculation first."""
+    """Answers what it was last told. "slow" makes it think for two seconds, "held" until the test says so;
+    "tool" makes it ask for a calculation first."""
     last = body["messages"][-1]
     said = last["content"] if isinstance(last.get("content"), str) else ""
     if last["role"] == "user" and said.startswith("slow"):
         time.sleep(2)
+    if last["role"] == "user" and said.startswith("held"):
+        GO.wait(60)
     if last["role"] == "user" and "tool" in said:
         return [{"choices": [{"delta": {"tool_calls": [{"index": 0, "id": f"c{call_num}", "type": "function",
                  "function": {"name": "calculate", "arguments": '{"expression": "6 * 7"}'}}]}}]}]
@@ -90,7 +93,11 @@ def test_send_now_joins_the_running_loop(chromium, queue_server, layout, theme):
     try:
         _tools_on(page)
         composer, send = page.locator("[data-text]"), page.locator("[data-send]")
-        composer.fill("slow tool: what is 6*7?")
+        GO.clear()
+        # On the desktop he presses "Send now" before the answer has said its number, on the phone after.
+        early, waits = layout == "desktop", []
+        page.route("**/harness", lambda route: waits.append(route) if early else route.continue_())
+        composer.fill("held tool: what is 6*7?")
         composer.press("Control+Enter")
         expect(send).to_have_attribute("aria-label", "Parar")
         composer.fill("Answer in one word.")
@@ -104,8 +111,13 @@ def test_send_now_joins_the_running_loop(chromium, queue_server, layout, theme):
         page.screenshot(path=ARTIFACTS / f"local-queue-{layout}-{theme}.png", animations="disabled")
         # The page saves the turn when it ends: a reload before that would find nothing.
         with page.expect_response(lambda r: r.url.endswith("/messages") and r.request.method == "POST"):
-            item.get_by_role("button", name="Enviar ahora").click()
-            expect(page.locator(".cc-queue-item.is-steering")).to_contain_text("Entra en la siguiente ronda")
+            with page.expect_response(lambda r: r.url.endswith("/steer")) as told:
+                item.get_by_role("button", name="Enviar ahora").click()
+                expect(page.locator(".cc-queue-item.is-steering")).to_contain_text("Entra en la siguiente ronda")
+                if early:
+                    waits.pop().continue_()
+            assert told.value.ok
+            GO.set()                                    # the server has it: now the first round may end
             # The turn went on: his message sits between the two parts of the answer.
             expect(page.locator(".msg-assistant .msg-body").last).to_have_text("answer to: Answer in one word.",
                                                                               timeout=15_000)
@@ -120,6 +132,7 @@ def test_send_now_joins_the_running_loop(chromium, queue_server, layout, theme):
         expect(page.locator(".msg-user .msg-body")).to_have_count(2)
         assert not failures, failures
     finally:
+        GO.set()
         context.close()
 
 

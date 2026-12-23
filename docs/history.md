@@ -1256,6 +1256,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-23 (baton status compact)
 
 ### Done recently
+- 2026-12-23: HX-94: the comparison with T3 Code is closed: pictures and whole outputs in the steps, letters and order in the side panel, what an update stops
 - 2026-12-23: HX-98: a chat opens in half the time on a slow phone
 - 2026-12-23: HX-95: an update is told (a round button with what it brings, a notice, by itself or when he says), each row counts its turn and shows its pull request, and the page is ready for its apps
 - 2026-12-22: HX-93: what is wrong with an agent and its order, `baton doctor`, `status` and `service`, a device that only looks, more colours and contrast
@@ -1263,6 +1264,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-22: HX-92: a goal waits and goes on, a new agent gets the first request and where the rest is, :skill and @model:agent inside a sentence, three models compared, and files from outside the project to read
 
 ### Log
+- 2026-12-22 (claude-code): The list keeps the keyboard's place when it is drawn again; the Learn reminder's test no longer fails from 23:00 to 7:30; chat-common.js, tests/test_hx81_keys_browser.py
 - 2026-12-22 (claude-code): HX-93: agent_health.py, doctor.py, service.py, processes.py, tongue.py, devices.py (only looks), docs/command-line.md; tests/test_hx93_*.py
 - 2026-12-22 (claude-code): HX-90: copy_rules.py, copy_setup.py, copy_place.py, old_files.py, routes/cleaning.py, static/chat-setup.js; tests/test_hx90_*.py
 - 2026-12-22 (claude-code): HX-92: chat_goal.py (keep), chat_handover.py, chat_skills.py, elsewhere.py, static/chat-words.js, dictation's microphone and words; tests/test_hx92_*.py

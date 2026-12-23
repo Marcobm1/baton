@@ -116,6 +116,7 @@ def test_the_look_asks_little_and_only_for_branches_of_his_repositories(huo, mon
     app, _client, _headers = huo
     ctx, asked = app.state.ctx, []
     history, data, now = ctx.chat_history, ctx.settings.data_dir, time.time()
+    own_settings.put(data, "chat_done_pull", "off")                     # the look of the app itself, each minute: it would ask too
     rows = {name: make(history, name, folder=folder) for name, folder in (("a", "u/r"), ("copia", "u/r@0123abcd"), ("tronco", "u/r"), ("suelta", "_local/x"), ("trabaja", "u/otro"))}
     for name, branch in (("a", "one"), ("copia", "one"), ("tronco", "main"), ("suelta", "one"), ("trabaja", "two")):
         made_in(data, rows[name], branch)
@@ -129,7 +130,6 @@ def test_the_look_asks_little_and_only_for_branches_of_his_repositories(huo, mon
     asyncio.run(ended.look(ended.branches(now + 1)))
     assert sorted(asked) == [("u/otro", "two"), ("u/r", "one")] and sorted(titles(history, done=True)) == ["a", "copia"]
     # Off, it asks nothing; and the ones asked longest ago go first when there are too many.
-    own_settings.put(data, "chat_done_pull", "off")
     asked.clear()
     ended.tick()
     assert asked == []

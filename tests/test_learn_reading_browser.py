@@ -65,7 +65,16 @@ def _context(browser, width: int, scheme: str = "light", motion: str = "reduce")
 
 def _fits(page) -> bool:
     # clientWidth, not innerWidth: on a phone a wider page widens the layout viewport itself.
-    return page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+    # A page that has just come may still be settling (seen once on GitHub, never in 88 tries here): it gets two seconds.
+    wide = page.evaluate("""async () => {
+        const root = document.documentElement, until = performance.now() + 2000;
+        while (root.scrollWidth > root.clientWidth && performance.now() < until) await new Promise(r => setTimeout(r, 50));
+        return root.scrollWidth <= root.clientWidth ? [] : [...document.querySelectorAll("body *")].filter(e => e.getBoundingClientRect().right > root.clientWidth + 1)
+            .slice(0, 5).map(e => e.outerHTML.slice(0, 120));
+    }""")
+    if wide:
+        print("wider than the page:", *wide, sep="\n  ")
+    return not wide
 
 
 def _sweep(page, where: str) -> None:

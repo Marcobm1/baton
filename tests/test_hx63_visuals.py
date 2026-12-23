@@ -401,7 +401,8 @@ def test_one_that_never_ends_is_closed_and_waits_after_a_reload(chromium, server
         assert page.evaluate("ticks") - before > 5                 # Huo goes on
         expect(one.locator(".visual-note")).to_contain_text("Dejó de responder", timeout=15000)
         expect(one.locator("pre")).to_be_visible()
-        expect(_inner(page.locator('[data-visual="Bien"]')).locator("p")).to_have_text("bien")
+        # Once the browser has ended the hung process: ten seconds on Windows. Before, it was drawn in there and never seen.
+        expect(_inner(page.locator('[data-visual="Bien"]')).locator("p")).to_have_text("bien", timeout=40_000)
         # On a phone it would have stopped the page: what was open then waits for him the next time.
         page.add_init_script(f"sessionStorage.setItem('huo-visual-busy', JSON.stringify({keys}))")
         page.reload()
@@ -409,6 +410,28 @@ def test_one_that_never_ends_is_closed_and_waits_after_a_reload(chromium, server
         expect(page.locator(".visual-stage iframe")).to_have_count(0)
         page.locator('[data-visual="Bien"]').get_by_role("button", name="Dibujarlo").click()
         expect(_inner(page.locator('[data-visual="Bien"]')).locator("p")).to_have_text("bien")
+    finally:
+        context.close()
+        browser.close()
+
+
+@browser_only
+def test_one_out_of_sight_does_not_hold_the_hung_one(chromium, server):  # noqa: F811
+    _browser, expect = chromium
+    browser = _browser.browser_type.launch(args=["--site-per-process"])
+    never = visual("<button onclick='setTimeout(() => { while (true) {} }, 200)'>cuelga</button>", "Bucle")
+    context, page = _open(browser, *server, f"{visual('<p>lejos</p>', 'Lejos')}\n\n" + "Un párrafo.\n\n" * 120 + f"{visual('<p>bien</p>', 'Bien')}\n\n{never}")
+    try:
+        far, near, one = (page.locator(f'[data-visual="{name}"]') for name in ("Lejos", "Bien", "Bucle"))
+        far.scroll_into_view_if_needed()
+        expect(_inner(far).locator("p")).to_have_text("lejos")
+        one.scroll_into_view_if_needed()
+        expect(_inner(near).locator("p")).to_have_text("bien")
+        _inner(one).locator("button").click()
+        expect(one.locator(".visual-note")).to_contain_text("Dejó de responder")
+        expect(_inner(near).locator("p")).to_have_text("bien", timeout=40_000)
+        far.scroll_into_view_if_needed()
+        expect(_inner(far).locator("p")).to_have_text("lejos")
     finally:
         context.close()
         browser.close()

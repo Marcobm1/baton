@@ -11,6 +11,10 @@
   const kept = new Map();                   // key -> {key, html, svg, title, tall}
   const drawn = new Set();                  // the ones with a frame now
   let born = 0, fallen = [];
+  // HX-100: the browser ends a process some ten seconds after the last drawing left it. One drawn before goes into the hung
+  // one, is never seen, and keeps it going for ever: a whole core of his PC.
+  const REST = 13000;
+  let rests = 0;
   const icon = name => window.HuoIcon.el(name);
 
   function make(tag, cls, text) {
@@ -128,6 +132,9 @@
       const {svg, title, tall} = this.what;
       this.stage.style.minHeight = (tall || FIRST) + "px";
       this.stage.classList.add("is-coming");
+      clearTimeout(this.later);
+      const left = rests - performance.now();
+      if (left > 0) { this.later = setTimeout(() => { if (this.seen && !this.frame && this.block.classList.contains("is-drawn")) this.mount(); }, left); return; }
       this.frame = window.HuoFrame.make(full(this.what), title, {fit: true, themed: true, svg, most: TALL, said: (what, value, real) => this.hear(what, value, real)});
       this.stage.append(this.frame);
       this.born = ++born;
@@ -138,6 +145,7 @@
       this.frame?.remove();
       this.frame = null;
       clearTimeout(this.wait);
+      clearTimeout(this.later);
       drawn.delete(this);
       busy();
     }
@@ -159,13 +167,17 @@
       else if (what === "link") linkNote(this.note, value);
       else if (what === "over") this.box.classList.toggle("is-near", value);
       else if (what === "failed") this.fail(what);
-      else if (what === "stopped") this.fall();
+      else if (what === "stopped") this.fall(value);
     }
     // The browser keeps all of them in one process, apart from Huo's: one that never ends takes the
     // others with it, and only closing them all frees it. All but the last to open are drawn again.
-    fall() {
+    fall(hung) {
       this.fail("stopped");
       fallen.push(this);
+      if (hung) {
+        rests = performance.now() + REST;
+        for (const one of [...drawn]) if (!one.seen) one.drop();        // out of sight they are not asked, and they hold it too
+      }
       clearTimeout(this.constructor.rise);
       this.constructor.rise = setTimeout(() => {
         const last = fallen.sort((a, b) => a.born - b.born).pop();

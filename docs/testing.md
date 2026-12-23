@@ -88,6 +88,37 @@ hand off" first in the chat's ⋯ menu, and the menu still focuses its first
 item, as the ARIA menu pattern asks. The test still expected "Convert to task"
 first. It now walks the real order (and Home/End).
 
+## The programs of the computer (HX-100, 2026-12-23)
+
+The updates of the owner's PC took 25 minutes and a different test failed each night; on GitHub the same tests were quick
+and green. A plug-in that wrote down each `subprocess.Popen` of the suite showed why: the PC has programs that GitHub does not.
+
+| What the tests started | How often | What it cost |
+|---|---|---|
+| his `codex` and `agy`, to list their models | in every test that runs a task | 71 % of the time of those tests; the ones that wait for something ran out of time in turn |
+| `nvidia-smi` | 1400 times, from 128 files | 0.1 s each |
+| `gh auth token` | 15 times | his real GitHub token inside a test |
+| `docker run` with the accounts of his agents | 3 times, in one test | three real containers |
+| `tailscale status` | 6 times | an answer that depends on his network |
+
+`tests/conftest.py` had a fixture for each program that somebody had noticed. Now there is a net under them,
+`_host_programs_do_not_start`: a test that starts one of these programs *of this computer* gets `FileNotFoundError`, as on a
+computer without it. A pretend program that a test makes starts as always. A new program with an account goes in `_HOST_PROGRAMS`.
+
+Result: 26 tests that run tasks went from over two minutes to 16 seconds, and the whole suite, run on his PC as an update
+runs it (`pytest -q`), from about 25 minutes to 9 min 51 s (4029 tests).
+
+More that only his PC showed:
+
+- An app that a test starts does its own work each minute, also in the middle of the test. A test that counts who asked
+  turns that work off or lets it fall in one of several tries (`test_hx91_list.py`, `test_hx98_light.py`).
+- An agent is closed as the page does it, `POST /api/agents/{id}/close`: that saves what it said first. `agent_chats.close`
+  right after an answer leaves it to Huo's next look, and on a slow computer the conversation has nothing yet.
+- What a browser test waits for has 20 s (`expect.set_options` in `tests/conftest.py`), not Playwright's 5: with eight tests
+  at once, starting a program or copying a folder takes longer than that. A shorter one goes in the test that needs it.
+- Run the suite from a plain PowerShell. `MSYS_NO_PATHCONV=1`, handy in Git Bash, breaks every `git push` to a folder of
+  this computer: 74 tests failed for that alone.
+
 ## Time limit per test
 
 `pyproject.toml` sets two options that are built into pytest (its

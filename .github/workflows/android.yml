@@ -11,9 +11,10 @@ on:
 
 permissions: {}
 
+# As in desktop.yml: on main they wait, so a release is not cut in the middle.
 concurrency:
   group: android-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   # Java and the Android SDK come with the runner; Gradle comes by its wrapper, with its sum.

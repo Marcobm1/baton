@@ -18,9 +18,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-23: HX-100: no test starts a program of his PC ([why](docs/testing.md)); Ctrl+C in a terminal, "Send now" at the start of an answer, a drawing that hangs
 - 2026-12-23: HX-97: Huo for Android ([its README](apps/android/README.md)): notices with nothing open, "share to Huo", the QR code and its own updates
 - 2026-12-23: HX-96: Huo for Windows ([its README](apps/desktop/README.md)): a window of its own, notices with no browser, the system tray and its own updates
-- 2026-12-23: HX-94: the comparison with T3 Code is closed: pictures and whole outputs in the steps, letters and order in the side panel, what an update stops
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -144,9 +144,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-23 (claude-code): HX-100: tests/conftest.py (`_host_programs_do_not_start`, 20 s for a page), web.py (499), terminals.py, chat.js (`steer`); tests/test_hx100_quality.py
 - 2026-12-23 (claude-code): HX-97: apps/android (Kotlin), .github/workflows/android.yml, the release `android`
 - 2026-12-23 (claude-code): HX-96: apps/desktop (Electron), .github/workflows/desktop.yml, the release `desktop`
 - 2026-12-23 (claude-code): HX-94: step_output.py, new_models.py, workbench.js (letters, order), routes/app.py (`stops`), what was left out; tests/test_hx94_*.py
 - 2026-12-23 (claude-code): HX-98: programs.py, db.meta_values and held_open, scripts/bench_open.py, docs/performance.md; tests/test_hx98_light.py
 - 2026-12-23 (claude-code): HX-95: update_view.py, app_feed.py, routes/app.py, static/update.js, static/shell.js, docs/apps.md; every event of a chat has its time; tests/test_hx95_*.py
-- 2026-12-22 (claude-code): The list keeps the keyboard's place when it is drawn again; the Learn reminder's test no longer fails from 23:00 to 7:30; chat-common.js, tests/test_hx81_keys_browser.py

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import time
 
 import httpx
@@ -248,7 +249,7 @@ def test_the_card_the_worker_and_the_sound(chromium, huo):  # noqa: F811
         on = page.get_by_role("switch", name="Notices on this device")
         expect(on).to_be_enabled()
         on.click()
-        expect(page.locator("[data-notice-devices] li")).to_contain_text("Chrome · Linux · this one")
+        expect(page.locator("[data-notice-devices] li")).to_contain_text(f"Chrome · {'Windows' if os.name == 'nt' else 'Linux'} · this one")
         expect(page.get_by_role("switch", name="Every answer")).to_be_checked()
         page.get_by_role("switch", name="Every answer").click()
         _wait(lambda: app.state.ctx.notifier.push.devices()[0]["every"] is False)

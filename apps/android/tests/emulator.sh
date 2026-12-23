@@ -66,6 +66,8 @@ booted
 adb shell getprop ro.build.fingerprint
 for scale in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $scale 0; done
 adb shell settings put secure immersive_mode_confirmations confirmed
+# "Pixel Launcher isn't responding" came once over the question of an installation, on a phone that had just started.
+adb shell settings put global hide_error_dialogs 1
 adb shell svc power stayon true
 adb shell input keyevent 82
 adb shell dumpsys webviewupdate | grep -i 'current webview' || true

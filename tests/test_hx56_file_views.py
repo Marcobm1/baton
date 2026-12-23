@@ -122,7 +122,7 @@ def test_the_panel_shows_them(chromium, huo, width):  # noqa: F811
     chat = app.state.agent_chats.get(_start(huo, "claude-code"))
     root = chat.folder
     (root / "docs").mkdir()
-    (root / "docs/plan.md").write_text("---\nstatus: activo\n---\n# El plan\n\n**Uno** y [el código](../src/main.py)\n")
+    (root / "docs/plan.md").write_text("---\nstatus: activo\n---\n# El plan\n\n**Uno** y [el código](../src/main.py)\n", encoding="utf-8")
     (root / "docs/page.html").write_text("<h1>Portada</h1><script>document.querySelector('h1').textContent = 'Lista ' + (window.origin === 'null'); try { parent.document.title = 'x' } catch (e) { document.body.append('cerrada') }</script>")
     (root / "datos.csv").write_text('a;b\n"x;y";2\n')
     (root / "code.py").write_text('"""Uno\ndos"""\ndef f():\n    return 1\n' + "z = 2\n" * 30)

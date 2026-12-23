@@ -450,7 +450,7 @@ async def townhall_create(
         sid = ctx.townhall.start_session(cfg, demo=use_demo)
     except UpdateInProgress as exc:
         # GN-91: no session starts while a self-update holds the queue.
-        raise HTTPException(503, ctx.t["update_testing"]) from exc
+        raise HTTPException(503, ctx.t["update_moving"]) from exc
     await asyncio.to_thread(chat_work.link, ctx.store.dir, from_thread, chat_work.DEBATE, sid)
     return RedirectResponse(f"/townhall/{sid}", status_code=303)
 
@@ -551,7 +551,7 @@ async def townhall_resume(
         await asyncio.to_thread(ctx.townhall.resume_session, session_id, interrupted_at,
                                 approved=True, workspaces=allowed)
     except UpdateInProgress as exc:
-        raise HTTPException(503, ctx.t["update_testing"]) from exc
+        raise HTTPException(503, ctx.t["update_moving"]) from exc
     except ValueError as exc:
         raise HTTPException(409, ctx.t["th_resume_stale"]) from exc
     return RedirectResponse(f"/townhall/{session_id}", status_code=303)
@@ -568,7 +568,7 @@ async def townhall_retry_synthesis(
     try:
         await asyncio.to_thread(ctx.townhall.retry_synthesis, session_id, expected_turns, approved=True)
     except UpdateInProgress as exc:
-        raise HTTPException(503, ctx.t["update_testing"]) from exc
+        raise HTTPException(503, ctx.t["update_moving"]) from exc
     except ValueError as exc:
         raise HTTPException(409, ctx.t["th_retry_stale"]) from exc
     return RedirectResponse(f"/townhall/{session_id}", status_code=303)
@@ -669,7 +669,7 @@ async def townhall_schedule_run(
     try:
         sid = ctx.townhall.trigger_schedule_now(schedule_id, demo=(demo_mode == "1"))
     except UpdateInProgress as exc:
-        raise HTTPException(503, ctx.t["update_testing"]) from exc
+        raise HTTPException(503, ctx.t["update_moving"]) from exc
     return RedirectResponse(f"/townhall/{sid}" if sid else "/townhall", status_code=303)
 
 

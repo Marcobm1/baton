@@ -17,7 +17,7 @@ from typing import Any
 
 import psutil
 
-from . import chat_copies, db, processes
+from . import chat_copies, db, processes, update_copy
 from .secret_scrub import scrub
 
 _log = logging.getLogger(__name__)
@@ -232,7 +232,7 @@ def _weigh(path: Path, until: float) -> tuple[int, bool]:
 
 # What each name in the data folder is; the rest is "other".
 _PARTS = {"database": ("baton.sqlite3", "baton.sqlite3-wal", "baton.sqlite3-shm", *(f"{name}.sqlite3{more}" for name in ("townhall", "orchestration", "ranking") for more in ("", "-wal", "-shm"))),
-          "logs": (LOG, LOG + ".1", "update-restart.log", "updates.jsonl"), "worktrees": ("worktrees",), "copies": ("copies",),
+          "logs": (LOG, LOG + ".1", "update-restart.log", "updates.jsonl"), "worktrees": ("worktrees",), "copies": ("copies",), "update": (update_copy.FOLDER,),
           "files": ("chat-uploads", "chat-files", "chat-stash"), "tasks": ("tasks", "artifacts")}
 
 

@@ -47,23 +47,27 @@ def test_smoke_fails_when_the_app_cannot_be_built(tmp_path):
     assert str(failure.value) == "boot check (exit 1)"
 
 
-def test_a_smoke_failure_stops_the_update_and_rolls_back(checkout):  # noqa: F811
+@pytest.mark.parametrize("where", ["copy", "running"])
+def test_a_smoke_failure_stops_the_update_and_rolls_back(checkout, where):  # noqa: F811
+    """HX-99: it is asked twice, in the copy and once the files are where Huo runs."""
     update, _ = checkout
-    old = update.running
+    old, heads = update.running, []
     update.validate = lambda: None
     update.restart = Mock()
 
-    def smoke():
-        assert _head(update.root) != old   # it runs on the new commit
-        raise RuntimeError("boot check (exit 1)")
+    def smoke(apart=False):
+        heads.append((_head(update.copy.repo) != old, _head(update.root) != old))
+        if where == "copy" or not apart:
+            raise RuntimeError("boot check (exit 1)")
 
     update.smoke = smoke
     update.check()
     update.restart.assert_not_called()
+    assert heads == [(True, False), (True, True)][:1 if where == "copy" else 2]       # each time on the new commit
     assert update.reason == "failed" and not update.restarting
     assert _head(update.root) == old
     last = json.loads(update.history.read_text().splitlines()[-1])
-    assert last["result"] == "boot check (exit 1) (rolled back)"
+    assert last["result"] == "boot check (exit 1)" + (" (rolled back)" if where == "running" else "")
     assert update.failed_target == last["new"] != old
 
 

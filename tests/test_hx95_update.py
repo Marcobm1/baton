@@ -47,7 +47,7 @@ class Updater:
 
 @pytest.mark.parametrize("how,state,to", [
     ({"enabled": False}, "off", ""), ({}, "current", ""), ({"pending": NEW, "reason": "busy"}, "available", "bbbbbbb"),
-    ({"pending": NEW, "reason": "testing"}, "testing", "bbbbbbb"), ({"pending": NEW, "restarting": True}, "restarting", "bbbbbbb"),
+    ({"pending": NEW, "reason": "testing"}, "testing", "bbbbbbb"), ({"pending": NEW, "restarting": True}, "restarting", "bbbbbbb"), ({"pending": NEW, "reason": "moving"}, "restarting", "bbbbbbb"),
     ({"pending": NEW, "reason": "skipped", "failed_target": NEW}, "failed", "bbbbbbb"),
     ({"pending": NEW, "reason": "busy", "failed_target": OLD}, "available", "bbbbbbb")])
 def test_each_moment_has_its_name(how, state, to):
@@ -221,12 +221,12 @@ def test_update_now_needs_the_token_and_an_updater(huo):  # noqa: F811
     assert asked and ctx.update_requested.is_set()
 
 
-def test_the_page_does_not_ask_for_a_restart_while_the_checks_run(huo):  # noqa: F811
+def test_the_page_does_not_ask_for_a_restart_while_the_new_version_goes_in(huo):  # noqa: F811
     app, client, _ = huo
     updater = app.state.ctx.updater
     updater.stale = lambda: True
     assert 'class="stale-code"' in client.get("/tasks").text
-    updater.reason = "testing"
+    updater.reason = "moving"                    # HX-99: the tests are in a copy apart, so only the last seconds are like that
     page = client.get("/tasks").text
     assert 'class="stale-code"' not in page and 'id="huo-update"' in page and page.count("data-update-spot") == 2
 

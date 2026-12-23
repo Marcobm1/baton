@@ -311,7 +311,7 @@ async def map_chain(request: Request, pid: str, target: str, sha: str, confirm: 
         try:
             await asyncio.to_thread(ctx.runner.submit_batch, tasks, previous)
         except UpdateInProgress as exc:
-            raise HTTPException(503, ctx.t["update_testing"]) from exc
+            raise HTTPException(503, ctx.t["update_moving"]) from exc
         except ValueError as exc:
             raise HTTPException(409, str(exc)) from exc
     return plan

@@ -45,7 +45,7 @@ class UpdateView:
         brings = self._brings if notes else lambda old, new: []
         if not u.enabled:
             return out | {"state": "off"}
-        if u.restarting:
+        if u.restarting or u.reason == "moving":
             return out | {"state": "restarting", "to": (u.pending or u.running)[:7]}
         if u.reason == "testing":
             out |= {"state": "testing", "since": round(u.since), "ago": max(0, round(now - u.since))}

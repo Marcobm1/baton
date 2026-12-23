@@ -44,7 +44,7 @@ OPENS = {"pr", "issue"}
 
 
 def refusal(ctx: AppContext, exc: AideError) -> HTTPException:
-    return HTTPException(exc.status, ctx.t["hp_err_" + exc.key].format(n=aides.MOST, name=aides.MAX_NAME, job=aides.MAX_JOB))
+    return HTTPException(exc.status, ctx.t["hp_err_" + exc.key].format(n=aides.MOST, name=aides.MAX_NAME, job=aides.MAX_JOB, some=aides.MOST_SKILLS, skill=aides.MAX_SKILL, skills=aides.MAX_SKILLS))
 
 
 def _view(ctx: AppContext, aide: Aide, labels: dict[str, str], asks: dict[str, str]) -> dict[str, Any]:
@@ -120,7 +120,7 @@ def _ask(ctx: AppContext) -> str:
 
 @router.get(PAGE, response_class=HTMLResponse)
 async def aides_page(request: Request, id: str = "", ctx: AppContext = CTX):
-    return ctx.page(request, "aides.html", "helpers", first=await asyncio.to_thread(_all, ctx, id), ask=await asyncio.to_thread(_ask, ctx), icons=aides.FACES, starts=aide_starts.every(ctx.lang), most={"name": aides.MAX_NAME, "job": aides.MAX_JOB},
+    return ctx.page(request, "aides.html", "helpers", first=await asyncio.to_thread(_all, ctx, id), ask=await asyncio.to_thread(_ask, ctx), icons=aides.FACES, starts=aide_starts.every(ctx.lang), most={"name": aides.MAX_NAME, "job": aides.MAX_JOB, "skill_name": aides.MAX_SKILL_NAME, "skill": aides.MAX_SKILL, "skills": aides.MOST_SKILLS, "all": aides.MAX_SKILLS},
                     texts=_texts(ctx))
 
 
@@ -141,7 +141,7 @@ async def aides_options(ctx: AppContext = CTX):
 
 @router.post(API)
 async def aides_save(request: Request, ctx: AppContext = CTX):
-    """{id, name, icon, job, folder, agent, model, effort, asks}: a new one without `id`. Saving starts nothing."""
+    """{id, name, icon, job, skills, folder, agent, model, effort, asks}: a new one without `id`. Saving starts nothing."""
     body = await sent(request, ctx)
     text = lambda key: str(body.get(key) or "")  # noqa: E731
     try:

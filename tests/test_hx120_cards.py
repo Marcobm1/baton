@@ -172,7 +172,7 @@ def test_the_cards_say_what_they_are_and_change_nothing(huo, talk):  # noqa: F81
     got = talk().json()
     one, two = got["cards"]
     assert one | {"hash": ""} == {"hash": "", "name": "Night reader", "icon": "owl", "why": ONE["why"], "job": ONE["job"], "folder": "scratch", "folder_label": one["folder_label"], "when": "Monday to Friday · 09:00",
-                                  "does": "say", "say": "What needs me today?", "made": None}
+                                  "does": "say", "say": "What needs me today?", "skills": [], "made": None}
     assert (two["when"], two["does"]) == ("", "") and got["agent"] == "Claude Code" and got["asks"] and {"key": "scratch", "label": one["folder_label"]} in got["projects"]
     assert all(got["texts"].values()) and aides.every(huo[0].state.ctx.settings.data_dir) == []
 

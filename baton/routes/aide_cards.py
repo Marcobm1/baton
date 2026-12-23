@@ -111,7 +111,7 @@ def _view(ctx: AppContext, card: cards.Card, labels: dict[str, str], agent: str,
     if plan and (plan["starts"] == "days" or one.repo):
         plan = _usable(ctx, plan, agent)
         when = scheduled.when_text(page.by_itself(ctx, one, plan), "UTC", ctx.t)
-    return {"hash": card.hash, "name": card.name, "icon": card.icon, "why": card.why, "job": card.job, "folder": card.project, "folder_label": labels.get(card.project, ""),
+    return {"hash": card.hash, "name": card.name, "icon": card.icon, "why": card.why, "job": card.job, "skills": card.skills, "folder": card.project, "folder_label": labels.get(card.project, ""),
             "when": when, "does": (("look" if plan["look"] else "say") if plan["starts"] == "days" else "opened") if when else "", "say": plan["text"] if when else "",
             "made": {"id": made.id, "name": made.name, "icon": made.icon} if made else None}
 
@@ -149,7 +149,7 @@ async def cards_read(request: Request, ctx: AppContext = CTX):
 
 
 _WORDS = ("hp_c_title", "hp_c_create", "hp_c_change", "hp_c_made", "hp_c_undo", "hp_c_pick", "hp_c_look", "hp_c_say", "hp_c_opened", "hp_c_asks", "hp_whole", "hp_less",
-          "hp_page", "hp_chat", "hp_f_name", "hp_f_job", "hp_f_project")
+          "hp_page", "hp_chat", "hp_f_name", "hp_f_job", "hp_f_project", "hp_skills")
 
 
 @router.post(API + "/make")
@@ -164,7 +164,7 @@ async def cards_make(request: Request, ctx: AppContext = CTX):
             raise AideError("cards", 404)
         made = (await asyncio.to_thread(aides.made, ctx.settings.data_dir, thread["id"])).get(card.hash)
         if made is None:
-            fields = aides.said({"name": body.get("name", card.name), "icon": card.icon, "job": body.get("job", card.job)})
+            fields = aides.said({"name": body.get("name", card.name), "icon": card.icon, "job": body.get("job", card.job), "skills": list(card.skills)})
             agent, model = _who(ctx, thread)
             _, agent, model, effort, folder = await scheduled._conversation(ctx, "", text("folder") or card.project, agent, model, "", model, "each")
             fields |= {"agent": agent, "model": model, "effort": effort, "folder_key": folder, "asks": "each"}

@@ -1,7 +1,7 @@
 // HX-108: the page of his helpers (baton/routes/aides.py): the list, the one that is open (aide-home.js) and the form of one.
 // The address says which one is open and whether it is being written, so Back works.
 const from = new URL(import.meta.url), use = name => import(new URL(name + from.search, from).href);
-const {make, icon, face, button, field, choose, named, tell, tile, standing, brief, words, server} = await use("aide-parts.js"), {home} = await use("aide-home.js");
+const {make, icon, face, button, field, choose, named, tell, tile, standing, brief, words, server} = await use("aide-parts.js"), {home} = await use("aide-home.js"), {skills} = await use("aide-skills.js");
 const root = document.querySelector("[data-aides]"), fresh = document.querySelector("[data-new-aide]"), advice = document.querySelector("[data-ask-aide]");
 const read = id => JSON.parse(document.getElementById(id).textContent), t = words(read("hp-strings")), api = server(root.dataset.csrf, t);
 const wide = matchMedia("(min-width: 900px)"), SOON = 5000, LATER = 20000;
@@ -127,14 +127,17 @@ async function write(aide) {
     if (form !== mine) return;
   }
   const now = {id: aide?.id || "", name: aide?.name || "", icon: aide?.icon || icons[0], job: aide?.job || "", folder: aide?.folder_key || offers.projects[0]?.key || "",
-    agent: aide?.agent || offers.usual || offers.agents[0]?.id || "", model: aide?.model || "", effort: aide?.effort || "", asks: aide?.asks || "each"};
+    agent: aide?.agent || offers.usual || offers.agents[0]?.id || "", model: aide?.model || "", effort: aide?.effort || "", asks: aide?.asks || "each",
+    skills: (aide?.skills || []).map(one => ({...one}))};
   // HX-111: one to begin from fills what he has not written himself. Filling it is not writing: leaving then asks nothing.
-  let was = JSON.stringify(now), filled = {name: "", icon: icons[0], job: ""};
+  let was = JSON.stringify(now), filled = {name: "", icon: icons[0], job: ""}, given = "[]";
   const from = aide ? null : starts.find(one => one.id === new URLSearchParams(location.search).get("from"));
   function fill(one) {
     const clean = JSON.stringify(now) === was;
     for (const key of Object.keys(filled)) if (!now[key].trim() || now[key] === filled[key]) now[key] = one[key];
     filled = {name: one.name, icon: one.icon, job: one.job};
+    if (JSON.stringify(now.skills) === given) now.skills = one.skills.map(its => ({...its}));
+    given = JSON.stringify(one.skills);
     if (clean) was = JSON.stringify(now);
   }
   if (from) fill(from);
@@ -153,12 +156,13 @@ async function write(aide) {
     holder.append(pick, face(one));
     return holder;
   }));
-  const begin = aide ? null : make("fieldset", "hp-begin");
+  const begin = aide ? null : make("fieldset", "hp-begin"), knows = skills(now, {t, most, folder: () => now.folder});
   begin?.append(make("legend", "", t("starts")), ...starts.map(one => {
     const press = button(one.name, () => {
       fill(one);
       name.value = now.name;
       job.value = now.job;
+      knows.draw();
       marks.querySelector(`[value="${CSS.escape(now.icon)}"]`).checked = true;
       begin.querySelectorAll("button").forEach(other => other.setAttribute("aria-pressed", String(other === press)));
     });
@@ -184,7 +188,7 @@ async function write(aide) {
   wrong.hidden = true;
   ok.type = "submit";
   foot.append(ok, Object.assign(link(aide ? {id: aide.id} : {}, "btn ghost"), {textContent: t("cancel")}));
-  box.append(make("h3", "", aide ? aide.name : t("new")), ...(begin ? [begin] : []), field(t("f_name"), name), marks, field(t("f_job"), job, "", t("f_job_hint")),
+  box.append(make("h3", "", aide ? aide.name : t("new")), ...(begin ? [begin] : []), field(t("f_name"), name), marks, field(t("f_job"), job, "", t("f_job_hint")), knows.box,
     field(t("f_project"), choose(offers.projects.map(p => [p.key, named(p.label)]), now.folder, value => { now.folder = value; })), who, wrong, foot);
   box.addEventListener("submit", async event => {
     event.preventDefault();

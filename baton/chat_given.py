@@ -25,7 +25,7 @@ from .chat_notes import GLOBAL, Note, Notes, profile_scope
 _log = logging.getLogger(__name__)
 
 EVERYWHERE, HERE, PROFILE, FOLDER, BEFORE, RULES = "everywhere", "here", "profile", "folder", "before", "rules"
-JOB, MEMORY = "job", "memory"          # of one of his helpers (HX-108)
+JOB, SKILLS, MEMORY = "job", "skills", "memory"          # of one of his helpers (HX-108, HX-121)
 PROJECTS = "projects"                  # what an agent that recommends helpers is told of his projects (HX-120)
 SKIPPABLE = (EVERYWHERE, HERE)
 MAX_KEPT = 60_000          # characters of one kept piece; what went is longer only for a long handover
@@ -89,7 +89,8 @@ def aide_pieces(aide: aides.Aide, memory: Note) -> list[Piece]:
     """HX-108: the job of the helper it belongs to, and what that one remembers. They go even without his notes: they are why he chose it."""
     kept = memory.text.strip()
     why = "empty" if not kept else "" if memory.accepted else "review"
-    return [Piece(JOB, aide.job, True, "", aide.name), Piece(MEMORY, "" if why else kept, not why, why, aide.name)]
+    skills = [Piece(SKILLS, aides.skills_text(aide), True, "", aide.name)] if aide.skills else []
+    return [Piece(JOB, aide.job, True, "", aide.name), *skills, Piece(MEMORY, "" if why else kept, not why, why, aide.name)]
 
 
 def folder_piece(folder: Path, agent: str) -> Piece | None:

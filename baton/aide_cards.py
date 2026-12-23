@@ -21,11 +21,12 @@ from typing import Any
 
 from . import aide_looks, recurring_when as when
 from .aide_looks import said
-from .aides import FACES, MAX_JOB, MAX_NAME, Aide
+from .aides import FACES, MAX_JOB, MAX_NAME, MAX_SKILL_NAME, Aide
 
 FENCE = "huo-helpers"
 MOST = 6                                # cards of one answer
 MAX_WHY, MAX_SAY = 300, 2_000
+SKILLS, MAX_SKILL = 3, 3_000            # HX-121: of one card; a helper can have more, and longer
 MAX_LINE, MAX_PLACES = 420, 8_000     # characters of one project, and of all of them
 READ = 2_000                            # characters of his message that are looked at
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
@@ -75,6 +76,7 @@ _SHAPE = """\
     "project": "<a key of the list above, exactly>",
     "why": "one or two sentences: why this one, for him, now",
     "job": "what it has to do, what it answers and what it must not do without him; several lines are fine",
+    "skills": [{"name": "How to read a change", "text": "the steps, the commands and the criteria for one part of the job"}],
     "by_itself": {"days": ["mon", "tue", "wed", "thu", "fri"], "at": ["09:00"], "does": "talk", "say": "what it is told each time"}
   }
 ]
@@ -118,6 +120,8 @@ def block(places: Iterable[Place], own: Iterable[tuple[Aide, int]] = (), *, read
         "\n".join([
             f'- "name": up to {MAX_NAME} characters. "picture": one of {", ".join(FACES)}, a different one for each.',
             '- "job": the message of an owner to whom does it, up to 1500 characters, concrete for that project. Say what it must leave to him: merge, publish, delete, install, spend.',
+            f'- "skills": up to {SKILLS}, or [] when the job says it all. Each one is a method it follows for a part of the job, up to 1500 characters: steps in order, exact commands, '
+            "what counts as good and as bad. It goes with every conversation, so nothing that any agent knows without it.",
             f'- "by_itself": null when it is better that he calls it. Otherwise "days" and "at" (at most {MAX_TIMES} times, his local time), or in their place "opened": "pull_request" or "issue", '
             "for each new one in a project that is on GitHub. " + looks + " He turns it on himself, and it spends his quota: no more often than it is useful.",
             "- Write in the language he writes in. Propose only what those projects need, and say so in \"why\" with what you know of them; do not invent facts.",
@@ -136,6 +140,7 @@ class Card:
     project: str                # a key of his, or ""
     why: str
     job: str
+    skills: tuple[dict[str, str], ...] = ()
     by_itself: dict[str, Any] | None = field(default=None)      # as the page of helpers sends one: {starts, days, at, look, text}
 
 
@@ -158,6 +163,11 @@ def _by_itself(raw: Any) -> dict[str, Any] | None:
     return {"starts": "days", "days": [str(d) for d in named], "at": hours, "look": raw.get("does") == "look", "text": say}
 
 
+def _skills(raw: Any) -> tuple[dict[str, str], ...]:
+    some = [{"name": said(one.get("name"), MAX_SKILL_NAME), "text": said(one.get("text"), MAX_SKILL, lines=True)} for one in raw if isinstance(one, dict)] if isinstance(raw, list) else []
+    return tuple(one for one in some if one["name"] and one["text"])[:SKILLS]
+
+
 def read(answer: str, keys: Iterable[str]) -> list[Card] | None:
     """The cards of a block, or None when there is no list in it. `keys`: his projects; one that is not there is left for him to say."""
     found = aide_looks.lists((answer or "")[:aide_looks.MAX_ANSWER])
@@ -173,5 +183,5 @@ def read(answer: str, keys: Iterable[str]) -> list[Card] | None:
         icon = str(raw.get("picture") or "").strip().lower()
         out.append(Card(hash=hashlib.sha256(json.dumps(raw, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12], name=name,
                         icon=icon if icon in FACES else FACES[len(out) % len(FACES)], project=keys.get(str(raw.get("project") or "").strip().casefold(), ""),
-                        why=said(raw.get("why"), MAX_WHY), job=job, by_itself=_by_itself(raw.get("by_itself"))))
+                        why=said(raw.get("why"), MAX_WHY), job=job, skills=_skills(raw.get("skills")), by_itself=_by_itself(raw.get("by_itself"))))
     return out[:MOST] if out or not raws else None

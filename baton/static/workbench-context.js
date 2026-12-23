@@ -10,7 +10,7 @@ export function mount(body, {make, failure, ask, t, folder, visit}) {
   const number = n => Number(n).toLocaleString(locale);
   // A rough count, said as one: about four characters a token.
   const tokens = chars => t("g_tokens", {n: number(Math.max(1, Math.round(chars / 4)))});
-  const NAMES = {everywhere: "g_everywhere", here: "g_here", profile: "g_profile", folder: "g_folder", rules: "g_rules", job: "g_job", memory: "g_memory", projects: "g_projects"};
+  const NAMES = {everywhere: "g_everywhere", here: "g_here", profile: "g_profile", folder: "g_folder", rules: "g_rules", job: "g_job", memory: "g_memory", projects: "g_projects", skills: "g_skills"};
 
   function piece(one, next) {
     const box = make("details", "gv-piece" + (one.on ? "" : " is-off"));

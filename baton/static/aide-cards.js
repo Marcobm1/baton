@@ -74,6 +74,17 @@ function card(one, got, t, how) {
     if (!whole) requestAnimationFrame(() => { more.hidden = text.scrollHeight <= text.clientHeight + 1; });
     return part;
   }
+  // HX-121: what it would know. Each one opens, because it goes with every conversation of it.
+  function skills() {
+    const part = make("div", "hp-card-skills");
+    part.append(make("p", "", t("skills")), ...one.skills.map(its => {
+      const row = make("details", "hp-skill"), head = make("summary");
+      head.append(make("span", "", its.name));
+      row.append(head, make("div", "hp-skill-text", its.text));
+      return row;
+    }));
+    return part;
+  }
   function plan() {
     const row = make("label", "hp-card-plan"), check = make("input"), said = make("span");
     check.type = "checkbox";
@@ -132,7 +143,7 @@ function card(one, got, t, how) {
     const said = make("p", "hp-c-wrong", wrong);
     said.setAttribute("role", "alert");
     said.hidden = !wrong;
-    box.replaceChildren(head(), ...(one.why ? [make("p", "hp-card-why", one.why)] : []), ...(one.made ? [] : [writing ? form() : job(), ...(one.when ? [plan()] : [])]), said, foot());
+    box.replaceChildren(head(), ...(one.why ? [make("p", "hp-card-why", one.why)] : []), ...(one.made ? [] : [writing ? form() : job(), ...(one.skills.length ? [skills()] : []), ...(one.when ? [plan()] : [])]), said, foot());
     if (on) box.querySelector(`[data-key="${on}"]`)?.focus({preventScroll: true});
   }
   paint();

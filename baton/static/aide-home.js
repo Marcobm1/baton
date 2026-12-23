@@ -345,7 +345,8 @@ export function home(box, {t, api, panel = false, change, go, removed, form = ()
     const job = make("p", "hp-job", aide.job), whole = button(t("whole"), null, "hp-whole"), list = make("dl", "hp-facts"), logo = make("span", panel ? "agent-logo" : "agent-mark");
     logo.dataset.mark = {"claude-code": "Cc", codex: "Cx", gemini: "G", opencode: "Oc"}[aide.agent] || "";
     logo.dataset.agent = aide.agent;
-    const facts = [["f_agent", aide.agent_name, logo], ["f_model", [aide.model_name || t("f_usual"), aide.effort_name].filter(Boolean).join(" · ")], ["f_project", aide.gone ? "" : named(aide.folder)], ["f_asks", aide.asks_name]];
+    const facts = [["f_agent", aide.agent_name, logo], ["f_model", [aide.model_name || t("f_usual"), aide.effort_name].filter(Boolean).join(" · ")], ["f_project", aide.gone ? "" : named(aide.folder)], ["f_asks", aide.asks_name],
+      ["skills", (aide.skills || []).map(one => one.name).join(" · ")]];
     list.append(...facts.filter(([, value]) => value).flatMap(([key, value, before]) => { const said = make("dd", "", value); if (before) said.prepend(before); said.title = value; return [make("dt", "", t(key)), said]; }));
     whole.dataset.key = "whole";
     const change = mark("edit", `${t("edit")}: ${aide.name}`, "edit");

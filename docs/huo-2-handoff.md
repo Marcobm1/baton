@@ -1453,6 +1453,35 @@ The two windows side by side, and every page measured in five looks at 1440 and 
   the window's buttons.
 - Tests: `tests/test_hx94_look.py`, `tests/test_hx94_models.py`.
 
+## HX-94 | The rest of the comparison (2026-12-23)
+
+- **Pictures and the whole output of a step** (`step_output.py`). What a tool answers with besides text (a screenshot of an MCP server, a picture that Codex looked at or made) was thrown away.
+  - `add()` is the one way in, for Claude Code, Codex and ACP. A step gets `pictures` and `whole`: names under `<data>/chat-uploads/<chat>/`, which `chat_files.find()` serves.
+  - A picture is named by what is in it, so the same one twice is one file; six a step, checked as his own are. An SVG is not kept.
+  - The page takes both ends of a long output. All of it is kept from 4,000 characters to 4 MB, but not of a file that was read (it is there) nor of anything that names a `.env`.
+  - They go with the conversation: `chat_files.forget()` asks `step_output.used()`, which looks at saved messages and saved subagents.
+- **The side panel:** the list of what it opens takes a letter or the arrows. Its tabs are carried with the mouse, or moved from their menu (a finger, the keyboard). No library: 30 lines of pointer events.
+- **What an update stops:** `/api/update` has `stops`, the conversations at work and whether each goes on by itself (Claude Code and Codex, with the switch on). The feed of the apps does not have it.
+- Tests: `tests/test_hx94_steps.py`, `tests/test_hx94_panel.py`.
+
+Left out, and why:
+
+| row | what | why |
+|---|---|---|
+| a55, a74 | a card where the agent asks him to open a link or use a template | a link in an answer already opens in the panel with a press; a card would bring what a web told the agent one press closer |
+| a73 | what the agent says in the middle of its work, apart | it is already between its steps, and the fold shows it |
+| a81 | a box of its own for each subagent | they run inside the agent's process; the conversation has the box, and a task its own copy |
+| c127 | settings of every project, and what each changes | what a project can set already starts from Huo's own; a third place to look for one is worse |
+| d1, d4 | more sources of quota, or one by address and token | only what the official programs say (`AGENTS.md`), and no more tokens to keep |
+| d30, d31 | variables and launch options of each agent | with them an agent could be started with less protection than the page says |
+| d44, d45 | Codex's extras, OpenCode's own agents | Huo starts OpenCode with its `baton` agent, which denies first; another would drop that |
+| d62 | 12 or 24 hours | the hour follows the language |
+| d73, d74 | less in the background on battery or locked | his is a desktop computer with no battery, and a page out of sight already asks for nothing |
+| e12 | what each device shows | how the list is grouped is already of each device; the rest is the same everywhere, on purpose |
+| e28 | a port of the PC on the phone | the web view already shows it, and nothing is opened to the network |
+| e39 | `baton` on the PATH | it changes his system for a command he hardly writes; it runs from the `.venv` of its folder |
+| e40 | devices from the terminal | the list lives in the server; Settings, Devices does it from any of them |
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

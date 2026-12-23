@@ -76,6 +76,15 @@ test("the app with a real Huo", only, async (t) => {
     await size(720);
     await page.waitForTimeout(1200);
     desk("shot", path.join(SHOTS, `huo-narrow-${look}.png`));
+    // The conversation in a window of its own: the same bar.
+    await size(1280);
+    const [apart] = await Promise.all([app.waitForEvent("window"), page.evaluate((link) => { window.open(link, "_blank", "popup,width=780,height=640"); }, chat)]);
+    await apart.waitForURL((url) => url.pathname === "/chat");
+    await until("its bar", () => apart.evaluate(() => navigator.windowControlsOverlay.getTitlebarAreaRect().height === 52));
+    await apart.waitForTimeout(1200);
+    for (const what of await apart.evaluate(under)) covered.push(`in its own window: ${what}`);
+    desk("shot", path.join(SHOTS, `huo-apart-${look}.png`));
+    await apart.close();
   }
   assert.deepEqual(covered, []); // last, so that the pictures are there to see it
 });

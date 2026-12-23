@@ -25,7 +25,7 @@ export function nextZoom(now, action) {
   return STEPS.findLast((step) => step < now - 0.01) ?? STEPS[0];
 }
 
-/** The menu of the right button, as plain items: { say, role | replace | learn | copy, enabled } or { line: true }. */
+/** The menu of the right button, as plain items: { say, role | replace | learn | copy | picture, enabled } or { line: true }. */
 export function menuFor(at) {
   const items = [];
   const can = at.editFlags ?? {};
@@ -34,6 +34,10 @@ export function menuFor(at) {
     items.push(...words.map((word) => ({ text: word, replace: word })));
     if (!words.length) items.push({ say: "menu_none", enabled: false });
     items.push({ say: "menu_learn", learn: at.misspelledWord }, { line: true });
+  }
+  if (at.mediaType === "image" && at.hasImageContents) {
+    items.push({ say: "menu_picture", picture: "copy" }, { say: "menu_picture_save", picture: "save" });
+    if (at.linkURL || at.selectionText?.trim()) items.push({ line: true });
   }
   if (/^(https?|mailto):/i.test(at.linkURL ?? "")) {
     items.push({ say: /^mailto:/i.test(at.linkURL) ? "menu_mail" : "menu_link", copy: at.linkURL.replace(/^mailto:([^?]*).*$/i, "$1") });

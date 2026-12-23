@@ -12,7 +12,7 @@ from unittest.mock import Mock
 import pytest
 from fastapi.testclient import TestClient
 
-from baton import __main__ as cli
+from baton import __main__ as cli, self_update
 from baton.config import Settings
 from baton.runner import UpdateInProgress
 from baton.self_update import SelfUpdate
@@ -315,6 +315,30 @@ def test_skips_automatic_retry_of_failed_sha_until_new_commit_or_manual(checkout
     assert restarted.failed_target == ""
     assert restarted.error == ""
     restarted.restart.assert_called_once()
+
+
+def test_a_run_that_was_only_slow_is_tried_once_more_later(checkout, monkeypatch):
+    """The PC was busy with something else and the tests went past their limit (2026-12-23)."""
+    update, _publisher = checkout
+    runs = []
+
+    def slow():
+        runs.append(1)
+        raise RuntimeError("pytest -q timed out")
+
+    update.validate = slow
+    now = self_update.time.time()
+    update.check()
+    update.check()
+    assert len(runs) == 1 and update.reason == "skipped"            # not at once
+    monkeypatch.setattr(self_update.time, "time", lambda: now + self_update.SLOW_AGAIN + 60)
+    after = SelfUpdate(update.root, update.runner, True, Mock())     # and a restart does not forget it
+    after.smoke, after.validate = (lambda: None), slow
+    after.check()
+    assert len(runs) == 2 and after.reason == "failed"
+    monkeypatch.setattr(self_update.time, "time", lambda: now + 9 * self_update.SLOW_AGAIN)
+    after.check()
+    assert len(runs) == 2 and after.reason == "skipped"             # twice is enough
 
 
 def test_retries_automatically_when_origin_main_advances(checkout):

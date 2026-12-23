@@ -48,6 +48,9 @@ a broken commit does not loop `pytest -q` and block task submission with HTTP
 `origin/main` advances to a new commit, or immediately when you click **Update
 now** (`POST /self-update`).
 
+One exception (HX-107): when the only thing against that commit is that its tests went past the time limit, they run once more
+two hours later. That happens when the PC is busy with something else, and says nothing of the version.
+
 ## Retrying failed tests once (GN-104, 2026-12-03)
 
 A keyboard focus race in `test_accessibility.py` held back an update until

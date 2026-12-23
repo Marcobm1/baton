@@ -1,5 +1,6 @@
 """Update the checkout used by the server, with exclusive local task admission."""
 
+import calendar
 import json
 import os
 from pathlib import Path
@@ -25,6 +26,8 @@ class CommandFailure(RuntimeError):
 # update (cf73234) went past the old 15-minute limit and rolled back. 30 minutes
 # leaves room while GN-122 makes the suite faster.
 PYTEST_TIMEOUT = 1800
+# HX-107: a run cut by that limit says that the PC was busy, not that the version is bad: once more, later.
+SLOW_AGAIN = 2 * 3600
 # TL-10: building the app once in a fresh process takes seconds; this is generous.
 SMOKE_TIMEOUT = 180
 SETTLE = 180
@@ -158,6 +161,18 @@ class SelfUpdate:
             self.before = str(last.get("old") or "")
             self.came = (self.before, self.running)
 
+    def only_slow(self, target: str) -> bool:
+        """Whether all that is known against `target` is one run that did not end in time, a while ago."""
+        tried = []
+        for line in self.history.read_text(encoding="utf-8").splitlines() if self.history.is_file() else ():
+            try:
+                entry = json.loads(line)
+                if entry["new"] == target and entry["result"] not in ("validated", "running"):
+                    tried.append((entry["result"], calendar.timegm(time.strptime(entry["date"], "%Y-%m-%dT%H:%M:%SZ"))))
+            except (ValueError, KeyError, TypeError):
+                continue
+        return len(tried) == 1 and tried[0][0].startswith("pytest -q timed out") and time.time() - tried[0][1] >= SLOW_AGAIN
+
     def disk_head(self) -> str:
         """HEAD of the checkout, read straight from .git (no subprocess, no lock)."""
         git_dir = self.root / ".git"
@@ -266,7 +281,7 @@ class SelfUpdate:
                 self.reason = "moved"
             elif not self.pending:
                 self.reason = "current"
-            elif not force and self.failed_target and target == self.failed_target:
+            elif not force and self.failed_target and target == self.failed_target and not self.only_slow(target):
                 self.reason = "skipped"
                 self.on_news("failed")           # also after the watchdog put the version before back
             elif sys.prefix == sys.base_prefix:

@@ -38,7 +38,7 @@
 .paper-night .page-head { min-height: 52px; margin-bottom: 1rem; padding-bottom: 0; border-bottom: 0; }
 .paper-night main :is(.page-head h2, h2:first-child, section:first-child > h2:first-child) { font-size: var(--fs-xl); font-weight: 600; letter-spacing: -.02em; }
 .paper-night main :is(h3, h3.group, .eyebrow) { font-size: var(--fs-base); font-weight: 600; letter-spacing: -.01em; } .paper-night h3.group::after { content: none; }
-.paper-night .page-head .btn { min-height: 32px; }
+.paper-night .page-head .btn { min-height: 32px; } .page-head > h2 + .chip { margin-left: auto; }
 
 /* --- controls ------------------------------------------------------------------------ */
 @media (min-width: 900px) {

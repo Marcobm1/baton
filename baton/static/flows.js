@@ -313,11 +313,12 @@ function examples() {
   const box = make("nav", "fl-examples rt-examples"), list = make("ul");
   box.setAttribute("aria-label", t("examples"));
   box.append(make("p", "small muted", t("examples")), list);
-  options().then(o => o.examples.forEach((x, i) => {
+  api("/examples").then(o => o.examples.forEach((x, i) => {
     const item = make("li");
     item.append(button(x.name, () => go({view: "flows", edit: "example-" + i}), {cls: "", mark: ["issue", "ask", "clock"][i]}));
     list.append(item);
   })).catch(error => list.replaceChildren(make("li", "rt-hint", error.message)));
+  options().catch(() => {});                                 // silent: the editor asks again, and says what fails. The models take a while the first time
   return box;
 }
 let offered = null, editing = "";

@@ -6,6 +6,8 @@ import base64
 import json
 import os
 import time
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
@@ -149,7 +151,10 @@ def test_every_notice_goes_there_too_without_its_marks(tmp_path, push):
     assert (read()["title"], read()["body"], read()["link"]) == ("AVISO · PC", "Disco casi lleno\nEs C:", "/machines#disk")
     note.send_sync("Huo · PR", "https://github.com/a/b/pull/3 lista\n" + "ghp_" + "a" * 36)
     assert read()["link"] == "/" and "github.com/a/b/pull/3 lista" in read()["body"] and "ghp_aaaa" not in read()["body"]
-    note.set_preferences(NotificationPreferences(quiet_enabled=True, quiet_start="00:00", quiet_end="23:59"))
+    now = datetime.now(ZoneInfo("Europe/Madrid"))  # an hour each side: "to 23:59" leaves one minute of the day out
+    note.set_preferences(NotificationPreferences(
+        quiet_enabled=True, quiet_zone="Europe/Madrid",
+        quiet_start=f"{now - timedelta(hours=1):%H:%M}", quiet_end=f"{now + timedelta(hours=1):%H:%M}"))
     note.send_sync("Huo · x", "y")
     assert read()["silent"] is True
     note.send_sync("Huo · x", "y", approval=True)

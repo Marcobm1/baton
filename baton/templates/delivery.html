@@ -10,7 +10,7 @@
   <a class="chip" href="/ranking">{{ t.ranking }}</a>
   <a class="chip" href="/ranking/evidence">{{ t.evidence }}</a>
 </div>
-<form class="card" method="get">
+<form class="card rk-filters" method="get">
   <label>{{ t.dv_repo }}
     <select name="repo"><option value="">{{ t.dv_all_repos }}</option>
     {% for r in repos %}<option value="{{ r }}"{% if r == repo %} selected{% endif %}>{{ r }}</option>{% endfor %}</select>

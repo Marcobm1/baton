@@ -61,12 +61,12 @@ def _links(request: Request) -> tuple[str, str]:
     return back, again
 
 
-def _page(request: Request, status_code: int, message: str, headers=None):
+def _page(request: Request, status_code: int, message: str, headers=None, lost: bool = False):
     ctx = request.app.state.ctx
     back, again = _links(request)
     return ctx.templates.TemplateResponse(
         request, "error.html",
-        {"nav": "", "status_code": status_code, "message": message, "back": back, "reload": again},
+        {"nav": "", "status_code": status_code, "message": message, "back": back, "reload": again, "lost": lost},
         status_code=status_code, headers=headers)
 
 
@@ -78,9 +78,13 @@ def refused(request: Request, status_code: int, message: str):
 async def _http_error(request: Request, exc: StarletteHTTPException):
     if exc.status_code in _NO_BODY or not wants_html(request):
         return await http_exception_handler(request, exc)
-    detail = exc.detail if isinstance(exc.detail, str) else ""
-    return _page(request, exc.status_code, detail or request.app.state.ctx.t["err_generic"],
-                 headers=getattr(exc, "headers", None))
+    detail, t = exc.detail if isinstance(exc.detail, str) else "", request.app.state.ctx.t
+    # HX-102: an address with nothing. Asking again does not help, and what a route says of it
+    # ("Unknown task") is for programs, unless it is one of Huo's own texts.
+    lost = exc.status_code == 404 and request.method in ("GET", "HEAD")
+    if lost and detail not in t.values():
+        detail = t["err_lost_text"]
+    return _page(request, exc.status_code, detail or t["err_generic"], headers=getattr(exc, "headers", None), lost=lost)
 
 
 async def _validation_error(request: Request, exc: RequestValidationError):

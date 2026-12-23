@@ -314,13 +314,15 @@ def _host_agents_hidden_from_the_lists_of_models(monkeypatch):
     # HX-100: every task asks each agent which models it has, and that started the host's own `codex` and `agy`:
     # 6 of the 8 seconds of each of these tests on the owner's PC, and none on GitHub, which has no agents. It made his
     # updates long, and failed in turn the tests that wait for something.
-    from baton import task_models
+    from baton import model_lists, task_models
 
     for name in ("find_claude", "find_codex", "find_agy"):
         monkeypatch.setattr(task_models, name, _not_the_hosts(getattr(task_models, name)))
     monkeypatch.setattr(agents, "find_opencode", _not_the_hosts(agents.find_opencode))
     monkeypatch.setattr(task_models, "_cache", {})
     monkeypatch.setattr(agents, "_models_cache", None)
+    monkeypatch.setattr(model_lists, "_where", None)
+    monkeypatch.setattr(model_lists, "_kept", {})
 
 
 @pytest.fixture(autouse=True)

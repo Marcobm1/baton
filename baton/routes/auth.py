@@ -42,7 +42,7 @@ async def login_submit(request: Request, key: str = Form(""), csrf: str = Form("
     if not ctx.auth_enabled:
         return RedirectResponse("/", status_code=303)
     if not secrets.compare_digest(csrf or "", ctx.login_csrf):
-        raise HTTPException(403, "Invalid form token; reload the page.")
+        raise HTTPException(403, ctx.t["err_token"])
     ctx.check_origin(request)
     dest = safe_next_path(next)
     client = request.client.host if request.client else "unknown"

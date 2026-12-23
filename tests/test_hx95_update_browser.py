@@ -11,6 +11,7 @@ import pytest
 
 from baton import reach, web
 from baton.config import Settings
+from test_agents_phase2 import _wait
 from test_chat_layout_browser import chat_site
 from test_hx25_composer_menu import browser_only, chromium, huo  # noqa: F401
 from test_hx95_update import NEW, OLD, Updater
@@ -63,7 +64,7 @@ def test_the_button_says_how_the_update_goes(chromium, huo, width, height, kind,
         if kind in ("asked", "failed"):
             card.locator(".up-do .btn").first.click()
             expect(card.locator(".up-do .btn").first).to_have_attribute("aria-disabled", "true")
-            assert "manual" in updater.calls
+            _wait(lambda: "manual" in updater.calls or page.wait_for_timeout(20))        # the button goes off before its request arrives
         page.keyboard.press("Escape")
         expect(card).to_be_hidden()
         expect(spot).to_be_focused() if kind != "updated" else expect(spot).to_be_hidden()        # read: it has nothing more to say
@@ -236,5 +237,6 @@ def test_the_code_of_a_phone_can_go_to_the_app(chromium, tmp_path, monkeypatch):
         expect(link).to_be_visible()
         href = link.get_attribute("href")
         assert href.startswith("intent://open?address=https%3A%2F%2Fpc.example&path=%2Fpair%23" + code + "#Intent;scheme=huo;")
+        assert "releases%3Fq%3Dandroid" in href                      # HX-102: a page that is there also before its first release
         _look(page, "pair")
         context.close()

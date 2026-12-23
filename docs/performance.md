@@ -171,3 +171,20 @@ how fast the computer is.
   need a build step or a server that joins them, and each has its strings in `document.currentScript`.
 - **A new version changes the address of every file**, also of those that are the same: one visit with 500 KB after each
   update. An address for each file would need every module to know those of the ones it asks for.
+
+# The first page after a start (HX-102, 2026-12-23)
+
+Huo starts again with every update, and the first page he opened then waited for `claude`, `codex`, `opencode` and `agy`
+to say which models they have: their lists lived in memory only. OpenCode's was also waited for again every ten minutes.
+`model_lists.py` keeps the last good list of each in the data folder. A start begins with them, a page shows them at once
+and they are read again behind it; a program that does not answer leaves the one before.
+
+| First visit after a start, on his PC with his real programs | Before | After |
+|---|---:|---:|
+| New task | 8.3 s | 0.6 s |
+| Scheduled | 8.8 s | 0.5 s |
+| Town Hall | 8.0 s | 0.4 s |
+| A chat with Claude Code | 8.2 s | 1.2 s |
+
+One reading each, seven pages at a time before and one at a time after, so the first column is a little high: alone, New
+task took 5.3 s. What is left in the chat is Docker being asked whether the sandbox is signed in.

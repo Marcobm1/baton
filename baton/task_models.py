@@ -8,6 +8,7 @@ import subprocess
 import threading
 import time
 
+from . import model_lists
 from .i18n import STRINGS
 from .ping import _NO_WINDOW, agent_env, find_agy, find_claude, find_codex
 
@@ -217,12 +218,20 @@ def parse_agy_models(text: str) -> dict:
     return models
 
 
+def begin(kept: dict) -> None:
+    """HX-102: the lists of the last time (`model_lists`), as ones that are due."""
+    for agent in model_lists.CLIS:
+        if kept.get(agent):
+            _cache.setdefault(agent, (0, kept[agent]))
+
+
 def catalog(agent: str) -> dict:
     """The agent's models, read from its CLI (1-2 s) and cached for 10 minutes.
 
     When the cache has expired but holds a list, that list is returned at once
     and a background thread reads a fresh one ("stale-while-revalidate"), so no
-    page waits for `claude`, `codex` or `agy` after the first read.
+    page waits for `claude`, `codex` or `agy` after the first read: not even
+    after a start, which begins with the lists of the last time (`begin`).
     """
     expires, previous = _cache.get(agent, (0, {}))
     if time.monotonic() < expires:
@@ -284,6 +293,7 @@ def _read_catalog(agent: str) -> dict:
         except (OSError, subprocess.SubprocessError):
             models = {}
         _cache[agent] = (now + (600 if models else 30), models)
+        model_lists.keep(agent, models)
         return models
     cmd = find_claude() if agent == "claude-code" else find_codex()
     if not cmd:
@@ -318,4 +328,5 @@ def _read_catalog(agent: str) -> dict:
     except (OSError, subprocess.SubprocessError, KeyError, TypeError, ValueError):
         pass
     _cache[agent] = (now + (600 if models else 30), models)
+    model_lists.keep(agent, models)
     return models

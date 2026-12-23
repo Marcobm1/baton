@@ -1518,6 +1518,22 @@ The whole suite was run on the owner's PC and each failure was explained. Four w
 
 The rest was the suite using his programs, his GitHub token and his graphics card: [testing.md](testing.md#the-programs-of-the-computer-hx-100-2026-12-23).
 
+## HX-102 | Where the apps are, and a look at every page (2026-12-23)
+
+Every page was photographed at 390 and 1440 px in both themes, and looked at. What came out:
+
+- **Settings, Updates** says where the two apps are, and leaves out the one he is in. The QR page sent a phone without the app to an address with nothing until the
+  first Android release; it is now the search of releases, which is always there.
+- **The first page after a start** waited up to 8 s for the agents to say their models: [performance.md](performance.md#the-first-page-after-a-start-hx-102-2026-12-23).
+  The examples of the workflows waited for them too, with an empty space: `/api/workflows/examples` gives them alone.
+- **An address with nothing** says so in his language and offers Projects. It said "Not Found" in red with a Reload that does not help. Programs get the JSON of always.
+- Smaller: a short text shared from another app came twice, two forms of the ranking had a button across the page, a long path went out of its card, the title of a
+  chat with nothing under it was 6 px high, "PR" in a task was hard to press with a finger.
+- Three tests depended on the hour or on being quick: quiet hours "to 23:59" leave a minute out, and the update button goes off before its request arrives.
+
+**Seen once and not explained:** `test_hx60_writing.py::test_he_keeps_one_and_takes_it_back[390]` failed on GitHub (two Ctrl+S right after Undo, and no request in 15 s).
+It passed 78 times here, half of them with 24 at once. If it comes back, print the text of the box and whether the list is open.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

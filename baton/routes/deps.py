@@ -253,7 +253,7 @@ class AppContext:
 
     def check_post(self, request: Request, token: str) -> None:
         if not secrets.compare_digest(token or "", self.csrf_token):
-            raise HTTPException(403, "Invalid form token; reload the page.")
+            raise HTTPException(403, self.t["err_token"])
         self.check_origin(request)
 
     def refresh_usage(self, *, force: bool = False) -> None:

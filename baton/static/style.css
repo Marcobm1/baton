@@ -348,6 +348,7 @@ details > summary::marker { color: var(--faint); }
 .task-line2 { display: flex; align-items: baseline; min-width: 0; white-space: nowrap; color: var(--ink); }
 .task-line2 .task-sep { flex: none; white-space: pre; color: var(--muted); }
 .task-line2-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@media (pointer: coarse) { .task-line3 a:not(.pill) { position: relative; z-index: 1; } .task-line3 a:not(.pill)::after { content: ""; position: absolute; inset: -.8rem -.7rem; } }  /* HX-102: for a finger */
 .st-word { flex: none; font-weight: 600; color: var(--muted); }
 .st-running .st-word { color: var(--warn); }
 .st-done .st-word, .st-sent .st-word { color: var(--ok); }
@@ -751,6 +752,10 @@ ol.upcoming li:hover .btn.small, ol.upcoming .btn.small:focus-visible { opacity:
 
 /* ------------------------------------------------ ranking */
 .ranking-head { justify-content: space-between; }
+/* HX-102: the filters and the cards of the two pages behind it. */
+.rk-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .8rem; align-items: end; margin-bottom: 1rem; }
+.rk-filters label { min-width: 0; } .rk-filters select { width: 100%; margin-top: .35rem; } .rk-filters .btn { justify-self: start; min-height: 38px; }
+.rk-card > * { margin: 0 0 .5rem; } .rk-card + .rk-card { margin-top: .8rem; }
 .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: .7rem; margin: .4rem 0 1rem; }
 .kpi { display: flex; flex-direction: column; gap: .2rem; padding: .8rem .95rem; border-radius: var(--radius);
   border: 1px solid var(--line); background: var(--panel); color: var(--ink); text-decoration: none; min-width: 0; }
@@ -1254,7 +1259,7 @@ button.pl-n:hover, button.pl-n:focus-visible { color: var(--ink); background: va
 .note-card textarea { width: 100%; min-height: 9rem; resize: vertical; font: .9rem/1.5 var(--mono); padding: .6rem .7rem;
   border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel-2); color: var(--ink); }
 .note-foot { display: flex; justify-content: space-between; align-items: center; gap: .6rem 1rem; flex-wrap: wrap; margin-top: .6rem; }
-.note-foot code { word-break: break-all; }
+.note-foot code { word-break: break-all; } .note-foot > span + .btn { margin-left: auto; }
 /* SL: shift-left cards (chat and /notes) and the list on /notes. */
 .sl-card { border: 1px solid var(--line); border-left: 3px solid var(--warn); border-radius: var(--radius-sm);
   background: var(--panel); padding: .6rem .75rem; display: flex; flex-direction: column; gap: .35rem; margin: .5rem 0; }
@@ -1329,7 +1334,7 @@ button.pl-n:hover, button.pl-n:focus-visible { color: var(--ink); background: va
 .empty-state.is-compact .empty-icon { width: 32px; height: 32px; background: var(--panel); }
 .empty-title { margin: 0; font-size: var(--fs-lg); font-weight: 620; color: var(--ink); line-height: 1.3; }
 .empty-state.is-compact .empty-title { font-size: var(--fs-base); }
-.empty-body { margin: 0; max-width: 44rem; color: var(--muted); font-size: var(--fs-base); line-height: 1.5; }
+.empty-body { margin: 0; max-width: 44rem; color: var(--muted); font-size: var(--fs-base); line-height: 1.5; overflow-wrap: anywhere; }
 .empty-state.is-compact .empty-body { font-size: var(--fs-md); }
 .empty-cmd { display: inline-block; max-width: 100%; overflow-x: auto; padding: .28rem .55rem;
   border-radius: var(--radius-xs); background: var(--panel-2); border: 1px solid var(--line);
@@ -1751,6 +1756,8 @@ body:not(:has(> .shell))::before { content: ""; position: fixed; z-index: 30; in
 .lk-top, .side-top { box-sizing: border-box; } .paper-night .lk-top { padding-left: calc(.65rem + var(--wco-left)); }
 .learn-top { padding-right: var(--wco-right); }
 .shell-only { display: none; } [data-shell] .shell-only { display: revert; } [data-shell] .set-row.shell-only { display: flex; } [data-shell] .browser-only { display: none; }
+[data-shell=desktop] [data-app-of=desktop], [data-shell=android] [data-app-of=android] { display: none; }  /* HX-102: he is in it */
+.st-apps { gap: .4rem; }
 .lk-steps { display: none; flex: none; margin-left: auto; } .lk-steps button { display: grid; place-items: center; width: 28px; height: 30px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); cursor: pointer; }
 .lk-steps button:hover { background: var(--row-hover); color: var(--ink); filter: none; } .lk-steps .icon { width: 16px; height: 16px; }
 [data-shell="desktop"] .lk-steps { display: inline-flex; } [data-sidebar="collapsed"] .side-top .lk-steps { margin: 0; } [data-sidebar="collapsed"] .side-top .lk-steps button { width: 22px; }

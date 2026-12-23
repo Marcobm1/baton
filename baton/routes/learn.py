@@ -111,7 +111,7 @@ router = APIRouter()
 def _require_learn(ctx: AppContext):
     cache = ctx.learning
     if cache is None or not cache.enabled:
-        raise HTTPException(404, "The Learn section is off: BATON_LEARNING_DIR is not set.")
+        raise HTTPException(404, ctx.t["err_learn_off"])
     return cache
 
 

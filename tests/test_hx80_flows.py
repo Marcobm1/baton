@@ -656,6 +656,9 @@ def test_the_ones_to_begin_from_are_right_and_a_text_is_only_read(shop, lang):
     shop.ctx.t = strings(lang)
     options = shop.owner.get(API + "/options").json()
     assert "- u/demo: Unit tests" in options["brief"] and [p["commands"] for p in options["projects"] if p["key"] == "u/demo"] == [["Unit tests"]] and len(options["examples"]) == 3
+    asked, models = [], shop.ctx.catalog_fn
+    shop.ctx.catalog_fn = lambda agent: asked.append(agent) or models(agent)
+    assert shop.owner.get(API + "/examples").json() == {"examples": options["examples"]} and not asked          # HX-102: these do not wait for the models
     for example in options["examples"]:
         got = shop.post("/read", {"text": json.dumps(example)}).json()
         assert got["problems"] == [], example["name"]

@@ -65,6 +65,8 @@
 .thread-line { display: flex; align-items: center; gap: .5rem; } .thread-line > .thread-title { flex: 1; min-width: 0; }
 .thread-branch { display: inline-flex; align-items: center; gap: .3rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .thread-branch .icon { flex: none; width: 12px; height: 12px; }
+.thread-pull { flex: none; display: inline-flex; align-items: center; gap: .2rem; margin-left: auto; color: var(--ok); font-size: var(--fs-sm); line-height: 16px; font-variant-numeric: tabular-nums; } .thread-pull .icon { width: 12px; height: 12px; }
+.thread-pull[data-how="draft"] { color: var(--faint); } .thread-pull[data-how="merged"] { color: var(--accent-text); } .thread-pull[data-how="closed"] { color: var(--bad); }
 .paper-night .thread-item .thread-act { top: .3rem; right: .35rem; width: 24px; height: 24px; }
 .paper-night .thread-item .thread-act:hover { background: var(--row-on); }
 .paper-night .thread-folder { margin-top: .35rem; }
@@ -576,3 +578,8 @@
 .ls-new { justify-self: start; } .ls-wrong { color: var(--bad); }
 .ls-dialog .worker-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; padding: 0; border: 0; }
 @media (pointer: coarse) { .ls-filter-row, .ls-place, .ls-filter-all, .ls-past-one, .ls-past-head button { min-height: 44px; } .ls-icon { width: 44px; height: 44px; } }
+
+/* HX-95: the bar at the right edge of the window leaves room for its buttons (style.css has the measures). */
+.paper-night .chat-shell:not(.has-panel) .chat .chat-topbar { padding-right: calc(.65rem + var(--wco-right)); }
+.paper-night .chat-shell.has-panel .wb-head { padding-right: calc(.5rem + var(--wco-right)); }
+@media (max-width: 959px) { .paper-night .chat-shell:not(.has-panel) .chat .chat-topbar { padding-right: calc(.35rem + var(--wco-right)); } }

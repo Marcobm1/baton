@@ -304,6 +304,17 @@ def _live_state(ctx: AppContext, thread_id: str) -> str:
     return "running" if chat.busy or helpers_running(chat) else ""
 
 
+def turn_since(chat: Any) -> float:
+    """When the turn that is running began, from what the chat has said; 0 when it does not say."""
+    began = 0.0
+    for event in reversed(getattr(chat, "events", None) or []):
+        if event["type"] in ("done", "closed"):
+            break
+        if event["type"] == "user" or event.get("key") == "ag_helper_woke":
+            began = event.get("ts") or 0.0
+    return began
+
+
 def _list_threads(ctx: AppContext, *, limit: int = 60, query: str = "", archived: bool = False,
                   snoozed: bool | None = False, done: bool | None = False, folders: tuple[str, ...] = ()) -> list[dict]:
     """The saved conversations, each with what it is doing now (GN-114).
@@ -321,6 +332,8 @@ def _list_threads(ctx: AppContext, *, limit: int = 60, query: str = "", archived
         thread["state"] = _live_state(ctx, thread["id"]) or ("limit" if thread["limited"] else "failed" if thread.get("failed") else "")
         live = ctx.agent_chats.for_thread(thread["id"])
         thread["at_work"] = bool(live is not None and getattr(live, "alive", True) and getattr(live, "busy", False))      # a turn of its own, not only a subagent
+        if thread["at_work"] and (since := turn_since(live)):
+            thread["since"] = since                         # HX-95: the row counts it
         goal = getattr(live, "goal", None) or {}
         if goal.get("state") == "active":
             thread["goal"] = f"{goal.get('used', 0)}/{goal.get('max', 0)}"
@@ -540,7 +553,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         # GN-114: time and state in the conversation list.
         **{key: t["chat_" + key] for key in (
             "group_today", "group_yesterday", "group_earlier", "state_running", "state_approval",
-            "state_failed", "state_unread", "mark_unread", "word_running", "word_approval", "word_failed",
+            "state_failed", "state_unread", "mark_unread", "word_running", "word_approval", "word_failed", "pull_open", "pull_draft", "pull_merged", "pull_closed",
             "name_again", "name_none", "sn_hour", "sn_tonight", "sn_tomorrow", "sn_day", "sn_done", "sn_pick", "sn_title", "sn_ok", "sn_cancel", "sn_menu", "sn_wake", "bulk", "bulk_n", "bulk_delete", "bulk_sure", "bulk_archived", "bulk_stop", "bulk_select", "gl_you", "gl_merged",
             "gl_messages", "new_in", "new_here", "new_window", "pin_project", "open_project", "only_this", "only_off", "copy_menu", "copy_link", "copy_branch", "copy_all", "copy_id", "group_away", "word_question", "word_limit", "word_draft", "word_back", "state_question", "state_limit",
             "group_needs", "group_pinned", "pin", "unpin", "archive", "unarchive", "archived_done", "place_failed",

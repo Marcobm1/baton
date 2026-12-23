@@ -55,6 +55,9 @@ Huo keeps its own name, logo, colours and words. What is copied is what it does.
 | HX-91 | The list: put away with its pull request, sections, order and groups of his own, move a chat to a project, how loaded the computer is | done |
 | HX-92 | The message box and goals: pause a goal, long texts, camera, skills and models by name inside a sentence, what a new agent is told of an old chat | done |
 | HX-93 | Agents, devices and look: what is wrong with an agent and how to put it right, `baton doctor` and `baton status`, a device with less, language of each one, themes | done |
+| HX-95 | An update that is told: a round button with what it brings, a notice, by itself or when he says; the time and the pull request in each row; the page ready for its apps | done |
+| HX-96 | A desktop app: its own window, notices, the system tray, its own updates ([apps](apps.md)) | going |
+| HX-97 | An Android app: notices, what is shared to it, QR, its own updates ([apps](apps.md)) | going |
 
 On the evening of the same day somebody who had built none of it went through the rows that were not whole in the morning: of 443, 238 were done, 55 were left
 out on purpose, and [148 are still missing or half there](t3code-parity/recount.md). HX-88 to HX-93 are those.
@@ -64,6 +67,6 @@ out on purpose, and [148 are still missing or half there](t3code-parity/recount.
 - **AI provider accounts**: signing in from Huo, their OAuth, several accounts pooled, redeeming limit credits, an API key to write titles.
   Huo never reads, stores or sends those credentials ([security](security.md)); it says which command to run.
 - **A company behind it**: relay with accounts and paid plans, managed policy, telemetry, feedback to the maker, release channels.
-- **A native app**: home screen widgets, live activities, store updates. A web app on the home screen cannot do them.
+- **What only a native interface has**: home screen widgets, live activities, the shops. Marco asked for the two apps on 2026-12-22 (HX-96, HX-97): they are a shell around the same pages.
 - **Other machines or systems**: moving a thread between computers, load balancing, SSH hosts, macOS and Linux pieces.
 - **Linear and Jira**, and the merge queue of an organisation: there is no such account.

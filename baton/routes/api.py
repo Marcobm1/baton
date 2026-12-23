@@ -127,6 +127,8 @@ async def webmanifest(ctx: AppContext = CTX):
         "start_url": "/",
         "scope": "/",
         "display": "standalone",
+        # HX-95: installed on a computer it can have the window's buttons in its own top bar.
+        "display_override": ["window-controls-overlay", "standalone"],
         # One value each, so Night's (the splash screen in a dark room); the pages set the
         # bar's colour per mode with their theme-color tags (DS-02, docs/design.md).
         "background_color": pwa.mode_colours()["dark"]["ground"],

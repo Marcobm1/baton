@@ -17,7 +17,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from . import chat_files, db
+from . import chat_files, chat_list, db
 from .agents import repo_key
 from .chat_plan import normalize as normalize_plan
 
@@ -248,6 +248,7 @@ class ChatHistory:
             item["limited"] = bool(r["failed"]) and dict(r).get("last_meta") == "usage-limit"
             item["back"] = 0 < r["snoozed_until"] <= now
             item["done"], item["stays"] = r["done_at"] > 0, bool(r["stays"])
+            item["pull"] = chat_list.pull_of(r["pull"])
             item.pop("last_meta", None)
             if r["id"] in found:
                 item["found"] = found[r["id"]]

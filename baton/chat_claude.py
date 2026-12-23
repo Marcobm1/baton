@@ -371,7 +371,7 @@ class ClaudeChat(PromptQueue, PlanState, ContextState, GoalState, SettingsChange
     def emit(self, event_type: str, /, **data) -> None:
         with self.cond:
             if len(self.events) < MAX_EVENTS:
-                self.events.append({"seq": len(self.events), "type": event_type, **data})
+                self.events.append({"seq": len(self.events), "type": event_type, "ts": round(time.time(), 1), **data})
             self.cond.notify_all()
 
     def wait(self, after: int, timeout: float) -> tuple[list[dict], bool]:

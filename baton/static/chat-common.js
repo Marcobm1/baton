@@ -881,7 +881,7 @@ SOFTWARE.
     if (backdrop) backdrop.addEventListener("click", function () { setOpen(false, false); });
     document.addEventListener("keydown", function (ev) {
       if (ev.key !== "Escape" || ev.defaultPrevented || !shell.classList.contains("sidebar-open")) return;
-      if (document.querySelector("#space-picker:popover-open")) return;      // Escape closes that one first
+      if (document.querySelector("#space-picker:popover-open, #up-card:popover-open")) return;      // Escape closes that one first
       if (document.querySelector("[data-cc-popover]:not([hidden]), [data-chat-menu][open], dialog[open]")) return;
       ev.preventDefault();
       setOpen(false, true);
@@ -931,22 +931,35 @@ SOFTWARE.
       logo.title = shortAgent(th.agent) + (th.model ? " · " + th.model : "");
       logo.setAttribute("role", "img");
       logo.setAttribute("aria-label", logo.title);
+      var pull = pullMark(th);
       if (inProject) {                  // under its project's name: one line, as the project is said above
         var row = document.createElement("span"), at = where.querySelector(".thread-time");
         row.className = "thread-line";
         title.title = title.textContent;
-        row.append.apply(row, Array.from(where.querySelectorAll(".thread-dot, .thread-pin")).concat([title, at, logo]));
+        row.append.apply(row, Array.from(where.querySelectorAll(".thread-dot, .thread-pin")).concat([title, pull, at, logo].filter(Boolean)));
         if (left.textContent && copy) { left.replaceChildren(icon("foldergit")); left.title = option.dataset.branch; row.insertBefore(left, at); }
         link.append(row);
       } else if (left.textContent) {
-        meta.append(left, logo);
+        meta.append.apply(meta, [left, pull, logo].filter(Boolean));
         link.append(where, title, meta);
       } else {                          // nothing for a third line: the mark goes beside the title
         var line = document.createElement("span");
         line.className = "thread-line";
-        line.append(title, logo);
+        line.append.apply(line, [title, pull, logo].filter(Boolean));
         link.append(where, line);
       }
+    }
+    // HX-95: its pull request, in the colour of how it stands. The row opens the conversation; the panel, the request.
+    function pullMark(th) {
+      if (!th.pull) return null;
+      var mark = document.createElement("span"), kind = th.pull.state, words = { open: T.pull_open, draft: T.pull_draft, merged: T.pull_merged, closed: T.pull_closed };
+      mark.className = "thread-pull";
+      mark.dataset.how = kind;
+      mark.title = th.pull.repo + "#" + th.pull.number + (words[kind] ? " · " + words[kind] : "");
+      mark.setAttribute("role", "img");
+      mark.setAttribute("aria-label", mark.title);
+      mark.append(icon(kind === "open" ? "pr" : "pr-" + kind), String(th.pull.number));
+      return mark;
     }
 
     function shortAgent(ag) {
@@ -963,6 +976,17 @@ SOFTWARE.
       else if (secs < 86400) { key = "timeHour"; n = Math.floor(secs / 3600); }
       return (labels[key] || "{n}").replace("{n}", String(n));
     }
+    // HX-95: how long it has been working, counted here second by second: "43s", "4m", "1h 5m".
+    function spent(since) {
+      var secs = Math.max(0, Math.floor(Date.now() / 1000 - since));
+      return secs < 60 ? secs + "s" : secs < 3600 ? Math.floor(secs / 60) + "m" : Math.floor(secs / 3600) + "h " + Math.floor(secs % 3600 / 60) + "m";
+    }
+    setInterval(function () {
+      if (!document.hidden) listEl.querySelectorAll("[data-since]").forEach(function (el) {
+        var text = spent(Number(el.dataset.since));
+        if (el.textContent !== text) el.textContent = text;
+      });
+    }, 1000);
     // Today / Yesterday / Earlier by the browser's calendar day, not by 24-hour windows.
     function dayGroup(ts) {
       var d = new Date(Number(ts || 0) * 1000), now = new Date();
@@ -1455,6 +1479,12 @@ SOFTWARE.
         if (WORD[state]) when.dataset.state = state;
         else if (draft) when.dataset.state = "draft";
         if (th.goal && state === "running") when.textContent += " " + th.goal;
+        else if (th.since && state === "running") {
+          var clock = document.createElement("span");
+          clock.dataset.since = th.since;
+          clock.textContent = spent(th.since);
+          when.append(" ", clock);
+        }
         if (th.updated_at) when.dateTime = new Date(th.updated_at * 1000).toISOString();
         top.appendChild(when);
         var meta = document.createElement("span");

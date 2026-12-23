@@ -1252,3 +1252,11 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-21 (claude-code): HX-21: `git_actions.py`, `commit_writer.py`, `workbench-git.js`; the small-model runner takes other instructions.
 - 2026-12-21 (claude-code): HX-22: `checkpoints.py`, table `chat_turns`, `rewind` routes, "Latest turn" in Changes.
 - 2026-12-21 (claude-code): HX-20: `workbench.py`, its routes and page. Closed #343, #345 and #346 with Marco's OK; he wants the chat as close to T3 Code as it can be.
+
+## Archived from STATUS.md on 2026-12-23 (baton status compact)
+
+### Done recently
+- 2026-12-22: HX-92: a goal waits and goes on, a new agent gets the first request and where the rest is, :skill and @model:agent inside a sentence, three models compared, and files from outside the project to read
+
+### Log
+- 2026-12-22 (claude-code): LE-26: `learn_source.py`, `learn_log.py`, `routes/learn_log.py`, `learn-log.js`, three tables, `BATON_LEARN_READ_MODEL` and `_EFFORT`, optional `reads_for` in `course.yml`

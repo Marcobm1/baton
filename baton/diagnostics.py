@@ -283,10 +283,10 @@ COMPACT_ERRORS = (sqlite3.Error, OSError)
 
 # ------------------------------------------------------------------- updates
 
-def brought(updater: Any, limit: int = 12) -> list[dict[str, Any]]:
-    """The latest changes of the Huo that is running: [{title, number, at}]."""
+def brought(updater: Any, limit: int = 12, span: str = "") -> list[dict[str, Any]]:
+    """The latest changes of the Huo that is running, or those of `span` ("old..new"): [{title, number, at}]."""
     try:
-        said = updater.git("log", updater.running, f"-{limit * 3}", "--merges", "--first-parent", "--format=%ct%x09%s%x09%b%x1e")
+        said = updater.git("log", span or updater.running, f"-{limit * 3}", "--merges", "--first-parent", "--format=%ct%x09%s%x09%b%x1e")
     except (OSError, RuntimeError, AttributeError) as exc:
         _log.info("Could not read what the last updates brought (%s)", type(exc).__name__)
         return []

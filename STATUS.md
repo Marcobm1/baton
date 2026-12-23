@@ -18,9 +18,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-23: HX-123: asked for in the chat, a helper is created with its skills and its hours, up to three ([how](docs/helpers.md))
 - 2026-12-23: LE-29: the helper beside a reading, and an explanation is only about the document ([how](docs/learning.md#readings-le-26-2026-12-22))
 - 2026-12-23: LE-28: Readings in two columns: the box and what is ready to read, and what he has read beside it, quiet ([how](docs/learning.md#readings-le-26-2026-12-22))
-- 2026-12-23: HX-122: a helper also wakes when a pull request is merged, the main branch fails or a task ends ([how](docs/helpers.md))
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -144,9 +144,9 @@ links:
 - 2026-12-14 (Marco): tasks may open as many subagents as they need; Huo only tells him on Telegram (first one, then once past a threshold, default 3) and never blocks or changes the task ([docs](docs/subagent-notices.md)).
 
 ## Log
+- 2026-12-23 (claude-code): HX-123: `wants_hours` and `_plans` in aide_cards.py, routes/aide_cards.py, `asked_before` in chat_history.py, aide-cards.js, aides.js; tests/test_hx123_hours.py, tests/test_hx123_pages.py
 - 2026-12-23 (claude-code): LE-29: `picked` in learn_log_asks, `/asked` in routes/learn_log.py, `RULES` and `ASK_RULES` in learn_log.py, _learn_log_asks.html, learn-help.js; tests/test_learn_log.py, tests/test_learn_log_browser.py
 - 2026-12-23 (claude-code): LE-28: learn_readings.html, learn-log.css, `_group` in routes/learn_log.py, `plain_address` in learn_log.py; tests/test_learn_log.py, tests/test_learn_log_browser.py
 - 2026-12-23 (claude-code): HX-122: `WAKES` in recurring.py, `_look` in routes/flow_steps.py, `Pulls.main`, `TaskStore.ended_in`; tests/test_hx122_wakes.py, tests/test_hx122_pages.py
 - 2026-12-23 (claude-code): HX-121: `skills` in aides.py, aide_cards.py, aide_starts.py and chat_given.py, static/aide-skills.js; tests/test_hx121_skills.py
 - 2026-12-23 (claude-code): HX-120: aide_cards.py, routes/aide_cards.py, static/aide-cards.js, `say` in routes/chat.py; tests/test_hx120_cards.py, tests/test_hx120_pages.py
-- 2026-12-23 (claude-code): HX-119: `sweep` and `Browser._listen` in web_view.py, web.py; tests/test_hx24_web_view.py

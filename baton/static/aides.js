@@ -4,7 +4,7 @@ const from = new URL(import.meta.url), use = name => import(new URL(name + from.
 const {make, icon, face, button, field, choose, named, tell, tile, standing, brief, words, server} = await use("aide-parts.js"), {home} = await use("aide-home.js"), {skills} = await use("aide-skills.js");
 const root = document.querySelector("[data-aides]"), fresh = document.querySelector("[data-new-aide]"), advice = document.querySelector("[data-ask-aide]");
 const read = id => JSON.parse(document.getElementById(id).textContent), t = words(read("hp-strings")), api = server(root.dataset.csrf, t);
-const wide = matchMedia("(min-width: 900px)"), SOON = 5000, LATER = 20000;
+const wide = matchMedia("(min-width: 900px)"), SOON = 5000, LATER = 20000, LINK = 2000;        // LINK: PROMPT_LIMIT of prompt_links.py
 
 const {icons, most, starts, ...started} = read("hp-first");
 let data = started, offers = null, form = null, timer = 0, asked = 0, view = null;
@@ -156,6 +156,24 @@ async function write(aide) {
     holder.append(pick, face(one));
     return holder;
   }));
+  const helped = aide ? null : help();
+  // HX-123: what he wrote goes to the chat, where an agent answers with the whole helper on a card. A text too long for a link needs no help.
+  function help() {
+    const row = make("p", "hp-help"), go = make("a", "btn ghost small"), to = new URL(advice.href), one = to.searchParams.get("prompt"), first = now.folder;
+    const rest = all => JSON.stringify({...all, job: "", folder: ""}), point = () => {
+      const words = now.job.trim(), said = words ? [t("f_help_text"), words, ...(now.folder === first ? [] : [`${t("f_project")}: ${now.folder}`])].join("\n\n") : one;
+      row.hidden = said.length > LINK;
+      to.searchParams.set("prompt", said);
+      go.href = to.href;
+    };
+    go.append(icon("spark"), t("f_help"));
+    go.addEventListener("click", event => { if (!event.ctrlKey && !event.metaKey && !event.shiftKey && rest(now) === rest(JSON.parse(was))) form = null; });
+    job.addEventListener("input", point);
+    row.point = point;
+    row.append(go, make("small", "", t("f_help_hint")));
+    point();
+    return row;
+  }
   const begin = aide ? null : make("fieldset", "hp-begin"), knows = skills(now, {t, most, folder: () => now.folder});
   begin?.append(make("legend", "", t("starts")), ...starts.map(one => {
     const press = button(one.name, () => {
@@ -163,6 +181,7 @@ async function write(aide) {
       name.value = now.name;
       job.value = now.job;
       knows.draw();
+      helped?.point();
       marks.querySelector(`[value="${CSS.escape(now.icon)}"]`).checked = true;
       begin.querySelectorAll("button").forEach(other => other.setAttribute("aria-pressed", String(other === press)));
     });
@@ -188,8 +207,8 @@ async function write(aide) {
   wrong.hidden = true;
   ok.type = "submit";
   foot.append(ok, Object.assign(link(aide ? {id: aide.id} : {}, "btn ghost"), {textContent: t("cancel")}));
-  box.append(make("h3", "", aide ? aide.name : t("new")), ...(begin ? [begin] : []), field(t("f_name"), name), marks, field(t("f_job"), job, "", t("f_job_hint")), knows.box,
-    field(t("f_project"), choose(offers.projects.map(p => [p.key, named(p.label)]), now.folder, value => { now.folder = value; })), who, wrong, foot);
+  box.append(make("h3", "", aide ? aide.name : t("new")), ...(begin ? [begin] : []), field(t("f_name"), name), marks, field(t("f_job"), job, "", t("f_job_hint")), ...(helped ? [helped] : []), knows.box,
+    field(t("f_project"), choose(offers.projects.map(p => [p.key, named(p.label)]), now.folder, value => { now.folder = value; helped?.point(); })), who, wrong, foot);
   box.addEventListener("submit", async event => {
     event.preventDefault();
     if (ok.getAttribute("aria-busy")) return;

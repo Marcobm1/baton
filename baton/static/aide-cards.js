@@ -34,8 +34,10 @@ export function draw(holder, found, how) {
 }
 
 function card(one, got, t, how) {
-  const box = make("article", "hp-card"), was = {name: one.name, folder: one.folder, job: one.job}, now = {...was, alone: false};
-  let writing = false, whole = false, wrong = "";
+  const box = make("article", "hp-card"), was = {name: one.name, folder: one.folder, job: one.job}, now = {...was}, does = () => one.plans.map(its => ({n: its.n, at: [...its.at]}));
+  // HX-123: what it would do by itself comes ticked only when his own words asked for it (`got.on`).
+  let writing = false, whole = false, wrong = "", times = does();
+  const on = new Set(got.on ? times.map(its => its.n) : []);
   box.dataset.card = one.hash;
 
   function link(text, href, cls) {
@@ -85,13 +87,34 @@ function card(one, got, t, how) {
     }));
     return part;
   }
-  function plan() {
-    const row = make("label", "hp-card-plan"), check = make("input"), said = make("span");
-    check.type = "checkbox";
-    check.checked = now.alone;
-    check.addEventListener("change", () => { now.alone = check.checked; });
-    said.append(make("strong", "", one.when), make("small", "", one.does === "look" ? [t("c_look"), one.say].filter(Boolean).join(" ") : t(one.does === "opened" ? "c_opened" : "c_say", {text: one.say})));
-    row.append(check, said);
+  function plans() {
+    const part = make("div", "hp-card-plans"), title = make("p", "", t("times"));
+    title.id = `hp-plans-${one.hash}`;
+    part.setAttribute("role", "group");
+    part.setAttribute("aria-labelledby", title.id);
+    part.append(title, ...one.plans.map((its, i) => {
+      const row = make("div", "hp-card-plan"), label = make("label"), check = make("input"), said = make("span"), hours = writing && its.at.length > 0;
+      check.type = "checkbox";
+      check.checked = on.has(its.n);
+      check.addEventListener("change", () => { on[check.checked ? "add" : "delete"](its.n); });
+      said.append(make("strong", "", hours ? its.days : its.when), make("small", "", its.does === "look" ? [t("c_look"), its.say].filter(Boolean).join(" ") : t(its.does === "opened" ? "c_opened" : "c_say", {text: its.say})));
+      label.append(check, said);
+      row.append(label);
+      if (hours) row.append(at(its, times[i]));
+      return row;
+    }));
+    if (got.on) part.append(make("p", "hp-card-on", t("c_on")));
+    return part;
+  }
+  function at(its, mine) {
+    const row = make("div", "hp-card-at");
+    row.append(...mine.at.map((hour, i) => {
+      const node = make("input");
+      Object.assign(node, {type: "time", value: hour, required: true});
+      node.setAttribute("aria-label", `${t("c_at")}: ${its.days}`);
+      node.addEventListener("input", () => { mine.at[i] = node.value; });
+      return node;
+    }));
     return row;
   }
   function form() {
@@ -111,7 +134,7 @@ function card(one, got, t, how) {
     if (!now.folder) { wrong = t("c_pick"); return paint("create"); }
     press.disabled = true;
     try {
-      one.made = (await ask("/make", {...how.from, hash: one.hash, name: now.name, job: now.job, folder: now.folder, alone: now.alone}, how.csrf)).made;
+      one.made = (await ask("/make", {...how.from, hash: one.hash, name: now.name, job: now.job, folder: now.folder, plans: times.filter(its => on.has(its.n))}, how.csrf)).made;
       writing = false;
       how.made?.();
     } catch (error) { wrong = error.message; }
@@ -126,7 +149,7 @@ function card(one, got, t, how) {
       return row;
     }
     const go = button(t("c_create"), () => create(go), "btn small"), other = button(t(writing ? "c_undo" : "c_change"), () => {
-      if (writing) Object.assign(now, was);
+      if (writing) { Object.assign(now, was); times = does(); }
       writing = !writing;
       wrong = "";
       paint(writing ? "name" : "change");
@@ -143,7 +166,7 @@ function card(one, got, t, how) {
     const said = make("p", "hp-c-wrong", wrong);
     said.setAttribute("role", "alert");
     said.hidden = !wrong;
-    box.replaceChildren(head(), ...(one.why ? [make("p", "hp-card-why", one.why)] : []), ...(one.made ? [] : [writing ? form() : job(), ...(one.skills.length ? [skills()] : []), ...(one.when ? [plan()] : [])]), said, foot());
+    box.replaceChildren(head(), ...(one.why ? [make("p", "hp-card-why", one.why)] : []), ...(one.made ? [] : [writing ? form() : job(), ...(one.skills.length ? [skills()] : []), ...(one.plans.length ? [plans()] : [])]), said, foot());
     if (on) box.querySelector(`[data-key="${on}"]`)?.focus({preventScroll: true});
   }
   paint();

@@ -191,7 +191,7 @@ def test_a_card_can_propose_it():
     for event, starts in (("pull_request_opened", "pr"), ("issue_opened", "issue"), ("pull_request_merged", "merged"), ("checks_failed", "checks"), ("task_ended", "task")):
         assert f'"{event}"' in ask
         card, = aide_cards.read(json.dumps([{"name": "A", "job": "B", "by_itself": {"when": event, "say": "Go."}}]), [])
-        assert card.by_itself == {"starts": starts, "days": [], "at": [], "look": False, "text": "Go."}
+        assert card.by_itself == ({"starts": starts, "days": [], "at": [], "look": False, "text": "Go."},)
     # The cards of the conversations of before.
     old, = aide_cards.read(json.dumps([{"name": "A", "job": "B", "by_itself": {"opened": "pull_request", "say": "Go."}}]), [])
-    assert old.by_itself["starts"] == "pr" and '"opened"' not in ask
+    assert old.by_itself[0]["starts"] == "pr" and '"opened"' not in ask

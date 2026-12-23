@@ -105,21 +105,42 @@ def _who(ctx: AppContext, thread: dict[str, str]) -> tuple[str, str]:
 
 
 def _view(ctx: AppContext, card: cards.Card, labels: dict[str, str], agent: str, made: Aide | None) -> dict[str, Any]:
-    plan = card.by_itself
     one = Aide(id="0" * 12, name=card.name, icon=card.icon, job=card.job, agent=agent, model="", effort="", folder_key=card.project or "-", asks="each", created_at=0)
-    when = ""
-    if plan and (plan["starts"] == "days" or one.repo):
-        plan = _usable(ctx, plan, agent)
-        when = scheduled.when_text(page.by_itself(ctx, one, plan), "UTC", ctx.t)
     return {"hash": card.hash, "name": card.name, "icon": card.icon, "why": card.why, "job": card.job, "skills": card.skills, "folder": card.project, "folder_label": labels.get(card.project, ""),
-            "when": when, "does": (("look" if plan["look"] else "say") if plan["starts"] == "days" else "opened") if when else "", "say": plan["text"] if when else "",
+            "plans": [_plan(ctx, one, n, plan) for n, plan in enumerate(card.by_itself) if plan["starts"] == "days" or one.repo],
             "made": {"id": made.id, "name": made.name, "icon": made.icon} if made else None}
+
+
+def _plan(ctx: AppContext, one: Aide, n: int, plan: dict[str, Any]) -> dict[str, Any]:
+    """One thing that it would do by itself. `n`: its place on the card, which is what the page sends back."""
+    plan = _usable(ctx, plan, one.agent)
+    row = page.by_itself(ctx, one, plan)
+    timed = plan["starts"] == "days"
+    return {"n": n, "when": scheduled.when_text(row, "UTC", ctx.t), "days": scheduled._days_text(row.weekdays, ctx.t) if timed else "", "at": plan["at"],
+            "does": ("look" if plan["look"] else "say") if timed else "opened", "say": plan["text"]}
+
+
+def _ticked(card: cards.Card, raw: Any) -> list[dict[str, Any]]:
+    """The ones he left ticked, [{n, at}], with the times he wrote on the card."""
+    out: dict[int, dict[str, Any]] = {}
+    for one in raw if isinstance(raw, list) else []:
+        n, at = (one.get("n"), one.get("at")) if isinstance(one, dict) else (None, None)
+        if type(n) is not int or not 0 <= n < len(card.by_itself):
+            raise AideError("cards", 404)
+        plan = card.by_itself[n]
+        out[n] = plan | {"at": [str(x) for x in at][:cards.MAX_TIMES]} if plan["starts"] == "days" and isinstance(at, list) else plan
+    return [out[n] for n in sorted(out)]
 
 
 def _usable(ctx: AppContext, plan: dict[str, Any], agent: str) -> dict[str, Any]:
     """Only some agents can look without changing anything: with another one it is a conversation. And that begins with some words."""
     look = plan["look"] and agent in aide_looks.READERS
     return plan | {"look": look, "text": plan["text"] or ("" if look else ctx.t["hp_t_text_ph"])}
+
+
+def _hours(ctx: AppContext, thread_id: str, text: str) -> bool:
+    """HX-123: whether his own words, before this answer, ask that they work by themselves. The agent does not decide it."""
+    return cards.wants_hours(ctx.chat_history.asked_before(thread_id, text.strip()[:400]))
 
 
 def _read(ctx: AppContext, body: dict[str, Any]) -> tuple[list[cards.Card], dict[str, str], dict[str, str]]:
@@ -140,7 +161,7 @@ async def cards_read(request: Request, ctx: AppContext = CTX):
         found, labels, thread = _read(ctx, body)
         agent, _ = _who(ctx, thread)
         made = aides.made(ctx.settings.data_dir, thread["id"])
-        return {"cards": [_view(ctx, c, labels, agent, made.get(c.hash)) for c in found], "projects": [{"key": k, "label": v} for k, v in labels.items()], "agent": AGENTS.get(agent, agent),
+        return {"on": _hours(ctx, thread["id"], str(body["text"])), "cards": [_view(ctx, c, labels, agent, made.get(c.hash)) for c in found], "projects": [{"key": k, "label": v} for k, v in labels.items()], "agent": AGENTS.get(agent, agent),
                 "asks": asks_words(ctx)["each"], "most": {"name": aides.MAX_NAME, "job": aides.MAX_JOB}, "texts": {k[3:]: ctx.t[k] for k in _WORDS}}
     try:
         return private(await asyncio.to_thread(look))
@@ -148,13 +169,13 @@ async def cards_read(request: Request, ctx: AppContext = CTX):
         raise page.refusal(ctx, exc) from exc
 
 
-_WORDS = ("hp_c_title", "hp_c_create", "hp_c_change", "hp_c_made", "hp_c_undo", "hp_c_pick", "hp_c_look", "hp_c_say", "hp_c_opened", "hp_c_asks", "hp_whole", "hp_less",
-          "hp_page", "hp_chat", "hp_f_name", "hp_f_job", "hp_f_project", "hp_skills")
+_WORDS = ("hp_c_title", "hp_c_create", "hp_c_change", "hp_c_made", "hp_c_undo", "hp_c_pick", "hp_c_look", "hp_c_say", "hp_c_opened", "hp_c_on", "hp_c_at", "hp_c_asks", "hp_whole", "hp_less",
+          "hp_page", "hp_chat", "hp_f_name", "hp_f_job", "hp_f_project", "hp_skills", "hp_times")
 
 
 @router.post(API + "/make")
 async def cards_make(request: Request, ctx: AppContext = CTX):
-    """{thread, text, hash, name, job, folder, alone}: create that one. `alone`: with its schedule, because he turned it on. Pressed twice, it is the same one."""
+    """{thread, text, hash, name, job, folder, plans}: create that one. `plans`: what it does by itself, [{n, at}], only the ones that were ticked when he pressed. Pressed twice, it is the same one."""
     body = await sent(request, ctx)
     text = lambda key: str(body.get(key) or "")  # noqa: E731
     try:
@@ -168,7 +189,7 @@ async def cards_make(request: Request, ctx: AppContext = CTX):
             agent, model = _who(ctx, thread)
             _, agent, model, effort, folder = await scheduled._conversation(ctx, "", text("folder") or card.project, agent, model, "", model, "each")
             fields |= {"agent": agent, "model": model, "effort": effort, "folder_key": folder, "asks": "each"}
-            made = await asyncio.to_thread(_make, ctx, fields, f"{thread['id']}:{card.hash}", card.by_itself if body.get("alone") is True else None)
+            made = await asyncio.to_thread(_make, ctx, fields, f"{thread['id']}:{card.hash}", _ticked(card, body.get("plans")))
     except AideError as exc:
         raise page.refusal(ctx, exc) from exc
     except Refused as exc:
@@ -178,15 +199,17 @@ async def cards_make(request: Request, ctx: AppContext = CTX):
     return private({"made": {"id": made.id, "name": made.name, "icon": made.icon}})
 
 
-def _make(ctx: AppContext, fields: dict[str, str], origin: str, plan: dict[str, Any] | None) -> Aide:
-    """The helper with its schedule, or neither of them."""
-    data, svc = ctx.settings.data_dir, scheduled._service(ctx) if plan else None
-    row = page.by_itself(ctx, Aide(id="0" * 12, created_at=0, **fields), _usable(ctx, plan, fields["agent"])) if plan else None
+def _make(ctx: AppContext, fields: dict[str, str], origin: str, plans: list[dict[str, Any]]) -> Aide:
+    """The helper with all that it does by itself, or nothing at all."""
+    data, svc = ctx.settings.data_dir, scheduled._service(ctx) if plans else None
+    rows = [page.by_itself(ctx, Aide(id="0" * 12, created_at=0, **fields), _usable(ctx, plan, fields["agent"])) for plan in plans]
     aide_id = aides.save(data, fields, origin=origin)
-    if svc is not None and row is not None:
-        try:
+    try:
+        for row in rows:
             svc.save(replace(row, aide_id=aide_id))
-        except ValueError:
-            aides.drop(data, ctx.notes, aide_id)
-            raise
+    except ValueError:
+        for row in rows:
+            svc.delete(row.id)
+        aides.drop(data, ctx.notes, aide_id)
+        raise
     return aides.get(data, aide_id)

@@ -141,6 +141,7 @@ class FakeHuoTest {
         val before = System.currentTimeMillis()
         FeedWorker.once(app)
         assertTrue("it did not wait", System.currentTimeMillis() - before < 10_000)
+        phone.until("the quiet one") { "quiet" in phone.notices() }              // Android shows it a moment after it is given
         assertEquals(setOf("quiet"), phone.notices().keys)
         FeedWorker.once(app)
         assertTrue(phone.world().getJSONArray("asked").getString(2).startsWith("/api/app/feed?after=102&state=w0&wait=0 "))

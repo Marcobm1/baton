@@ -1,7 +1,6 @@
 // The other windows of Huo: a conversation he takes out to one of its own, or a page he opens apart.
 // They look like the main one: the page draws the bar and Windows only puts its three buttons there.
 
-import { inside } from "./address.js";
 import { Bar, overlay } from "./bar.js";
 
 export class MoreWindows {
@@ -12,15 +11,13 @@ export class MoreWindows {
     Object.assign(this, rest);
   }
 
-  /** What to make it with. What a page made itself (a blob) keeps the bar of Windows: it knows of no other. */
-  options(url) {
-    if (!inside(url, this.address())) return {};
+  /** What to make it with. */
+  options() {
     const look = this.look();
     return { backgroundColor: look.bar, titleBarStyle: "hidden", titleBarOverlay: overlay(look, this.zoom()) };
   }
 
-  add(win, url) {
-    if (!inside(url, this.address())) return;
+  add(win) {
     this.#all.set(win, { viewing: "", bar: new Bar(win, { look: this.look(), address: this.address, zoom: this.zoom, log: this.log }) });
     win.once("closed", () => this.#all.delete(win));
   }

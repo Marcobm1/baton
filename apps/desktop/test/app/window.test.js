@@ -125,9 +125,8 @@ describe("the window", only, () => {
     await until("the strip", () => other.evaluate(() => getComputedStyle(document.body).paddingTop === "34px"));
     await other.close();
     await page.evaluate(() => { window.open(URL.createObjectURL(new Blob(["<title>made</title>"], { type: "text/html" })), "_blank", "popup,width=500,height=400"); });
-    const made = await until("what the page made itself", () => app.windows().find((one) => one.url().startsWith("blob:")));
-    assert.equal(await made.evaluate(() => navigator.windowControlsOverlay.visible), false, "with the bar of Windows");
-    await made.close();
+    await new Promise((done) => setTimeout(done, 500));
+    assert.equal(await main(({ BrowserWindow }) => BrowserWindow.getAllWindows().length), 1, "what a page made itself would be an empty window");
   });
 
   test("notices: one arrives, pressing it opens its page, and the one he is reading is not shown", async () => {

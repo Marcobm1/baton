@@ -84,7 +84,9 @@ test("the app with a real Huo", only, async (t) => {
     await apart.waitForTimeout(1200);
     for (const what of await apart.evaluate(under)) covered.push(`in its own window: ${what}`);
     desk("shot", path.join(SHOTS, `huo-apart-${look}.png`));
-    await apart.close();
+    // As he closes it. When a page closes itself in the same instant that the theme changes, Electron 45 falls.
+    await app.evaluate(({ BrowserWindow }) => { BrowserWindow.getAllWindows().sort((a, b) => b.id - a.id)[0].close(); });
+    await until("it is closed", () => apart.isClosed());
   }
   assert.deepEqual(covered, []); // last, so that the pictures are there to see it
 });

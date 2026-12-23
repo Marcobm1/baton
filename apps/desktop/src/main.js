@@ -4,7 +4,7 @@
 import { execFile } from "node:child_process";
 import path from "node:path";
 import { BrowserWindow, Menu, Notification, app, clipboard, dialog, ipcMain, powerMonitor, session, shell } from "electron";
-import { HOME, callIn, inside, insideWindow, isHere, outside, readAddress, readCall } from "./address.js";
+import { HOME, callIn, inside, isHere, outside, readAddress, readCall } from "./address.js";
 import { Feed } from "./feed.js";
 import { isTools, keyAction, menuFor, spellingFor } from "./keys.js";
 import { openLog } from "./log.js";
@@ -293,14 +293,14 @@ async function run() {
     contents.on("will-navigate", stay);
     contents.on("will-redirect", stay);
     contents.setWindowOpenHandler(({ url, features }) => {
-      if (!insideWindow(url, address())) {
+      if (!inside(url, address())) {
         toBrowser(url);
         return { action: "deny" };
       }
       const size = /\bwidth=/.test(features) ? {} : { width: 1000, height: 800 };
-      return { action: "allow", overrideBrowserWindowOptions: { ...size, icon: ICON, autoHideMenuBar: true, ...others.options(url), webPreferences: PAGE } };
+      return { action: "allow", overrideBrowserWindowOptions: { ...size, icon: ICON, autoHideMenuBar: true, ...others.options(), webPreferences: PAGE } };
     });
-    contents.on("did-create-window", (win, { url }) => others.add(win, url));
+    contents.on("did-create-window", (win) => others.add(win));
     contents.on("before-input-event", (event, press) => {
       if (press.type !== "keyDown") return;
       if (isTools(press)) {

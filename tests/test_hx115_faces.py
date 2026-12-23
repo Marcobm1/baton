@@ -59,7 +59,7 @@ def test_he_chooses_its_picture(desk, huo, width, theme):  # noqa: F811
     expect(page.get_by_role("radio", name=EN["hp_i_owl"])).to_be_checked()
     page.wait_for_function("[...document.querySelectorAll('.hp-icons img, .hp-begin img')].every(n => n.complete && n.naturalWidth > 0)")
     assert page.evaluate("[...document.querySelectorAll('.hp-icons label')].every(n => n.offsetWidth >= 44 && n.offsetHeight >= 44)")
-    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
     picture(page, f"faces-{theme}-{width}")
     page.get_by_role("radio", name=EN["hp_i_owl"]).press("ArrowRight")                    # with the keyboard, as any choice
     expect(page.get_by_role("radio", name=EN["hp_i_frog"])).to_be_checked()

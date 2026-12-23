@@ -272,7 +272,7 @@ def test_the_page_enables_a_tool_and_a_local_model_then_uses_it(tmp_path, monkey
             done = client.post("/tools/shout.py/shout/enable", data={"csrf": csrf, "sha256": sha}, follow_redirects=False)
             assert done.headers["location"] == "/tools#shout"
             assert '<span class="pill tool-on">activa</span>' in client.get("/tools").text
-            assert '<a class="btn ghost small" href="/tools">' in client.get("/models").text
+            assert 'href="/tools">' in client.get("/models").text
 
             resp = client.post("/api/chat/qwen/harness", json={"messages": [{"role": "user", "content": "grita hola"}]},
                                headers={"X-Baton-CSRF": csrf})

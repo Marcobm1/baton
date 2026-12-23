@@ -194,7 +194,8 @@ limit and rolled back ("pytest -q timed out"). The limit only stops a hung run;
 GN-122 is the real fix (a faster suite).
 
 **60 minutes since HX-124 (2026-12-23).** Five versions of that day were cut at 30 minutes, three of them in a row. The folders the tests leave
-(one for each, with its time) said why: nothing was stuck. The last one had begun 4070 of 4908 tests, at 600 every two minutes when the PC was free
+(one for each, with its time) said why: they were going on until the end. In one of them two browser tests did pass their own 180 seconds (they take 10 and 17 on their own), which
+the retry of the failed ones is for; in the first and the last of the evening none did. The last one had begun 4070 of 4908 tests, at 600 every two minutes when the PC was free
 and at 150 while it was not, with a game engine, a renderer and other agents at work. At that pace a run needs up to 46 minutes. It protects no less, because what hangs is cut by the limit of each test. The
 cost: on a busy PC new tasks may wait up to an hour. A run that is cut is tried up to three times in all (`SLOW_TRIES`), two hours apart, so that one of them falls at night.
 

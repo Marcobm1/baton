@@ -58,6 +58,8 @@ Huo keeps its own name, logo, colours and words. What is copied is what it does.
 | HX-95 | An update that is told: a round button with what it brings, a notice, by itself or when he says; the time and the pull request in each row; the page ready for its apps | done |
 | HX-96 | A desktop app: its own window, notices, the system tray, its own updates ([apps](apps.md), [how it is made](../apps/desktop/README.md)) | done |
 | HX-97 | An Android app: notices, what is shared to it, QR, its own updates ([apps](apps.md)) | going |
+| HX-94 | What was left of the comparison: the pictures and the whole output of a step, letters and order in the side panel, what an update stops, new models marked | done |
+| HX-98 | Lighter to open: a chat in half the time on a slow phone ([numbers](performance.md)) | done |
 
 On the evening of the same day somebody who had built none of it went through the rows that were not whole in the morning: of 443, 238 were done, 55 were left
 out on purpose, and [148 are still missing or half there](t3code-parity/recount.md). HX-88 to HX-93 are those.

@@ -261,7 +261,7 @@ def test_it_goes_on_in_that_conversation_open_or_closed(site):
     assert site.users(mine._thread_id)[-1] == ("What is next?", f"timer:{TID}:Every morning")
     assert next(e for e in reversed(mine.events) if e["type"] == "user")["text"] == "What is next?"       # his words, as they are
     session = mine.session_id
-    site.chats.close(mine.id)
+    site.close(mine)
     assert site.run().kind == rc.QUEUED
     again = site.live(mine._thread_id)
     _wait(lambda: not again.busy)
@@ -328,7 +328,7 @@ def test_what_is_in_the_middle_goes_first(site, monkeypatch):
         spent.setattr(quotas, "all_windows", lambda *a: [{"provider": "claude", "kind": "5h", "left": 0, "verdict": "exhausted", "resets_at": time.time() + 3600, "resets_in_s": 3600}])
         with pytest.raises(rc.Skip, match="Claude Code has no quota left until"):
             ready()
-    site.chats.close(mine.id)
+    site.close(mine)
     monkeypatch.setattr(site.chats, "agent_sandbox_command", None)
     with pytest.raises(rc.NotYet, match="rt_why_container") as exc:
         ready()
@@ -362,7 +362,7 @@ def test_a_new_one_each_time_asks_him_what_he_said(site):
     second = site.run()
     assert second.thread_id != first.thread_id
     site.quiet(second.thread_id)
-    site.chats.close(live.id)                                   # opened again it still asks everything
+    site.close(live)                                   # opened again it still asks everything
     assert site.chats.get(site.start_his({**CLAUDE, "thread_id": first.thread_id}).json()["id"]).level == "each"
     site.add(thread_id="", folder="scratch", model=CLAUDE["model"], asks="full")
     assert site.quiet(site.run().thread_id).mode == "full"

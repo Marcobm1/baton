@@ -71,6 +71,10 @@ class Site:
         assert self.owner.post(f"/api/agents/{chat.id}/prompt", headers=self.headers, json={"text": text}).status_code == 202
         _wait(lambda: not chat.busy)
 
+    def close(self, chat):
+        """As his page does it: what the agent said is saved first. Without that, a slow computer has not yet."""
+        assert self.owner.post(f"/api/agents/{chat.id}/close", headers=self.headers).status_code == 200
+
     def stop(self, chat):
         assert self.owner.post(f"/api/agents/{chat.id}/cancel", headers=self.headers, json={}).status_code == 200
 
@@ -164,14 +168,14 @@ def test_one_starts_as_free_as_he_said_and_never_as_it_was_asked(site):
 def test_opened_again_it_still_asks_everything(site):
     tid = site.start()
     own_settings.put(site.data, "chat_asks", "edits")
-    site.chats.close(site.quiet(tid).id)
+    site.close(site.quiet(tid))
     assert site.ask(f"/{tid}/messages", {"text": "and now"}).status_code == 202
     assert site.quiet(tid).level == "each"
     # And so does one of his where he asked for everything, when his new ones ask less.
     his = site.his()
     assert his.level == "edits"
     site.owner.post(f"/api/agents/{his.id}/asks", headers=site.headers, json={"level": "each"})
-    site.chats.close(his.id)
+    site.close(his)
     assert site.chats.get(site.start_his({**CLAUDE, "thread_id": his._thread_id}).json()["id"]).level == "each"
 
 
@@ -316,7 +320,7 @@ def test_not_in_one_that_may_do_more(site):
         setattr(his, name, was)
     # A closed one is looked at before its agent is opened.
     site.history.set_asks(his._thread_id, json.dumps({"mode": "confirm", "level": "edits", "rules": []}))
-    site.chats.close(his.id)
+    site.close(his)
     refused(send(his), "free", 403)
     assert site.chats.for_thread(his._thread_id) is None
     own_settings.put(site.data, "outside_mode", "same")
@@ -674,7 +678,7 @@ def test_the_conversation_says_whose_it_is(page, site, bare, monkeypatch):
 def test_one_with_its_agent_closed_shows_what_arrives(page, site, bare):
     tab, base, expect = page
     tid = site.start("one")
-    site.chats.close(site.quiet(tid).id)
+    site.close(site.quiet(tid))
     tab.goto(f"{base}/chat?agent=claude-code&thread={tid}")
     expect(tab.locator(".msg-by")).to_have_count(1)
     assert site.ask(f"/{tid}/messages", {"text": "run make"}).status_code == 202

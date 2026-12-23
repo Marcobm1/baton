@@ -112,6 +112,8 @@ More that only his PC showed:
 
 - An app that a test starts does its own work each minute, also in the middle of the test. A test that counts who asked
   turns that work off or lets it fall in one of several tries (`test_hx91_list.py`, `test_hx98_light.py`).
+- An agent is closed as the page does it, `POST /api/agents/{id}/close`: that saves what it said first. `agent_chats.close`
+  right after an answer leaves it to Huo's next look, and on a slow computer the conversation has nothing yet.
 - What a browser test waits for has 20 s (`expect.set_options` in `tests/conftest.py`), not Playwright's 5: with eight tests
   at once, starting a program or copying a folder takes longer than that. A shorter one goes in the test that needs it.
 - Run the suite from a plain PowerShell. `MSYS_NO_PATHCONV=1`, handy in Git Bash, breaks every `git push` to a folder of

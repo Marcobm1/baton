@@ -1532,7 +1532,7 @@ Every page was photographed at 390 and 1440 px in both themes, and looked at. Wh
 - Three tests depended on the hour or on being quick: quiet hours "to 23:59" leave a minute out, and the update button goes off before its request arrives.
 
 **Seen once and not explained:** `test_hx60_writing.py::test_he_keeps_one_and_takes_it_back[390]` failed on GitHub (two Ctrl+S right after Undo, and no request in 15 s).
-It passed 78 times here, half of them with 24 at once. If it comes back, print the text of the box and whether the list is open.
+It passed 108 times here, 54 at 390 px, and 60 with 24 tests at once. If it comes back, print the text of the box and whether the list is open.
 
 ## Update protocol
 

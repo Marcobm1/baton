@@ -105,10 +105,13 @@ and green. A plug-in that wrote down each `subprocess.Popen` of the suite showed
 `_host_programs_do_not_start`: a test that starts one of these programs *of this computer* gets `FileNotFoundError`, as on a
 computer without it. A pretend program that a test makes starts as always. A new program with an account goes in `_HOST_PROGRAMS`.
 
-Result: 26 tests that run tasks went from over two minutes to 16 seconds.
+Result: 26 tests that run tasks went from over two minutes to 16 seconds, and the whole suite, run on his PC as an update
+runs it (`pytest -q`), from about 25 minutes to 9 min 51 s (4029 tests).
 
-Two more things that only his PC showed:
+More that only his PC showed:
 
+- An app that a test starts does its own work each minute, also in the middle of the test. A test that counts who asked
+  turns that work off or lets it fall in one of several tries (`test_hx91_list.py`, `test_hx98_light.py`).
 - What a browser test waits for has 20 s (`expect.set_options` in `tests/conftest.py`), not Playwright's 5: with eight tests
   at once, starting a program or copying a folder takes longer than that. A shorter one goes in the test that needs it.
 - Run the suite from a plain PowerShell. `MSYS_NO_PATHCONV=1`, handy in Git Bash, breaks every `git push` to a folder of

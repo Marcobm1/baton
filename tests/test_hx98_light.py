@@ -90,8 +90,10 @@ def test_a_page_opens_the_database_a_few_times(huo, opened, monkeypatch, path, m
     looked, real = [], shutil.which
     monkeypatch.setattr(shutil, "which", lambda *a, **k: looked.append(a[0]) or real(*a, **k))
     client.get(path)                                                    # this one looks for each program again
-    looked.clear()
-    opened.clear()
-    assert client.get(path).status_code == 200
-    assert len(opened) <= most, len(opened)
-    assert not looked, looked
+    seen = []
+    for _ in range(4):                                                  # what Huo does by itself each minute may fall in one of them
+        looked.clear()
+        opened.clear()
+        assert client.get(path).status_code == 200
+        seen.append((len(opened), list(looked)))
+    assert any(many <= most and not programs for many, programs in seen), seen

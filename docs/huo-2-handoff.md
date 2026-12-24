@@ -1841,7 +1841,14 @@ A page went over all the words of Huo about nine times to pick those of its scri
 - **For whoever gives words to a script:** `under(ctx.t, "xx_")` from `tongue.py`, not `for k, v in ctx.t.items()`. A test looks for the second one.
 - A Learn test failed once in CI: it waited for the answer to a request sent as the page left, and Chromium does not always tell of it. It waits for the request now.
 
-**Next:** HX-132 (a voice message to the bot) needs a package more, so [it is his to decide](task-notes.md#hx-132). LE-22 (Python blocks he edits, with hidden tests) needs [two decisions](task-notes.md#le-22) of his first. What waits for Marco: HX-34, HX-101, HX-129, HX-130 and HX-132.
+## HX-136 | The same connection again (2026-12-24)
+
+While Huo serves, `db.connect` gives a connection that is already open ([numbers, and what could go wrong](performance.md#the-same-connection-again-hx-136-2026-12-24)).
+Nothing changes for who calls it: a block, a transaction, and after it the connection and its cursors are not to be used.
+
+- **For whoever writes a query:** take the rows inside the block (`fetchall`, `fetchone`). A cursor carried out of it is closed, as it always was.
+
+**Next:** HX-137 (the tests of an update take less on his PC, [what it is](task-notes.md#hx-137)). HX-132 (a voice message to the bot) needs a package more, so [it is his to decide](task-notes.md#hx-132). LE-22 (Python blocks he edits, with hidden tests) needs [two decisions](task-notes.md#le-22) of his first. What waits for Marco: HX-34, HX-101, HX-129, HX-130 and HX-132.
 
 ## Update protocol
 

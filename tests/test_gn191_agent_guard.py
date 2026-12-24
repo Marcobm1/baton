@@ -278,6 +278,31 @@ def test_the_worktrees_of_a_repository_are_asked_about_once_and_all_are_seen(env
     assert len([cwd for cwd in asked if cwd]) == 4          # two questions for the three that share it, two for the other
 
 
+def test_a_folder_where_git_does_not_answer_hides_no_other(env, monkeypatch, capsys):
+    tmp, real = env["tmp"], g._git
+    repos = {name: _repo_with_origin(tmp, name, f"https://github.com/Marcobm1/{name}.git") for name in ("baton", "slow")}
+    g.install_git("Marcobm1", [tmp / "roots"])
+    g.audit([tmp / "roots"])
+
+    def answers(*stuck):
+        def ask(*args, cwd=None):
+            if cwd in stuck:
+                raise subprocess.TimeoutExpired("git", 30)
+            return real(*args, cwd=cwd)
+        monkeypatch.setattr(g, "_git", ask)
+
+    answers(repos["slow"])
+    for repo in repos.values():
+        git("remote", "add", "backup", "https://gitcopies.com/team/x.git", cwd=repo)
+    assert [Path(f["repo"]).name for f in g.audit([tmp / "roots"]) if f["kind"] == "remote_added"] == ["baton"] and "1 folder" in capsys.readouterr().err
+    answers()               # what was known of it was kept: what came meanwhile is still new, and only that
+    assert [(Path(f["repo"]).name, f["remote"]) for f in g.audit([tmp / "roots"]) if f["kind"] == "remote_added"] == [("slow", "backup")]
+    more = [_repo_with_origin(tmp, name, f"https://github.com/Marcobm1/{name}.git") for name in ("two", "three")]
+    answers(repos["slow"], *more)
+    with pytest.raises(subprocess.TimeoutExpired):          # it answers nowhere
+        g.audit([tmp / "roots"])
+
+
 def test_repositories_are_found_where_they_were(tmp_path):
     for name in ("a/.git", "a/b/c/.git", "one/two/three/four/.git", "one/two/three/four/five/.git", ".hidden/x/.git", "node_modules/y/.git"):
         (tmp_path / name).mkdir(parents=True)

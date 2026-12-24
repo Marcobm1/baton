@@ -281,7 +281,10 @@ class GitLines:
             try:
                 if not written or before.get(folder) != written:
                     self.note(folder)
-            except (WorkbenchError, OSError):
+            except WorkbenchError as exc:
+                if workbench.REFUSED not in exc.detail:
+                    continue                    # git runs nothing there either, until its files change
+            except OSError:
                 continue
             self._looked[folder] = written
 

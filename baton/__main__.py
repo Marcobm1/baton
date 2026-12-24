@@ -99,9 +99,8 @@ def _log_config() -> dict:
     return config
 
 
-# Seconds an open connection may hold up a shutdown. Pages keep event streams
-# open (the task map, a running task, a chat); without a limit uvicorn waits for
-# them for ever and a restart leaves Baton down until every such tab is closed.
+# Seconds an open connection may hold up a shutdown: an answer that is being written has them to end.
+# The event streams of the pages, which never end by themselves, are ended at once (closing.py).
 SHUTDOWN_GRACE = 5
 
 
@@ -125,6 +124,11 @@ def _server(app, host: str, port: int, end=None):
     import uvicorn
 
     class Server(uvicorn.Server):
+        async def shutdown(self, sockets=None) -> None:
+            if (streams := getattr(getattr(app, "state", None), "streams", None)) is not None:
+                streams.end()
+            await super().shutdown(sockets)
+
         async def serve(self, sockets=None) -> None:
             try:
                 await super().serve(sockets)

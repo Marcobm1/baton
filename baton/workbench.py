@@ -83,6 +83,9 @@ SECRET_NAMES = re.compile(
 SECRET_OK = re.compile(r"\.(example|sample|template|dist)$", re.IGNORECASE)
 
 
+REFUSED = "detected dubious ownership"      # git does not work in a folder of another account
+
+
 class WorkbenchError(Exception):
     """`key` names the page's text (`wb_err_<key>`)."""
 
@@ -110,8 +113,8 @@ def git(folder: Path, args: list[str], *, env: dict[str, str] | None = None, dat
         log.info("Workbench: git %s could not run (%s)", args[0], type(exc).__name__)
         raise WorkbenchError("git", 502, type(exc).__name__) from exc
     if r.returncode not in tuple(ok):
-        # A folder that is no repository is asked about all day while a page shows it: that is an answer, not news.
-        log.log(logging.DEBUG if "not a git repository" in (r.stderr or "") else logging.INFO, "Workbench: git %s exited with %s", args[0], r.returncode)
+        # A folder that is no repository, or whose files are of another account, is asked about all day: that is an answer, not news.
+        log.log(logging.DEBUG if any(said in (r.stderr or "") for said in ("not a git repository", REFUSED)) else logging.INFO, "Workbench: git %s exited with %s", args[0], r.returncode)
         raise WorkbenchError("git", 502, (r.stderr or "").strip()[-600:])
     return r.stdout
 

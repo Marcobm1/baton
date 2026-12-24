@@ -76,24 +76,29 @@ def state(folder: Path) -> dict[str, Any]:
     """Where the folder's branch is against GitHub, as of the last fetch. Reads only."""
     if not workbench.is_repo(folder):
         return {"git": False}
-    branch = workbench.branch(folder)
-    url = git(folder, ["config", "--get", "remote.origin.url"], ok=(0, 1)).strip()
-    changed = workbench.status(folder, "--untracked-files=normal", "--no-renames")
-    where = _git_dir(folder)
-    main, remote = default_branch(folder), f"refs/remotes/origin/{branch}"
+    # The page asks for this after each turn and each press: every question more is a program more, 25 to 40 ms on Windows (HX-138).
+    seen, refs = workbench.look(folder), workbench.refs(folder, "refs/heads", "refs/remotes/origin")
+    branch = next((name.removeprefix("refs/heads/") for name, ref in refs.items() if ref.here), "") or workbench.branch(folder)
+    url = (seen.value("remote.origin.url") or git(folder, ["config", "--get", "remote.origin.url"], ok=(0, 1))).strip()
+    changed = workbench.status(folder, "--untracked-files=normal", "--no-renames", seen=seen)
+    where, main = seen.git_dir, workbench.main_branch(folder, refs).removeprefix("origin/")
+    remote, base = refs.get(f"refs/remotes/origin/{branch}"), refs.get(f"refs/remotes/origin/{main}")
     out: dict[str, Any] = {
         "git": True, "branch": branch, "main": main, "is_main": bool(branch) and branch == main,
         "origin": bool(url), "repo": _remote_repo(url), "changed": bool(changed),
         "stopped": any((where / name).exists() for name in STOPPED),
         "sent": False, "ahead": 0, "behind": 0, "own": 0}
-    if not branch or not _exists(folder, "HEAD"):
+    if not branch or not seen.head:
         return out
-    if url and _exists(folder, remote):
-        out.update(sent=True, ahead=_count(folder, f"{remote}..HEAD"), behind=_count(folder, f"HEAD..{remote}"))
-    elif url:
-        out["ahead"] = _count(folder, "HEAD", "--not", "--remotes=origin")
-    if not out["is_main"] and _exists(folder, f"refs/remotes/origin/{main}"):
-        out["own"] = _count(folder, f"refs/remotes/origin/{main}..HEAD")
+    if url and remote:
+        out["sent"] = True
+        if remote.commit != seen.head:          # the same commit: nothing to count
+            behind, _, ahead = git(folder, ["rev-list", "--count", "--left-right", f"{remote.commit}...{seen.head}", "--"]).strip().partition("\t")
+            out.update(ahead=int(ahead), behind=int(behind))
+    elif url and not any(ref.commit == seen.head for name, ref in refs.items() if name.startswith("refs/remotes/")):
+        out["ahead"] = _count(folder, seen.head, "--not", "--remotes=origin")
+    if not out["is_main"] and base and base.commit != seen.head:
+        out["own"] = _count(folder, f"{base.commit}..{seen.head}")
     return out
 
 

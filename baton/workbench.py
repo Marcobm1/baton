@@ -31,6 +31,7 @@ import threading
 import time
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager, nullcontext
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
@@ -125,22 +126,49 @@ _PLAIN = re.compile(r"^(core\.(autocrlf|eol|safecrlf|filemode|symlinks|ignorecas
 _LFS_CONFIG = '[lfs]\n\tstorage = "{}"\n\tskipdownloaderrors = true\n[filter "lfs"]\n\tclean = git-lfs clean -- %f\n\tsmudge = git-lfs smudge -- %f\n\tprocess = git-lfs filter-process\n\trequired = true\n'
 
 
+@dataclass(frozen=True)
+class Look:
+    """What git says of a repository in two questions, for whoever has more than one thing to ask of it (HX-138)."""
+    form: str                               # "sha1" or "sha256"
+    git_dir: Path                           # of this copy: a worktree has its own
+    index: Path
+    objects: Path
+    exclude: Path
+    head: str                               # "" before the first commit
+    config: tuple[tuple[str, str], ...]     # the repository's own: whoever has several lines of one name, the last counts
+
+    def value(self, name: str) -> str:
+        return next((value for one, value in reversed(self.config) if one == name), "")
+
+
+def look(folder: Path) -> Look:
+    ask = ["rev-parse", "--path-format=absolute", "--show-object-format", "--absolute-git-dir", "--git-path", "index", "--git-path", "objects",
+           "--git-path", "info/exclude"]
+    said = git(folder, [*ask, "HEAD"], ok=(0, 128)).splitlines()        # 128 with the rest said: there is no commit yet
+    if len(said) != 6:
+        said = [*git(folder, ask).splitlines(), ""]
+    if len(said) != 6:
+        raise WorkbenchError("git", 502, "unexpected answer of rev-parse")
+    return Look(said[0], *map(Path, said[1:5]), said[5] if said[5] != "HEAD" else "", tuple(own_config(folder)))
+
+
+def own_config(folder: Path) -> list[tuple[str, str]]:
+    """The repository's own config, name and value, without what it includes."""
+    out = git(folder, ["config", "--local", "--no-includes", "--list", "-z"], ok=(0, 1))
+    return [(name, value) for name, _, value in (record.partition("\n") for record in out.split("\0") if record)]
+
+
 @contextmanager
-def apart(folder: Path) -> Iterator[dict[str, str]]:
+def apart(folder: Path, seen: Look | None = None) -> Iterator[dict[str, str]]:
     """GN-234: the environment for git commands that read the files of `folder` (`diff`, `status`,
     `add`): its objects, its index and its files, with a config of Huo's instead of the
     repository's. An agent confined to its container can write that config, and a filter named
     there would run here, out of the container, each time the page asked for the changes."""
-    asked = git(folder, ["rev-parse", "--path-format=absolute", "--show-object-format", "--git-path", "index",
-                         "--git-path", "objects", "--git-path", "info/exclude"]).splitlines()
-    if len(asked) != 4:
-        raise WorkbenchError("git", 502, "unexpected answer of rev-parse")
-    form, index, objects, exclude = asked[0], *map(Path, asked[1:])
-    here = head(folder)
+    seen = seen or look(folder)
+    form, index, objects, exclude, here = seen.form, seen.index, seen.objects, seen.exclude, seen.head
     config = ["[core]", f"\trepositoryformatversion = {0 if form == 'sha1' else 1}", "\tbare = false"]
     lfs = False
-    for record in git(folder, ["config", "--local", "--no-includes", "--list", "-z"], ok=(0, 1)).split("\0"):
-        name, _, value = record.partition("\n")
+    for name, value in seen.config:
         if not _PLAIN.match(name):
             continue
         if name == "filter.lfs.clean":
@@ -171,9 +199,9 @@ def apart(folder: Path) -> Iterator[dict[str, str]]:
 SUBMODULES = "--ignore-submodules=dirty"
 
 
-def status(folder: Path, *args: str) -> str:
+def status(folder: Path, *args: str, seen: Look | None = None) -> str:
     """`git status --porcelain -z` of a folder an agent writes in."""
-    with apart(folder) as env:
+    with apart(folder, seen) as env:
         return git(folder, ["status", "--porcelain", "-z", SUBMODULES, *args], env=env)
 
 
@@ -189,10 +217,8 @@ def is_lfs(name: str, value: str) -> bool:
 def planted(folder: Path) -> list[str]:
     """Names in the repository's own config that would make git run something. Git LFS, by its
     usual command, is not one: `git lfs install --local` writes it."""
-    out = git(folder, ["config", "--local", "--no-includes", "--list", "-z"], ok=(0, 1))
     found = []
-    for record in out.split("\0"):
-        name, _, value = record.partition("\n")
+    for name, value in own_config(folder):
         if not PLANTED.match(name):
             continue
         if is_lfs(name, value):
@@ -214,13 +240,29 @@ def _commit(folder: Path, name: str) -> str:
     return git(folder, ["rev-parse", "--verify", "-q", "--end-of-options", name + "^{commit}"]).strip()
 
 
-def main_branch(folder: Path) -> str:
+_MAINS = ("refs/remotes/origin/main", "refs/remotes/origin/master", "refs/heads/main", "refs/heads/master")
+
+
+@dataclass(frozen=True)
+class Ref:
+    commit: str
+    to: str             # the name it stands for, if it is only another name
+    here: bool          # the branch this copy is in
+
+
+def refs(folder: Path, *under: str) -> dict[str, Ref]:
+    """The branches with those names, or under them, and the commit of each: one question for all (HX-138)."""
+    out = git(folder, ["for-each-ref", "--format=%(refname)%00%(objectname)%00%(symref)%00%(HEAD)", *under])
+    lines = (line.split("\0") for line in out.split("\n") if line.count("\0") == 3)
+    return {name: Ref(commit, to, here == "*") for name, commit, to, here in lines}
+
+
+def main_branch(folder: Path, known: dict[str, Ref] | None = None) -> str:
     """The branch this one will go to: what `origin` calls its default, or main or master."""
-    ref = git(folder, ["symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD"], ok=(0, 1)).strip()
-    for name in (ref, "origin/main", "origin/master", "main", "master"):
-        if name and git(folder, ["rev-parse", "--verify", "-q", name + "^{commit}"], ok=(0, 1)).strip():
-            return name
-    return ""
+    known = refs(folder, "refs/remotes/origin/HEAD", *_MAINS) if known is None else known
+    default = known.get("refs/remotes/origin/HEAD")             # git leaves it out when the one it stands for is gone
+    named = [default.to] if default else []
+    return next((name.removeprefix("refs/remotes/").removeprefix("refs/heads/") for name in (*named, *_MAINS) if name in known or name in named), "")
 
 
 def base_of(folder: Path, scope: str) -> tuple[str, str]:

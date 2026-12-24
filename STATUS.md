@@ -18,9 +18,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-24: LE-31, LE-17: the first five exercises with code in his course (NumPy), and the image that runs them, built and checked ([what was tried](docs/learning.md#where-python-run-code-executes-le-06-decided-2026-12-13))
+- 2026-12-24: HX-141: an update runs again one by one the tests that failed, so a busy PC does not refuse a good version
 - 2026-12-24: HX-140: the keys of a project, encrypted by Windows, given to its tasks and never in a log or a push ([how](docs/project-keys.md))
-- 2026-12-24: LE-22: code he writes in a part, checked in the sandbox by tests he does not see, with hints ([how](docs/learning.md#python-he-writes-le-22-2026-12-24))
-- 2026-12-24: LE-30: an answer about a reading that ends while its page is written is shown, not told as cut off ([why](docs/learning.md#readings-le-26-2026-12-22))
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -72,18 +72,12 @@ links:
 - [ ] [GN-211] (Marco) Live check: inbox issue, Allow on Telegram, Claude Code in the sandbox, PR left open (after: GN-207)
   [Checks](docs/task-notes.md#gn-211)
 ### Learn section (LE)
-- [ ] [LE-17] (Marco) Live check: run his course's blocks in the sandbox with Docker up (after: LE-07)
-  [Checks](docs/task-notes.md#le-17)
 - [ ] [LE-10] (Marco) Live check: an exercise corrected by the real Claude Code (after: LE-08)
   [Checks](docs/task-notes.md#le-10)
 - [ ] [LE-25] (Marco) Live check: ask the helper while reading a real part (after: LE-24)
   [Checks](docs/task-notes.md#le-25)
 - [ ] [LE-27] (Marco) Live check: give Readings the next thing he reads (after: LE-26)
   [Checks](docs/task-notes.md#le-27)
-- [ ] [LE-31] Write the first python check blocks of his course (after: LE-22)
-  [What to write and how to check it](docs/task-notes.md#le-31)
-  Repo: Marcobm1/aprendizaje
-  Recommended: claude-code, opus, high
 ### Team collaboration (TC)
 - [ ] [TC-15] Add execution dashboard (after: TC-10, TC-02)
   [Plan](docs/team-roadmap.md)
@@ -145,9 +139,9 @@ links:
 - 2026-12-20 (Marco): shift left (check > skill > repo > global > nota); Huo writes a global rule only on his click ([docs](docs/shift-left.md)).
 
 ## Log
+- 2026-12-24 (claude-code): HX-141: `ONE_BY_ONE` in self_update.py. LE-31, LE-17: blocks in Marcobm1/aprendizaje (pull request 37, his to review), image built; Map: LE-17 and LE-31 closed
 - 2026-12-24 (claude-code): HX-140: project_secrets.py, table `project_secrets`, `_keys` and `_check_keys` in runner.py, `SECRET_NAMES` in ping.py, `also` in secret_scrub.py
 - 2026-12-24 (claude-code): LE-22: learn_code.py, learn_judge.py, `python_check` in learning.py and learn_render.py, static/learn-code.js, table `learn_code`
 - 2026-12-24 (claude-code): LE-30: `get`, `all`, `asks` and `_settled` in learn_log.py, routes/learn_log.py; tests/test_le30_just_ended.py
 - 2026-12-24 (claude-code): HX-139: projects.html, routes/projects.py, theme.js, needs-you.js, daily.css; daily.js and _daily.html are gone; tests/test_hx139_projects.py
 - 2026-12-24 (claude-code): HX-132: `from_ogg` in voice.py, `_listen` and `_heard` in telegram_write.py, `fetch` in telegram_approvals.py; the package `av`
-- 2026-12-24 (claude-code): HX-138: `Look`, `look`, `refs` in workbench.py, `state` in git_actions.py; tests/test_hx138_fewer_gits.py

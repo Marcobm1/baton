@@ -1897,7 +1897,8 @@ He said yes to code he edits, isolated and with no network. A `python check` blo
 
 - **For whoever draws, sends or indexes a part:** of a `PythonCheck` only `prompt` and `start` go out. The rest has `repr=False` so that it does not slip into a log; a test looks for it in every page.
 - `learn_judge.py` is sent to the container as text: standard library only, and nothing in Huo calls it.
-- Tried in real containers with `python:3.13`; **not** with the runner's own image, which he has not built (LE-17), nor on his phone. His course has no such block yet (LE-31).
+- Tried in real containers, and since LE-17 with the runner's own image; **not** on his phone.
+- **His first five blocks (LE-31)** are in the NumPy topic of `Marcobm1/aprendizaje` (pull request 37). Each one was tried there with the code it starts with, right answers written in more than one way and the usual mistakes: 12 pass, 21 do not. `[[id]]` alone in a text writes the glossary's own words ("rebanada (slice)"), so mind the article before it or give the words: `[[slice|slice]]`.
 - In his answer of 2026-12-24 he also decided HX-129: secrets of a project, yes (HX-140); sessions begun outside Huo, not now; the guest link and the Android emulator, no; Learn with his projects, later.
 
 ## HX-140 | Keys of a project (2026-12-24)
@@ -1913,6 +1914,14 @@ He writes a key once, in the settings of a project; its tasks get it as an envir
 - Tried with invented agents; **not** with the real ones. Conversations do not get them.
 
 **Next:** nothing of HX is open for an agent. What waits for Marco: HX-34, HX-101, HX-129 and HX-130.
+
+## HX-141 | A busy PC does not refuse a good version (2026-12-24)
+
+Two updates in a row did not go in on his PC: one ran out of its hour, and in the other 17 tests with nothing in common failed, and failed again. One by one they all passed, with the PC still busy (processor at 97 %, 4 GB of memory free: other heavy programs were running).
+
+- The second run of the updater used every core again, so it met the same crowd. Now it runs one test at a time (`-n 0`) when up to `ONE_BY_ONE` (60) failed; with more it stays as it was, for that is no accident and one by one would take too long.
+- A test that fails for a real reason fails alone too, so nothing bad gets in by this.
+- **Open:** the updater keeps only the names of what failed, never the output (it can hold private data), so why each one failed is not known afterwards.
 
 ## Update protocol
 

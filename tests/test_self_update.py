@@ -153,6 +153,28 @@ def test_failed_tests_never_touch_what_runs(checkout, monkeypatch):
     update.restart.assert_not_called()
 
 
+@pytest.mark.parametrize("many, alone", [(self_update.ONE_BY_ONE, ["-n", "0"]), (self_update.ONE_BY_ONE + 1, [])])
+def test_many_failures_are_not_run_again_one_by_one(checkout, monkeypatch, many, alone):
+    update, _ = checkout
+    node_ids = [f"tests/test_other.py::test_{n}" for n in range(many)]
+    real_run, calls = subprocess.run, []
+
+    def fake_pytest(argv, **kwargs):
+        if argv[1:3] != ["-m", "pytest"]:
+            return real_run(argv, **kwargs)
+        calls.append(argv)
+        if len(calls) == 1:
+            cache = Path(argv[6].removeprefix("cache_dir=")) / "v/cache/lastfailed"
+            cache.parent.mkdir(parents=True)
+            cache.write_text(json.dumps(dict.fromkeys(node_ids, True)), encoding="utf-8")
+        return subprocess.CompletedProcess(argv, 1, "", "")
+
+    monkeypatch.setattr(subprocess, "run", fake_pytest)
+    update.check()
+    assert calls[1:] == [[*calls[0], *alone, "--", *node_ids]]
+    assert update.failed_target == update.pending
+
+
 @pytest.mark.parametrize("retry_exit", [0, 1])
 def test_update_retries_only_the_failed_tests_once(checkout, monkeypatch, tmp_path, retry_exit):
     update, _ = checkout
@@ -176,7 +198,7 @@ def test_update_retries_only_the_failed_tests_once(checkout, monkeypatch, tmp_pa
             cache.parent.mkdir(parents=True)
             cache.write_text(json.dumps(dict.fromkeys(node_ids, True)), encoding="utf-8")
             return subprocess.CompletedProcess(argv, 1, "private-output", "")
-        assert argv == [*calls[0], "--", *node_ids]
+        assert argv == [*calls[0], "-n", "0", "--", *node_ids]              # HX-141: one at a time
         return subprocess.CompletedProcess(argv, retry_exit, "private-output", "")
 
     monkeypatch.setattr(subprocess, "run", fake_pytest)

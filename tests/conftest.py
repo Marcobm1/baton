@@ -447,6 +447,15 @@ def _a_new_database_is_a_copy(request, monkeypatch, tmp_path_factory):
     monkeypatch.setattr(db, "_ensure_initialized", made)
 
 
+@pytest.fixture(autouse=True)
+def _the_minute_begins_later(monkeypatch):
+    # HX-137: with each app that a test opened, the round of the minute (thirty steps) began, and closing the app waited for it. The
+    # tests of a step ask for the round themselves (`app.state.quota_tick()`), and would have two at once.
+    from baton import web
+
+    monkeypatch.setattr(web, "TICK_AT_START", False)
+
+
 _HEAD: list[str] = []
 
 

@@ -140,6 +140,7 @@ ADMISSION_MAX_QUOTA_AGE_SECONDS = 15 * 60
 ADMISSION_WINDOWS = {"opencode": ("5h", "week", "month")}
 # How often the GPU temperature is checked; read on every round so a test can shorten it.
 THERMAL_CHECK_SECONDS = 5
+TICK_AT_START = True         # the minute's round begins with Huo; a test that wants one asks for it (HX-137)
 _STATIC_V: str | None = None
 
 
@@ -894,11 +895,14 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     async def _loop(stopping: asyncio.Event):
         # Check once a minute whether usage or quota refreshes are due; work runs
         # in a thread so HTTP handlers stay responsive.
+        first = True
         while not stopping.is_set():
             try:
-                await asyncio.to_thread(_quota_tick)
+                if TICK_AT_START or not first:
+                    await asyncio.to_thread(_quota_tick)
             except Exception:  # never let the loop die
                 logging.getLogger(__name__).exception("Background tick failed")
+            first = False
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(stopping.wait(), 60)
 

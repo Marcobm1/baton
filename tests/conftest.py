@@ -10,14 +10,19 @@ them by default, so a Codex chat goal saw the owner's real quota and stopped
 with "quota" whenever his Codex window was under 10 % (GN-98).
 """
 
+import contextlib
 import functools
 import os
 import shutil
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
+import anyio.from_thread
 import pytest
+from jinja2 import FileSystemLoader
+from starlette.testclient import TestClient
 
 from baton import agent_chat, agents, config, egress, ping, plain_report, quotas, reach, usage
 
@@ -416,6 +421,7 @@ def _host_claude_rules_hidden(monkeypatch):
     monkeypatch.setattr(claude_own, "allowed", lambda: real() if os.environ.get("CLAUDE_CONFIG_DIR") != host else [])
 
 
+_TEMPLATES = Path(config.__file__).resolve().parent / "templates"
 _MOULD: list[bytes] = []
 
 
@@ -445,6 +451,50 @@ def _a_new_database_is_a_copy(request, monkeypatch, tmp_path_factory):
         real(data_dir, path)
 
     monkeypatch.setattr(db, "_ensure_initialized", made)
+
+
+@pytest.fixture(autouse=True)
+def _one_loop_for_each_test(monkeypatch):
+    # HX-137: a `TestClient` outside of a `with` made a thread, an event loop and its pool of threads for each request, and took them down
+    # after it: on Windows more than what Huo did with the request, and a page in a browser asks for eighty things. Here the
+    # requests of a test share one, as those of Huo do, and it goes with the test.
+    kept, lock, real = [], threading.Lock(), TestClient._portal_factory
+
+    @contextlib.contextmanager
+    def shared(self):
+        if self.portal is not None:
+            with real(self) as portal:
+                yield portal
+            return
+        with lock:
+            if not kept:
+                opened = anyio.from_thread.start_blocking_portal(**self.async_backend)
+                kept.extend((opened, opened.__enter__()))
+        yield kept[1]
+
+    monkeypatch.setattr(TestClient, "_portal_factory", shared)
+    yield
+    if kept:
+        kept[0].__exit__(None, None, None)
+
+
+@functools.cache
+def _template(folder: str, name: str):
+    return _read_template(FileSystemLoader(folder), None, name)
+
+
+_read_template = FileSystemLoader.get_source
+
+
+@pytest.fixture(autouse=True)
+def _the_templates_are_read_once(monkeypatch):
+    # HX-137: each app reads the sixty templates of Huo when it opens, and they do not change in a run. Those of another folder, as always.
+    def read(self, environment, name):
+        if [Path(place) for place in self.searchpath] != [_TEMPLATES]:
+            return _read_template(self, environment, name)
+        return _template(str(_TEMPLATES), name)
+
+    monkeypatch.setattr(FileSystemLoader, "get_source", read)
 
 
 @pytest.fixture(autouse=True)

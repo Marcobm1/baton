@@ -85,7 +85,7 @@ def test_token_reads_needs_with_three_fields_per_item(tmp_path, monkeypatch):
     r = client.get("/api/needs", headers=_bearer(raw))
     assert r.status_code == 200 and r.headers["content-type"].startswith("application/json")
     data = r.json()
-    assert set(data) == {"keys", "items"}
+    assert set(data) == {"keys", "items", "inbox"} and isinstance(data["inbox"], int)      # HX-127: how many, never what
     assert sorted(data["keys"]) == ["checkpoint:checkpoint", "pr-open:pr"]
     for item in data["items"]:
         assert set(item) == {"key", "href", "title"}

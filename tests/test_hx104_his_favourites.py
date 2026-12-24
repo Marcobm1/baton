@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from baton import db, pull_watch, usage_page
+from baton import db, marks, pull_watch, usage_page
 from baton.task_store import Task
 from test_chat_layout_browser import chat_site
 from test_hx25_composer_menu import _start, browser_only, chromium, huo  # noqa: F401
@@ -123,14 +123,14 @@ def test_the_list_says_what_each_one_is_at(chromium, huo, look, theme):  # noqa:
     chat = app.state.agent_chats.get(_start(huo, "claude-code"))
     client.post(f"/api/agents/{chat.id}/prompt", headers=headers, json={"text": "slow 60"})
     assert _until(lambda: chat._thread_id and chat.busy)
-    seen = json.dumps({done: -1})
     try:
         with chat_site(app) as base:
             for width, height in ((1440, 900), (390, 820)):
                 phone = width < 500
+                marks.save(ctx.settings.data_dir, [("chat:" + done, "unseen", 0)])            # opened on the other one, it is read here too
                 context = browser.new_context(viewport={"width": width, "height": height}, color_scheme=theme, has_touch=phone, is_mobile=phone, reduced_motion="reduce")
                 page = context.new_page()
-                page.add_init_script(f"localStorage.setItem('baton-look', '{look}'); localStorage.setItem('baton-theme', '{theme}'); if (!localStorage.getItem('baton-chat-seen')) localStorage.setItem('baton-chat-seen', '{seen}')")
+                page.add_init_script(f"localStorage.setItem('baton-look', '{look}'); localStorage.setItem('baton-theme', '{theme}')")
                 page.goto(f"{base}/chat?agent=codex&thread={old}")
                 row = lambda tid: page.locator(f'.thread-item[data-thread-id="{tid}"]')  # noqa: E731, B023
                 expect(row(old)).to_have_count(1, timeout=15000)

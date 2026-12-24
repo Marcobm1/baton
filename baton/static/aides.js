@@ -156,7 +156,13 @@ async function write(aide) {
     holder.append(pick, face(one));
     return holder;
   }));
-  const helped = aide ? null : help();
+  const helped = aide ? null : help(), talked = aide ? make("p", "hp-help") : null;
+  if (aide) {                 // HX-134: in a conversation of its own he says what should change, and it comes back on a card
+    const go = make("a", "btn ghost small", t("f_talk"));
+    go.href = "/chat?" + new URLSearchParams({aide: aide.id, prompt: t("f_talk_text")});
+    go.prepend(icon("spark"));
+    talked.append(go, make("small", "", t("f_talk_hint")));
+  }
   // HX-123: what he wrote goes to the chat, where an agent answers with the whole helper on a card. A text too long for a link needs no help.
   function help() {
     const row = make("p", "hp-help"), go = make("a", "btn ghost small"), to = new URL(advice.href), one = to.searchParams.get("prompt"), first = now.folder;
@@ -207,7 +213,7 @@ async function write(aide) {
   wrong.hidden = true;
   ok.type = "submit";
   foot.append(ok, Object.assign(link(aide ? {id: aide.id} : {}, "btn ghost"), {textContent: t("cancel")}));
-  box.append(make("h3", "", aide ? aide.name : t("new")), ...(begin ? [begin] : []), field(t("f_name"), name), marks, field(t("f_job"), job, "", t("f_job_hint")), ...(helped ? [helped] : []), knows.box,
+  box.append(make("h3", "", aide ? aide.name : t("new")), ...(begin ? [begin] : []), field(t("f_name"), name), marks, field(t("f_job"), job, "", t("f_job_hint")), ...[helped, talked].filter(Boolean), knows.box,
     field(t("f_project"), choose(offers.projects.map(p => [p.key, named(p.label)]), now.folder, value => { now.folder = value; helped?.point(); })), who, wrong, foot);
   box.addEventListener("submit", async event => {
     event.preventDefault();

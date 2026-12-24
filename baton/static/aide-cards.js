@@ -1,7 +1,7 @@
 // HX-120: the helpers an agent recommends, each as a card with "Create". The server reads the block of the answer
 // (baton/aide_cards.py) and says what each card is, so what he reads here is what is made. Nothing is made without his press.
 const at = new URL(import.meta.url), use = name => import(new URL(name + at.search, at).href);
-const {make, icon, face, button, field, choose, named, words} = await use("aide-parts.js");
+const {make, icon, face, button, field, choose, named, words} = await use("aide-parts.js"), {change} = await use("aide-change.js");
 
 async function ask(path, body, csrf) {
   const response = await fetch("/api/aide-cards" + path, {method: "POST", credentials: "same-origin", body: JSON.stringify(body), headers: {"Content-Type": "application/json", "X-Baton-CSRF": csrf}});
@@ -22,15 +22,18 @@ export function draw(holder, found, how) {
   }
   if (!text) return;
   const from = {thread: how.thread(), text};
-  ask("", from, how.csrf).then(got => {
+  const fill = () => ask("", from, how.csrf).then(got => {
     if (holder.drawn !== text) return;
     const t = words(got.texts);
     holder.setAttribute("aria-label", t("c_title"));
-    holder.replaceChildren(...got.cards.map(one => card(one, got, t, {...how, from})));
+    holder.replaceChildren(...got.changes.map(one => change(one, t, (path, body) => ask("/change" + path, {...from, ...body}, how.csrf), again)), ...got.cards.map(one => card(one, got, t, {...how, from})));
   }, error => {
     if (holder.drawn !== text) return;
     holder.replaceChildren(make("p", "hp-c-wrong", error.message), make("pre", "hp-c-raw", text));
   });
+  // HX-134: one that was undone is a change again, worked out with what the helper has now.
+  const again = hash => fill().then(() => holder.querySelector(`[data-change="${hash}"] [data-key="act"]`)?.focus({preventScroll: true}));
+  fill();
 }
 
 function card(one, got, t, how) {

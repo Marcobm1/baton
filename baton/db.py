@@ -597,6 +597,14 @@ _SCHEMA_SQL = (
         origin TEXT NOT NULL DEFAULT '',
         skills TEXT NOT NULL DEFAULT ''
     )""",
+    # HX-134: a change he made to a helper from the chat, with what it had before, to undo it (`aide_changes.py`).
+    """CREATE TABLE IF NOT EXISTS aide_changes (
+        id TEXT PRIMARY KEY,
+        aide_id TEXT NOT NULL,
+        at REAL NOT NULL,
+        before TEXT NOT NULL,
+        after TEXT NOT NULL
+    )""",
     # HX-110: what a helper proposed when it looked around, and what he decided (`aide_looks.py`).
     """CREATE TABLE IF NOT EXISTS aide_proposals (
         id TEXT PRIMARY KEY,

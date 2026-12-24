@@ -29,7 +29,7 @@ from ..chat_fork import ForkError
 from ..chat_notify import viewing
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent, seen_path
 from ..learn_pages import part_for_chat
-from .. import agent_prefs, aide_cards, aide_looks, aides, next_step, prompt_links, chat_approvals, chat_rules, chat_compare, chat_context, chat_continue, chat_files, chat_fork, chat_fresh, chat_given, chat_handover, chat_helpers, chat_limit, chat_list, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_stash, chat_steps, chat_workers, db, goal_check, outside, own_settings, projects, pull_watch, quotas, snooze, strain, worker_requests
+from .. import agent_prefs, aide_looks, aides, next_step, prompt_links, chat_approvals, chat_rules, chat_compare, chat_context, chat_continue, chat_files, chat_fork, chat_fresh, chat_given, chat_handover, chat_helpers, chat_limit, chat_list, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_stash, chat_steps, chat_workers, db, goal_check, outside, own_settings, projects, pull_watch, quotas, snooze, strain, worker_requests
 from .. import chat_goal, marks, step_output
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..agents import AGENTS, repo_key
@@ -1868,11 +1868,11 @@ async def say(ctx: AppContext, chat: Any, body: dict, *, by: str = "", sched: di
     if told := "" if by or given or command else worker_requests.told(clean):       # HX-92: "@model" in his own words
         prompt_text = f"{prompt_text}\n\n{told}"
     helpers = ""
-    if not (by or given or sched or command or telegram) and aide_cards.asked(clean):          # HX-120: he asks which helpers would suit him
-        from . import aide_cards as card_routes            # it uses this module through the page of helpers
+    if not (by or given or sched or command or telegram):      # HX-120, HX-134: he asks which helpers would suit him, or to change one
+        from . import aide_changes                         # it uses this module through the page of helpers
 
-        helpers = await card_routes.brief(ctx, chat.agent)
-        prompt_text = f"{prompt_text}\n\n{helpers}"
+        if helpers := await aide_changes.given(ctx, chat, clean):
+            prompt_text = f"{prompt_text}\n\n{helpers}"
     first = not getattr(chat, "_notes_sent", True) and not command
     pieces: list[chat_given.Piece] = []
     if not command:

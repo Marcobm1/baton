@@ -18,9 +18,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-24: HX-134: he says in the chat how a helper should change, and applies it from a card, with an undo ([how](docs/helpers.md#changed-in-the-chat-hx-134))
 - 2026-12-24: HX-133: the bar says the name of a long page when it has gone up, and on a phone no page is without one ([why](docs/design.md#where-he-is-hx-133-2026-12-24))
 - 2026-12-24: LE-21: a part of the course is read by its sections, each a step of a few minutes ([how](docs/learning.md#by-sections-le-21-2026-12-24))
-- 2026-12-24: HX-131: what his own log said: an update waits for no open page, and git is not asked again where it refuses ([how](docs/huo-2-handoff.md))
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -146,9 +146,9 @@ links:
 - 2026-12-20 (Marco): next come new capabilities for the orchestrator and the agents, launched until 01:00 while quota lasts ([plan](docs/agents-plan.md)).
 
 ## Log
+- 2026-12-24 (claude-code): HX-134: aide_changes.py, routes/aide_changes.py, `aide_changes` in db.py, aide_cards.py, static/aide-change.js, aides.js; tests/test_hx134_changes.py and _pages.py
 - 2026-12-24 (claude-code): HX-133: `back` in _macros.html, pages-frame.css, townhall_history.html, task-filters.js, ranking, evidence, delivery and inspection; tests/test_hx133_where.py
 - 2026-12-24 (claude-code): LE-21: learn_steps.py, `learn_sections` in db.py, learn_reading.py, learn_home.py, learn.js and .css, learn_part.html; tests/test_le21_steps.py and _browser.py
 - 2026-12-24 (claude-code): HX-131: closing.py, `_server` in __main__.py, git_lines.py, agent_guard.py, workbench.py, web.py; tests/test_hx131_closing.py
 - 2026-12-24 (claude-code): HX-128: telegram_write.py, routes/telegram_write.py, telegram_approvals.py, chat_notify.py, notify.py, `telegram_messages` in db.py; tests/test_hx128_telegram_write.py
 - 2026-12-24 (claude-code): HX-127: inbox.py, marks.py, routes/inbox.py, inbox.html, inbox.js and .css, needs-you.js, thread-list.js, routes/workspace.py; tests/test_hx127_inbox.py, tests/test_hx127_inbox_pages.py
-- 2026-12-24 (claude-code): HX-126: _rail.html, _threads.html, thread-list.js and .css, `list_words` in routes/chat.py, base.html, style.css; tests/test_hx126_one_frame.py

@@ -1328,6 +1328,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-24 (baton status compact)
 
 ### Done recently
+- 2026-12-24: HX-131: what his own log said: an update waits for no open page, and git is not asked again where it refuses ([how](docs/huo-2-handoff.md))
 - 2026-12-24: HX-128: he writes to a conversation or a helper from Telegram, off until he turns it on ([how](docs/telegram-write.md))
 - 2026-12-24: HX-127: one inbox with what waits, what finished and what the helpers found; read on one device is read on all ([how](docs/inbox.md))
 - 2026-12-24: HX-126: one frame: his conversations beside every page, and his places in a strip ([why](docs/design.md#one-frame-hx-126-2026-12-24))
@@ -1336,6 +1337,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-23: HX-123: asked for in the chat, a helper is created with its skills and its hours, up to three ([how](docs/helpers.md))
 
 ### Log
+- 2026-12-24 (claude-code): HX-126: _rail.html, _threads.html, thread-list.js and .css, `list_words` in routes/chat.py, base.html, style.css; tests/test_hx126_one_frame.py
 - 2026-12-24 (claude-code): HX-125: `--info` for running in style.css, task-map.css and townhall.css, `quota_lines` in next_step.py, task_history.py, _execution.html, tasks.html; tests/test_workspace_speed.py, tests/test_gn161_quota_run_at.py
 - 2026-12-23 (claude-code): HX-99: update_copy.py, `prove`, `apply` and `not_as_it_was` in self_update.py, `update_moving` in the routes; tests/test_hx99_copy_apart.py, tests/test_self_update.py
 - 2026-12-23 (claude-code): HX-124: `PYTEST_TIMEOUT` and `SLOW_TRIES` in self_update.py; tests/test_self_update.py

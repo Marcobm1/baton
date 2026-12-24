@@ -1826,6 +1826,14 @@ name of its own has the class `page-name`, and its bar is `m.back(address, label
 
 - **For whoever adds a page under another:** give it `{% block mobile_loc %}`. Its `h2` is folded on a phone and the page would have no name.
 
+## HX-134 | A helper changed from the chat (2026-12-24)
+
+The other half of what he asked in HX-123: the cards made new helpers, and one that was there could only be changed by hand ([how it goes and what holds it](helpers.md#changed-in-the-chat-hx-134)).
+`aide_changes.py` says when he asks, what the agent is told, what is read of its answer, and keeps what was before; `routes/aide_changes.py` has the card, the press and the undo;
+`static/aide-change.js` draws it. The block of the agent is the same (`huo-helpers`), and an element with `"helper"` is a change.
+
+- **Not tried with a real agent**: the tests write the answer themselves. If an agent writes the block badly he sees what it wrote.
+
 **Next:** HX-132 (a voice message to the bot, [what it is](task-notes.md#hx-132)). LE-22 (Python blocks he edits, with hidden tests) needs [two decisions](task-notes.md#le-22) of his first. What waits for Marco: HX-34, HX-101, HX-129 and HX-130.
 
 ## Update protocol

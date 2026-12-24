@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "The tests of an update take less on his PC (HX-137)"
+next: "Add execution dashboard (TC-15)"
 updated: 2026-12-24
 updated_by: claude-code
 open_source: true
@@ -18,9 +18,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-24: HX-137: the tests that Huo runs before each update take 10 minutes and not 28 on GitHub's Windows ([numbers](docs/testing.md#what-each-test-begins-with-hx-137-2026-12-24))
 - 2026-12-24: HX-136: the database is not opened for each question, and the server answers a chat in 15 ms and not 66 ([numbers](docs/performance.md#the-same-connection-again-hx-136-2026-12-24))
 - 2026-12-24: HX-135: a page picks the words of its scripts by halves, and it was a third of its time ([numbers](docs/performance.md#the-words-of-a-page-hx-135-2026-12-24))
-- 2026-12-24: HX-134: he says in the chat how a helper should change, and applies it from a card, with an undo ([how](docs/helpers.md#changed-in-the-chat-hx-134))
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -33,9 +33,6 @@ links:
   [Steps](docs/task-notes.md#hx-130)
 - [ ] [HX-129] (Marco) Decide: secrets of a project, sessions begun outside Huo, fewer places
   [What each one is](docs/task-notes.md#hx-129)
-- [ ] [HX-137] The tests of an update take less on his PC (after: HX-99)
-  [What it is](docs/task-notes.md#hx-137)
-  Recommended: claude-code, opus, high
 - [ ] [HX-132] (Marco) Decide: a package more, `av`, so that a voice message to the bot can be written down here (after: HX-128)
   [What it is](docs/task-notes.md#hx-132)
 ### Agents and orchestrator (AO)
@@ -148,9 +145,9 @@ links:
 - 2026-12-20 (Marco): next come new capabilities for the orchestrator and the agents, launched until 01:00 while quota lasts ([plan](docs/agents-plan.md)).
 
 ## Log
+- 2026-12-24 (claude-code): HX-137: tests/conftest.py, `TICK_AT_START` in web.py, `_Kept.clean` in db.py; docs/testing.md
 - 2026-12-24 (claude-code): HX-136: `_Kept`, `_Shelf`, `held_open` and `connect` in db.py, task_store.py; tests/test_hx136_kept.py, test_hx98_light.py
 - 2026-12-24 (claude-code): HX-135: `under` in tongue.py, routes/*.py, web.py; tests/test_hx135_words.py, test_le21_steps_browser.py; HX-132 is his to decide
 - 2026-12-24 (claude-code): HX-134: aide_changes.py, routes/aide_changes.py, `aide_changes` in db.py, aide_cards.py, static/aide-change.js, aides.js; tests/test_hx134_changes.py and _pages.py
 - 2026-12-24 (claude-code): HX-133: `back` in _macros.html, pages-frame.css, townhall_history.html, task-filters.js, ranking, evidence, delivery and inspection; tests/test_hx133_where.py
 - 2026-12-24 (claude-code): LE-21: learn_steps.py, `learn_sections` in db.py, learn_reading.py, learn_home.py, learn.js and .css, learn_part.html; tests/test_le21_steps.py and _browser.py
-- 2026-12-24 (claude-code): HX-131: closing.py, `_server` in __main__.py, git_lines.py, agent_guard.py, workbench.py, web.py; tests/test_hx131_closing.py

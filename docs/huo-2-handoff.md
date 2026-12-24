@@ -1851,7 +1851,15 @@ Nothing changes for who calls it: a block, a transaction, and after it the conne
   itself is not to be used after its block: it may be somebody else's by then, and nothing would say so.
 - `lastrowid` says something only after an `INSERT` that did insert. After an `INSERT OR IGNORE` that did not, it has the number of an earlier one: look at `rowcount`.
 
-**Next:** HX-137 (the tests of an update take less on his PC, [what it is](task-notes.md#hx-137)). HX-132 (a voice message to the bot) needs a package more, so [it is his to decide](task-notes.md#hx-132). LE-22 (Python blocks he edits, with hidden tests) needs [two decisions](task-notes.md#le-22) of his first. What waits for Marco: HX-34, HX-101, HX-129, HX-130 and HX-132.
+## HX-137 | The tests of an update (2026-12-24)
+
+The suite that Huo runs before each update takes a third of what it took ([what each test begins with](testing.md#what-each-test-begins-with-hx-137-2026-12-24)). It is all in
+`tests/conftest.py`; in Huo only `web.TICK_AT_START` is new, and it is on.
+
+- **For whoever writes a test:** the connections to its database stay open until it ends. If it deletes the folder of the database, its name goes in `_NOT_HELD`.
+- If a test needs the round of the minute, it calls it: the app of a test begins without it.
+
+**Next:** HX-132 (a voice message to the bot) needs a package more, so [it is his to decide](task-notes.md#hx-132). LE-22 (Python blocks he edits, with hidden tests) needs [two decisions](task-notes.md#le-22) of his first. What waits for Marco: HX-34, HX-101, HX-129, HX-130 and HX-132.
 
 ## Update protocol
 

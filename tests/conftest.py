@@ -437,6 +437,8 @@ def _without_waiting(real):
 
 sqlite3.connect = _without_waiting(sqlite3.connect)
 _MOULDS: dict[str, bytes] = {}
+# What is tried there is how connections are opened, or that a folder with a database in it can be deleted (Windows does not with an open one).
+_NOT_HELD = ("test_hx136_kept", "test_hx98_light", "test_worktree_reviews_collected")
 
 
 def _mould(tmp_path_factory, name: str, make) -> bytes:
@@ -474,7 +476,7 @@ def _a_new_database_is_a_copy(request, monkeypatch, tmp_path_factory):
                     db._schema_init_count += 1
                     db._initialized[path] = db._file_key(path)
         real(data_dir, path)
-        if path not in held and module not in ("test_hx136_kept", "test_hx98_light"):
+        if path not in held and module not in _NOT_HELD and request.node.name not in _NOT_HELD:
             with lock:
                 if path not in held:
                     held[path] = db.held_open(data_dir)

@@ -22,7 +22,8 @@
     var again = block.querySelector("[data-learn-try-restart]");
     var url = block.getAttribute("data-run-url"), sha = block.getAttribute("data-run-sha");
     var start = area.getAttribute("data-start");
-    var kept = area.value, mine = null, wait = null, leaves = false;
+    var kept = area.value, mine = null, wait = null;
+    var leaves = true;                    // whether Tab goes on through the page: so it does until he writes or presses in the box
 
     function send(what, body, keepalive) {
       body.sha = sha;
@@ -139,7 +140,8 @@
       }
       if (event.key !== "Shift") leaves = event.key === "Escape";
     });
-    area.addEventListener("blur", function () { leaves = false; });
+    ["input", "click"].forEach(function (what) { area.addEventListener(what, function () { leaves = false; }); });
+    area.addEventListener("blur", function () { if (document.activeElement !== area) leaves = true; });      // not when the window loses it
 
     block.querySelector(".learn-try-keys").addEventListener("pointerdown", function (event) {
       if (event.target.closest("button")) event.preventDefault();      // the keyboard of the phone stays open

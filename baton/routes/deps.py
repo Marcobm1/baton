@@ -129,6 +129,7 @@ class AppContext:
     learn_helper: Any = None     # learn_help.Helper (LE-24): questions about the part he is reading
     learn_log: Any = None        # learn_log.LogReader (LE-26): his readings, explained and kept
     learn_runner: Any = None     # learn_run.LearnRunner (LE-07): python run blocks in the Docker sandbox
+    learn_code: Any = None       # learn_code.CodeStore (LE-22): what he wrote in the python check blocks
     learn_order: Any = None      # learn_order.OptionOrder (LE-18): options shown shuffled, stable
     task_checks: Any = None      # task_checks.TaskChecks (TL-15): named checks from the task page
     race_judge: Any = None       # race.Judging (AO-15)

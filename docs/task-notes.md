@@ -66,7 +66,7 @@ a few minutes, go point by point, give no corrected code and ignore the pasted l
 
 ## LE-22
 
-A fence such as `python check` with starter code he edits, a Run button and tests he does not see: they run in the same
+Done on 2026-12-24: [how it is](learning.md#python-he-writes-le-22-2026-12-24). It asked for: a fence such as `python check` with starter code he edits, a Run button and tests he does not see: they run in the same
 sandbox as LE-07 and answer which one failed and with what values. It changes two rules of LE-07 that must be decided
 first and written in [learning.md](learning.md#runnable-python-blocks-le-07-2026-12-13): the page would send code (his own,
 to the container with no network), and the tests live in the content but must never reach the page before he passes.
@@ -214,9 +214,17 @@ Writing from Telegram to a chat or a helper, done on 2026-12-24 ([how it goes an
 For him, two minutes: Settings, Notices, turn on "Write from Telegram". Write "hola" to the bot, choose a conversation, see that the answer comes back under it; reply to
 that answer; write `/chats`. With the dictation downloaded (Settings, Dictation, 1 GB), say something to it: it shows what it understood and waits for "Send". If the bot does not ask anything, look for `409` in Settings, Diagnostics: another program is reading the same bot.
 
+## LE-31
+
+In `Marcobm1/aprendizaje`, three to five `python check` blocks in parts he has already read, where a mistake is worth
+making: a view that changes the original, an axis that is the other one. The format is in
+[learning.md](learning.md#python-he-writes-le-22-2026-12-24). The course needs `requirements-run.txt` (LE-17) for them to run.
+
+Check: `baton learn check` passes; each one tried once in the page with a right answer and with the mistake it is about.
+
 ## HX-129
 
-For him to decide, before any code:
+He decided on 2026-12-24: 1 yes, with no hurry (HX-140); 2 not now. The third is open.
 
 1. **Secrets of a project** kept by Windows and given to its tasks as environment variables. Not the keys of the AI providers, which Huo never touches.
 2. **Sessions begun outside Huo**, in a terminal: to find them and go on with them. It needs reading what the CLIs keep of a conversation, and

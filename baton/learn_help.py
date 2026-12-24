@@ -40,7 +40,7 @@ from pathlib import Path
 from . import db
 from .learn_correct import _LIMIT_WORDS, _WRAPPERS, LANGUAGES, QUOTA_FLOOR, clean, find_agent
 from .learn_progress import iso
-from .learning import REFERENCE, Markdown, Part, PythonRun, Question, Reference, Topic, Widget
+from .learning import REFERENCE, Markdown, Part, PythonCheck, PythonRun, Question, Reference, Topic, Widget
 
 _log = logging.getLogger(__name__)
 
@@ -164,6 +164,8 @@ def part_text(part: Part, name: Callable[[Reference], str]) -> str:
             text = f"(Interactive figure here: {block.title})"
         elif isinstance(block, PythonRun):
             text = f"```python\n{block.code.rstrip()}\n```"
+        elif isinstance(block, PythonCheck):      # LE-22: what he is asked to write, without its tests or hints
+            text = f"(Here they write code: {_plain_references(block.prompt.strip(), name)} The box starts with:)\n```python\n{block.start.rstrip()}\n```"
         else:
             assert isinstance(block, Markdown)
             text = _plain_references(block.text.strip("\n"), name)
@@ -249,6 +251,7 @@ class Page:
     titles: dict[str, str] = field(default_factory=dict)      # section id -> its title
     pending: list[Question] = field(default_factory=list)     # checks of the part without an answer
     untried: list = field(default_factory=list)      # exercises of the topic without an attempt
+    unsolved: list[PythonCheck] = field(default_factory=list)      # LE-22: code of the part he has not got right
     language: str = "en"
     reader: str = ""                                 # ``reader`` of course.yml: who studies
 
@@ -257,6 +260,7 @@ def system_prompt(page: Page) -> str:
     """The rules, the part and what is pending. The same bytes until he answers something, so it is cached."""
     reader = clean(page.reader).strip()
     pending = [f"- (question of this page) {q.prompt.strip()}" for q in page.pending]
+    pending += [f"- (code they must write on this page) {c.prompt.strip()}" for c in page.unsolved]
     pending += [f"- (exercise) {e.title}: {e.body.strip()[:MAX_STATEMENT]}" for e in page.untried]
     rules = RULES.format(reader=f"About them: {reader} " if reader else "",
                          language=LANGUAGES.get(page.language, "English"), tone=_TONE.get(page.language, ""))

@@ -11,14 +11,16 @@ stopping at the first. ``Course.warnings`` (LE-18) are things that work but are
 probably not what the author meant (options that depend on their order, an
 explanation that names an option by its position); they never fail the check.
 
-A part keeps its Markdown as source text, cut at the three fenced blocks Baton
-understands (``check``, ``widget``, ``python run``). The renderer (LE-02, markdown-it
+A part keeps its Markdown as source text, cut at the fenced blocks Baton
+understands (``check``, ``widget``, ``python run``, ``python check``). The renderer (LE-02, markdown-it
 with raw HTML off) renders each ``Markdown`` run and draws the blocks between them;
 nothing here decides how anything looks.
 """
 
 from __future__ import annotations
 
+import ast
+import hashlib
 import re
 from collections.abc import Hashable, Iterator
 from dataclasses import dataclass, field
@@ -63,6 +65,9 @@ _CHECK_KEYS = {"id", "type", "prompt", "options", "answer", "explain", "shuffle"
 _QUESTION_KEYS = _CHECK_KEYS | {"part"}
 _QUIZ_KEYS = {"questions"}
 _WIDGET_KEYS = {"src", "title", "height"}
+_CODE_KEYS = {"id", "prompt", "start", "setup", "tests", "hints", "explain"}
+_TEST_KEYS = {"call", "expect", "prints", "raises", "note"}
+_WANTED = ("expect", "prints", "raises")       # a test says one of the three
 _GLOSSARY_KEYS = {"es", "en", "def", "see", "note"}
 
 # LE-18: options are shown shuffled. These look like options that only make sense in
@@ -233,7 +238,31 @@ class PythonRun:
     line: int
 
 
-Block = Markdown | Question | Widget | PythonRun
+@dataclass(frozen=True)
+class CodeTest:
+    """One test of a ``python check`` block. Only ``learn_code`` reads it: see ``PythonCheck``."""
+    call: str                  # Python; the value of its last line is what is compared
+    kind: str                  # expect | prints | raises
+    want: str                  # Python for ``expect``, text for ``prints``, a class name for ``raises``
+    note: str = ""             # inline Markdown, shown when it fails
+
+
+@dataclass
+class PythonCheck:
+    """LE-22: code he writes in the page. ``tests`` and ``explain`` must not reach the page before he
+    passes, nor ``hints`` before he asks: whoever draws or sends a part gives ``prompt`` and ``start``."""
+    id: str
+    prompt: str                # inline Markdown
+    start: str                 # what the box has at first
+    line: int
+    sha: str                   # SHA-256 of the block as written: the page says which one it shows
+    setup: str = field(default="", repr=False)                  # Python run before the tests
+    tests: list[CodeTest] = field(default_factory=list, repr=False)
+    hints: list[str] = field(default_factory=list, repr=False)  # inline Markdown, from a nudge to the line
+    explain: str = field(default="", repr=False)                # inline Markdown
+
+
+Block = Markdown | Question | Widget | PythonRun | PythonCheck
 
 
 @dataclass
@@ -255,6 +284,10 @@ class Part:
     @property
     def checks(self) -> list[Question]:
         return [b for b in self.blocks if isinstance(b, Question)]
+
+    @property
+    def codes(self) -> list[PythonCheck]:
+        return [b for b in self.blocks if isinstance(b, PythonCheck)]
 
 
 @dataclass
@@ -523,6 +556,8 @@ def _special_fence(tok) -> str:
         return "widget"
     if words == ["python", "run"]:
         return "python run"
+    if words == ["python", "check"]:
+        return "python check"
     return ""
 
 
@@ -805,6 +840,73 @@ class _Reader:
             return None
         return Widget(src, title, height, line)
 
+    def python_check(self, raw: Any, file: str, line: int, source: str) -> PythonCheck | None:
+        what = "python check block"
+        data = self.mapping(raw, file, line, what, _CODE_KEYS)
+        if data is None:
+            return None
+        count = len(self.problems)
+        if data.get("id") is None:
+            self.problem(file, line, f"{what}: 'id' is missing")
+        else:
+            self.check_id(data["id"], file, line, f"{what} id")
+        prompt = self.text(data, "prompt", file, line)
+        start = self.text(data, "start", file, line)
+        setup = self.text(data, "setup", file, line, required=False)
+        explain = self.text(data, "explain", file, line, required=False)
+        self.python(setup, file, line, f"{what}: 'setup'")
+        hints = data.get("hints") or []
+        if not isinstance(hints, list) or not all(isinstance(h, str) and h.strip() for h in hints):
+            self.problem(file, line, f"{what}: 'hints' must be a list of text")
+            hints = []
+        tests = []
+        raw_tests = data.get("tests")
+        if not isinstance(raw_tests, list) or not raw_tests:
+            self.problem(file, line, f"{what}: 'tests' must be a list of at least one")
+            raw_tests = []
+        for n, item in enumerate(raw_tests, 1):
+            test = self.code_test(item, file, line, f"{what}: test {n}")
+            if test is not None:
+                tests.append(test)
+        if len(self.problems) > count:
+            return None
+        self.inline_refs([prompt, explain, *hints, *(t.note for t in tests)], file, line)
+        return PythonCheck(data["id"], prompt, start.rstrip() + "\n", line,
+                           hashlib.sha256(source.encode("utf-8")).hexdigest(), setup, tests, hints, explain)
+
+    def code_test(self, raw: Any, file: str, line: int, what: str) -> CodeTest | None:
+        data = self.mapping(raw, file, line, what, _TEST_KEYS)
+        if data is None:
+            return None
+        count = len(self.problems)
+        for key, value in data.items():
+            if key in _TEST_KEYS and not isinstance(value, str):
+                self.problem(file, line, f"{what}: {key!r} must be text (put quotes around it: \"3\", \"[1, 2]\")")
+        given = [key for key in _WANTED if key in data]
+        if len(given) != 1:
+            self.problem(file, line, f"{what} must have one of 'expect', 'prints' or 'raises'")
+        if not data.get("call") and given != ["prints"]:
+            self.problem(file, line, f"{what}: 'call' is missing (only 'prints' may go without it: what the code itself prints)")
+        if len(self.problems) > count:
+            return None
+        call, kind = data.get("call") or "", given[0]
+        self.python(call, file, line, f"{what}: 'call'", value=kind == "expect")
+        if kind == "expect":
+            self.python(data[kind], file, line, f"{what}: 'expect'", value=True)
+        elif kind == "raises" and not data[kind].isidentifier():
+            self.problem(file, line, f"{what}: 'raises' must be the name of an exception, e.g. ValueError")
+        return CodeTest(call, kind, data[kind], data.get("note") or "") if len(self.problems) == count else None
+
+    def python(self, source: str, file: str, line: int, what: str, *, value: bool = False) -> None:
+        """``source`` reads as Python (it is never run here); with ``value``, its last line is an expression."""
+        try:
+            body = ast.parse(source).body
+        except (SyntaxError, ValueError) as exc:
+            self.problem(file, line, f"{what} is not Python ({getattr(exc, 'msg', exc)})")
+            return
+        if value and not (body and isinstance(body[-1], ast.Expr)):
+            self.problem(file, line, f"{what} must end in an expression: its value is what is compared")
+
     def part(self, topic_dir: Path, name: str) -> Part | None:
         path = topic_dir / name
         file = self.rel(path)
@@ -844,6 +946,7 @@ class _Reader:
             if not ok:
                 continue
             block = (self.question(data, file, line, quiz=False) if kind == "check"
+                     else self.python_check(data, file, line, tok.content) if kind == "python check"
                      else self.widget(data, file, line, topic_dir))
             if block is not None:
                 blocks.append(block)
@@ -1019,6 +1122,12 @@ class _Reader:
                                                    f"(also in {seen[question.id]})")
             else:
                 seen[question.id] = where
+        for part in topic.parts:
+            for code in part.codes if isinstance(part, Part) else ():
+                if code.id in seen:
+                    self.problem(part.file, code.line, f"python check id {code.id!r} is used twice in this topic "
+                                                       f"(also in {seen[code.id]})")
+                seen.setdefault(code.id, part.file)
         part_ids = {p.id for p in topic.parts if isinstance(p, Part)}
         for question in topic.quiz:
             if question.part and question.part not in part_ids:

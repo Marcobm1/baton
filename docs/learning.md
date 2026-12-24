@@ -97,6 +97,7 @@ readable without Baton:
 | `> [!IMPORTANT]` and the other four GitHub alerts | Callouts. In his content: IMPORTANT = key idea, WARNING = where it breaks, CAUTION = common confusion, TIP = habit, NOTE = side fact |
 | ```` ```check ```` (YAML) | An inline question, graded in the page |
 | ```` ```python run ```` | Code he can run from the page, in the Docker sandbox ([LE-07](#runnable-python-blocks-le-07-2026-12-13)) |
+| ```` ```python check ```` (YAML) | Code he writes in the page, checked by tests he does not see ([LE-22](#python-he-writes-le-22-2026-12-24)) |
 | ```` ```widget ```` (YAML: `src`, `title`, `height`) | An interactive piece, in a sandboxed frame |
 | `$…$`, `$$…$$` (or `\(…\)`, `\[…\]`) | A formula in TeX, drawn in the page; `$5` and `$HOME` stay text ([HX-63](visuals.md#formulas)) |
 
@@ -1063,6 +1064,8 @@ The content is written by people and by agents, and a topic can embed HTML. So:
   hash, never sends code), only in a Docker container with no network, read-only, not
   root and with limits; never on the host. What that does and does not protect against:
   [LE-07](#what-the-sandbox-protects-against-and-what-it-does-not).
+- A `python check` block is the one place where the page sends code: his, for a block that exists, to that
+  same container. Its tests, hints and explanation do not reach the page before their time: [LE-22](#python-he-writes-le-22-2026-12-24).
 - No request to a third party while studying: no CDN fonts, scripts or analytics.
 
 ## Where `python run` code executes (LE-06, decided 2026-12-13)
@@ -1116,9 +1119,9 @@ Marco's PC.** Hence:
    404 when the part (as listed in `topic.yml`) or the position does not exist. Anything
    else in the body is ignored; a test sends `"code": "import os…"` and checks that only
    the block on disk ran. The code that is checked is the code that runs (one read, no
-   second look at the file). **Editing code in the page is out of scope**: it would
-   make the page a code runner. To change a block, change the part; to try a variation,
-   copy it.
+   second look at the file). A `python run` block cannot be edited in the page: to change
+   it, change the part; to try a variation, copy it. Since 2026-12-24 there is one kind of
+   block where he writes, with rules of its own: [`python check`](#python-he-writes-le-22-2026-12-24).
 2. **Only inside the sandbox, never on the host.** One throwaway container per run,
    from `docker_command`:
 
@@ -1198,6 +1201,73 @@ and offers Copy.
 | A container left behind: `--rm`, and `docker rm -f` by name when Baton stops it | The packages themselves: the build downloads pinned wheels from PyPI. Exact pins and binary wheels only, but no `--require-hashes` yet, and `python:3.13-slim` is a tag, not a digest (a rebuild takes the latest 3.13 patch) |
 
 Live check on this PC with Docker up and his course: task LE-17 in `STATUS.md`.
+
+## Python he writes (LE-22, 2026-12-24)
+
+A correction by an agent takes minutes and is for a whole exercise. This is the short loop: a small
+function, Check, and in two or three seconds which case fails. `baton/learn_code.py` (which block, the
+program, the result, what he wrote), `learn_judge.py` (what runs inside), `static/learn-code.js` (the box),
+`PartRenderer.python_check` and `code_report`. Tests: `test_le22_his_code.py`, `test_le22_browser.py`.
+
+```yaml
+id: with-item                       # unique in the topic, questions included
+prompt: Write `with_item(items, item)`...     # inline Markdown
+start: |                            # what the box has at first
+  def with_item(items, item):
+      ...
+setup: import numpy as np           # optional: for the tests only, his code does not see it
+tests:                              # from 1; each with one of expect, prints or raises
+  - call: with_item([1, 2], 3)      # Python; the value of its last line is what is compared
+    expect: "[1, 2, 3]"             # Python too, in quotes when it starts with a bracket
+    note: Shown when this one fails.          # optional
+  - call: greet("Ana")
+    prints: Hello, Ana              # what is printed; without call, what his code prints by itself
+  - call: with_item(3, 3)
+    raises: TypeError
+hints:                              # optional, from a nudge to the line itself
+  - Which list does `append` change?
+explain: ...                        # optional, shown when it passes
+```
+
+Put the test that says the most first among those a common mistake fails: it is the one he sees. Values are the
+same as a person would say: `0.1 + 0.2` is `0.3`, `True` is not `1`, a list is not a tuple, an array goes by its
+shape and its values (to ask for its type, test `x.dtype`). `baton learn check` reads the Python of the
+tests; it does not run it, so **whoever writes a block tries it once in the page with a right answer**.
+
+**Two rules of LE-07 change, for this block only** (Marco, 2026-12-24: isolated and with no network).
+
+1. *The page sends code: his.* It still cannot make Huo run anything on the PC. The request names a block that
+   exists (its address and its SHA-256, read from disk then), and his code goes with that block's tests to
+   the container of LE-07, through the same gate: no network, nothing of the PC but the topic's `data/`
+   read-only, 30 s, 512 MB, one at a time, 20 a minute, the token and the Origin. It goes in as one string
+   of JSON, so nothing he writes is read as part of the program. What is new for somebody who got into his
+   session: 30 s of a container that reaches nothing.
+2. *The content knows something the page must not say.* The tests, the hints and the explanation stay on the
+   server. Before he passes, a reply has at most **one** test, the first that fails, with what it called,
+   what came back and what was expected; the others are only counted. A hint comes when he asks, one at a
+   time, and the explanation and all the tests when it passes. The helper and "Ask about this part" get the
+   statement and the starting code, and until he solves it the helper only hints. A test looks for them in
+   every page, the search, the export and the prompt.
+
+It is not an exam: his code runs in the same Python as the tests and could read them there, and they are in
+his own folder. What it must not do is tell him the answer by accident.
+
+**The box.** Enter keeps the indent and adds one after a colon, Tab and Shift+Tab move lines, Escape and
+then Tab leaves it, Ctrl+Enter checks. A phone has no such keys, so there it has a row with the indent and
+the signs of Python. What he writes is kept a moment after he stops (`learn_code`, on this computer, in the
+progress export), so he can go on from the phone. "Start again" has a way back.
+
+**It does not count** in the rings of "seen" and "demonstrated": their rule is his, and a solved block is
+marked on the block.
+
+Tried on 2026-12-24 in real containers (Docker 29.5.2, `python:3.13`): a check takes 1.5 to 3 s; the
+network and a write outside `/work` fail; an endless loop is stopped and its container removed. The
+comparison of arrays was tried with NumPy on the PC.
+
+Alternatives not taken: Python in the browser (Pyodide: a large download, and not his version of NumPy;
+LE-06 said no already); a process on the PC (no); showing no test at all (one learns little from
+"wrong"); showing them all from the start (then one writes for the tests); a code editor as a library
+(one more dependency to keep, for boxes of ten lines).
 
 ## Pages
 

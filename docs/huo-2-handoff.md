@@ -1891,7 +1891,16 @@ Found because the browser check of #587 failed once and the same code passed in 
 - Corrections of exercises do not have it: they go by the hour a correction began.
 - **Seen and left:** `baton status compact` moves lines with `](docs/...)` as they are, so those links are broken on GitHub in the archives. Rewriting them there makes `status_merge.clashing_ids` see one task with two titles; it goes first.
 
-**Next:** LE-22 (Python blocks he edits, with hidden tests) needs [two decisions](task-notes.md#le-22) of his first. What waits for Marco: HX-34, HX-101, HX-129 and HX-130.
+## LE-22 | Python he writes (2026-12-24)
+
+He said yes to code he edits, isolated and with no network. A `python check` block has a statement, a box and tests he does not see ([the format, and the two rules that changed](learning.md#python-he-writes-le-22-2026-12-24)).
+
+- **For whoever draws, sends or indexes a part:** of a `PythonCheck` only `prompt` and `start` go out. The rest has `repr=False` so that it does not slip into a log; a test looks for it in every page.
+- `learn_judge.py` is sent to the container as text: standard library only, and nothing in Huo calls it.
+- Tried in real containers with `python:3.13`; **not** with the runner's own image, which he has not built (LE-17), nor on his phone. His course has no such block yet (LE-31).
+- In his answer of 2026-12-24 he also decided HX-129: secrets of a project, yes (HX-140); sessions begun outside Huo, not now; the guest link and the Android emulator, no; Learn with his projects, later.
+
+**Next:** HX-140 (secrets of a project). What waits for Marco: HX-34, HX-101 and HX-130.
 
 ## Update protocol
 

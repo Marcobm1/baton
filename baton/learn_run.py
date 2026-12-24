@@ -504,6 +504,11 @@ class LearnRunner:
 
     def run(self, course: Course, ref: BlockRef) -> RunResult:
         topic, code = find_block(course, ref)
+        return self.run_program(course, topic, code, f"{ref.subject}/{ref.topic}/{ref.part} block {ref.index} ({ref.sha[:12]})")
+
+    def run_program(self, course: Course, topic: Topic, program: str, name: str) -> RunResult:
+        """``program`` in the sandbox, with everything a run is held to. ``name`` is for the log. It is a block
+        of the content (``run``) or his answer to one with its tests (``learn_code``, LE-22), nothing else."""
         status = self.status(course.root)
         if not status.ready:
             raise Refused(503, state_key(status.state), status.state, status.detail)
@@ -513,17 +518,15 @@ class LearnRunner:
         try:
             self._count()
             try:
-                result = self.sandbox.run(code, self.limits, data)
+                result = self.sandbox.run(program, self.limits, data)
             except SandboxError as exc:
                 self.forget()
-                _log.warning("Learn run: %s/%s/%s block %d: the sandbox failed (%s)",
-                             ref.subject, ref.topic, ref.part, ref.index, exc)
+                _log.warning("Learn run: %s: the sandbox failed (%s)", name, exc)
                 raise Refused(503, "learn_run_failed") from None
         finally:
             self._busy.release()
         # Which block, how long, how it ended. Never the output (it may hold anything).
-        _log.info("Learn run: %s/%s/%s block %d (%s) exit=%s %.2fs%s%s", ref.subject, ref.topic, ref.part,
-                  ref.index, ref.sha[:12], result.exit_code, result.seconds,
+        _log.info("Learn run: %s exit=%s %.2fs%s%s", name, result.exit_code, result.seconds,
                   " timed-out" if result.timed_out else "", " truncated" if result.truncated else "")
         return result
 

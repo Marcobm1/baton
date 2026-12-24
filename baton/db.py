@@ -238,6 +238,20 @@ _SCHEMA_SQL = (
         at REAL NOT NULL,
         PRIMARY KEY(subject, topic, part, section)
     )""",
+    # LE-22: the code he writes in a ``python check`` block (learn_code.py): as he left it, how many times he
+    # tried it, how many hints he has asked for and when it passed for the first time.
+    """CREATE TABLE IF NOT EXISTS learn_code (
+        subject TEXT NOT NULL,
+        topic TEXT NOT NULL,
+        part TEXT NOT NULL,
+        item TEXT NOT NULL,
+        code TEXT NOT NULL DEFAULT '',
+        tries INTEGER NOT NULL DEFAULT 0,
+        hints INTEGER NOT NULL DEFAULT 0,
+        passed_at REAL,
+        updated_at REAL NOT NULL,
+        PRIMARY KEY(subject, topic, part, item)
+    )""",
     # LE-20: today's session (learn_session.py). items: a JSON list fixed when it starts, each
     # with its answer once given. day is the day it began in his time zone.
     """CREATE TABLE IF NOT EXISTS learn_sessions (

@@ -123,6 +123,7 @@ from .orchestration import OrchestrationService, Workspace
 from .workflow_bridge import PolicyExecutionBridge
 from .worktree_cleanup import WorktreeCleanup
 from .keep_awake import KeepAwake
+from .learn_code import CodeStore
 from .learn_correct import Corrector
 from .learn_help import Helper
 from .learn_log import LogReader
@@ -751,6 +752,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         learn_log=learn_log,
         # LE-07: python run blocks in a Docker container with no network; never on the host.
         learn_runner=LearnRunner(settings.data_dir),
+        learn_code=CodeStore(settings.data_dir),      # LE-22: the code he writes in a part
         # LE-18: the shown order of every question's options, keyed by this install's salt.
         learn_order=OptionOrder(settings.data_dir),
         # TL-15: the owner's named checks from the task page, in the Docker sandbox when ready.

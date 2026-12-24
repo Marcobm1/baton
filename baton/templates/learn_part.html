@@ -14,7 +14,8 @@
 {% block title %}{{ step.part.title }} · {{ t.learn_nav }}{% endblock %}
 {% block styles %}<link rel="stylesheet" href="/static/learn.css?v={{ css_v }}">
 <script src="/static/learn.js?v={{ css_v }}" defer></script>
-{% if helper %}<script src="/static/learn-help.js?v={{ css_v }}" defer></script>{% endif %}{% endblock %}
+{% if step.part.codes %}<script src="/static/learn-code.js?v={{ css_v }}" defer></script>
+{% endif %}{% if helper %}<script src="/static/learn-help.js?v={{ css_v }}" defer></script>{% endif %}{% endblock %}
 {% block main %}
 {% set part = step.part %}
 {# Drawn first: the stop lists the sections and the rail the terms the text draws. #}

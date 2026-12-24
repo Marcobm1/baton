@@ -506,7 +506,7 @@ def part_for_chat(course: Course, path: str, t: dict[str, str]) -> tuple[str, di
     Built from the loaded course, never from the query. The part goes as written
     (Markdown, ``[[…]]`` kept), except its checks: they are left out, so the chat
     never has an answer before he tries it. A widget is a one-line mention."""
-    from .learning import PythonRun, Question, Widget
+    from .learning import PythonCheck, PythonRun, Question, Widget
 
     pieces = (path or "").strip("/").split("/")
     if len(pieces) != 3:
@@ -526,6 +526,8 @@ def part_for_chat(course: Course, path: str, t: dict[str, str]) -> tuple[str, di
             text = t["learn_ask_widget"] % block.title
         elif isinstance(block, PythonRun):
             text = f"```python\n{block.code.rstrip()}\n```"
+        elif isinstance(block, PythonCheck):      # LE-22: never its tests, its hints or its explanation
+            text = f"{block.prompt.strip()}\n\n```python\n{block.start.rstrip()}\n```"
         else:
             text = block.text.strip("\n")
         lines += ["", text]

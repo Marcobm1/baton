@@ -1811,7 +1811,15 @@ the Huo that runs on his PC had more to say.
   nothing of the others. Now it goes on, keeps what was known of that one, and gives up at the third.
 - **The fonts of Learn were asked about at each page**: the browser had them from before they were kept for good, and a 304 did not say so.
 
-**Next:** LE-21 (read a part by sections). What waits for Marco: HX-34, HX-101, HX-129 and HX-130.
+## LE-21 | A part by its sections (2026-12-24)
+
+What he opens most these days is Learn ([how it goes and why](learning.md#by-sections-le-21-2026-12-24)). `learn_steps.py` has the sections, their minutes and which is next;
+`learn_reading.py` keeps the marks; the reading screen of `static/learn.js` decides when one is read. Looked at with his real course, only reading: 38 parts of
+20 to 60 minutes give steps of 1 to 19.
+
+- **For whoever changes a page of Learn:** a template there cannot use the name `sections`; `base.html` has it for the places of the menu, and a list came out empty.
+
+**Next:** HX-132 (a voice message to the bot, [what it is](task-notes.md#hx-132)). LE-22 (Python blocks he edits, with hidden tests) needs [two decisions](task-notes.md#le-22) of his first. What waits for Marco: HX-34, HX-101, HX-129 and HX-130.
 
 ## Update protocol
 

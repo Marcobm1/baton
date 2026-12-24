@@ -971,7 +971,7 @@ A part is the reading screen of [learn-redesign.md](learn-redesign.md)
 |---|---|
 | `POST .../<topic>/mark` with `go=next` | "Yes, next part" at the stop: the part is marked read and the 303 goes to the next step the server works out (the subject after the last); any other `go` changes nothing |
 | `POST .../<topic>/note/<part>` | His notes on the part: a form (`csrf`, `text`; 303 back to `#learn-notes`) or JSON `{"text": ...}` with `X-Baton-CSRF`. Empty deletes them; more than 20,000 characters is a 413 |
-| `POST .../<topic>/position/<part>` | Where he is: JSON `{"section": "s-..." or "", "ratio": 0..1}` with `X-Baton-CSRF` |
+| `POST .../<topic>/position/<part>` | Where he is: JSON `{"section": "s-..." or "", "ratio": 0..1}` with `X-Baton-CSRF`, and the sections he has read since the last one (`"read": ["s-..."]`, LE-21) |
 | `POST /learn/review/add-term` | "Add to review" on a term's card: JSON `{"term": id}` with `X-Baton-CSRF`. Box 0, due tomorrow; a term already waiting keeps its day |
 
 - **Stored with his progress** (`learn_reading.py`, tables `learn_notes` and
@@ -985,6 +985,29 @@ A part is the reading screen of [learn-redesign.md](learn-redesign.md)
   it, never overwrites it. Coming back, the page offers "Volver ahí"; it never jumps,
   also when the address names a section.
 - **Notes** are plain text, shown escaped in a textarea, never rendered as Markdown.
+
+### By sections (LE-21, 2026-12-24)
+
+A part takes 25 to 60 minutes, and "Continue" asked for all of it: "part 1 of 4 · about 40 min". Starting is the hard thing, so now it
+asks for the next section, which in his course takes from 2 to 15 ("Ahora: «El mecanismo» · unos 9 min"), and opens the page there.
+
+- **The sections are the `##` of the text**, and the minutes of each its share of the part's (`learn_steps.py`, from the same outline that
+  tells a session where an answer is). The content does not change. A part with less than two sections stays one step.
+- **The outline** of the reading screen lists the sections of the part he is in, with their minutes, a dot on the ones he has read and the
+  one he is in in bold. Between two sections a quiet line says what is left and offers "Leave it here": it keeps the place, counts the
+  one above as read and goes home. Focus mode hides it.
+- **Read** is decided by the page: the end of the section has been on the screen, and he spent some time in it (6 s for each of its
+  minutes, 5 at least and 20 at most) without going three minutes without a key, a scroll or a touch. So running through a page marks nothing.
+- **It is a mark of place, never progress.** The rings, "seen" and "part read" know nothing of it: the stop at the end, "can you explain
+  it without looking?", stays the only way to say that a part is read. When it is, all its sections show as read.
+- **Which one is next** (`next_of`): the one he was in, if he had not finished it; else the first after it that he has not read; else the
+  one he skipped. With all of them read, "All that is left is the question at its end".
+- **A text that changes** loses nothing else: the marks are by id (table `learn_sections`), one whose section is gone counts for
+  nothing and a new section is not read. The export has them as `sections`.
+
+Not taken: a button to say that a section is read (one more thing to press in the middle of reading, for a mark that decides nothing); a
+page for each section (the text is written to be read down, and the browser's search would find one piece); minutes from his own pace
+(there is not enough of it yet to be right).
 
 ## Quick search (LE-15, 2026-12-13)
 

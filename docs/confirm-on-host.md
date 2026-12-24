@@ -273,7 +273,7 @@ OpenCode followed in [GN-179](#built-gn-179-2026-12-08).
 ### Built: GN-180 (2026-12-08)
 
 - Claude Code and Codex: the mode chip has three rows, Confirm, All permissions
-  and "On this computer" (`host`, warn tone, badge `ON THIS COMPUTER`). Gemini
+  and "On this computer" (`host`, warn tone). Gemini
   and OpenCode got the third row with GN-179.
 - Never pre-selected: Confirm stays the default, even when the container is not
   ready; then its row shows the setup steps and the host hint, and the host row

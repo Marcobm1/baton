@@ -240,7 +240,7 @@ def test_every_page_opens_its_stream_through_the_helper():
                       "workbench-terminal.js", "workbench-web.js", "workbench-work.js", "workspace-events.js"]
     base = (ROOT / "baton" / "templates" / "base.html").read_text(encoding="utf-8")
     # After live.js (which wraps EventSource to show the connection dot), before the pages' scripts.
-    assert base.index("/static/live.js") < base.index("/static/stream.js") < base.index("/static/workspace-events.js")
+    assert base.index("/static/live.js") < base.index("/static/stream.js") < base.index("'workspace-events'")
     chat = (STATIC / "agents-chat.js").read_text(encoding="utf-8")
     assert chat.count("hiddenClose: true") == 2      # the conversation and the side question
     helper = SCRIPT.read_text(encoding="utf-8")

@@ -128,9 +128,30 @@ with a blue accent, one press away. This part wins over the ones below.
   below 900 px there is a slim top bar (brand + theme button) and a tab bar at
   the bottom (Projects, Tasks, Quotas, Ranking), clear of the iPhone home
   indicator (`env(safe-area-inset-bottom)`).
-- **Desktop:** a fixed sidebar with the same four sections, the theme switch
-  and the version at the bottom. The active section has a soft background and
-  a 3 px accent bar on the left.
+- **Desktop:** the strip of his places and, beside it, the list of his conversations, the same on every page
+  ([one frame](#one-frame-hx-126-2026-12-24)).
+
+### One frame (HX-126, 2026-12-24)
+
+Until then the chat had a sidebar of its own (his conversations) and every other page had another (his places), so to
+look at his tasks he left his conversations behind, and the other way round. Now every page but Learn's is drawn inside
+the same frame, as in T3 Code: a **strip** of 52 px with a drawing for each place (`templates/_rail.html`), the **list**
+of his conversations (`templates/_threads.html`), and the page.
+
+- **Why a strip and a list, and not one of the two.** The list alone leaves the twelve places behind a menu; the old
+  sidebar beside the list takes 490 px of a 1440 px screen. The strip costs 52, and what is lost is the word beside each
+  drawing: `data-tip` says it to the pointer and the focus, `aria-label` to a screen reader. What he opens now and then
+  (Models, Machines, Ranking, Scheduled) is behind "More".
+- **One definition of the places.** The strip, the picker and the phone's bar read the same lists of `base.html`.
+- **The widths are variables of `<html>`:** `--rail-w`, `--list-w` and `--side-w`, their sum. What opens beside the frame
+  (the update card, a tip) is placed with them. The width he drags is `--side-width`.
+- **Folded or not is one choice for every page** (`<html data-list="folded">`, `localStorage["huo-list"]`), written by a
+  small script in the head before the first paint, or the page would jump. `Ctrl+B` does it anywhere.
+- **It does not blink between pages.** Each page is a new document and the list would be empty until it asked the server.
+  On leaving, `thread-list.js` keeps the rows in `sessionStorage` (this tab only, this version only) and the next page
+  shows them until its own are drawn. The page to sign in removes them.
+- **Below 960 px** the list is a drawer over the page, on any page; below 900 the strip gives way to the phone's bar.
+- **Learn keeps its own**: it is for reading, and its side holds the course.
 
 ## Theme
 
@@ -395,7 +416,7 @@ made all four cases fail. [Contrast formula](https://www.w3.org/WAI/WCAG22/Techn
   `--on-primary` (charcoal `#1f1e1c` on `#faf9f5` in light; crisp `#ececef` on
   `#0c0c0d` in dark, both >15:1 contrast), reserving `--accent` blue strictly
   for hyperlinks, focus rings, and progress indicators.
-- **Collapsible global sidebar rail (`baton-sidebar`):** desktop (`>= 900 px`)
+- **Collapsible global sidebar rail (`baton-sidebar`; replaced by [one frame](#one-frame-hx-126-2026-12-24)):** desktop (`>= 900 px`)
   adds a `[data-sidebar-toggle]` button in `.side-top` that flips
   `<html data-sidebar="collapsed|expanded">` (`220 px` ↔ `56 px` icon rail) and
   persists the choice in `localStorage` (`baton-sidebar`), applied before first
@@ -498,10 +519,9 @@ made all four cases fail. [Contrast formula](https://www.w3.org/WAI/WCAG22/Techn
 
 ## Accessible script-built menus and dialogs (GN-88, 2026-12-02)
 
-- **Independent toggles & state labels:** `theme.js` scopes its desktop rail
-  handler to `.sidebar [data-sidebar-toggle]` and `chat-common.js` scopes the
-  chat drawer toggle to `[data-chat-shell] [data-sidebar-toggle]`, preventing
-  the two controls from fighting over `aria-expanded` on `/chat`. Theme cycle
+- **Independent toggles & state labels:** the two handlers of `[data-sidebar-toggle]`
+  that fought over `aria-expanded` on `/chat` are one since HX-126
+  (`thread-list.js`). Theme cycle
   buttons announce their active choice in `aria-label`, `title` and the desktop
   rail label (`Theme: Auto/Light/Dark`, localized).
 - **Keyboard, Escape, and focus return:**
@@ -555,7 +575,7 @@ made all four cases fail. [Contrast formula](https://www.w3.org/WAI/WCAG22/Techn
 **Back closes overlays.** `static/back.js` gives `BatonBack.follow(close)`: it opens a
 `CloseWatcher` when an overlay opens and destroys it when the overlay closes another way.
 Android Back (and Esc) then goes to the newest overlay instead of leaving the page. Used by
-the phone "More" sheet (`theme.js`), the chat history drawer (`chat-common.js`) and the
+the phone "More" sheet (`theme.js`), the drawer of conversations (`thread-list.js`) and the
 /tasks filters (`task-filters.js`). Modal `<dialog>`s opened with `showModal()` already get
 a close watcher from the browser, so they need nothing.
 
@@ -606,10 +626,9 @@ in the composer. The shared accent follows the green in Huo's existing mark.
 
 ## Standalone chat
 
-Like Learn, Chat has one navigation surface. The conversation list replaces
-the dashboard sidebar and phone tabs. The Huo mark opens Projects, and a
-Projects shortcut stays in the header when the history is out of view.
-Desktop folding affects only this page. On smaller screens the drawer keeps
+On a phone Chat has no tabs at the bottom: the box he writes in is there, and
+the places are at the foot of the drawer. On a desktop it is inside the same
+frame as every page ([HX-126](#one-frame-hx-126-2026-12-24)). The drawer keeps
 its Escape and Android Back behaviour. Only the mobile overlay owns a Back
 entry, so resizing cannot trap the user in an invisible drawer.
 

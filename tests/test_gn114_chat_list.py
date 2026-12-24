@@ -115,10 +115,10 @@ def test_the_chat_page_boots_with_states_and_ships_the_list_code(tmp_path):
     tid = _thread(app.state.ctx.chat_history)
     app.state.ctx.chat_history.set_failed(tid, True)
     assert client.get("/chat?agent=claude-code").status_code == 200
-    common = (STATIC / "chat-common.js").read_text(encoding="utf-8")
+    common = (STATIC / "thread-list.js").read_text(encoding="utf-8")
     for needle in ("relTime", "dayGroup", "thread-dot", "thread-group", "setState"):
         assert needle in common, needle
-    css = (STATIC / "chat.css").read_text(encoding="utf-8")
+    css = (STATIC / "thread-list.css").read_text(encoding="utf-8")
     assert ".thread-dot" in css and ".thread-group" in css
     for name in ("chat.js", "agents-chat.js"):
         source = (STATIC / name).read_text(encoding="utf-8")

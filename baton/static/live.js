@@ -277,7 +277,8 @@
 
   function unsentText() {
     var fields = document.querySelectorAll("input, textarea, select");
-    if (Array.prototype.some.call(fields, changed)) return true;
+    // How he has his list of conversations is not something he was writing.
+    if (Array.prototype.some.call(fields, function (el) { return !el.closest(".chat-sidebar") && changed(el); })) return true;
     return holds.some(function (fn) {
       try { return Boolean(fn()); } catch (err) { console.error("Live hold failed", err); return false; }
     });

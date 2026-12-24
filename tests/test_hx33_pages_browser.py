@@ -27,24 +27,24 @@ def test_every_page_has_the_frame(chromium, server, width):  # noqa: F811
             assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), path
             assert page.evaluate(SMALL) == [], path
             if width > 1200:
-                side = page.locator(".sidebar")
-                assert side.bounding_box()["width"] == 272
-                on = side.locator('a[aria-current="page"]')
+                side = page.locator(".rail")
+                assert side.bounding_box()["width"] == 52 and page.locator(".chat-sidebar").bounding_box()["width"] == 272
+                on = side.locator(':is(a[aria-current="page"], [data-here]):visible')
                 tint, accent = page.evaluate("""() => { const probe = document.createElement('i'); document.body.append(probe);
                   probe.style.background = 'var(--row-on)'; const a = getComputedStyle(probe).backgroundColor;
                   probe.style.background = 'var(--accent-tint)'; return [a, getComputedStyle(probe).backgroundColor]; }""")
                 assert on.count() == 1 and on.evaluate("e => getComputedStyle(e).backgroundColor") == tint != accent, path
-                # Its three controls stay, with a name each, in one line.
-                foot = side.locator(".side-foot button:visible")
-                tops = foot.evaluate_all(
-                    "els => els.map(e => [Math.round((r => r.top + r.height / 2)(e.getBoundingClientRect())), e.getAttribute('aria-label') || e.title])")
-                assert max(top for top, _ in tops) - min(top for top, _ in tops) <= 1 and all(name for _, name in tops), path
-        # Folded, the list is the strip it was.
+                # Every place has a name for who does not see its drawing, one under the other, on the same line down.
+                cells = side.locator(":is(a, button):visible").evaluate_all(
+                    "els => els.map(e => { const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top, r.bottom, e.getAttribute('aria-label')]; })")
+                assert len({x for x, *_ in cells}) == 1 and all(name for *_, name in cells), path
+                assert all(up[2] <= down[1] for up, down in zip(cells, cells[1:], strict=False)) and cells[-1][2] <= 860, path
+        # Folded, the page has the room of the list, and so has the next one.
         if width > 1200:
-            page.locator("[data-sidebar-toggle]").click()
-            assert page.locator(".sidebar").bounding_box()["width"] == 56
-            boxes = [page.locator(sel).bounding_box() for sel in (".sidebar .mark", ".side-toggle", ".sidebar .jump-trigger")]
-            assert all(low["y"] + low["height"] <= high["y"] + 1 for low, high in zip(boxes, boxes[1:], strict=False)), boxes
+            page.locator(".rail [data-sidebar-toggle]").click()
+            for path in PAGES[:2]:
+                assert page.locator(".chat-sidebar").is_hidden() and page.locator("main").bounding_box()["x"] == 52
+                page.goto(base + path)
         assert not faults
     finally:
         context.close()

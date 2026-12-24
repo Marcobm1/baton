@@ -1,0 +1,63 @@
+{# HX-126: the list of his conversations, the same on every page but Learn's: a column where there is room, a drawer on a
+   phone. static/thread-list.js draws it; until it does, what it had on the page before (docs/chat-list.md). #}
+<aside id="chat-sidebar" class="chat-sidebar" aria-label="{{ t.chat_history }}">
+  <div class="lk-top">
+    <button type="button" class="lk-icon lk-close" data-sidebar-toggle aria-controls="chat-sidebar" aria-expanded="false" aria-label="{{ t.chat_history }}" title="{{ t.chat_history }}">{{ icon('sidebar') }}</button>
+    <a class="lk-brand" href="/" title="{{ t.projects }}"><img src="/static/huo-icon.svg?v={{ css_v }}" width="20" height="20" alt="">{{ title }}</a>
+    {{ steps() }}
+  </div>
+  <div class="lk-search">
+    <label>{{ icon('search') }}<input type="search" data-thread-search placeholder="{{ 'Buscar' if lang == 'es' else 'Search' }}" aria-label="{{ t.chat_search }}"></label>
+    <button type="button" class="lk-icon" data-list-projects aria-haspopup="true" aria-expanded="false" aria-label="{{ t.ls_filter }}" title="{{ t.ls_filter }}">{{ icon('folder') }}</button>
+    <span class="lk-icon lk-group" title="{{ 'Agrupar historial' if lang == 'es' else 'Group history' }}">{{ icon('filter') }}
+    <select data-history-view aria-label="{{ 'Agrupar historial' if lang == 'es' else 'Group history' }}"
+            data-unassigned="{{ 'Sin proyecto' if lang == 'es' else 'No project' }}"
+            data-more="{{ 'Ver {n} más' if lang == 'es' else 'Show {n} more' }}"
+            data-less="{{ 'Ver menos' if lang == 'es' else 'Show less' }}">
+      <option value="date">{{ 'Por fecha' if lang == 'es' else 'By date' }}</option>
+      <option value="project">{{ 'Por proyecto' if lang == 'es' else 'By project' }}</option>
+      <option value="archived">{{ 'Archivadas' if lang == 'es' else 'Archived' }}</option>
+    </select>
+    </span>
+    <button type="button" class="lk-icon" data-sidebar-new aria-label="{{ t.chat_new }}" title="{{ t.chat_new }}">{{ icon('compose') }}</button>
+  </div>
+  <div class="thread-list" data-thread-list>
+    {% if standalone_chat and not threads %}
+    <div class="thread-empty">
+      <p class="muted small">{{ t.chat_history_empty }}</p>
+      <p class="muted small thread-empty-hint">{{ t.chat_history_empty_hint }}</p>
+    </div>
+    {% endif %}
+  </div>
+  {# The rows of the page before, until the list is drawn: nothing jumps when he goes from one page to another. #}
+  <script>
+    (function () {
+      var list = document.querySelector("[data-thread-list]");
+      try {
+        var was = JSON.parse(sessionStorage.getItem("huo-list-was") || "null");
+        if (!was || was.build !== document.querySelector('meta[name="huo-build"]').content || was.lang !== document.documentElement.lang) return;
+        list.innerHTML = was.html;
+        list.scrollTop = was.top;
+      } catch (e) {}
+    })();
+  </script>
+  {% if standalone_chat %}
+  <div class="lk-foot">
+    {{ space_button('lk-icon') }}
+    <a class="lk-icon" href="/tasks" aria-label="{{ t.tasks_nav or 'Tasks' }}" title="{{ t.tasks_nav or 'Tasks' }}">{{ icon('tasks') }}</a>
+    <a class="lk-icon" href="/quotas" aria-label="{{ t.quotas }}" title="{{ t.quotas }}">{{ icon('quotas') }}</a>
+    <a class="lk-icon" href="/settings" aria-label="{{ t.st_title }}" title="{{ t.st_title }}">{{ icon('settings') }}</a>
+    <button class="lk-icon" type="button" data-jump hidden aria-haspopup="dialog" aria-label="{{ t.jump }}" title="{{ t.jump }}">{{ icon('keyboard') }}</button>
+    {{ look_button('lk-icon lk-look') }}
+    <button type="button" class="theme-cycle" data-theme-cycle
+            data-label-prefix="{{ t.theme }}" data-label-auto="{{ t.theme_auto }}"
+            data-label-light="{{ t.theme_light }}" data-label-dark="{{ t.theme_dark }}"
+            aria-label="{{ t.theme }}" title="{{ t.theme }}">
+      <span data-when="auto">{{ icon('auto') }}</span><span data-when="light">{{ icon('light') }}</span><span data-when="dark">{{ icon('dark') }}</span>
+    </button>
+    {{ update_button('lk-icon') }}
+  </div>
+  {% endif %}
+  <div class="side-grip" data-side-grip role="separator" aria-orientation="vertical" aria-valuemin="220" aria-valuemax="460" aria-label="{{ t.chat_side_width }}" tabindex="0"></div>
+</aside>
+<div class="chat-sidebar-backdrop" data-sidebar-backdrop></div>

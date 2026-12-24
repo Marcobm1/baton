@@ -200,7 +200,8 @@ def test_connection_indicator_survives_server_drop_and_recovers_on_visibilitycha
         expect(conn).to_have_attribute("data-state", "reconnecting")
         expect(role_status).to_contain_text("Reconnecting")
         expect(conn.locator("[data-conn-detail]")).to_be_visible()
-        expect(conn.locator("[data-conn-retry]")).to_be_visible()
+        # On a desktop it is a dot on the rail, and "Retry" is in what it opens (HX-126).
+        expect(conn.locator("[data-conn-retry]") if mobile else conn.locator("[data-conn-open]")).to_be_visible()
         assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
 
         # Repeated failures + 2 minutes elapsed -> red ("Disconnected") + "Last data 2 min".

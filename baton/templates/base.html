@@ -18,17 +18,18 @@
   <meta name="apple-mobile-web-app-title" content="{{ title }}">
   {% block refresh %}<meta http-equiv="refresh" content="300">{% endblock %}
   <title>{% block title %}{{ title }}{% endblock %}</title>
-  {# Runs before the first paint, so saved theme and sidebar rail never flash. #}
+  {# Runs before the first paint, so the saved theme and the list never flash. #}
   <script>
     (function () {
-      var d = document.documentElement, theme = "auto", look = "", side = "", size = "", focus = "", type = {};
+      var d = document.documentElement, theme = "auto", look = "", list = "", wide = 0, size = "", focus = "", type = {};
       d.classList.add("js");
       try {
         theme = localStorage.getItem("baton-theme") || "auto";
         look = localStorage.getItem("baton-look") || "";
         {# HX-93: another one by night. #}
         if (theme === "dark" || (theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)) look = localStorage.getItem("baton-look-dark") || look;
-        side = localStorage.getItem("baton-sidebar") || "";
+        list = localStorage.getItem("huo-list") || "";
+        wide = Number(localStorage.getItem("huo-side-width")) || 0;
         type = JSON.parse(localStorage.getItem("baton-type") || "{}") || {};
         {% if nav == 'learn' %}size = localStorage.getItem("baton-learn-size") || "";
         focus = sessionStorage.getItem("baton-learn-focus") || "";{% endif %}
@@ -42,8 +43,9 @@
       {# LE-14: Learn's reading size ("Aa") and focus mode, for the reading screen. #}
       if (size === "s" || size === "l") d.dataset.readingSize = size;
       if (focus === "1") d.classList.add("learn-focus");
-      if (!side) side = "{% if nav == 'chat' %}collapsed{% else %}expanded{% endif %}";
-      if (side === "collapsed" || side === "expanded") d.dataset.sidebar = side;
+      {# HX-126: the list of conversations, folded or as wide as he left it. #}
+      if (list === "folded") d.dataset.list = "folded";
+      if (wide >= 220 && wide <= 460) d.style.setProperty("--side-width", wide + "px");
     })();
   </script>
   <link rel="manifest" href="/manifest.webmanifest">
@@ -59,6 +61,7 @@
   {# GN-118: the service worker that shows "Can't reach Huo"; it never stores pages. #}
   <script src="/static/sw-register.js?v={{ css_v }}" defer></script>
   {% if nav in ('projects','tasks','chat') %}<link rel="stylesheet" href="/static/daily.css?v={{ css_v }}">{% endif %}
+  {% if nav != 'learn' %}<link rel="stylesheet" href="/static/thread-list.css?v={{ css_v }}">{% endif %}
   {% block styles %}{% endblock %}
   {% if nav != 'learn' and not standalone_chat %}<link rel="stylesheet" href="/static/pages-frame.css?v={{ css_v }}">{% endif %}
   {# Before the page scripts (all deferred, so they run in document order). #}
@@ -87,6 +90,13 @@
   <script src="/static/stream.js?v={{ css_v }}" defer></script>
   {# TL-01: forms marked data-async post with fetch; a refusal is a toast, the page stays. #}
   <script src="/static/forms.js?v={{ css_v }}" data-done="{{ t.async_done }}" data-failed="{{ t.async_failed }}" data-unreached="{{ t.async_unreached }}" data-reload="{{ t.err_reload }}" defer></script>
+  {% if nav != 'learn' %}
+  {# HX-126: the list of conversations and its words. The chat's own script starts it there; everywhere else it starts itself. #}
+  {% if not standalone_chat %}<script id="list-strings" type="application/json">{{ list_words()|tojson }}</script>{% endif %}
+  {% for name in ('menu', 'chat-list', 'thread-list', 'chat-recent', 'chat-swipe', 'workspace-events') %}
+  <script src="/static/{{ name }}.js?v={{ css_v }}" defer></script>
+  {% endfor %}
+  {% endif %}
 </head>
 {# GN-112: what waits on the owner ("<id>:pr" / "<id>:checkpoint", task_card.needs_owner_key).
    The badges show this count without scripts; static/needs-you.js leaves out what was seen. #}
@@ -288,7 +298,7 @@
 {% macro needs_label(key, label) -%}
 {{ label }}{% if needs_n.get(key) %}, {{ t.needs_you_badge|format(needs_n[key]) }}{% endif %}
 {%- endmacro %}
-{# One set of destinations for the sidebar, phone and standalone screens. #}
+{# One set of destinations for the rail, the phone and the pages of Learn. #}
 {% set current = 'recurring' if recurring_page else nav %}
 {% set workspace = [('chat', '/chat', t.chat_nav), ('tasks', '/tasks', t.tasks_nav), ('helpers', '/helpers', t.hp_title),
                     ('pulls', '/pulls', t.gh_nav), ('townhall', '/townhall', t.townhall_nav)] %}
@@ -303,10 +313,15 @@
 {% set tab_keys = ['projects', 'chat', 'tasks'] %}
 {% set nav_label = namespace(text=title) %}
 {% for key, href, label in sections %}{% if key == current %}{% set nav_label.text = label %}{% endif %}{% endfor %}
-{% set alert_n = active_alerts_count() if active_alerts_count is defined and nav != 'learn' and not standalone_chat else 0 %}
+{% set alert_n = active_alerts_count() if active_alerts_count is defined and nav != 'learn' else 0 %}
 {% macro space_links(items) -%}
   {% for key, href, label in items %}
   <a href="{{ href }}" title="{{ label }}" aria-label="{{ needs_label(key, label) }}"{% if key in needs_n %} data-needs-label="{{ label }}" data-needs-for="{{ key }}"{% endif %}{% if current == key %} aria-current="page"{% endif %}>{{ icon(key) }}<span class="side-text">{{ label }}</span>{% if key == 'machines' and alert_n %}<span class="nav-badge" data-alert-badge>{{ alert_n }}</span>{% endif %}{% if key in needs_n %}{{ needs_badge('nav-badge', key) }}{% endif %}</a>
+  {% endfor %}
+{%- endmacro %}
+{% macro rail_links(items, press='') -%}
+  {% for key, href, label in items %}
+  <a href="{{ href }}" data-tip="{{ label }}"{% if press %} data-key-title="{{ press }}"{% endif %} aria-label="{{ needs_label(key, label) }}"{% if key in needs_n %} data-needs-label="{{ label }}" data-needs-for="{{ key }}"{% endif %}{% if current == key %} aria-current="page"{% endif %}>{{ icon(key) }}<span class="side-text">{{ label }}</span>{% if key in needs_n %}{{ needs_badge('nav-badge', key) }}{% endif %}</a>
   {% endfor %}
 {%- endmacro %}
 {% macro space_group(key, caption, items) -%}
@@ -345,46 +360,11 @@
   {% include "_learn_top.html" %}
 {% else %}
 <div class="shell" data-needs-you="{{ needs_keys|join(' ') }}" data-needs-fmt="{{ t.needs_you_badge }}" data-needs-toast="{{ t.needs_you_toast }}" data-needs-open="{{ t.needs_you_open }}" data-needs-marked="{{ t.needs_marked }}">
+  {% include "_rail.html" %}
+  {% include "_threads.html" %}
   {% if not standalone_chat %}
-  <aside class="sidebar">
-    <div class="side-top">
-      <a class="brand" href="/" title="{{ title }}">
-        <span class="mark" aria-hidden="true"><img class="mark-img" src="/static/huo-icon.svg?v={{ css_v }}" alt="" width="32" height="32"></span>
-        <span class="brand-text"><span class="brand-name">{{ title }}</span></span>
-      </a>
-      {{ steps() }}
-      <button type="button" class="side-toggle" data-sidebar-toggle aria-controls="side-nav" aria-expanded="true"
-              data-label-collapse="{{ t.sidebar_collapse }}" data-label-expand="{{ t.sidebar_expand }}"
-              aria-label="{{ t.sidebar_collapse }}" title="{{ t.sidebar_collapse }}">
-        {{ icon('sidebar') }}
-      </button>
-    </div>
-    <button class="jump-trigger" type="button" data-jump hidden aria-haspopup="dialog" aria-label="{{ t.jump }}" title="{{ t.jump }}" data-key-title="jump">{{ icon('search') }}<span class="side-text">{{ t.jump }}</span><kbd class="side-text" data-key-text="jump">Ctrl K</kbd></button>
-    <nav id="side-nav" class="side-nav" aria-label="{{ t.nav_panel }}">
-      {{ spaces() }}
-    </nav>
-    <div class="side-foot">
-      {{ conn_status('sidebar') }}
-      <button type="button" class="theme-cycle side-theme-cycle" data-theme-cycle
-              data-label-prefix="{{ t.theme }}" data-label-auto="{{ t.theme_auto }}"
-              data-label-light="{{ t.theme_light }}" data-label-dark="{{ t.theme_dark }}"
-              aria-label="{{ t.theme }}" title="{{ t.theme }}">
-        <span data-when="auto">{{ icon('auto') }}</span><span data-when="light">{{ icon('light') }}</span><span data-when="dark">{{ icon('dark') }}</span>
-        <span class="side-text" data-theme-label>{{ t.theme }}</span>
-      </button>
-      {{ look_button('theme-cycle side-theme-cycle', true) }}
-      {% if auth_enabled %}
-      <form method="post" action="/logout" class="side-logout">
-        <input type="hidden" name="csrf" value="{{ csrf }}">
-        <button type="submit" class="btn-link" title="{{ t.auth_sign_out }}" aria-label="{{ t.auth_sign_out }}">{{ icon('logout') }}<span class="side-text">{{ t.auth_sign_out }}</span></button>
-      </form>
-      {% endif %}
-      {{ update_button('side-update', true) }}
-    </div>
-  </aside>
-
   <header class="mobile-top">
-    <a class="brand mobile-brand" href="/" aria-label="{{ title }}" title="{{ title }}"><span class="mark" aria-hidden="true"><img class="mark-img" src="/static/huo-icon.svg?v={{ css_v }}" alt="" width="28" height="28"></span></a>
+    <button type="button" class="btn ghost small sidebar-toggle" data-sidebar-toggle aria-controls="chat-sidebar" aria-expanded="false" aria-label="{{ t.chat_history }}">{{ icon('sidebar') }}</button>
     <div class="mobile-loc">{% block mobile_loc %}<span class="mobile-loc-cur">{{ nav_label.text }}</span>{% endblock %}</div>
     <div class="mobile-top-right">
       <button class="jump-trigger" type="button" data-jump hidden aria-haspopup="dialog" aria-label="{{ t.jump }}">{{ icon('search') }}</button>
@@ -494,9 +474,6 @@
   <div id="jump-list" role="listbox" aria-label="{{ t.jump }}"></div>
 </dialog>
 <script src="/static/workspace-jump.js?v={{ css_v }}" defer></script>
-{% if nav in ('tasks','projects','chat') %}
-<script src="/static/workspace-events.js?v={{ css_v }}" defer></script>
-{% endif %}
 </body>
 </html>
 {% endif %}

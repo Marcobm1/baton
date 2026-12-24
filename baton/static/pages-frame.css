@@ -1,37 +1,8 @@
 /* HX-33: the chat's quiet frame on the other pages (docs/design.md, "One quiet frame"). It comes
-   after every other sheet of a page: the same list at the left, one size of title, controls and
+   after every other sheet of a page: one size of title, controls and
    rows, and colour only where something waits for him. Learn keeps its own shell. */
 .paper-night body:not(.page-chat, .page-learn) { --selected: var(--row-on); --accent-soft: var(--row-on);
   font: 400 var(--fs-base)/1.6 var(--sans); -webkit-font-smoothing: antialiased; letter-spacing: -.003em; }
-@media (min-width: 1200px) { .paper-night:not([data-sidebar="collapsed"]):has(body:not(.page-chat, .page-learn)) { --side-w: 272px; } }
-
-/* --- the list at the left, as in the chat -------------------------------------------- */
-.paper-night .sidebar { gap: 0; padding: 0 .5rem .5rem; border-right-color: var(--line); }
-.paper-night .sidebar .side-top { height: 52px; padding: 0 .15rem 0 .3rem; }
-.paper-night .sidebar .brand { gap: .45rem; }
-.paper-night .sidebar .mark { width: 22px; height: 22px; border-radius: var(--radius-2xs); } .paper-night .sidebar .mark-img { width: 22px; height: 22px; }
-.paper-night .sidebar .brand-name { font-size: var(--fs-base); font-weight: 600; letter-spacing: -.015em; }
-.paper-night .sidebar .jump-trigger { min-height: 32px; margin: 0 0 .6rem; padding: 0 .55rem; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); font-size: var(--fs-base); }
-.paper-night .sidebar .jump-trigger:hover { background: var(--row-hover); color: var(--ink); }
-.paper-night .sidebar .jump-trigger kbd { border: 0; background: none; color: var(--faint); font: 400 var(--fs-sm)/1 var(--sans); }
-.paper-night .side-nav { gap: 1px; }
-.paper-night .sidebar .side-nav :is(a, summary) { min-height: 32px; padding: 0 .55rem; gap: .6rem; border-radius: var(--radius-sm); color: var(--muted); font-size: var(--fs-base); font-weight: 400; }
-.paper-night .side-nav :is(a, summary):hover { background: var(--row-hover); color: var(--ink); }
-.paper-night .side-nav a[aria-current="page"] { background: var(--row-on); color: var(--ink); font-weight: 500; }
-.paper-night .side-nav .space-group:not([open]):has([aria-current="page"]) > summary { background: var(--row-on); color: var(--ink); }
-.paper-night .side-nav .icon { width: 16px; height: 16px; }
-.paper-night .side-nav .space-group > a { padding-inline-start: 1.6rem; font-size: var(--fs-base); }
-.paper-night .side-nav .space-arrow .icon { width: 14px; height: 14px; }
-.paper-night .side-nav .nav-badge:not([data-alert-badge]) { background: none; color: var(--accent-text); font: 500 var(--fs-sm)/1 var(--sans); }
-@media (min-width: 900px) {
-  .paper-night:not([data-sidebar="collapsed"]) .side-foot { display: flex; align-items: center; gap: .15rem; padding: .5rem .15rem 0; }
-  .paper-night:not([data-sidebar="collapsed"]) .side-foot :is(.side-theme-cycle, .side-logout .btn-link) { display: grid; place-items: center; width: 30px; height: 30px; min-height: 0; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; }
-  .paper-night:not([data-sidebar="collapsed"]) .side-foot :is(.side-theme-cycle, .side-logout, .side-update) .side-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .paper-night:not([data-sidebar="collapsed"]) .side-foot :is(.side-theme-cycle, .side-logout .btn-link):hover { background: var(--row-hover); }
-  .paper-night:not([data-sidebar="collapsed"]) .side-foot .conn-sidebar { flex: 1; width: auto; margin: 0; padding: 0 .4rem; border: 0; background: none; }
-  .paper-night .side-foot .icon { width: 16px; height: 16px; }
-  .paper-night:not([data-sidebar="collapsed"]) .side-foot .side-update { justify-content: center; width: 30px; min-height: 30px; margin: 0; padding: 0; }
-}
 
 /* --- one frame for every page (HX-113) --------------------------------------------------
    A bar at the top, as high as the list's own and as the chat's: where the page hangs from, its name, its tabs, and at the
@@ -50,7 +21,6 @@
 .page-tabs a:hover { color: var(--ink); } .page-tabs a[aria-current] { background: var(--raised); box-shadow: 0 0 0 1px var(--line); color: var(--ink); font-weight: 500; }
 @media (min-width: 900px) {
   .paper-night { --page-pad: max(2.2rem, calc((100vw - var(--side-w) - 1180px) / 2 + 2.2rem)); scroll-padding-top: calc(var(--wco-high) + 68px); }
-  .paper-night .shell { background: linear-gradient(to right, var(--sidebar) var(--side-w), transparent 0); }      /* the line between them is the list's own */
   .paper-night .shell > main { max-width: none; padding: 0 var(--page-pad) 3rem; }
   .paper-night main :is(.page-head, .task-top) { position: sticky; top: var(--wco-high); z-index: 6; box-sizing: border-box; min-height: 52px; margin: 0 calc(-1 * var(--page-pad)) 1.25rem; padding: .5rem var(--page-pad); border-bottom: 1px solid var(--line); background: var(--bg); }
   .paper-night main .task-top > .page-head { position: static; min-height: 0; margin: 0; padding: 0; border: 0; }
@@ -183,7 +153,6 @@
   .page-up-sep, .paper-night .page-head .back-link:not(.back-to-map) { display: none; } .page-head > :last-child:not(:first-child, h2) { margin-left: 0; } .page-head-back > :last-child:not(:first-child, .back-link) { margin-left: auto; } .page-tasks .page-links > .chip { display: none; }
   .paper-night main .page-head-actions { flex: 1; flex-wrap: nowrap; gap: .5rem; } .paper-night main .page-head-actions .live-status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .paper-night main .page-head-actions .live-status.is-failed { overflow: visible; white-space: normal; }     /* its Retry button */
-  .paper-night .mobile-top .mark, .paper-night .mobile-top .mark-img { width: 26px; height: 26px; border-radius: var(--radius-xs); }
   .paper-night .tab-bar a[aria-current="page"]::after { content: none; } .paper-night .tab-bar :is(a, summary)[aria-current="page"] { color: var(--ink); font-weight: 500; }
   .paper-night main .btn { font-weight: 500; }
 }
@@ -194,9 +163,6 @@
 /* A page without a head of its own does not start against the edge. */
 @media (min-width: 900px) { .paper-night main > :is(.th-head, .stale, .notice, .next-for-you):first-child { margin-top: 1rem; } }
 .paper-night main .orch-replan .btn { border-color: var(--line); background: none; color: var(--ink) !important; } .paper-night main .orch-replan .btn:hover { background: var(--row-hover); }
-/* Folded, the mark, the button and the search each keep their own place. */
-.paper-night[data-sidebar="collapsed"] .sidebar .side-top { height: auto; gap: .4rem; padding: .85rem 0 .3rem; }
-.paper-night[data-sidebar="collapsed"] .sidebar .jump-trigger { width: 38px; padding: 0; justify-content: center; }
 
 /* A help that folds under the title of a page. */
 .paper-night main > .inline-help { margin: 0 0 1.2rem; } main > .inline-help ul { max-width: 46rem; margin: .4rem 0 0; padding-left: 1.1rem; } main > .inline-help li + li { margin-top: .3rem; }

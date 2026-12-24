@@ -143,7 +143,7 @@ def test_editing_asks_before_it_is_lost_and_back_works(desk, huo):  # noqa: F811
     expect(page.get_by_role("heading", name="Otro")).to_be_visible()
     page.go_back()
     expect(page.get_by_role("heading", name="Revisor")).to_be_visible()
-    act = lambda text: (page.locator("[data-more]").click(), page.get_by_role("menuitem", name=text).click())  # noqa: E731
+    act = lambda text: (page.locator("main [data-more]").click(), page.get_by_role("menuitem", name=text).click())  # noqa: E731
     act(EN["hp_edit"])
     page.get_by_label(EN["hp_f_name"], exact=True).fill("Revisora")
     said = []

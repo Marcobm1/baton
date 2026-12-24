@@ -95,7 +95,9 @@ def test_f6_goes_from_one_part_to_the_next(chromium, server, tab):  # noqa: F811
     expect(text).to_be_focused()
     tab.goto(f"{base}/tasks")
     tab.keyboard.press("F6")
-    assert tab.evaluate("document.activeElement.closest('.sidebar') !== null")
+    expect(tab.locator('.rail a[aria-current="page"]')).to_be_focused()          # HX-126: the places, his conversations, the page
+    tab.keyboard.press("F6")
+    assert tab.evaluate("document.activeElement.closest('.chat-sidebar') !== null")
     tab.keyboard.press("F6")
     expect(tab.locator("main")).to_be_focused()
     tab.keyboard.press("Control+Comma")

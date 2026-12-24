@@ -1,7 +1,7 @@
 # Chat list: time and state (GN-114, 2026-12-04)
 
-The conversation list in both chats (local model `chat.js`, agents `agents-chat.js`; one
-`initSidebar` in `chat-common.js`) now answers two questions without opening a thread:
+The conversation list, on every page but Learn's since [HX-126](design.md#one-frame-hx-126-2026-12-24) (`static/thread-list.js`;
+a chat starts it with what is open, any other page as plain links), answers two questions without opening a thread:
 *when did it last move?* and *does it need me?* Idea from T3 Code (`Sidebar.logic.ts`), see the
 [review](orca-t3code-review-2.md#accepted-gn-107-to-gn-121). It builds on [GN-115](chat-polish.md).
 

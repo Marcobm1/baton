@@ -54,8 +54,8 @@
     document.querySelector("[data-thread-list]").before(bar);
     shell.dataset.picking = "";
     // On a phone the list is behind its button; on the PC it may be folded.
-    const seen = getComputedStyle(document.querySelector(".chat-sidebar")).visibility !== "hidden" && !shell.classList.contains("history-folded");
-    if (!seen || matchMedia("(max-width: 959px)").matches) [...shell.querySelectorAll("[data-sidebar-toggle]")].find(b => b.offsetParent)?.click();
+    const seen = getComputedStyle(document.querySelector(".chat-sidebar")).visibility !== "hidden" && document.documentElement.dataset.list !== "folded";
+    if (!seen || matchMedia("(max-width: 959px)").matches) [...document.querySelectorAll("[data-sidebar-toggle]")].find(b => b.offsetParent)?.click();
     document.querySelector("[data-thread-search]")?.focus();
   }
   async function leave() {
@@ -64,7 +64,7 @@
     delete shell.dataset.picking;
     document.querySelector(".shared-pick")?.remove();
     if (id) await fetch("/api/chat-stash/" + id, { method: "DELETE", headers: { "X-Baton-CSRF": root.dataset.csrf } }).catch(() => {});       // silent: it stays among the kept ones
-    if (shell.classList.contains("sidebar-open")) document.querySelector("[data-sidebar-backdrop]")?.click();
+    if (document.querySelector(".shell.sidebar-open")) document.querySelector("[data-sidebar-backdrop]")?.click();
     box.focus();
   }
   document.addEventListener("click", event => {

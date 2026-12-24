@@ -569,3 +569,4 @@ to these IDs; agents do not need to read it.
 - [x] [HX-116] 2026-12-23 Tell him when a helper has proposed something by itself
 - [x] [HX-99] 2026-12-23 Test each update in a copy apart (Marco said yes)
 - [x] [HX-125] 2026-12-24 One word and one colour for "it works", and three small defects
+- [x] [HX-126] 2026-12-24 One frame for every page: the strip of his places and the list of his conversations

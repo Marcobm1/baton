@@ -38,11 +38,13 @@ def test_theme_switch_on_every_page(tmp_path, monkeypatch, lang):
         assert head.index('localStorage.getItem("baton-theme")') < head.index("/static/style.css"), path
         assert "data-theme-choice=" not in page
         if path == "/chat":
-            assert page.count("data-theme-cycle") == 1
-            assert 'class="sidebar"' not in page and 'class="mobile-top"' not in page
-            continue
-        assert page.count("data-theme-cycle") == 2, path
-        assert 'class="tab-bar"' in page and 'class="sidebar"' in page, path
+            assert page.count("data-theme-cycle") == 2                    # the rail's, and the drawer's on a phone
+            assert 'class="mobile-top"' not in page and 'class="lk-foot"' in page
+        else:
+            assert page.count("data-theme-cycle") == 2, path               # the rail's, and the top bar's on a phone
+            assert 'class="tab-bar"' in page and 'class="lk-foot"' not in page, path
+        # HX-126: the places and the list of conversations are the same on all of them.
+        assert page.count('class="rail"') == page.count('id="chat-sidebar"') == page.count("data-thread-list>") == 1, path
     assert client.get("/static/theme.js").status_code == 200
 
 
@@ -509,15 +511,15 @@ def test_huo_brand_favicon_and_dynamic_title(tmp_path, monkeypatch):
     custom_client = TestClient(custom_app)
     page = custom_client.get("/settings").text
     assert '<link rel="icon" type="image/svg+xml" href="/static/huo-icon.svg?v=' in page
-    assert 'class="mark-img" src="/static/huo-icon.svg?v=' in page
+    assert '<a class="lk-brand" href="/" title="Proyectos"><img src="/static/huo-icon.svg?v=' in page
     assert ">◆<" not in page
-    assert '<span class="brand-name">MiHuo</span>' in page
+    assert 'alt="">MiHuo</a>' in page
     assert "Reiniciar MiHuo" in page
     assert "Actualizaciones de MiHuo" in page
     assert "reinicia MiHuo" in page
 
 
-def test_collapsible_sidebar_rail_and_chat_default_collapsed(tmp_path, monkeypatch):
+def test_the_list_is_folded_before_the_first_paint(tmp_path, monkeypatch):
     async def no_projects(self, force=False):
         return [], []
 
@@ -526,17 +528,12 @@ def test_collapsible_sidebar_rail_and_chat_default_collapsed(tmp_path, monkeypat
 
     home = client.get("/").text
     home_head = home[:home.index("</head>")]
-    assert home_head.index('localStorage.getItem("baton-sidebar")') < home_head.index("/static/style.css")
-    assert 'if (!side) side = "expanded";' in home_head
-    assert "data-sidebar-toggle" in home
-    assert "side-theme-cycle" in home
-
+    assert home_head.index('localStorage.getItem("huo-list")') < home_head.index("/static/style.css")
     chat = client.get("/chat").text
-    chat_head = chat[:chat.index("</head>")]
-    assert 'if (!side) side = "collapsed";' in chat_head
-    assert "data-sidebar-toggle" in chat
-
-    assert ':root[data-sidebar="collapsed"] { --side-w: 56px; }' in CSS
+    for page in (home, chat):                       # HX-126: one answer for every page
+        assert 'if (list === "folded") d.dataset.list = "folded";' in page[:page.index("</head>")]
+        assert "data-sidebar-toggle" in page
+    assert ':root:not([data-list="folded"]) { --side-w: calc(var(--rail-w) + var(--list-w)); }' in CSS
 
 
 def test_pwa_manifest_icons_and_unauthenticated_access(tmp_path, monkeypatch):
@@ -628,7 +625,7 @@ def test_mobile_top_shows_section_title_on_every_section(tmp_path, monkeypatch, 
         bar = _mobile_top(client.get(path).text)
         assert f'<span class="mobile-loc-cur">{label}</span>' in bar, (path, bar)
         assert 'class="brand-name"' not in bar, path
-        assert 'aria-label="Huo"' in bar, path
+        assert "data-sidebar-toggle" in bar, path              # HX-126: his conversations, one press away
 
 
 def test_mobile_top_shows_project_and_task_breadcrumbs(tmp_path, monkeypatch):
@@ -783,7 +780,7 @@ def test_tl04_dialogs_are_sheets_on_a_phone():
     # Ctrl+K's own rule is an id: it repeats the shape, with the inset as its only padding.
     assert "border-radius: var(--radius) var(--radius) 0 0; padding-bottom: env(safe-area-inset-bottom); }" in phone
     assert "--sheet-pad:1.2rem" in (STATIC / "daily.css").read_text(encoding="utf-8")
-    assert "--sheet-pad: 0px" in (STATIC / "chat.css").read_text(encoding="utf-8")
+    assert "--sheet-pad: 0px" in (STATIC / "thread-list.css").read_text(encoding="utf-8")
 
 
 def test_tl04_finish_pack():
@@ -797,3 +794,11 @@ def test_tl04_finish_pack():
     # (tests/test_paper_night_browser.py checks the font of every main h1 and h2).
     assert ":where(:root.paper-night) :is(h1, h2) { font-family: var(--font-reading);" in (
         STATIC / "paper-night.css").read_text(encoding="utf-8")
+
+
+def test_nothing_hangs_from_the_top_of_the_page_with_has():
+    """`:root:has(.x) .y` makes the browser look for every `.y` of the page with each change of anything in it (HX-126: 64
+    elements with each piece of an answer, and not 9). A script puts a class on the page instead."""
+    asks = re.compile(r"(?:^|[\s,}{])(?::root|html|body)[^\s,{}>+~]*:has\((?:[^()]|\([^()]*\))*\)[^\s,{}>+~]*\s*[\s>+~]\s*[.#\[:*\w][^{}]*\{")
+    sheets = Path(__file__).parents[1].glob("baton/static/*.css")
+    assert [(one.name, found[0].strip()[:90]) for one in sheets for found in asks.finditer(re.sub(r"/\*.*?\*/", "", one.read_text(encoding="utf-8"), flags=re.S))] == []

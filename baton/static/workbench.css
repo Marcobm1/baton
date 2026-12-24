@@ -9,10 +9,10 @@
 .wb-toggle[aria-expanded="true"] { background: var(--panel-2); color: var(--ink); }
 
 @media (min-width: 1100px) {
-  .chat-shell.has-panel { grid-template-columns: clamp(240px, 18vw, 300px) minmax(360px, 1fr) var(--wb-width, 540px); }
-  .chat-shell.has-panel.history-folded { grid-template-columns: minmax(360px, 1fr) var(--wb-width, 540px); }
+  .chat-shell.has-panel { grid-template-columns: minmax(360px, 1fr) var(--wb-width, 540px); }
   .chat-shell.has-panel.wb-max { grid-template-columns: minmax(0, 1fr); }
-  .chat-shell.wb-max > :not(.workbench) { display: none; }
+  .chat-shell.wb-max > :not(.workbench), :root.wb-max .chat-sidebar { display: none; }
+  :root.wb-max .shell { grid-template-columns: var(--rail-w) minmax(0, 1fr); }
   .wb-dragging { cursor: col-resize; user-select: none; }
 }
 .wb-grip { position: absolute; inset: 0 auto 0 -4px; width: 8px; z-index: 3; cursor: col-resize; touch-action: none; }

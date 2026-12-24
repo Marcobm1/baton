@@ -85,7 +85,7 @@ def test_no_learn_entry_and_no_pages_when_the_setting_is_unset(tmp_path):
 def test_learn_entry_in_the_sidebar_and_the_more_sheet(tmp_path, lang, label):
     client = make_client(tmp_path, EXAMPLE, lang)
     page = client.get("/tasks").text
-    assert f'href="/learn" title="{label}"' in nav_of(page)
+    assert f'href="/learn" data-tip="{label}"' in nav_of(page)
     sheet = page[page.index('id="tab-more-sheet"'):]
     assert 'href="/learn"' in sheet[:sheet.index("</div>")]
     # LE-12: inside /learn, Learn's own header replaces Huo's navigation.

@@ -2,10 +2,8 @@
 // (º or `): held, each press goes to the next one; letting go of Alt opens it. Shift goes back.
 (function () {
   "use strict";
-  var root = document.querySelector("[data-chat-root]"), box = null, at = 0, list = [];
-  if (!root) return;
-  var T = {};
-  try { T = JSON.parse(document.getElementById("keys-strings").textContent) || {}; } catch (_e) { T = {}; } // silent: English words
+  var box = null, at = 0, list = [], T = {};
+  try { T = JSON.parse((document.getElementById("keys-strings") || document.getElementById("list-strings")).textContent) || {}; } catch (_e) { T = {}; } // silent: English words
   function recent() {
     try { return JSON.parse(localStorage.getItem("huo-recent-chats") || "[]").filter(function (t) { return t && t.id && t.agent; }).slice(0, 9); }
     catch (_e) { return []; } // silent: no storage, nothing to switch to
@@ -60,9 +58,9 @@
   document.addEventListener("keyup", function (ev) { if (/^(Alt|Control|Meta)$/.test(ev.key) && box) { ev.preventDefault(); end(true); } });
   window.addEventListener("blur", function () { end(false); });
 
-  // The width of the list, dragged or with the arrows. It holds on this device.
-  var shell = document.querySelector("[data-chat-shell]"), grip = document.querySelector("[data-side-grip]"), KEY = "huo-side-width";
-  if (!shell || !grip) return;
+  // The width of the list, dragged or with the arrows. It holds on this device, and base.html gives it before the first paint.
+  var shell = document.documentElement, grip = document.querySelector("[data-side-grip]"), KEY = "huo-side-width";
+  if (!grip) return;
   function width(px) {
     px = Math.round(Math.max(220, Math.min(px, 460)));
     shell.style.setProperty("--side-width", px + "px");

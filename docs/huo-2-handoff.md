@@ -1759,7 +1759,22 @@ From a review of Huo beside the app it takes after, and of Orca's repository, bo
 - **The history goes by when a task ended**, which is the age a row shows. By when it was made, the ages went up and down.
 - "Execution" of a task was a table full of "not recorded": now what was recorded, and one line for the rest. Its buttons have one height.
 
-**Next:** LE-11 is done (2026-12-23, [the format](learning.md)); LE-21 for an agent. What waits for Marco: HX-34, HX-101 and HX-126.
+## HX-126 | One frame (2026-12-24)
+
+The first thing of the review, with his yes ([what it is and why](design.md#one-frame-hx-126-2026-12-24)).
+
+- **Where things are now:** the strip in `_rail.html`, the list in `_threads.html`, both put by `base.html` in every page but Learn's. The script of the list left
+  `chat-common.js` for `thread-list.js`. A chat starts it with what is open; on any other page it starts itself.
+- **Its words travel apart.** A page without a chat gets only those of the list (`list_words` in `routes/chat.py`, `#list-strings`). A test reads the scripts and
+  fails when one asks for a word that is not there. `/pulls` and a debate have a small `#chat-strings` of their own, and the list took it for its words
+  and was not drawn, without a sound: it reads its own first now, and a list that is not drawn says so in the console.
+- **The rows of the page before** are shown until the new ones come (`huo-list-was` in `sessionStorage`). They are our own markup, so nothing of a conversation runs.
+- **Gone:** `.sidebar` and `side-*` in style.css, `baton-sidebar`, `history-folded`, the "back to Huo" button of the chat, and the "On this computer" mark of its header
+  (his choice: the box he writes in says it). "All permissions, Docker" stays there.
+- **Seen** at 390, 920, 1024, 1440 and 1920 px, in Paper and Night, with the side panel open and with helpers in the list.
+- **Left out:** Learn, which is for reading and has the course at its side.
+
+**Next:** HX-127 (one inbox), then HX-128 (write from Telegram). What waits for Marco: HX-34, HX-101 and HX-129.
 
 ## Update protocol
 

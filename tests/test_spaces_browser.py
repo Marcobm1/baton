@@ -37,27 +37,28 @@ def test_spaces_and_return_to_draft(chromium, spaces, width):
         assert page.goto(base + "/chat?agent=codex").ok
         draft = page.locator("[data-text]")
         draft.fill("Keep this draft")
+        switch, picker = page.locator('[popovertarget="space-picker"]:visible'), page.locator("#space-picker")
         if width < 960:
             page.locator(".sidebar-toggle").click()        # on a phone the spaces are at the foot of the list
-        switch = page.locator('[popovertarget="space-picker"]:visible')
-        switch.focus()
-        page.keyboard.press("Enter")
-        picker = page.locator("#space-picker")
-        expect(picker).to_be_visible()
-        expect(picker.locator('a[href="/learn"]')).to_have_count(int(learn))
-        page.keyboard.press("Escape")
-        expect(picker).to_be_hidden()
-        expect(switch).to_be_focused()
-        switch.click()
-        picker.locator('a[href="/tasks"]').click()
+            switch.focus()
+            page.keyboard.press("Enter")
+            expect(picker).to_be_visible()
+            expect(picker.locator('a[href="/learn"]')).to_have_count(int(learn))
+            page.keyboard.press("Escape")
+            expect(picker).to_be_hidden()
+            expect(switch).to_be_focused()
+            switch.click()
+            picker.locator('a[href="/tasks"]').click()
+        else:                                              # HX-126: the rail of every other page
+            expect(page.locator('.rail > a[href="/learn"]')).to_have_count(int(learn))
+            page.locator('.rail a[href="/tasks"]').click()
         expect(page).to_have_url(base + "/tasks")
         menu = page.locator("#side-nav" if width > 900 else ".tab-bar")
         expect(menu.locator('a[href="/tasks"]')).to_have_attribute("aria-current", "page")
-        expect(menu.locator('a[href="/quotas"]')).to_be_hidden()
+        expect(menu.locator('a[href="/machines"]')).to_be_hidden()
         if width > 900:
-            menu.locator('[data-space="system"] summary').focus()
+            menu.locator('[popovertarget="rail-more"]').focus()
             page.keyboard.press("Enter")
-            expect(menu.locator('a[href="/townhall"]')).to_be_hidden()
         else:
             menu.locator("[data-tab-more] summary").click()
         for link in ("quotas", "machines", "ranking", "models", "tasks/recurring"):
@@ -69,9 +70,9 @@ def test_spaces_and_return_to_draft(chromium, spaces, width):
         recurring = menu.locator('a[href="/tasks/recurring"]')
         expect(recurring).to_have_attribute("aria-current", "page")
         if width > 900:
-            expect(recurring).to_be_visible()
-            page.locator(".side-toggle").click()
-            expect(recurring).to_be_in_viewport()
+            expect(menu.locator("[data-here]")).to_be_visible()          # it is in "More", and that says so
+            menu.locator('[popovertarget="rail-more"]').click()
+            expect(recurring).to_be_in_viewport(ratio=1)
         if learn:
             assert page.goto(base + "/learn").ok
             switch.click()

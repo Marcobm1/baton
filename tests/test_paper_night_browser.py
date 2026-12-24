@@ -125,7 +125,7 @@ def test_the_chosen_mode_wins_over_the_system_before_the_first_paint(chromium, s
         page.goto(BASE + "/tasks")
         _check(page, "/tasks chosen", ground, 1280)
         # The cycle button goes Auto, Paper, Night with his words.
-        label = page.locator(".sidebar [data-theme-cycle]").get_attribute("aria-label")
+        label = page.locator(".rail [data-theme-cycle]").get_attribute("aria-label")
         assert label == "Modo: " + ("Papel" if choice == "light" else "Noche")
     finally:
         context.close()

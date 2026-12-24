@@ -1,4 +1,4 @@
-// Mode buttons (Auto / Paper / Night; "light" and "dark" in storage) and collapsible desktop sidebar rail.
+// Mode buttons (Auto / Paper / Night; "light" and "dark" in storage).
 // Choices are persisted in localStorage and applied before first paint in <head>.
 (function () {
   var d = document.documentElement, order = ["auto", "light", "dark"];
@@ -17,7 +17,7 @@
       var prefix = b.dataset.labelPrefix || "Theme";
       var label = prefix + ": " + themeName(b, theme);
       b.setAttribute("aria-label", label);
-      b.title = label;
+      if (b.dataset.tip) b.dataset.tip = label; else b.title = label;
       var text = b.querySelector("[data-theme-label]");
       if (text) text.textContent = label;
     });
@@ -152,28 +152,6 @@
   function markHidden() { if (document.hidden) d.setAttribute("data-tab-hidden", ""); else d.removeAttribute("data-tab-hidden"); }
   document.addEventListener("visibilitychange", markHidden);
   markHidden();
-
-  // Scope to the global navigation rail so /chat's history drawer toggle stays independent.
-  var railToggles = Array.from(document.querySelectorAll(".sidebar [data-sidebar-toggle]"));
-  function isCollapsed() { return d.dataset.sidebar === "collapsed"; }
-  function paintSidebar() {
-    var collapsed = isCollapsed();
-    railToggles.forEach(function (b) {
-      var label = collapsed ? (b.dataset.labelExpand || "Expand sidebar") : (b.dataset.labelCollapse || "Collapse sidebar");
-      b.setAttribute("aria-expanded", String(!collapsed));
-      b.setAttribute("aria-label", label);
-      b.title = label;
-    });
-  }
-  railToggles.forEach(function (b) {
-    b.addEventListener("click", function () {
-      var next = isCollapsed() ? "expanded" : "collapsed";
-      d.dataset.sidebar = next;
-      try { localStorage.setItem("baton-sidebar", next); } catch (e) {}
-      paintSidebar();
-    });
-  });
-  paintSidebar();
 
   var activeTab = document.querySelector('.tab-bar a[aria-current="page"]');
   if (activeTab && typeof activeTab.scrollIntoView === "function") {

@@ -11,6 +11,5 @@
 <div class="fl hp" data-aides data-csrf="{{ csrf }}"></div>
 <script id="hp-strings" type="application/json">{{ texts|tojson }}</script>
 <script id="hp-first" type="application/json">{{ dict(first, icons=icons, most=most, starts=starts)|tojson }}</script>
-<script src="/static/menu.js?v={{ css_v }}" defer></script>
 <script type="module" src="/static/aides.js?v={{ css_v }}"></script>
 {% endblock %}

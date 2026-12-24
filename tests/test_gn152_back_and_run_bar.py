@@ -30,7 +30,7 @@ def test_back_helper_loads_before_the_page_scripts():
     helper = (STATIC / "back.js").read_text(encoding="utf-8")
     assert 'typeof window.CloseWatcher !== "function"' in helper     # feature-detected
     assert "pushState" not in helper                                  # no fake history entries
-    for name in ("theme.js", "chat-common.js", "task-filters.js"):
+    for name in ("theme.js", "thread-list.js", "task-filters.js"):
         assert "BatonBack.follow(" in (STATIC / name).read_text(encoding="utf-8"), name
 
 

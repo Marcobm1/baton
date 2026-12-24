@@ -363,6 +363,7 @@ to these IDs; agents do not need to read it.
 - [x] [LE-28] 2026-12-23 Readings: what is ready to read under the box, what he has read in a column beside it (after: LE-26)
 - [x] [LE-29] 2026-12-23 Readings: the helper beside each one, and no section on what it changes for his own work (after: LE-28)
 - [x] [LE-21] 2026-12-24 Read a part by sections, each a step (after: LE-20)
+- [x] [LE-30] 2026-12-24 Readings: what just ended is shown as it ended ([why](learning.md#readings-le-26-2026-12-22)) (after: LE-29)
 
 ### Design system (DS)
 - [x] [DS-01] 2026-12-13 (Marco) Graphite (#344) is dropped in favour of Paper and Night

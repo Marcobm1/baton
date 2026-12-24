@@ -1882,6 +1882,15 @@ He agreed to take "Needs attention" and "Activity" out of Projects: the inbox ha
 - `daily.js`, `_daily.html` and `/api/workspace/activity` are gone. `daily.css` has the name of before and is what the dialogs of the chat and of a new task share.
 - A choice of a device goes in `TYPE` of theme.js **and** in the list of base.html; a test looks that they are the same.
 
+## LE-30 | What just ended in Readings (2026-12-24)
+
+An answer that ended while its page was being written was told as cut off, and sending it again deleted it ([why, and what holds it now](learning.md#readings-le-26-2026-12-22)).
+Found because the browser check of #587 failed once and the same code passed in #588.
+
+- **For whoever shows a reading:** ask `ctx.learn_log.get`, `all` or `asks`, never its `store`: the store says what the row says, which is not who is at it.
+- Corrections of exercises do not have it: they go by the hour a correction began.
+- **Seen and left:** `baton status compact` moves lines with `](docs/...)` as they are, so those links are broken on GitHub in the archives. Rewriting them there makes `status_merge.clashing_ids` see one task with two titles; it goes first.
+
 **Next:** LE-22 (Python blocks he edits, with hidden tests) needs [two decisions](task-notes.md#le-22) of his first. What waits for Marco: HX-34, HX-101, HX-129 and HX-130.
 
 ## Update protocol

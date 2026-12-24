@@ -865,6 +865,15 @@ reports 1 min 45 s, with 25 of 25 quotes found in each. One is explained at a ti
 the page waits by itself and never reloads over something he is typing. What was cut by a restart, or
 failed, can be sent again, and a new explanation that fails leaves the one there was.
 
+**What just ended** (LE-30, 2026-12-24). A row that says "working" is also what is left when Huo stops in the
+middle, so a page needs two things: the row, and whether somebody is at it (a set in memory). It read the row
+and looked afterwards. An answer that ended in between was told as cut off, the page stopped waiting for it, and
+"try again" deleted the good answer and spent quota on another. Now `LogReader.get`, `all` and `asks` give each
+row with its state settled, and no page looks by itself: with nobody at it the row is read once more, which is the
+last word because whoever writes leaves the set only after keeping the result. A question and its mark are
+made under one lock, so one that has just begun is not taken for a lost one. Not taken: keeping "who is at it"
+in the table, which would need a heartbeat to know that Huo stopped.
+
 **What it knows about him**: `reader` of `course.yml`, the log in one line each and the titles of the
 topics. An explanation is about the document: until LE-29 it also got `reads_for` and wrote what the
 document changed for his own work, in every reading, and he had wanted that for a few. Now that sentence

@@ -97,7 +97,7 @@ async def _given(form: Any) -> Source | None:
 
 
 def _load(ctx: AppContext, course: Course) -> tuple[list[Reading], list[Row]]:
-    readings = _reader(ctx).store.all()
+    readings = _reader(ctx).all()
     return readings, log_of(course, readings)
 
 
@@ -107,8 +107,8 @@ def _search(row: Row) -> str:
 
 def _line(ctx: AppContext, row: Row) -> dict:
     """A row of the list: what it says under the title and the mark of what is going on."""
-    reader, reading = _reader(ctx), row.reading
-    state = reader.state(reading)[0] if reading else ""
+    reading = row.reading
+    state = reading.state if reading else ""
     details = [x for x in (row.who if len(row.who) <= 80 else row.who.split(",")[0] + " et al.", row.year) if x]
     if reading and not row.who and reading.url and row.title != plain_address(reading.url):
         details.append(urlsplit(reading.url).netloc.removeprefix("www."))
@@ -160,7 +160,7 @@ def _open(ctx: AppContext, course: Course, url: str, title: str, later: bool) ->
         elif not later and reading.status == "pending":
             reader.store.change(reading.id, status="reading")
         _number(reader, rows, reading, row, later)
-        return reader.store.get(reading.id)
+        return reader.get(reading.id)
 
 
 def _number(reader, rows: list[Row], reading: Reading, row: Row | None, later: bool = False) -> None:
@@ -225,7 +225,7 @@ async def _explain(ctx: AppContext, course: Course, reading: Reading, form: Any,
 # --- one reading ------------------------------------------------------------------------
 
 def _get(ctx: AppContext, reading_id: int) -> Reading:
-    reading = _reader(ctx).store.get(reading_id)
+    reading = _reader(ctx).get(reading_id)
     if reading is None:
         raise HTTPException(404, "No such reading.")
     return reading
@@ -274,16 +274,16 @@ def _connections(course: Course, rows: list[Row], reading: Reading, render) -> l
 
 
 def _asked(ctx: AppContext, render, ask: Ask) -> dict:
-    state, reason = _reader(ctx).ask_state(ask)
     evidence = ask.result.get("evidence") or []
-    return {"id": ask.id, "question": ask.question, "picked": ask.picked, "state": state, "why": ctx.t.get(f"learn_log_why_{reason}", ""),
+    return {"id": ask.id, "question": ask.question, "picked": ask.picked, "state": ask.state,
+            "why": ctx.t.get(f"learn_log_why_{ask.reason}", ""),
             "evidence": evidence, "html": _written(ctx, render, ask.result.get("answer") or "", evidence, f"quote-{ask.id}")}
 
 
 def _panel(ctx: AppContext, course: Course, reading: Reading) -> dict:
     """LE-29: what the helper beside the text shows again: ``html``, or the address to ask later while it is answering."""
     render = _renderer(ctx, course)
-    asks = [_asked(ctx, render, ask) for ask in _reader(ctx).store.asks(reading.id)]
+    asks = [_asked(ctx, render, ask) for ask in _reader(ctx).asks(reading.id)]
     waits = any(ask["state"] == "working" for ask in asks)
     html = ctx.templates.env.get_template("_learn_log_asks.html").render(asks=asks, base=f"{HOME}/{reading.id}", can_ask=True)
     return {"html": html, "wait": f"{HOME}/{reading.id}/asked" if waits else ""}
@@ -293,17 +293,16 @@ def _view(ctx: AppContext, course: Course, reading: Reading) -> dict:
     reader, t, result = _reader(ctx), ctx.t, reading.result
     readings, rows = _load(ctx, course)
     render = _renderer(ctx, course)
-    state, reason = reader.state(reading)
     models = _models(ctx)
     used = reading if reading.model else max((r for r in readings if r.model), key=lambda r: r.id, default=None)
     row = next((row for row in rows if row.reading is not None and row.reading.id == reading.id), None)
     paper = next((p for p in course.library.papers if row is not None and p.id == row.paper), None)
     evidence = result.get("evidence") or []
-    asks = [_asked(ctx, render, ask) for ask in reader.store.asks(reading.id)]
+    asks = [_asked(ctx, render, ask) for ask in reader.asks(reading.id)]
     return {
         "reading": reading, "n": row.n if row else reading.n, "title": reading.title or plain_address(reading.url),
-        "read_on": row.read_on if row and row.status == "read" else "", "web": web_address(reading.url), "state": state,
-        "why": t.get(f"learn_log_why_{reason}", ""), "stage": t.get(f"learn_log_stage_{reader.stage(reading)}", ""),
+        "read_on": row.read_on if row and row.status == "read" else "", "web": web_address(reading.url), "state": reading.state,
+        "why": t.get(f"learn_log_why_{reading.reason}", ""), "stage": t.get(f"learn_log_stage_{reader.stage(reading)}", ""),
         "paper": paper.id if paper else "", "record": render.markdown(paper.fields.get("record") or "") if paper else "",
         "how": render.markdown(result.get("how_to_read") or ""), "facts": [(f["label"], render.inline(f["value"]))
                                                                            for f in result.get("facts") or ()],
@@ -338,9 +337,8 @@ async def asked(reading_id: int, ctx: AppContext = CTX):
 async def reading_state(reading_id: int, ctx: AppContext = CTX):
     """What the script asks while something is being written: whether it still is, and what is going on."""
     reading = await asyncio.to_thread(_get, ctx, reading_id)
-    reader = _reader(ctx)
-    return JSONResponse({"busy": reader.state(reading)[0] == "working",
-                         "stage": ctx.t.get(f"learn_log_stage_{reader.stage(reading)}", "")}, headers={"Cache-Control": "no-store"})
+    return JSONResponse({"busy": reading.state == "working",
+                         "stage": ctx.t.get(f"learn_log_stage_{_reader(ctx).stage(reading)}", "")}, headers={"Cache-Control": "no-store"})
 
 
 @router.post(HOME + "/{reading_id:int}/explain")
@@ -370,7 +368,7 @@ def _started(ctx: AppContext, course: Course, reading: Reading) -> Reading:
         _number(reader, rows, reading, row)
         if reading.status == "pending":
             reader.store.change(reading.id, status="reading")
-    return reader.store.get(reading.id)
+    return reader.get(reading.id)
 
 
 @router.post(HOME + "/{reading_id:int}/status")
@@ -425,9 +423,9 @@ async def ask(reading_id: int, request: Request, ctx: AppContext = CTX):
         question = ctx.t[f"learn_log_say_{form.get('quick')}"]
     if len(question) > MAX_QUESTION:
         raise HTTPException(413, ctx.t["learn_help_too_long"] % MAX_QUESTION)
-    asks = await asyncio.to_thread(reader.store.asks, reading_id)
-    lost = next((a for a in asks if str(a.id) == str(form.get("again") or "") and reader.ask_state(a)[0] == "failed"), None)
-    if not reader.state(reading)[0] == "ready" or not (question or lost):
+    asks = await asyncio.to_thread(reader.asks, reading_id)
+    lost = next((a for a in asks if str(a.id) == str(form.get("again") or "") and a.state == "failed"), None)
+    if reading.state != "ready" or not (question or lost):
         return JSONResponse({"error": ctx.t["learn_help_empty"]}, status_code=400) if is_json else _back(f"{HOME}/{reading_id}", at="learn-help")
 
     def start():
@@ -466,7 +464,7 @@ async def note_for_later(reading_id: int, place: int, request: Request, ctx: App
 async def remove(reading_id: int, request: Request, ctx: AppContext = CTX):
     await _form(request, ctx)
     reading = await asyncio.to_thread(_get, ctx, reading_id)
-    if _reader(ctx).state(reading)[0] == "working":
+    if reading.state == "working":
         return _back(f"{HOME}/{reading_id}")
     await asyncio.to_thread(_reader(ctx).store.remove, reading_id)
     return _back()

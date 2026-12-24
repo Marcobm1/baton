@@ -18,9 +18,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-24: LE-30: an answer about a reading that ends while its page is written is shown, not told as cut off ([why](docs/learning.md#readings-le-26-2026-12-22))
 - 2026-12-24: HX-139: Projects has only the projects, each with what waits for him; what repeated the inbox is gone ([what went where](docs/inbox.md#projects-has-only-the-projects-hx-139-2026-12-24))
 - 2026-12-24: HX-132: he can say it to the bot: it is written down on his computer, he sees it and presses Send ([how](docs/telegram-write.md#with-his-voice-hx-132-2026-12-24))
-- 2026-12-24: HX-138: the panel of a chat knows how its repository stands in about half the time ([numbers](docs/performance.md#how-a-repository-stands-hx-138-2026-12-24))
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -143,9 +143,9 @@ links:
 - 2026-12-20 (Marco): shift left (check > skill > repo > global > nota); Huo writes a global rule only on his click ([docs](docs/shift-left.md)).
 
 ## Log
+- 2026-12-24 (claude-code): LE-30: `get`, `all`, `asks` and `_settled` in learn_log.py, routes/learn_log.py; tests/test_le30_just_ended.py
 - 2026-12-24 (claude-code): HX-139: projects.html, routes/projects.py, theme.js, needs-you.js, daily.css; daily.js and _daily.html are gone; tests/test_hx139_projects.py
 - 2026-12-24 (claude-code): HX-132: `from_ogg` in voice.py, `_listen` and `_heard` in telegram_write.py, `fetch` in telegram_approvals.py; the package `av`
 - 2026-12-24 (claude-code): HX-138: `Look`, `look`, `refs` in workbench.py, `state` in git_actions.py; tests/test_hx138_fewer_gits.py
 - 2026-12-24 (claude-code): HX-137: tests/conftest.py, `TICK_AT_START` in web.py, `_Kept.clean` in db.py; docs/testing.md
 - 2026-12-24 (claude-code): HX-136: `_Kept`, `_Shelf`, `held_open` and `connect` in db.py, task_store.py; tests/test_hx136_kept.py, test_hx98_light.py
-- 2026-12-24 (claude-code): HX-135: `under` in tongue.py, routes/*.py, web.py; tests/test_hx135_words.py, test_le21_steps_browser.py; HX-132 is his to decide

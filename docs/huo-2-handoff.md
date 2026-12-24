@@ -1787,7 +1787,18 @@ The second thing he said yes to ([what it is and why](inbox.md)).
   opening a chat stopped writing something each time.
 - **Left out:** the attention blocks of Projects and the bar of Tasks stay as they are. If he uses the inbox, they can go.
 
-**Next:** HX-128 (write from Telegram). What waits for Marco: HX-34, HX-101 and HX-129.
+## HX-128 | Write from Telegram (2026-12-24)
+
+The third ([how it goes and what holds it](telegram-write.md)). Off until he turns it on.
+
+- **Where things are:** `baton/telegram_write.py` (`Writer`: whom it is for, whether it may), `baton/routes/telegram_write.py` (`Sends`: `open_chat` and `say`). `TelegramApprovals`
+  hands it the messages, polls all the time while it is on, and tells the bot's menu its command.
+- **The way back:** the message carries `tg` (its number in Telegram) through the queue to the `user` event; `chat_notify.attach` hands over the whole answer of that turn, and
+  `Notifier.tell_back` sends it under the message. A notice remembers its conversation (`telegram_messages`), so a reply to it goes there, also after a restart.
+- **Not tried with the real Telegram** (HX-130): it needs his bot.
+- **Left out:** voice messages (Huo can already turn voice into text on this computer, so they would be the next step), photos and files.
+
+**Next:** LE-21 (read a part by sections). What waits for Marco: HX-34, HX-101, HX-129 and HX-130.
 
 ## Update protocol
 

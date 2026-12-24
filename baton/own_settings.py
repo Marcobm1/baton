@@ -78,6 +78,7 @@ SETTINGS: dict[str, Setting] = {
     "outside": Setting(False, group="outside"),
     "outside_mode": Setting("each", ("each", "same", "full"), group="outside"),
     "outside_hour": Setting(6, least=1, most=30, group="outside"),
+    "telegram_write": Setting(False, group="telegram"),      # HX-128: he writes to his conversations from there (`telegram_write.py`)
     # HX-89: the texts Huo writes for git (`commit_writer.py`), the message of a merge (`merge_message.py`) and the panel.
     "git_rules": Setting("", long=600, lines=3, group="git"),
     "git_conventional": Setting(False, group="git"),

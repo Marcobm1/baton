@@ -85,6 +85,7 @@ from .routes import flow_steps as flow_steps_routes
 from .voice import Voice
 from .routes import chat as chat_routes, chat_list as chat_list_routes
 from .routes import inbox as inbox_routes
+from .routes.telegram_write import Sends as TelegramSends
 from .routes import pull_watch as pull_watch_routes
 from .routes import recurring_chat as recurring_chat_routes
 from .routes import agent_tools as agent_tools_routes
@@ -108,6 +109,7 @@ from .self_update import SelfUpdate
 from .task_inbox import TaskInbox
 from .task_models import begin as begin_catalogs, catalog
 from .telegram_approvals import TelegramApprovals
+from .telegram_write import Writer
 from .terminals import Terminals
 from .update_view import UpdateView, tell as tell_update
 from .web_push import WebPush
@@ -529,6 +531,11 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     notifier.apps = AppFeed(settings.data_dir)                            # HX-95: and in his apps, while they ask
     notifier.chat_title = lambda thread_id: chat_history.titles([thread_id]).get(thread_id, "")
     agent_chats.on_permission_unseen = notifier.notify_unseen
+    if telegram_approvals is not None:                                    # HX-128: what he writes there; off until he says so
+        telegram_approvals.writer = Writer(
+            data_dir=settings.data_dir, bot_token=settings.telegram_bot_token, chat_id=settings.telegram_chat_id,
+            on=lambda: own_settings.get(settings.data_dir, "telegram_write"), sends=TelegramSends(lambda: ctx), words=lambda: ctx.t,
+            post=telegram_approvals.call, asks=telegram_approvals.asks)
     # GN-205, HX-78: Bearer tokens that may only GET the status endpoints, or only use the conversations.
     read_tokens = api_tokens.ApiTokenStore(settings.data_dir)
     t = Words(settings.lang, settings.title)                              # HX-93: in the language of who asks

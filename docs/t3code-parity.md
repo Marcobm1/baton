@@ -72,6 +72,7 @@ Huo keeps its own name, logo, colours and words. What is copied is what it does.
 | HX-116 | A notice when a helper that looked by itself proposes something new ([when](helpers.md)) | done |
 | HX-126 | One frame: his conversations beside every page, and his places in a strip of drawings ([why](design.md#one-frame-hx-126-2026-12-24)) | done |
 | HX-127 | One inbox: what waits for him, what finished and what his helpers found; read on one device is read on all. After Orca's ([how](inbox.md)) | done |
+| HX-128 | Write to a conversation or a helper from Telegram, and its answer comes back there ([how](telegram-write.md)) | done |
 | HX-105 | A conversation in a window of its own with the drawn bar, and pictures copied or saved with the right button ([apps](apps.md)) | done |
 
 On the evening of the same day somebody who had built none of it went through the rows that were not whole in the morning: of 443, 238 were done, 55 were left

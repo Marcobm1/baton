@@ -194,6 +194,8 @@ async def own_setting(request: Request, key: str = Form(""), value: str = Form("
         raise HTTPException(400, "Unknown setting.") from exc
     if key == "outside" and not now:
         await turned_off(ctx)           # HX-78: and what other agents had at work stops
+    if key == "telegram_write" and getattr(ctx.notifier, "approvals", None) is not None:
+        ctx.notifier.approvals.look_again()         # HX-128
     if key == "updates_when" and now == "auto":
         ctx.update_requested.set()      # HX-95: the one that waited for him goes in now
     return RedirectResponse(f"/settings?own={key}#own-{key}", status_code=303)

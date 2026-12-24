@@ -106,7 +106,7 @@ html.js [data-save] { display: none; }
 }
 /* HX-59: this device's own notices. */
 .set-switch:has(:disabled) { opacity: .45; cursor: default; }
-.own-notices { flex-wrap: wrap; } .own-notices .set-text { flex: 1 1 18rem; }
+.own-notices { flex-wrap: wrap; } .own-notices .set-text { flex: 1 1 14rem; }
 .own-notices ul { flex: 1 1 100%; margin: 0; padding: 0; list-style: none; } .own-notices ul[hidden] { display: none; }
 .own-notices li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .3rem 0; border-top: 1px solid var(--line); font-size: var(--fs-sm); color: var(--muted); }
 /* HX-75: the last 24 hours of a computer (_charts.html), here and on /settings. */

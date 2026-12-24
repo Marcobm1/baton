@@ -1328,10 +1328,12 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-24 (baton status compact)
 
 ### Done recently
+- 2026-12-24: HX-125: "working" has one word and one colour everywhere, and Orca and the interface were reviewed again ([what was found](docs/huo-2-handoff.md))
 - 2026-12-23: HX-99: a new version is tested in a copy apart; the folder that runs moves only when it passed, in seconds ([how](docs/self-update.md#tested-in-a-copy-apart-hx-99-2026-12-23))
 - 2026-12-23: HX-123: asked for in the chat, a helper is created with its skills and its hours, up to three ([how](docs/helpers.md))
 
 ### Log
+- 2026-12-23 (claude-code): HX-123: `wants_hours` and `_plans` in aide_cards.py, routes/aide_cards.py, `asked_before` in chat_history.py, aide-cards.js, aides.js; tests/test_hx123_hours.py, tests/test_hx123_pages.py
 - 2026-12-23 (claude-code): LE-29: `picked` in learn_log_asks, `/asked` in routes/learn_log.py, `RULES` and `ASK_RULES` in learn_log.py, _learn_log_asks.html, learn-help.js; tests/test_learn_log.py, tests/test_learn_log_browser.py
 - 2026-12-23 (claude-code): LE-28: learn_readings.html, learn-log.css, `_group` in routes/learn_log.py, `plain_address` in learn_log.py; tests/test_learn_log.py, tests/test_learn_log_browser.py
 - 2026-12-23 (claude-code): HX-122: `WAKES` in recurring.py, `_look` in routes/flow_steps.py, `Pulls.main`, `TaskStore.ended_in`; tests/test_hx122_wakes.py, tests/test_hx122_pages.py

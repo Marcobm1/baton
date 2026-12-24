@@ -1,0 +1,292 @@
+"""HX-128: he writes to a conversation, or to one of his helpers, from Telegram, and its answer comes back there.
+
+The poller is the one of the buttons (`telegram_approvals.py`): Huo asks Telegram, nothing listens on the network. What he
+writes becomes a message of his, so here is what holds it (docs/telegram-write.md):
+
+- it is off until he turns it on in Settings; off, his messages are not even fetched;
+- only from his own account in the private chat with the bot: never from a group, and what comes from anybody else is dropped
+  without an answer and without keeping a word of it;
+- it is only text he wrote: what he forwards are the words of somebody else;
+- it answers no permission and no question, and changes no setting. It goes in the queue, as any message of his;
+- never to a conversation that works on this computer without a container;
+- one that waited while Huo was away is asked about before it goes, and none goes twice.
+
+This module keeps where each message belongs and says so; what sends it is `routes/telegram_write.py`.
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+import secrets
+import threading
+import time
+from collections.abc import Callable, Mapping
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Protocol
+
+from . import db
+from .secret_scrub import scrub
+
+_log = logging.getLogger("baton.telegram")
+TO = "t"                        # "t:<token>": the button that says for whom
+STAYS = 30 * 60                 # a conversation stays the one he writes to, without choosing it again
+HELD = 60 * 60                  # what he wrote waits this long for him to say for whom
+LATE = 10 * 60                  # older than this when it arrives: Huo was away
+AN_HOUR = 60
+CHATS, HELPERS = 6, 12          # offered
+KEEP = 30 * 86400               # which conversation a message was about
+LONGEST = 3800                  # of an answer: Telegram takes 4096
+QUIET = 3600                    # one line of log an hour for messages of others
+SEEN = "👀"
+LAST = "telegram_last"          # in `meta`: "<bot>:<number of the last message taken>"
+
+
+class NotSent(RuntimeError):
+    """Why it did not go, in his language."""
+
+
+@dataclass(frozen=True)
+class Place:
+    key: str                    # "chat:<conversation>" or "aide:<helper>"
+    name: str
+    where: str = ""
+
+
+@dataclass(frozen=True)
+class Sent:
+    thread_id: str
+    name: str
+    queued: bool = False
+
+
+class Sends(Protocol):
+    def places(self) -> list[Place]: ...
+    def send(self, key: str, text: str, message_id: int) -> Sent: ...
+
+
+@dataclass
+class _Held:
+    text: str                   # "" when he only chose whom to write to
+    message_id: int
+    keys: dict[str, Place]      # by token
+    until: float
+
+
+_OURS = re.compile(r"^```(?:worker-request|step-for-you|shift-left|huo-[a-z-]+|(?:html|svg)[ \t]+visual\b)[^\n]*\n.*?(?:^```[ \t]*$|\Z)", re.S | re.M)
+_FENCE, _LINK, _HEAD = re.compile(r"^```[^\n]*\n?", re.M), re.compile(r"!?\[([^\]\n]*)\]\((https?://[^)\s]+)[^)\n]*\)"), re.compile(r"^#{1,6}[ \t]+", re.M)
+
+
+def in_words(text: str, instead: str) -> str:
+    """An answer without its Markdown, which Telegram shows as signs. The code stays; what only the page draws is said to be there."""
+    text = _FENCE.sub("", _OURS.sub(lambda _: f"[{instead}]", text))
+    text = _HEAD.sub("", _LINK.sub(lambda m: m[2] if m[1] in ("", m[2]) else f"{m[1]} ({m[2]})", text))
+    return re.sub(r"\n{3,}", "\n\n", re.sub(r"\*\*|(?<!`)`(?!`)", "", text)).strip()
+
+
+Post = Callable[[str, dict[str, Any]], Any]         # (method, payload) -> Telegram's answer, or None
+
+
+class Writer:
+    def __init__(self, *, data_dir: Path, bot_token: str, chat_id: str, on: Callable[[], bool], sends: Sends, words: Callable[[], Mapping[str, str]],
+                 post: Post, asks: Callable[[int], bool] = lambda _id: False, clock: Callable[[], float] = time.time,
+                 run: Callable[[Callable[[], None]], Any] | None = None) -> None:
+        self.data_dir, self.chat_id, self.sends = Path(data_dir), (chat_id or "").strip(), sends
+        self._bot = (bot_token or "").partition(":")[0]                 # its number, which is no secret
+        self._on, self._words, self._post, self._asks, self._clock = on, words, post, asks, clock
+        # One at a time and in order, and never on the poller's thread: opening a conversation takes seconds and a permission can wait.
+        self._pool = None if run else ThreadPoolExecutor(max_workers=1, thread_name_prefix="telegram-write")
+        self._run = run or self._pool.submit
+        self._lock = threading.Lock()
+        self._held: list[_Held] = []
+        self._now: tuple[Place, float] | None = None
+        self._times: list[float] = []
+        self._told = 0.0
+
+    # ------------------------------------------------------------ whether
+    @property
+    def possible(self) -> bool:
+        """A private chat is the number of its owner; one of a group begins with "-", and anybody in it could write."""
+        return self.chat_id.isdecimal()
+
+    @property
+    def on(self) -> bool:
+        try:
+            return self.possible and self._on()
+        except Exception as exc:
+            _log.warning("Could not read whether Telegram may write (%s)", type(exc).__name__)
+            return False
+
+    def close(self) -> None:
+        if self._pool is not None:
+            self._pool.shutdown(wait=False, cancel_futures=True)
+
+    def _his(self, message: dict[str, Any]) -> bool:
+        chat, who = message.get("chat"), message.get("from")
+        return isinstance(chat, dict) and isinstance(who, dict) and str(chat.get("id")) == self.chat_id == str(who.get("id")) and chat.get("type") == "private" and not who.get("is_bot")
+
+    def _first_time(self, message_id: int) -> bool:
+        """Kept before anything is done with it: after a restart Telegram gives the last ones again."""
+        bot, _, last = db.meta_value(self.data_dir, LAST).partition(":")
+        if bot == self._bot and last.isdecimal() and message_id <= int(last):
+            return False
+        db.set_meta_value(self.data_dir, LAST, f"{self._bot}:{message_id}")
+        return True
+
+    # ------------------------------------------------------------ what he writes
+    def take(self, message: dict[str, Any]) -> None:
+        if not self.on:
+            return
+        if not self._his(message):
+            if self._clock() - self._told > QUIET:
+                self._told = self._clock()
+                _log.warning("A message to the Telegram bot that is not from its owner was dropped")
+            return
+        ident = message.get("message_id")
+        if not isinstance(ident, int) or not self._first_time(ident):
+            return
+        try:
+            self._taken(message, ident)
+        except Exception as exc:                # it will not come again: he has to know
+            _log.warning("A message from Telegram could not be handled (%s)", type(exc).__name__)
+            self._say(self._words()["tg_failed"], ident)
+
+    def _taken(self, message: dict[str, Any], ident: int) -> None:
+        t, text = self._words(), message.get("text")
+        if any(message.get(k) for k in ("forward_origin", "forward_from", "forward_from_chat", "forward_sender_name", "forward_date", "via_bot")):
+            return self._say(t["tg_forwarded"], ident)
+        if not isinstance(text, str) or not text.strip():
+            return self._say(t["tg_only_text"], ident)
+        text = text.strip()
+        if text.startswith("/"):                # the commands of the bot, never one of an agent
+            return self._ask("", ident, t["tg_whom"]) if text.split()[0].partition("@")[0] == "/chats" else self._say(t["tg_help"], ident)
+        answers = message.get("reply_to_message")
+        about = answers.get("message_id") if isinstance(answers, dict) else None
+        if isinstance(about, int) and self._asks(about):
+            return self._say(t["tg_use_buttons"], ident)
+        if self._clock() - float(message.get("date") or 0) > LATE:
+            return self._ask(text, ident, t["tg_late"])
+        place = self._about(about) if isinstance(about, int) else self._current()
+        if place is None:
+            return self._ask(text, ident, t["tg_whom"])
+        self._go(place, text, ident)
+
+    def _current(self) -> Place | None:
+        with self._lock:
+            return self._now[0] if self._now and self._clock() - self._now[1] < STAYS else None
+
+    def _about(self, message_id: int) -> Place | None:
+        with db.connect(self.data_dir) as conn:
+            row = conn.execute("SELECT m.thread_id, t.title FROM telegram_messages m JOIN chat_threads t ON t.id = m.thread_id WHERE m.bot = ? AND m.message_id = ?",
+                               (self._bot, message_id)).fetchone()
+        return Place("chat:" + row["thread_id"], row["title"] or "") if row else None
+
+    def remember(self, message_id: int, thread_id: str) -> None:
+        """A message of this chat is about a conversation: what he answers to it goes there."""
+        if not thread_id or not self.possible:
+            return
+        try:
+            now = self._clock()
+            with db.connect(self.data_dir) as conn:
+                conn.execute("DELETE FROM telegram_messages WHERE at < ?", (now - KEEP,))
+                conn.execute("INSERT OR REPLACE INTO telegram_messages (bot, message_id, thread_id, at) SELECT ?, ?, id, ? FROM chat_threads WHERE id = ?",
+                             (self._bot, int(message_id), now, thread_id))
+        except Exception as exc:
+            _log.warning("Could not keep what a Telegram message is about (%s)", type(exc).__name__)
+
+    # ------------------------------------------------------------ for whom
+    def _ask(self, text: str, message_id: int, question: str) -> None:
+        places = self.sends.places()
+        if not places:
+            return self._say(self._words()["tg_nobody"], message_id)
+        keys = {secrets.token_urlsafe(16): place for place in places}
+        with self._lock:
+            now = self._clock()
+            self._held = [h for h in self._held if h.until > now][-19:] + [_Held(text, message_id, keys, now + HELD)]
+        self._post("sendMessage", self._payload(question, message_id) | {"reply_markup": {"inline_keyboard": [
+            [{"text": " · ".join(filter(None, (p.name, p.where)))[:60], "callback_data": f"{TO}:{token}"}] for token, p in keys.items()]}})
+
+    def press(self, query: dict[str, Any]) -> None:
+        """He says for whom. The poller looked at who presses already."""
+        token, t = str(query.get("data") or "").partition(":")[2], self._words()
+        with self._lock:
+            held = next((h for h in self._held if token in h.keys and h.until > self._clock()), None)
+            if held is not None:
+                self._held.remove(held)
+        self._post("answerCallbackQuery", {"callback_query_id": str(query.get("id") or ""), "text": "" if held and self.on else t["tg_gone"]})
+        message = query.get("message") if isinstance(query.get("message"), dict) else {}
+        place = held.keys[token] if held else None
+        if place is None or not self.on:
+            if message.get("message_id") is not None:
+                self._post("editMessageReplyMarkup", {"chat_id": self.chat_id, "message_id": message["message_id"], "reply_markup": {"inline_keyboard": []}})
+            return
+        if message.get("message_id") is not None:
+            self._post("editMessageText", {"chat_id": self.chat_id, "message_id": message["message_id"], "text": t["tg_to"].format(name=place.name), "reply_markup": {"inline_keyboard": []}})
+        if held.text:
+            return self._go(place, held.text, held.message_id)
+        with self._lock:
+            self._now = (place, self._clock())
+
+    # ------------------------------------------------------------ sending it
+    def _go(self, place: Place, text: str, message_id: int) -> None:
+        with self._lock:
+            now = self._clock()
+            self._times = [at for at in self._times if at > now - 3600]
+            full = len(self._times) >= AN_HOUR
+            if not full:
+                self._times.append(now)
+        if full:
+            return self._say(self._words()["tg_many"].format(n=AN_HOUR), message_id)
+        self._run(lambda: self._send(place, text, message_id))
+
+    def _send(self, place: Place, text: str, message_id: int) -> None:
+        t = self._words()
+        if not self.on:                         # he turned it off while it waited its turn
+            return
+        try:
+            sent = self.sends.send(place.key, text, message_id)
+        except NotSent as exc:
+            return self._say(str(exc), message_id)
+        except Exception as exc:
+            _log.warning("A message from Telegram did not reach its conversation (%s)", type(exc).__name__)
+            return self._say(t["tg_failed"], message_id)
+        _log.info("A message from Telegram went to a conversation (%s)", sent.thread_id)
+        with self._lock:
+            self._now = (Place("chat:" + sent.thread_id, sent.name), self._clock())
+        self.remember(message_id, sent.thread_id)
+        self._post("setMessageReaction", {"chat_id": self.chat_id, "message_id": message_id, "reaction": [{"type": "emoji", "emoji": SEEN}]})
+        if sent.queued:
+            self._say(t["tg_queued"].format(name=sent.name), message_id, thread_id=sent.thread_id)
+
+    def answered(self, message_id: int, thread_id: str, name: str, text: str, *, failed: bool = False, row: list[dict[str, Any]] | None = None) -> None:
+        """The turn that a message of his began has ended: what it says, under his message."""
+        if not self.possible:
+            return
+        t = self._words()
+
+        def tell() -> None:
+            said = scrub(in_words(text or "", t["tg_in_huo"]))
+            if len(said) > LONGEST:
+                said = said[:LONGEST].rstrip() + "…\n\n" + t["tg_longer"]
+            with self._lock:
+                if self._now and self._now[0].key == "chat:" + thread_id:
+                    self._now = (self._now[0], self._clock())
+            self._say(f"{'❌' if failed else '💬'} {name or t['chat_untitled']}\n\n{said or t['tg_no_words']}", message_id, thread_id=thread_id, row=row)
+        self._run(tell)
+
+    # ------------------------------------------------------------ in words
+    def _payload(self, text: str, message_id: int = 0) -> dict[str, Any]:
+        about = {"reply_parameters": {"message_id": message_id, "allow_sending_without_reply": True}} if message_id else {}
+        return {"chat_id": self.chat_id, "text": text, "disable_web_page_preview": True, **about}
+
+    def _say(self, text: str, message_id: int = 0, *, thread_id: str = "", row: list[dict[str, Any]] | None = None) -> None:
+        answer = self._post("sendMessage", self._payload(text, message_id) | ({"reply_markup": {"inline_keyboard": [row]}} if row else {}))
+        ident = ((answer or {}).get("result") or {}).get("message_id") if isinstance(answer, dict) else None
+        if thread_id and isinstance(ident, int):
+            self.remember(ident, thread_id)
+
+    def commands(self) -> list[dict[str, str]]:
+        """What the menu of the bot offers while it is on."""
+        return [{"command": "chats", "description": self._words()["tg_command"]}]

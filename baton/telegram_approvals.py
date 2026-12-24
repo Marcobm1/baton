@@ -48,6 +48,9 @@ AO-08 adds Approve and Deny under a worker a chat's agent asked for ("w:<token>"
 bound to that conversation and that request. A press hands the action to
 `on_worker(thread_id, "worker-<request id>", action)`, which launches the worker Huo
 suggested or denies it. Change needs his note, so it is only on the chat page.
+
+HX-128 hands what he writes to `telegram_write.Writer`, while he has it on in Settings. Only then does it poll all the time and
+ask Telegram for messages; the rest of the time they are not fetched.
 """
 
 from __future__ import annotations
@@ -63,6 +66,7 @@ import httpx
 
 from . import chat_approvals
 from .alerts import snoozable
+from .telegram_write import TO, Writer
 
 _log = logging.getLogger(__name__)
 
@@ -207,6 +211,26 @@ class TelegramApprovals:
         self._wake = threading.Event()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
+        self.writer: Writer | None = None           # HX-128
+
+    @property
+    def listens(self) -> bool:
+        """HX-128: he may write to his conversations from there."""
+        return self.writer is not None and self.writer.on
+
+    def look_again(self) -> None:
+        """Something changed in Settings: the poller, asleep or not, finds out."""
+        self._wake.set()
+
+    def asks(self, message_id: int) -> bool:
+        """Whether this message of the bot still waits for one of its buttons."""
+        with self._lock:
+            return any(one.message_id == message_id for kept in (self._messages, self._question_messages) for one in kept.values())
+
+    def call(self, method: str, payload: dict) -> dict | None:
+        """One request of its own, from any thread."""
+        with self._client_factory() as client:
+            return self._post(client, method, payload)
 
     @property
     def ready(self) -> bool:
@@ -777,9 +801,15 @@ class TelegramApprovals:
         }.get(result, "")
 
     def handle_update(self, client: httpx.Client, update: dict) -> str:
-        """One update from getUpdates: answer the press and remove the buttons."""
+        """One update from getUpdates: answer the press and remove the buttons, or hand on what he wrote."""
         query = update.get("callback_query") if isinstance(update.get("callback_query"), dict) else None
         if query is None:
+            if self.writer is not None and isinstance(update.get("message"), dict):
+                self.writer.take(update["message"])
+            return IGNORED
+        if str(query.get("data") or "").startswith(f"{TO}:"):
+            if self.writer is not None and self._from_owner(query):
+                self.writer.press(query)
             return IGNORED
         if str(query.get("data") or "").startswith(f"{SNOOZE}:"):
             return self._handle_snooze(client, query)
@@ -868,7 +898,7 @@ class TelegramApprovals:
     def poll_once(self, client: httpx.Client, timeout: int = POLL_SECONDS) -> bool:
         """One long-poll round. False when Telegram could not be read."""
         body = self._post(client, "getUpdates", {
-            "offset": self._offset, "timeout": timeout, "allowed_updates": ["callback_query"],
+            "offset": self._offset, "timeout": timeout, "allowed_updates": ["callback_query", "message"] if self.listens else ["callback_query"],
         })
         if body is None or not body.get("ok"):
             return False
@@ -899,19 +929,41 @@ class TelegramApprovals:
         thread, self._thread = self._thread, None
         if thread is not None:
             thread.join(timeout=2)
+        if self.writer is not None:
+            self.writer.close()
+
+    def _tell_menu(self, client: httpx.Client, told: bool | None) -> bool:
+        """The menu of the bot offers its command while he can write, and nothing when he cannot."""
+        now = self.listens
+        if self.writer is not None and now != bool(told):
+            scope = {"scope": {"type": "chat", "chat_id": self.chat_id}}
+            self._post(client, "setMyCommands" if now else "deleteMyCommands", scope | ({"commands": self.writer.commands()} if now else {}))
+        return now
+
+    def pause(self, failed: int) -> float:
+        """Before asking again, after so many times without an answer. While he may write Huo asks day and night, so a bot that another
+        program reads (HTTP 409) or a night without network would fill the log; a button that waits is worth asking every five seconds."""
+        return ERROR_PAUSE if self.waiting() else min(60.0, ERROR_PAUSE * 2 ** (failed - 1))
 
     def _run(self) -> None:
+        told, failed = False, 0
         while not self._stop.is_set():
-            if not self.waiting():
+            if not (self.waiting() or self.listens or told):
                 # Nothing to press: do not touch Telegram until a button is sent.
                 self._wake.wait()
                 self._wake.clear()
                 continue
             try:
                 with self._client_factory() as client:
-                    while not self._stop.is_set() and self.waiting():
-                        if not self.poll_once(client):
-                            self._stop.wait(ERROR_PAUSE)
+                    while not self._stop.is_set():
+                        told = self._tell_menu(client, told)
+                        if not (self.waiting() or told):
+                            break
+                        if self.poll_once(client):
+                            failed = 0
+                        else:
+                            failed += 1
+                            self._stop.wait(self.pause(failed))
             except Exception as exc:
                 _log.warning("Telegram approval polling stopped for a moment (%s)", type(exc).__name__)
                 self._stop.wait(ERROR_PAUSE)

@@ -378,7 +378,6 @@ class TaskStore:
         """Active tasks, latest delivery and latest actionable outcome per repository."""
         with db_connect(self.dir) as conn:
             self._maybe_migrate(conn)
-            conn.create_function("fold_repo", 1, str.casefold, deterministic=True)
             rows = conn.execute("""
                 WITH recent AS (
                     SELECT rowid AS rid,

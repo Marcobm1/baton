@@ -17,6 +17,14 @@ jobs:
         with:
           python-version: "3.13"
       - run: pip install -e ".[dev]"
+      - run: |
+          cp .github/zz_cost.py tests/test_zz_cost.py
+          python -m pytest -q -n 0 tests/test_zz_cost.py
+          rm tests/test_zz_cost.py
+          python -c "import subprocess,time; t=time.perf_counter(); [subprocess.run(['git','--version'],capture_output=True) for _ in range(20)]; print('git', (time.perf_counter()-t)*50, 'ms')"
+          cat cost.txt
+          rm cost.txt
+        shell: bash
       - run: pytest -q --junitxml=out.xml
         env:
           PYTEST_XDIST_AUTO_NUM_WORKERS: "4"

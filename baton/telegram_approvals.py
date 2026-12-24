@@ -56,6 +56,7 @@ ask Telegram for messages; the rest of the time they are not fetched.
 from __future__ import annotations
 
 import logging
+import re
 import secrets
 import threading
 import time
@@ -91,6 +92,7 @@ PLAN = "p"                   # "p:<token>": Approve or Cancel under a plan (AO-0
 WORKER = "w"                 # "w:<token>": Approve or Deny under a worker request (AO-08)
 WORKER_TTL = 24 * 3600.0     # a request read the next morning can still be approved
 GUARD = "g"                  # "g:<token>": Continue or Cancel a task agent-guard stopped (AO-14)
+_FILE = re.compile(r"[\w./-]{1,200}", re.A)
 _KINDS = {OPTION: "question", PLAN: "plan", WORKER: "worker", GUARD: "guard"}
 TEXT_LIMIT = 4096            # Telegram's longest message
 
@@ -231,6 +233,28 @@ class TelegramApprovals:
         """One request of its own, from any thread."""
         with self._client_factory() as client:
             return self._post(client, method, payload)
+
+    def fetch(self, file_id: str, most: int) -> bytes | None:
+        """HX-132: a file that he sent to the bot, in memory. The address has the bot's key in it: it is in no line of the log."""
+        with self._client_factory() as client:
+            path = ((self._post(client, "getFile", {"file_id": file_id}) or {}).get("result") or {}).get("file_path")
+            if not isinstance(path, str) or not _FILE.fullmatch(path) or ".." in path:
+                return None
+            got = bytearray()
+            try:
+                with client.stream("GET", f"https://api.telegram.org/file/bot{self.bot_token}/{path}", follow_redirects=False) as answer:
+                    if answer.status_code != 200:
+                        _log.warning("Telegram did not give a file: HTTP %s", answer.status_code)
+                        return None
+                    for piece in answer.iter_bytes():
+                        got += piece
+                        if len(got) > most:
+                            _log.warning("A file from Telegram was larger than it said")
+                            return None
+            except httpx.HTTPError as exc:
+                _log.warning("Telegram did not give a file (%s)", type(exc).__name__)
+                return None
+        return bytes(got)
 
     @property
     def ready(self) -> bool:

@@ -15,7 +15,6 @@ from pathlib import Path
 import pytest
 
 from baton import task_card
-from baton.routes.projects import owner_snooze_key
 from test_task_rows import EN, ES, _row, _task, app  # noqa: F401  (app is a fixture)
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -43,14 +42,6 @@ def test_a_checkpoint_that_opens_a_pr_gets_a_new_key():
     before = task_card.snooze_key(gate)
     gate.status, gate.pr_url, gate.message = "done", PR, ""
     assert before == "a:checkpoint" and task_card.snooze_key(gate) == "a:pr"
-
-
-def test_owner_key_changes_with_the_actions():
-    one = owner_snooze_key("u/demo:STATUS.md", ["Sign in"])
-    assert one.startswith("owner:") and len(one) == len("owner:") + 12
-    assert one == owner_snooze_key("u/demo:STATUS.md", ["Sign in"])
-    assert one != owner_snooze_key("u/demo:STATUS.md", ["Sign in", "Rotate the key"])
-    assert one != owner_snooze_key("u/other:STATUS.md", ["Sign in"])
 
 
 def test_next_for_you_is_oldest_first_without_the_current_task():
@@ -105,20 +96,6 @@ def test_every_page_has_the_later_menu(app):  # noqa: F811
     for how in ("hour", "tonight", "tomorrow", "change", "dismiss"):
         assert f'data-snooze-for="{how}"' in menu, how
     assert 'data-folded="Snoozed (%s)"' in menu and 'data-wake="Bring back"' in menu
-
-
-def test_attention_items_carry_their_key_and_approvals_do_not(app):  # noqa: F811
-    client, store = app("en")
-    _fill(store)
-    page = client.get("/").text
-    box = page[page.index('class="attn-box"'):page.index("</section>", page.index('class="attn-box"'))]
-    assert 'data-snooze-list="attention"' in box and "data-snooze-count" in box
-    # One item per repo, from its newest finished task: the failure in u/other.
-    assert 'data-snooze-key="broken:failed"' in box
-    assert re.search(r'<button [^>]*data-snooze-open data-snooze-failed', box)
-    template = (ROOT / "baton" / "templates" / "projects.html").read_text(encoding="utf-8")
-    # A chat approval has no snooze_key: it is denied by itself after 10 minutes.
-    assert '{% if item.snooze_key %}<button type="button" class="snooze-btn"' in template
 
 
 def test_task_page_points_to_the_oldest_other_waiting_task(app):  # noqa: F811

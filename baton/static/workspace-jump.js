@@ -91,7 +91,7 @@
     catch { status.hidden = false; status.textContent = labels.error; }
   }
   function remembering() {
-    try { return localStorage.getItem("huo-remember") === "1"; } catch { return false; }
+    return document.documentElement.dataset.typeRecall === "yes";      // Settings, How it looks
   }
   function recentActions() {
     try {

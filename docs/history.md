@@ -1328,6 +1328,8 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-24 (baton status compact)
 
 ### Done recently
+- 2026-12-24: HX-137: the tests that Huo runs before each update take 6 minutes on his PC and not 10 ([numbers](docs/testing.md#what-each-test-begins-with-hx-137-2026-12-24))
+- 2026-12-24: HX-136: the database is not opened for each question, and the server answers a chat in 15 ms and not 66 ([numbers](docs/performance.md#the-same-connection-again-hx-136-2026-12-24))
 - 2026-12-24: HX-135: a page picks the words of its scripts by halves, and it was a third of its time ([numbers](docs/performance.md#the-words-of-a-page-hx-135-2026-12-24))
 - 2026-12-24: HX-134: he says in the chat how a helper should change, and applies it from a card, with an undo ([how](docs/helpers.md#changed-in-the-chat-hx-134))
 - 2026-12-24: HX-133: the bar says the name of a long page when it has gone up, and on a phone no page is without one ([why](docs/design.md#where-he-is-hx-133-2026-12-24))
@@ -1341,6 +1343,8 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-23: HX-123: asked for in the chat, a helper is created with its skills and its hours, up to three ([how](docs/helpers.md))
 
 ### Log
+- 2026-12-24 (claude-code): HX-134: aide_changes.py, routes/aide_changes.py, `aide_changes` in db.py, aide_cards.py, static/aide-change.js, aides.js; tests/test_hx134_changes.py and _pages.py
+- 2026-12-24 (claude-code): HX-133: `back` in _macros.html, pages-frame.css, townhall_history.html, task-filters.js, ranking, evidence, delivery and inspection; tests/test_hx133_where.py
 - 2026-12-24 (claude-code): LE-21: learn_steps.py, `learn_sections` in db.py, learn_reading.py, learn_home.py, learn.js and .css, learn_part.html; tests/test_le21_steps.py and _browser.py
 - 2026-12-24 (claude-code): HX-131: closing.py, `_server` in __main__.py, git_lines.py, agent_guard.py, workbench.py, web.py; tests/test_hx131_closing.py
 - 2026-12-24 (claude-code): HX-128: telegram_write.py, routes/telegram_write.py, telegram_approvals.py, chat_notify.py, notify.py, `telegram_messages` in db.py; tests/test_hx128_telegram_write.py

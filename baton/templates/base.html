@@ -37,7 +37,7 @@
       if (theme === "light" || theme === "dark") d.dataset.theme = theme;
       if (/^(mono|mist|plum)$/.test(look)) d.dataset.look = look;
       {# HX-75: sizes, widths and letters chosen on /settings for this device (theme.js). #}
-      ["ui", "chat", "code", "wide", "lines", "font", "mono", "diff", "still", "contrast", "awake", "buzz"].forEach(function (key) {
+      ["ui", "chat", "code", "wide", "lines", "font", "mono", "diff", "still", "contrast", "awake", "buzz", "cards", "recall"].forEach(function (key) {
         if (/^[a-z]{1,8}$/.test(type[key] || "")) d.setAttribute("data-type-" + key, type[key]);
       });
       {# LE-14: Learn's reading size ("Aa") and focus mode, for the reading screen. #}
@@ -60,7 +60,7 @@
   <script src="/static/learn-search.js?v={{ css_v }}" defer></script>{% endif %}
   {# GN-118: the service worker that shows "Can't reach Huo"; it never stores pages. #}
   <script src="/static/sw-register.js?v={{ css_v }}" defer></script>
-  {% if nav in ('projects','tasks','chat') %}<link rel="stylesheet" href="/static/daily.css?v={{ css_v }}">{% endif %}
+  {% if nav in ('tasks','chat') %}<link rel="stylesheet" href="/static/daily.css?v={{ css_v }}">{% endif %}
   {% if nav != 'learn' %}<link rel="stylesheet" href="/static/thread-list.css?v={{ css_v }}">{% endif %}
   {% block styles %}{% endblock %}
   {% if nav != 'learn' and not standalone_chat %}<link rel="stylesheet" href="/static/pages-frame.css?v={{ css_v }}">{% endif %}

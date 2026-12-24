@@ -18,9 +18,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-24: HX-139: Projects has only the projects, each with what waits for him; what repeated the inbox is gone ([what went where](docs/inbox.md#projects-has-only-the-projects-hx-139-2026-12-24))
+- 2026-12-24: HX-132: he can say it to the bot: it is written down on his computer, he sees it and presses Send ([how](docs/telegram-write.md#with-his-voice-hx-132-2026-12-24))
 - 2026-12-24: HX-138: the panel of a chat knows how its repository stands in about half the time ([numbers](docs/performance.md#how-a-repository-stands-hx-138-2026-12-24))
-- 2026-12-24: HX-137: the tests that Huo runs before each update take 10 minutes and not 28 on GitHub's Windows ([numbers](docs/testing.md#what-each-test-begins-with-hx-137-2026-12-24))
-- 2026-12-24: HX-136: the database is not opened for each question, and the server answers a chat in 15 ms and not 66 ([numbers](docs/performance.md#the-same-connection-again-hx-136-2026-12-24))
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -33,8 +33,6 @@ links:
   [Steps](docs/task-notes.md#hx-130)
 - [ ] [HX-129] (Marco) Decide: secrets of a project, sessions begun outside Huo, fewer places
   [What each one is](docs/task-notes.md#hx-129)
-- [ ] [HX-132] (Marco) Decide: a package more, `av`, so that a voice message to the bot can be written down here (after: HX-128)
-  [What it is](docs/task-notes.md#hx-132)
 ### Agents and orchestrator (AO)
 - [ ] [AO-25] (Marco) Live check: Plan first with the real Claude Code and Codex (after: AO-07)
   [Plan](docs/agents-plan.md#ao-07)
@@ -135,6 +133,7 @@ links:
 - "On this computer" (explicit, and the only mode for work folders) still runs approved commands as the host Windows user, by design ([confirm-on-host.md](docs/confirm-on-host.md)).
 
 ## Decisions
+- 2026-12-24 (Marco): Projects has only the projects ([why](docs/inbox.md#projects-has-only-the-projects-hx-139-2026-12-24)); a voice message to the bot is turned with the package `av` ([why](docs/telegram-write.md#with-his-voice-hx-132-2026-12-24)).
 - 2026-12-24 (Marco): one inbox; what he has seen or put off is one state for all his devices ([why](docs/inbox.md)).
 - 2026-12-24 (Marco): his conversations are beside every page, with his places in a strip; the chat's header no longer says "On this computer" ([why](docs/design.md#one-frame-hx-126-2026-12-24)).
 - 2026-12-23 (Marco): a new version is tested in a copy apart, with its own environment; what runs is moved only when it passed ([why](docs/self-update.md#tested-in-a-copy-apart-hx-99-2026-12-23)).
@@ -142,12 +141,11 @@ links:
 - 2026-12-23 (Marco): the logo is the green flame with the tail of a message and two eyes; every size comes from `huo-icon.svg` ([design](docs/design.md)).
 - 2026-12-22 (Marco): a desktop app and an Android app, told of each change; they are a shell (Electron, Kotlin) around the same pages ([contract](docs/apps.md)).
 - 2026-12-20 (Marco): shift left (check > skill > repo > global > nota); Huo writes a global rule only on his click ([docs](docs/shift-left.md)).
-- 2026-12-20 (Marco): next come new capabilities for the orchestrator and the agents, launched until 01:00 while quota lasts ([plan](docs/agents-plan.md)).
 
 ## Log
+- 2026-12-24 (claude-code): HX-139: projects.html, routes/projects.py, theme.js, needs-you.js, daily.css; daily.js and _daily.html are gone; tests/test_hx139_projects.py
+- 2026-12-24 (claude-code): HX-132: `from_ogg` in voice.py, `_listen` and `_heard` in telegram_write.py, `fetch` in telegram_approvals.py; the package `av`
 - 2026-12-24 (claude-code): HX-138: `Look`, `look`, `refs` in workbench.py, `state` in git_actions.py; tests/test_hx138_fewer_gits.py
 - 2026-12-24 (claude-code): HX-137: tests/conftest.py, `TICK_AT_START` in web.py, `_Kept.clean` in db.py; docs/testing.md
 - 2026-12-24 (claude-code): HX-136: `_Kept`, `_Shelf`, `held_open` and `connect` in db.py, task_store.py; tests/test_hx136_kept.py, test_hx98_light.py
 - 2026-12-24 (claude-code): HX-135: `under` in tongue.py, routes/*.py, web.py; tests/test_hx135_words.py, test_le21_steps_browser.py; HX-132 is his to decide
-- 2026-12-24 (claude-code): HX-134: aide_changes.py, routes/aide_changes.py, `aide_changes` in db.py, aide_cards.py, static/aide-change.js, aides.js; tests/test_hx134_changes.py and _pages.py
-- 2026-12-24 (claude-code): HX-133: `back` in _macros.html, pages-frame.css, townhall_history.html, task-filters.js, ranking, evidence, delivery and inspection; tests/test_hx133_where.py

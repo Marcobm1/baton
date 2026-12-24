@@ -47,7 +47,22 @@ seen or put off until; never a title nor a text. A mark lasts 30 days.
 - The page says it before it asks for anything (`HuoNeeds.see`), so what he opens from the inbox is read when he comes back.
 - A conversation left open in a window nobody has touched for three minutes does not read what comes to it.
 
+## Projects has only the projects (HX-139, 2026-12-24)
+
+"Needs attention" and "Activity" stood above the cards of Projects and said again what is here; Marco agreed to take them out. What they had and this list has not:
+
+| It was there | Now |
+| --- | --- |
+| His own tasks of each project, the `(Marco)` lines of its STATUS.md | On the card of the project: "Your turn (2)" and the first of them. They are not in the inbox: they are his plan, not something that happened, and would never leave it |
+| Compact view | Settings, How it looks, "List of projects" |
+| Remember what he opens with the search | Settings, How it looks, "What you open with the search". Turned off, what was kept goes too |
+| One project at a time ("Focus"), the last seven days, "Open the daily report on arrival" | Gone: the page of the project, and "All" here |
+
+What he had chosen in that dialog comes with him the first time he opens a page.
+
 ## Checks
+
+`tests/test_hx139_projects.py`: the cards, the two choices, and that what he had chosen is kept.
 
 `tests/test_hx127_inbox.py` (what goes in and what does not, the order, the count, the marks) and `tests/test_hx127_inbox_pages.py` (with a browser: read, unread, undo,
 answer, dismiss, put off, the keyboard, a phone, two devices).

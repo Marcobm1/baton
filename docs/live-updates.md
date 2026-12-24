@@ -1,7 +1,6 @@
 # Pages that update in place (GN-81, 2026-12-02)
 
-The task list (`/tasks`) and the project inbox (`/`, "Needs attention" and the
-project cards) used to reload the whole page with `<meta http-equiv="refresh">`
+The task list (`/tasks`) and the projects (`/`) used to reload the whole page with `<meta http-equiv="refresh">`
 (every 10 s on `/tasks` while something ran, every 300 s elsewhere), and
 `task-queue.js` reloaded `/tasks` every 10 s. A reload loses what the person
 was doing: a half-typed field, selected rows, scroll, an open `<details>`.

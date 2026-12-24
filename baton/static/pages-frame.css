@@ -149,7 +149,7 @@
 /* --- switches, tabs and the team's pages ------------------------------------------------ */
 .paper-night main :is(.tm-view button, .review-tabs .btn)[aria-pressed="true"] { background: var(--row-on); color: var(--ink); }
 .paper-night main #projects .chip[aria-current], .paper-night main #projects .chip:hover { border-color: transparent; color: var(--ink); }
-.paper-night main #projects :is(.group, .attn-eyebrow) { font: 600 var(--fs-base)/1.5 var(--sans); letter-spacing: -.01em; } .paper-night main #projects :is(.attn-eyebrow, .chip) .count { background: none; color: var(--muted); font-weight: 400; }
+.paper-night main #projects .group { font: 600 var(--fs-base)/1.5 var(--sans); letter-spacing: -.01em; } .paper-night main #projects .chip .count { background: none; color: var(--muted); font-weight: 400; }
 .paper-night main .th-item { padding: .6rem .7rem; border: 0; background: none; } .paper-night main .th-item:hover { background: var(--row-hover); }
 .paper-night main .th-item a:first-child { color: var(--ink); text-decoration: none; } .paper-night main .th-item a:first-child:hover { text-decoration: underline; } .paper-night main .th-item strong { font-weight: 500; }
 .paper-night main .th-item code, .paper-night main .th-pill { font-family: var(--sans); } .paper-night main .th-item code { padding: 0; border: 0; background: none; color: inherit; font-size: inherit; }

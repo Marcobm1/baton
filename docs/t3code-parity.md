@@ -73,8 +73,10 @@ Huo keeps its own name, logo, colours and words. What is copied is what it does.
 | HX-126 | One frame: his conversations beside every page, and his places in a strip of drawings ([why](design.md#one-frame-hx-126-2026-12-24)) | done |
 | HX-127 | One inbox: what waits for him, what finished and what his helpers found; read on one device is read on all. After Orca's ([how](inbox.md)) | done |
 | HX-128 | Write to a conversation or a helper from Telegram, and its answer comes back there ([how](telegram-write.md)) | done |
+| HX-139 | Projects has only the projects, each with what waits for him; the rest is in the inbox ([what went where](inbox.md#projects-has-only-the-projects-hx-139-2026-12-24)) | done |
+| HX-132 | A voice message to the bot is written down on this computer, and goes when he presses ([how](telegram-write.md#with-his-voice-hx-132-2026-12-24)) | done |
 | HX-138 | How a repository stands is asked with 4 to 6 git programs and not 9 to 14, in about half the time ([numbers](performance.md#how-a-repository-stands-hx-138-2026-12-24)) | done |
-| HX-137 | The tests of an update take a third of the time, 10 minutes and not 28 on GitHub's Windows ([numbers](testing.md#what-each-test-begins-with-hx-137-2026-12-24)) | done |
+| HX-137 | The tests of an update take half the time or less, 10 to 14 minutes and not 28 on GitHub's Windows ([numbers](testing.md#what-each-test-begins-with-hx-137-2026-12-24)) | done |
 | HX-136 | The database is not opened for each question: a chat is answered in 15 ms and not 66 ([numbers](performance.md#the-same-connection-again-hx-136-2026-12-24)) | done |
 | HX-135 | The words of a page are picked by halves and not by going over all of them ([numbers](performance.md#the-words-of-a-page-hx-135-2026-12-24)) | done |
 | HX-134 | He says in the chat how a helper should change, and applies it from a card, with an undo ([how](helpers.md#changed-in-the-chat-hx-134)) | done |

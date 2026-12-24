@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {# Without scripts the page still reloads itself; with them static/live.js
-   updates #projects-live (the inbox and the cards) in place (GN-81). #}
+   updates #projects-live (the cards) in place (GN-81). What waits and what ended is in the inbox (HX-139). #}
 {% block refresh %}<noscript>{{ super() }}</noscript>{% endblock %}
 {% block main %}
 {% import "_macros.html" as m with context %}
@@ -24,7 +24,6 @@
       <a class="btn project-create" href="/tasks/new">{{ icon("plus") }} {{ t.task_button }}</a>
     </div>
   </div>
-  {% include "_daily.html" %}
   {% if count %}
   <nav class="chips" aria-label="{{ t.projects }}">
     <a class="chip" href="/"{% if status_filter == 'all' %} aria-current="true"{% endif %}>{{ t.all_projects }} <span class="count">{{ count }}</span></a>
@@ -61,33 +60,6 @@
   </div>
   {% endif %}
 
-  {% if attention %}
-  <section class="attn-box" aria-label="{{ t.needs_attention }}">
-    <p class="eyebrow attn-eyebrow">{{ t.needs_attention }} <span class="count" data-snooze-count>{{ attention|length }}</span></p>
-    {# GN-155: every item but a chat approval has "Later" (an approval is denied by itself after
-       10 minutes, so it cannot wait). static/needs-you.js shows the button, hides what this
-       device put off, folds it under "Snoozed (N)" and keeps the count right. #}
-    <div id="attention-items" class="attn-list" data-snooze-list="attention">
-      {% for item in attention %}
-      <div class="attn-row" data-live-key="attn:{{ item.kind }}:{{ item.href }}"{% if item.snooze_key %} data-snooze-key="{{ item.snooze_key }}"{% endif %}>
-      <a class="attn-item attn-{{ item.kind }}" href="{{ item.href }}">
-        <span class="attn-tag">{{ t['attn_' ~ item.kind] }}{% if item.count > 1 %} ({{ item.count }}){% endif %}</span>
-        <strong>{{ item.project }}</strong>
-        <span class="attn-label">{{ item.label|truncate(72, True, '…') }}</span>
-        {% if item.waiting is defined %}<span class="attn-wait small muted" data-live-ignore title="{{ item.folder }}" data-remaining="{{ item.remaining }}" data-left="{{ t.attn_left }}" data-expired="{{ t.attn_expired }}">{{ t.attn_waiting.format(time=(item.waiting|dur) if item.waiting >= 60 else '<1m') }}</span>{% endif %}
-      </a>
-      {% if item.snooze_key %}<button type="button" class="snooze-btn" data-snooze-open{% if item.kind == 'failed' %} data-snooze-failed{% endif %} aria-haspopup="menu" aria-expanded="false" aria-controls="snooze-menu" aria-label="{{ t.snooze_later }}: {{ item.project }}" hidden>{{ t.snooze_later }}</button>{% endif %}
-      </div>
-      {% endfor %}
-    </div>
-    {% if attention|length > 8 %}
-    <button type="button" class="btn ghost small" data-attention-expand hidden
-            aria-expanded="false" aria-controls="attention-items"
-            data-more="{{ t.attn_more }}" data-less="{{ t.attn_less }}">{{ t.attn_more }}</button>
-    {% endif %}
-  </section>
-  {% endif %}
-
   {% for key, items in groups.items() if items %}
   {% if status_filter == 'all' %}<h3 class="group">{{ t[key] }}</h3>{% endif %}
   <div class="project-list">
@@ -112,6 +84,7 @@
           </a>
           {% elif s.next_task %}<p class="c-next">{{ s.next_task }}</p>
           {% elif s.summary %}<p class="c-next">{{ s.summary }}</p>{% endif %}
+          {% if s.sections.owner_actions %}<a class="project-yours small" href="/p/{{ p.id }}?tab=next#owner-actions"><span class="badge owner-badge">{{ t.your_turn }}{% if s.sections.owner_actions|length > 1 %} ({{ s.sections.owner_actions|length }}){% endif %}</span> <span class="project-yours-what">{{ s.sections.owner_actions[0].display_title }}</span></a>{% endif %}
           {% if p.blocked %}<p class="blocked-note small">{{ t.blocked_by }}: {{ p.blocked_by|join(', ') }}</p>{% endif %}
           {% if s.problems %}<p class="warn small">{{ t.problems }}: {{ s.problems|join('; ') }}</p>{% endif %}
         </div>
@@ -126,7 +99,6 @@
       <details class="project-details" data-project-id="{{ p.id }}">
         <summary aria-label="{{ t.details }} · {{ s.name }}" title="{{ t.details }}">{{ icon('down') }}</summary>
         <div class="project-extra">
-          {% if s.sections.owner_actions %}<a class="badge owner-badge" href="/p/{{ p.id }}?tab=next#owner-actions">{{ t.your_turn }} ({{ s.sections.owner_actions|length }})</a>{% endif %}
           {% if s.parent %}<p class="muted small c-sub">{{ t.subproject_of }} {{ s.parent }}</p>{% endif %}
           {% if s.summary and (live or s.next_task) %}<p class="c-summary">{{ s.summary }}</p>{% endif %}
 

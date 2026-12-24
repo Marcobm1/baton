@@ -1,4 +1,4 @@
-"""Coverage for the history snapshot, attention overflow and workspace navigation."""
+"""Coverage for the history snapshot and workspace navigation."""
 import os
 import time
 
@@ -63,11 +63,8 @@ def workspace(tmp_path, monkeypatch):
     return client
 
 
-def test_jump_and_attention(tmp_path, monkeypatch):
+def test_the_search_of_all(tmp_path, monkeypatch):
     client = workspace(tmp_path, monkeypatch)
-    home = client.get("/").text
-    assert 'data-snooze-count>12<' in home
-    assert home.count('class="attn-row"') == 12
     response = client.get("/api/workspace-search?q=GN-109")
     assert response.headers["cache-control"] == "no-store"
     assert response.json()["tasks"] == [{"id": "test9", "title": "Build 9", "repo": "x/repo9", "agent": "codex"}]
@@ -91,8 +88,8 @@ def test_refresh_returns_just_the_region_and_revalidates(tmp_path, monkeypatch, 
     now = time.time
     monkeypatch.setattr(time, "time", lambda: now() + 5)          # older by some seconds is not another page
     assert client.get(path, headers=headers).status_code == 304
-    client.app.state.ctx.store.save(Task("changed", "x/change", "Fresh task", "", "codex", "local",
-                                         100.0, status="failed"))
+    client.app.state.ctx.store.save(Task("changed", "x/demo", "Fresh task", "", "codex", "local",
+                                         100.0, status="failed", finished_at=200.0))
     updated = client.get(path, headers=headers)
     assert updated.status_code == 200 and "Fresh task" in updated.text
     assert updated.headers["etag"] != partial.headers["etag"]
@@ -109,14 +106,6 @@ def test_jump_browser(tmp_path, monkeypatch, chromium, width):
         page = context.new_page()
         page.set_default_timeout(4000)
         page.goto(f"http://127.0.0.1:{sock.getsockname()[1]}/")
-        rows = page.locator(".attn-row:visible")
-        expect(rows).to_have_count(8)
-        page.locator("[data-attention-expand]").click()
-        expect(rows).to_have_count(12)
-        page.evaluate("window.BatonLive.refresh()")
-        expect(rows).to_have_count(12)
-        page.locator("[data-attention-expand]").click()
-        expect(rows).to_have_count(8)
         if width == 360:
             page.locator("[data-jump]:visible").click()
         else:

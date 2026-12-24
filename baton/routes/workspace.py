@@ -6,7 +6,7 @@ import re
 import time
 from typing import Literal
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -39,25 +39,6 @@ def all_marks(ctx: AppContext = CTX):
     """What a page keeps at hand: what he put off or woke, and what he did with what waits for him ("Needs you"). When he
     read the rest comes with each thing."""
     return JSONResponse({key: mark for key, mark in marks.every(ctx.store.dir).items() if mark["until_ms"] is not None or not key.startswith("chat:")}, headers=PRIVATE)
-
-
-@router.get("/api/workspace/activity")
-def activity(since: int = Query(0, ge=0, le=2**40), repo: str = Query("", max_length=256),
-             ctx: AppContext = CTX):
-    now = int(time.time())
-    since = min(since, now)
-    where = "finished_at >= ? AND finished_at < ? AND status NOT IN ('running','queued')"
-    args = [since, now]
-    if repo:
-        where += " AND repo = ? COLLATE NOCASE"
-        args.append(repo)
-    with db.connect(ctx.store.dir) as conn:
-        conn.execute("BEGIN")
-        counts = dict(conn.execute(f"SELECT status, COUNT(*) FROM tasks WHERE {where} GROUP BY status", args))
-        rows = conn.execute(f"""SELECT id,title,repo,agent,status,finished_at,merged FROM tasks
-            WHERE {where} ORDER BY finished_at DESC, rowid DESC LIMIT 80""", args).fetchall()
-    return JSONResponse({"now": now, "since": since, "counts": counts, "items": [dict(r) for r in rows]},
-                        headers=PRIVATE)
 
 
 def revisions(folder):

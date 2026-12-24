@@ -12,6 +12,8 @@ memory and is gone: it is never written to the disk, and nothing of it leaves th
 from __future__ import annotations
 
 import hashlib
+import io
+import itertools
 import logging
 import os
 import secrets
@@ -20,6 +22,7 @@ import socket
 import subprocess
 import threading
 import time
+import wave
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -86,6 +89,33 @@ def check_wav(sound: bytes) -> float:
             (number(20, 2), number(22, 2), number(24, 4), number(34, 2)) != (1, 1, RATE, 16) or number(40, 4) != len(sound) - 44:
         raise VoiceError("sound", 400)
     return (len(sound) - 44) / (RATE * 2)
+
+
+def from_ogg(sound: bytes) -> bytes:
+    """A voice message of Telegram (Ogg, Opus) as the WAV that `check_wav` lets in (HX-132). Only that: no other box, no other sound."""
+    import av                       # FFmpeg, 80 MB: only when there is one to read
+
+    said, most = bytearray(), RATE * 2 * MAX_SECONDS
+    try:
+        with av.open(io.BytesIO(sound), format="ogg") as box:
+            if [s.codec_context.name for s in box.streams] != ["opus"]:
+                raise VoiceError("ogg", 400)
+            same = av.AudioResampler(format="s16", layout="mono", rate=RATE)
+            for piece in itertools.chain(box.decode(audio=0), [None]):      # None: what was left inside
+                for part in same.resample(piece):
+                    said += bytes(part.planes[0])[:part.samples * 2]
+                if len(said) > most:            # as it comes: hours of silence fit in very little
+                    raise VoiceError("long", 413, n=MAX_SECONDS // 60)
+    except av.FFmpegError as exc:
+        _log.warning("A voice message could not be read (%s)", type(exc).__name__)
+        raise VoiceError("ogg", 400) from exc
+    out = io.BytesIO()
+    with wave.open(out, "wb") as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(RATE)
+        wav.writeframes(bytes(said))
+    return out.getvalue()
 
 
 # ------------------------------------------------------------------ the model on the disk

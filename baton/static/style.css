@@ -395,15 +395,12 @@ html.js [data-needs-badge]:not([data-counted]) { visibility: hidden; }
 .snooze-fold-btn::before { content: ""; display: inline-block; width: .42em; height: .42em; margin-right: .55em; vertical-align: .12em;
   border: solid var(--faint); border-width: 0 1.6px 1.6px 0; transform: rotate(-45deg); transition: transform .15s ease; }
 .snooze-fold-btn[aria-expanded="true"]::before { transform: rotate(45deg); }
-.attn-list > .snooze-fold .snooze-fold-btn { width: auto; min-height: 36px; padding: .32rem .6rem; }
 .snooze-menu { position: fixed; z-index: 60; display: grid; min-width: 13rem; padding: .3rem; border: 1px solid var(--line);
   border-radius: var(--radius-sm); background: var(--panel); box-shadow: var(--shadow); }
 .snooze-menu-title { margin: .25rem .6rem .35rem; color: var(--muted); font-size: var(--fs-sm); }
 .snooze-menu button { min-height: 44px; padding: .45rem .7rem; border: 0; border-radius: var(--radius-xs); background: transparent;
   color: var(--ink); font: inherit; font-size: var(--fs-base); text-align: left; cursor: pointer; }
 .snooze-menu button:hover, .snooze-menu button:focus-visible { background: var(--panel-2); }
-.attn-row { display: inline-flex; align-items: center; gap: .3rem; max-width: 100%; min-width: 0; }
-.attn-row > .attn-item { min-width: 0; }
 /* "Next for you: … →" on a task page (GN-155). */
 .next-for-you { margin: 0 0 .6rem; }
 .next-for-you-link { display: inline-flex; align-items: baseline; gap: .35rem; max-width: 100%; min-height: 44px; align-content: center;
@@ -952,23 +949,6 @@ details.more > summary { cursor: pointer; color: var(--accent); font-size: var(-
 .conn-mobile .conn-state { font-size: var(--fs-sm); }
 .conn-mobile .conn-detail { font-size: var(--fs-xs); }
 .conn-mobile .conn-retry { width: 44px; height: 44px; }
-.attn-box { margin: 0 0 1.15rem; padding: .7rem .95rem; border-radius: var(--radius-sm);
-  background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--warn); }
-.attn-eyebrow { margin: 0 0 .5rem; }
-.attn-list { display: flex; flex-wrap: wrap; gap: .4rem; }
-.attn-item { display: inline-flex; align-items: center; gap: .45rem; max-width: 100%;
-  padding: .32rem .6rem; border-radius: var(--radius-sm); background: var(--panel-2);
-  border: 1px solid var(--line); color: var(--ink); text-decoration: none; font-size: var(--fs-md);
-  transition: border-color .12s, background .12s; }
-.attn-item:hover { border-color: color-mix(in srgb, var(--ink) 26%, var(--line)); background: var(--selected); }
-.attn-tag { font: 650 var(--fs-xs) var(--sans);
-  padding: .1rem .4rem; border-radius: 999px; background: color-mix(in srgb, var(--warn) 16%, var(--panel)); color: var(--warn); }
-.attn-failed .attn-tag { background: color-mix(in srgb, var(--bad) 14%, var(--panel)); color: var(--bad); }
-.attn-open_pr .attn-tag { background: var(--accent-soft); color: var(--accent-text); }
-.attn-approval .attn-tag, .attn-question .attn-tag { background: color-mix(in srgb, var(--warn) 16%, var(--panel)); color: var(--warn); }
-.attn-wait { white-space: nowrap; flex: none; font-variant-numeric: tabular-nums; }
-.attn-wait.deadline-soon { color: var(--warn); font-weight: 600; }
-.attn-label { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .c-head-tags { display: inline-flex; align-items: center; gap: .35rem; flex-shrink: 0; }
 .c-sub { margin: .2rem 0 0; }
 .owner-badge { align-self: flex-start; margin-top: .35rem; color: var(--warn);
@@ -1177,7 +1157,6 @@ button.pl-n:hover, button.pl-n:focus-visible { color: var(--ink); background: va
 .task-form label, .th-form label, .th-picker-label, .tm-dp-label, .project-detail h3, h3.group, .eyebrow,
 .label, .q-label, .kpi-label, .tok-table th, .mach-stat dt, .cc-pop-title, .cc-pop-group {
   font-family: var(--sans); font-size: var(--fs-sm); font-weight: 550; letter-spacing: 0; text-transform: none; color: var(--muted); }
-.attn-tag { white-space: nowrap; flex: none; }
 
 /* CH-02: messages waiting for the running turn, above the composer. */
 .cc-queue { margin: 0 0 .45rem; padding: .45rem .65rem; border: 1px solid var(--line); border-radius: var(--radius);
@@ -1385,24 +1364,13 @@ html[data-tab-hidden] :is(.ag-dot, .conn-dot, .thread-dot .icon), html[data-tab-
 #projects .chip:focus-visible { outline-offset: -2px; }
 #projects .chip[aria-current], #projects .chip:hover { border-color: var(--accent); color: var(--accent); }
 #projects .count { color: var(--muted); background: var(--panel-2); padding: .1rem .42rem; border-radius: var(--radius-xs); }
-#projects .chip[aria-current] .count, #projects .attn-eyebrow .count { background: var(--accent-soft); color: var(--accent-text); }
-#projects .group, #projects .attn-eyebrow { font: 650 1.02rem/1.35 var(--sans); color: var(--ink); letter-spacing: -.015em; }
+#projects .chip[aria-current] .count { background: var(--accent-soft); color: var(--accent-text); }
+#projects .group { font: 650 1.02rem/1.35 var(--sans); color: var(--ink); letter-spacing: -.015em; }
 #projects .group::after { content: none; }
-#projects .attn-box { background: none; padding: 0; border: 0; }
-#projects .attn-list, .project-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0;
+.project-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0;
   background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
-#projects .attn-row { padding: .3rem 1.15rem; }
-#projects .attn-row[hidden], #projects [data-attention-expand][hidden] { display: none; }
-#projects [data-attention-expand] { margin: .55rem 1rem; }
-#projects .attn-row + .attn-row, .project-card + .project-card { border-top: 1px solid var(--line); }
-#projects .attn-item { flex: 1; display: grid; grid-template-columns: 7rem minmax(8rem, 19%) minmax(0, 1fr) auto;
-  gap: .7rem; border: 0; padding: .6rem 0; background: none; overflow-wrap: anywhere; }
-#projects .attn-tag { justify-self: start; font: 650 .76rem/1.6 var(--sans); text-transform: none; letter-spacing: 0;
-  padding: .08rem .56rem; border-radius: var(--radius-xs); white-space: normal; }
-#projects .attn-label { white-space: normal; }
-#projects .attn-item:hover .attn-label, .project-live:hover { text-decoration: underline; }
-#projects .snooze-btn { min-height: 40px; border: none; color: var(--muted); background: none; }
-#projects .snooze-btn:hover { background: var(--panel-2); }
+.project-card + .project-card { border-top: 1px solid var(--line); }
+.project-live:hover, .project-yours:hover .project-yours-what { text-decoration: underline; }
 .project-card { position: relative; overflow-wrap: anywhere; }
 .project-card:first-child { border-radius: var(--radius) var(--radius) 0 0; }
 .project-card:last-child { border-bottom-left-radius: var(--radius); border-bottom-right-radius: var(--radius); }
@@ -1418,6 +1386,14 @@ html[data-tab-hidden] :is(.ag-dot, .conn-dot, .thread-dot .icon), html[data-tab-
 .project-line .c-name::after { content: ""; position: absolute; inset: 0; }
 .project-line .c-next, .project-live { margin: .12rem 0 0; line-height: 1.45; }
 .project-live { position: relative; display: inline-flex; align-items: center; gap: .45rem; text-decoration: none; }
+.project-yours { position: relative; display: flex; align-items: baseline; gap: .45rem; margin: .3rem 0 0; min-width: 0; color: var(--muted); text-decoration: none; }
+.project-yours .owner-badge { margin: 0; flex: none; align-self: auto; }
+@media (min-width: 741px) { .project-card:has(.project-yours) .project-details > summary { top: 31px; } :root[data-type-cards] .project-details > summary { top: 7px; }
+  :root[data-type-cards] .project-card:has(.project-yours) .project-details > summary { top: 12px; } }
+@media (max-width: 740px) { .project-yours { padding-block: .3rem; } }
+.project-yours-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root[data-type-cards] .project-line { padding-block: .45rem; min-height: 0; }
+:root[data-type-cards] :is(.project-line .c-next, .project-yours-what) { display: none; }
 .project-priority { display: flex; align-items: center; gap: .45rem; color: var(--muted); font-size: var(--fs-md); }
 .project-priority::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
 .prio-high .project-priority::before { background: var(--high); }
@@ -1449,10 +1425,6 @@ html[data-tab-hidden] :is(.ag-dot, .conn-dot, .thread-dot .icon), html[data-tab-
   #projects .page-head { margin-bottom: 1.25rem; }
   #projects .project-create { padding-inline: .65rem; }
   #projects .proj-head-actions .btn.ghost { min-width: 44px; justify-content: center; }
-  #projects .attn-row { padding: .35rem .65rem .35rem .9rem; }
-  #projects .attn-item { grid-template-columns: auto 1fr; gap: .2rem .52rem; padding: .35rem 0; }
-  #projects .attn-label, #projects .attn-wait { grid-column: 1 / -1; }
-  #projects .snooze-btn { min-height: 44px; }
   .project-line { grid-template-columns: 34px minmax(0, 1fr) min(35%, 5.2rem); gap: .45rem .7rem;
     padding: .9rem 3.2rem .9rem .8rem; align-items: start; }
   .project-avatar { border-radius: var(--radius-sm); font-size: var(--fs-base); }

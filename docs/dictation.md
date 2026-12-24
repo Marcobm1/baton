@@ -28,6 +28,10 @@ as he does; they go with each recording.
 Browsers give the microphone only on https or `localhost`. On the phone Huo has to be open at its Tailscale address
 (`https://<computer>.<tailnet>.ts.net`, [devices](devices.md)); on plain http the page says so.
 
+## From Telegram (HX-132)
+
+A voice message to the bot is written down by the same model, once it is downloaded ([how](telegram-write.md#with-his-voice-hx-132-2026-12-24)).
+
 ## Left out of what T3 Code has
 
 - Sending the recording itself to a model that takes audio: none of the agents takes it here.

@@ -23,7 +23,9 @@ already sends. Nothing new listens on the network.
 
 The poller runs only while a button can still be pressed. With nothing
 waiting, the thread sleeps and never touches Telegram. It asks only for
-`callback_query` updates, so text messages to the bot are not even fetched.
+`callback_query` updates, so text messages to the bot are not even fetched,
+unless he turned on [writing from Telegram](telegram-write.md) (HX-128): then it
+polls all the time and asks for messages too.
 
 What is lost: a press is handled when the current long poll returns (at once
 when it arrives, since Telegram answers the waiting call), and only one

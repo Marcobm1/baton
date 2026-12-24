@@ -654,6 +654,14 @@ _SCHEMA_SQL = (
         at REAL NOT NULL
     )""",
     "CREATE INDEX IF NOT EXISTS idx_chat_outside_thread ON chat_outside(thread_id, kind)",
+    # HX-128: which conversation each message of the bot of Telegram, or of his to it, is about (`telegram_write.py`).
+    """CREATE TABLE IF NOT EXISTS telegram_messages (
+        bot TEXT NOT NULL,
+        message_id INTEGER NOT NULL,
+        thread_id TEXT NOT NULL REFERENCES chat_threads(id) ON DELETE CASCADE,
+        at REAL NOT NULL,
+        PRIMARY KEY (bot, message_id)
+    )""",
     # HX-06: what Huo put before the first message of a conversation (`chat_given.py`).
     """CREATE TABLE IF NOT EXISTS chat_given (
         thread_id TEXT PRIMARY KEY REFERENCES chat_threads(id) ON DELETE CASCADE,

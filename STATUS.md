@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Write from Telegram to a chat or a helper (HX-128)"
+next: "Read a part by sections, each a step (LE-21)"
 updated: 2026-12-24
 updated_by: claude-code
 open_source: true
@@ -18,9 +18,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-24: HX-128: he writes to a conversation or a helper from Telegram, off until he turns it on ([how](docs/telegram-write.md))
 - 2026-12-24: HX-127: one inbox with what waits, what finished and what the helpers found; read on one device is read on all ([how](docs/inbox.md))
 - 2026-12-24: HX-126: one frame: his conversations beside every page, and his places in a strip ([why](docs/design.md#one-frame-hx-126-2026-12-24))
-- 2026-12-24: HX-125: "working" has one word and one colour everywhere, and Orca and the interface were reviewed again ([what was found](docs/huo-2-handoff.md))
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -29,9 +29,8 @@ links:
   [Checks](docs/task-notes.md#hx-34)
 - [ ] [HX-101] (Marco) Install the two apps, and make the key of the Android one
   [Steps](docs/task-notes.md#hx-101)
-- [ ] [HX-128] Write from Telegram to a chat or a helper (after: HX-127)
-  [What it is](docs/task-notes.md#hx-128)
-  Recommended: claude-code, opus, high
+- [ ] [HX-130] (Marco) Live check: write to the bot from the phone (after: HX-128)
+  [Steps](docs/task-notes.md#hx-130)
 - [ ] [HX-129] (Marco) Decide: secrets of a project, sessions begun outside Huo, fewer places
   [What each one is](docs/task-notes.md#hx-129)
 ### Agents and orchestrator (AO)
@@ -147,9 +146,9 @@ links:
 - 2026-12-20 (Marco): next come new capabilities for the orchestrator and the agents, launched until 01:00 while quota lasts ([plan](docs/agents-plan.md)).
 
 ## Log
+- 2026-12-24 (claude-code): HX-128: telegram_write.py, routes/telegram_write.py, telegram_approvals.py, chat_notify.py, notify.py, `telegram_messages` in db.py; tests/test_hx128_telegram_write.py
 - 2026-12-24 (claude-code): HX-127: inbox.py, marks.py, routes/inbox.py, inbox.html, inbox.js and .css, needs-you.js, thread-list.js, routes/workspace.py; tests/test_hx127_inbox.py, tests/test_hx127_inbox_pages.py
 - 2026-12-24 (claude-code): HX-126: _rail.html, _threads.html, thread-list.js and .css, `list_words` in routes/chat.py, base.html, style.css; tests/test_hx126_one_frame.py
 - 2026-12-24 (claude-code): HX-125: `--info` for running in style.css, task-map.css and townhall.css, `quota_lines` in next_step.py, task_history.py, _execution.html, tasks.html; tests/test_workspace_speed.py, tests/test_gn161_quota_run_at.py
 - 2026-12-23 (claude-code): HX-99: update_copy.py, `prove`, `apply` and `not_as_it_was` in self_update.py, `update_moving` in the routes; tests/test_hx99_copy_apart.py, tests/test_self_update.py
 - 2026-12-23 (claude-code): HX-124: `PYTEST_TIMEOUT` and `SLOW_TRIES` in self_update.py; tests/test_self_update.py
-- 2026-12-23 (claude-code): HX-123: `wants_hours` and `_plans` in aide_cards.py, routes/aide_cards.py, `asked_before` in chat_history.py, aide-cards.js, aides.js; tests/test_hx123_hours.py, tests/test_hx123_pages.py

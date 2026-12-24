@@ -1829,10 +1829,11 @@ async def _start_went(ctx: AppContext, chat: Any, first: bool, pieces: list[chat
         await asyncio.to_thread(chat_given.add, ctx.store.dir, tid, told)
 
 
-async def say(ctx: AppContext, chat: Any, body: dict, *, by: str = "", sched: dict | None = None, given: str = "") -> str:
+async def say(ctx: AppContext, chat: Any, body: dict, *, by: str = "", sched: dict | None = None, given: str = "", telegram: int = 0) -> str:
     """Send a message and save it: "started", "queued" or "steered". `by`: another agent's name (HX-78). Its agent
     is told so, and it is no command of its own, even if it looks like one. `sched` (HX-79): the recurring template
-    that sends it; `given`: what its agent gets when it is not what is shown (a call's data, in its frame)."""
+    that sends it; `given`: what its agent gets when it is not what is shown (a call's data, in its frame).
+    `telegram` (HX-128): the number of the message there, which he wrote himself; its answer goes back to it."""
     text = body.get("text")
     raw_images, documents, uploads = await asyncio.to_thread(_attached, ctx, body)
     if (not isinstance(text, str) or (not text.strip() and not raw_images and not documents and not uploads)
@@ -1867,7 +1868,7 @@ async def say(ctx: AppContext, chat: Any, body: dict, *, by: str = "", sched: di
     if told := "" if by or given or command else worker_requests.told(clean):       # HX-92: "@model" in his own words
         prompt_text = f"{prompt_text}\n\n{told}"
     helpers = ""
-    if not (by or given or sched or command) and aide_cards.asked(clean):          # HX-120: he asks which helpers would suit him
+    if not (by or given or sched or command or telegram) and aide_cards.asked(clean):          # HX-120: he asks which helpers would suit him
         from . import aide_cards as card_routes            # it uses this module through the page of helpers
 
         helpers = await card_routes.brief(ctx, chat.agent)
@@ -1895,7 +1896,7 @@ async def say(ctx: AppContext, chat: Any, body: dict, *, by: str = "", sched: di
             else:
                 # Starts a turn, or waits in the conversation's queue while one is running.
                 waiting = secrets.token_hex(6)
-                flags = {k: v for k, v in (("files", files), ("by", by), ("sched", sched)) if v}
+                flags = {k: v for k, v in (("files", files), ("by", by), ("sched", sched), ("tg", telegram)) if v}
                 outcome = chat.submit(prompt_text, note=saved_note, attachments=len(files), flags=flags or None, item_id=waiting)
                 # HX-60: into the running turn, when he asked for it and the agent takes it without being cut.
                 if outcome == "queued" and body.get("steer") is True and await asyncio.to_thread(chat.queue_steer, waiting):

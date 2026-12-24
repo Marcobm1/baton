@@ -269,6 +269,10 @@
       <div class="set-text"><h4 id="own-sound-title">{{ t.own_sound }}</h4><p id="own-sound-hint">{{ t.own_sound_hint }}</p></div>
       <div class="set-control">{{ live_switch('data-notice-sound', 'own-sound-title', 'own-sound-hint') }}</div>
     </section>
+    {# HX-128: what he writes to the bot reaches a conversation (docs/telegram-write.md). #}
+    {% set there = notifier.approvals.writer if notifier and notifier.approvals else none %}
+    {% if there and there.possible %}{{ own_row('telegram_write') }}
+    {% else %}<section class="set-row" id="own-telegram_write" aria-labelledby="own-telegram-title"><div class="set-text"><h4 id="own-telegram-title">{{ t.own_telegram_write }}</h4><p>{{ t.tg_needs }}</p></div></section>{% endif %}
     <details class="mach-drawer" id="notify" data-notify-box{% if notify_result %} open{% endif %}>
       <summary>
         <span>{{ t.ntf_title }}</span>

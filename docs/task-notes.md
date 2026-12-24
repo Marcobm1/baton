@@ -207,9 +207,12 @@ One inbox, done on 2026-12-24 ([what it is and why](inbox.md)).
 
 ## HX-128
 
-Writing from Telegram to a chat or a helper (after HX-127). `telegram_approvals.handle_update` only takes buttons today.
-Only from his own chat number, off until he turns it on, and what arrives is a message of his in that conversation: it never answers
-an approval nor changes a permission. Check: a message from another number is dropped and logged without its text.
+Writing from Telegram to a chat or a helper, done on 2026-12-24 ([how it goes and what holds it](telegram-write.md)).
+
+## HX-130
+
+For him, two minutes: Settings, Notices, turn on "Write from Telegram". Write "hola" to the bot, choose a conversation, see that the answer comes back under it; reply to
+that answer; write `/chats`. If the bot does not ask anything, look for `409` in Settings, Diagnostics: another program is reading the same bot.
 
 ## HX-129
 

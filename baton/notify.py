@@ -193,8 +193,13 @@ class Notifier:
         chat_id, pid = str(info.get("chat_id") or ""), str(info.get("id") or "")
         if self.approvals is None or not (chat_id and pid):
             return None
-        approvals = self.approvals
-        return lambda message_id, text: approvals.sent(chat_id, pid, message_id, text)
+        approvals, about = self.approvals, self._about(str(info.get("thread_id") or ""))
+
+        def sent(message_id: int, text: str) -> None:
+            approvals.sent(chat_id, pid, message_id, text)
+            if about is not None:
+                about(message_id, text)
+        return sent
 
     def permission_settled(self, info: dict[str, Any]) -> None:
         """An approval or question ended (page, Telegram, timer, stop): close its Telegram message."""
@@ -1382,6 +1387,10 @@ class Notifier:
         a goal that stopped for the owner and the usage limit count as failures, the rest as news."""
         if not self.configured:
             return
+        if info.get("tg") and self.tell_back(info):
+            if not info.get("watched"):         # his own devices are told as of any other
+                self._own_only(self._own_chat(info, self._chat_label("turn"), " ".join(plain_words(str(info.get("text") or "")).split())[:240]) | {"again": True, "short": True})
+            return
         prefs = self.preferences
         kind = str(info.get("kind") or "turn")
         bad = kind in ("goal_blocked", "goal_claimed", "limit", "cut")
@@ -1394,7 +1403,23 @@ class Notifier:
         title, body = self.format_chat(info)
         open_row = self.open_chat_row(info)
         self.send_async(title, body, severity="bad" if bad else "info", own=own,
-                        reply_markup={"inline_keyboard": [open_row]} if open_row else None)
+                        reply_markup={"inline_keyboard": [open_row]} if open_row else None,
+                        on_telegram_message=self._about(str(info.get("thread_id") or "")))
+
+    def tell_back(self, info: dict[str, Any]) -> bool:
+        """HX-128: the answer to what he wrote from Telegram goes there whole. False when nothing there can take it."""
+        writer, thread = getattr(self.approvals, "writer", None), str(info.get("thread_id") or "")
+        if writer is None or not writer.on or not thread:
+            return False
+        writer.answered(int(info["tg"]), thread, self.chat_title(thread), str(info.get("text") or ""), failed=bool(info.get("failed")), row=self.open_chat_row(info))
+        return True
+
+    def _about(self, thread_id: str) -> Callable[[int, str], None] | None:
+        """HX-128: a notice remembers its conversation, so that an answer to it goes there."""
+        writer = getattr(self.approvals, "writer", None)
+        if writer is None or not thread_id:
+            return None
+        return lambda message_id, _text: writer.remember(message_id, thread_id)
 
     def send_test(self) -> tuple[bool, str]:
         es = self.lang == "es"

@@ -3,7 +3,8 @@
 `attach` wraps a chat's `emit` and watches its events. Nothing here sends: it
 calls `on_event` with a small dict and `Notifier.notify_chat` decides (settings,
 mutes, quiet hours). It never reads a conversation beyond the clipped first
-lines of the last answer."""
+lines of the last answer. A turn that he began from Telegram (HX-128) hands over its
+whole answer, watched or not: it goes back there."""
 
 import logging
 import threading
@@ -54,7 +55,7 @@ def _lock(chat: Any) -> threading.Lock:
 
 def attach(chat: Any, on_event: Callable[[dict[str, Any]], None],
            *, clock: Callable[[], float] = time.time, long_turn: float = LONG_TURN_SECONDS) -> None:
-    state: dict[str, Any] = {"start": None, "limit": False, "text": "", "step": False}
+    state: dict[str, Any] = {"start": None, "limit": False, "text": "", "step": False, "tg": 0}
     orig = chat.emit
 
     def info(kind: str, text: str, seconds: float = 0.0) -> dict[str, Any]:
@@ -70,11 +71,17 @@ def attach(chat: Any, on_event: Callable[[dict[str, Any]], None],
         except Exception as exc:
             _log.warning("Chat notification hook failed (%s)", type(exc).__name__)
 
+    def back(*, failed: bool) -> dict[str, Any]:
+        """That it was asked for from Telegram, once."""
+        tg, state["tg"] = state["tg"], 0
+        return {"tg": tg, "failed": failed, "watched": watched(chat)} if tg else {}
+
     def emit(event_type: str, /, **data: Any) -> None:
         orig(event_type, **data)
         if event_type == "user":
             if state["start"] is None:
-                state.update(start=clock(), limit=False, text="", step=False)
+                state.update(start=clock(), limit=False, text="", step=False, tg=0)
+            state["tg"] = int(data.get("tg") or 0) or state["tg"]
         elif event_type == "text":
             # The last thing it said, which comes in pieces (HX-31): from the last step on.
             state["text"] = grown("" if state["step"] else state["text"], data)
@@ -83,11 +90,14 @@ def attach(chat: Any, on_event: Callable[[dict[str, Any]], None],
             state["step"] = True
         elif event_type == "error" and data.get("limit"):
             state["limit"] = True
-            fire(info("limit", str(data.get("text") or "")))
+            fire(info("limit", str(data.get("text") or "")) | back(failed=True))
         elif event_type in ("done", "error"):
             start, state["start"] = state["start"], None
             goal = getattr(chat, "goal", None)
-            if event_type == "done" and start is not None and not (goal and goal.get("state") == "active"):
+            asked = back(failed=event_type == "error")
+            if asked:
+                fire(info("turn", str(data.get("text") or "") if event_type == "error" else state["text"]) | asked)
+            elif event_type == "done" and start is not None and not (goal and goal.get("state") == "active"):
                 seconds = clock() - start
                 if not watched(chat) and data.get("reason") != "cancelled":
                     # HX-59: a short one only goes to the devices that asked for every answer.

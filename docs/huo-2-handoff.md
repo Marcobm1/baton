@@ -1819,6 +1819,13 @@ What he opens most these days is Learn ([how it goes and why](learning.md#by-sec
 
 - **For whoever changes a page of Learn:** a template there cannot use the name `sections`; `base.html` has it for the places of the menu, and a list came out empty.
 
+## HX-133 | Where he is (2026-12-24)
+
+A look at every page at 1440 and 390 px with the new frame ([what was found and why it is so](design.md#where-he-is-hx-133-2026-12-24)). The heading of a page with a
+name of its own has the class `page-name`, and its bar is `m.back(address, label, name)`; the rest is in `pages-frame.css`.
+
+- **For whoever adds a page under another:** give it `{% block mobile_loc %}`. Its `h2` is folded on a phone and the page would have no name.
+
 **Next:** HX-132 (a voice message to the bot, [what it is](task-notes.md#hx-132)). LE-22 (Python blocks he edits, with hidden tests) needs [two decisions](task-notes.md#le-22) of his first. What waits for Marco: HX-34, HX-101, HX-129 and HX-130.
 
 ## Update protocol

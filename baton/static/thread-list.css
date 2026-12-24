@@ -95,6 +95,7 @@
 .sidebar-toggle { position: relative; }
 [data-sidebar-toggle].has-news::before { content: ""; position: absolute; top: .25rem; right: .25rem; width: .5rem; height: .5rem;
   border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--bg); }
+@media (max-width: 899px) { [data-sidebar-toggle].has-news::before { top: .55rem; right: .5rem; } }      /* on the corner of the drawing, as in the bar below */
 .shell.sidebar-open .has-news::before { display: none; }
 @media (min-width: 960px) { :root:not([data-list="folded"]) .has-news::before { display: none; }
 }

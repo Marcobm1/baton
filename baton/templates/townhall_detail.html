@@ -10,7 +10,7 @@
 
 {% block main %}
 {% import "_macros.html" as m with context %}
-<div class="page-head page-head-back"><a href="/townhall" class="back-link">← {{ t.townhall_nav }}</a>
+<div class="page-head page-head-back">{{ m.back('/townhall', t.townhall_nav, session.topic) }}
   <div class="th-head-actions">
     {% if session.status == 'running' %}
     <form method="post" action="/townhall/{{ session.id }}/cancel">
@@ -31,7 +31,7 @@
 </div>
 <div class="th-head">
   <div>
-    <h1>{{ session.topic }}</h1>
+    <h1 class="page-name">{{ session.topic }}</h1>
     <div class="muted small">
       <span class="th-pill is-{{ session.status }}">{{ t.get('th_st_' ~ session.status, session.status) }}</span>
       {% if session.budget_reached %}<span class="th-pill is-running">{{ t.th_budget_hit }}</span>{% endif %}

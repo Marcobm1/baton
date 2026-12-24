@@ -11,7 +11,7 @@
 {% block main %}
 {% import "_macros.html" as m with context %}
 {% set a = o.actions %}
-<div class="page-head page-head-back"><a href="/townhall#orchestrations" class="back-link">← {{ t.townhall_nav }}</a>
+<div class="page-head page-head-back">{{ m.back('/townhall#orchestrations', t.townhall_nav, o.goal) }}
   <div class="th-head-actions">
     {% if a.resume %}
     <form method="post" action="/townhall/orchestrations/{{ o.id }}/resume">
@@ -31,7 +31,7 @@
 </div>
 <div class="th-head orch-head">
   <div>
-    <h1 class="orch-goal">{{ o.goal }}</h1>
+    <h1 class="orch-goal page-name">{{ o.goal }}</h1>
     <div class="muted small">
       {{ t.or_workspace }}: <code>{{ o.workspace.label }}</code>
       · {{ t.get('or_ws_' ~ o.workspace.kind, o.workspace.kind) }}

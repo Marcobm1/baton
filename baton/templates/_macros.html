@@ -71,6 +71,9 @@
 
 {# HX-113: where a page hangs from, at the start of its bar. On a phone the bar at the top says it already. #}
 {% macro up(href, label) -%}<a class="back-link page-up" href="{{ href }}">{{ label }}</a><span class="page-up-sep" aria-hidden="true">/</span>{%- endmacro %}
+{# HX-133: a page with a long name of its own says it big, under the bar. When that has gone up, the bar says it
+   (pages-frame.css, .page-now; no script). A screen reader has the heading, so this copy is not for it. #}
+{% macro back(href, label, name) -%}<a class="back-link" href="{{ href }}">← {{ label }}</a><span class="page-now" aria-hidden="true">{{ name }}</span>{%- endmacro %}
 
 {% macro live_status() -%}
 <p class="live-status small" data-live-status hidden

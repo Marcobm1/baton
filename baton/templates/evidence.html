@@ -1,5 +1,10 @@
 {% extends "base.html" %}
 {% block title %}{{ t.evidence }} · {{ title }}{% endblock %}
+{% block mobile_loc -%}
+  <a class="mobile-loc-parent" href="/ranking">{{ t.ranking }}</a>
+  <span class="mobile-loc-sep" aria-hidden="true">›</span>
+  <span class="mobile-loc-cur">{{ t.evidence }}</span>
+{%- endblock %}
 {% block styles %}
 <style>
 .evidence-list {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.8rem;margin-block:1rem}
@@ -10,7 +15,7 @@
 {% import "_macros.html" as m with context %}
 {% set es = lang == 'es' %}
 {% set unknown = 'Sin datos suficientes' if es else 'Insufficient data' %}
-<div class="page-head">{{ m.up('/ranking', t.ranking) }}<h2>{{ t.evidence }}</h2><div class="page-links"><a class="chip" href="/ranking/delivery">{{ t.dv_title }}</a></div></div>
+<div class="page-head">{{ m.up('/ranking', t.ranking) }}<h2>{{ t.evidence }}</h2><div class="page-links"><a class="chip" href="/ranking/delivery" title="{{ t.dv_title }}">{{ t.dv_short }}</a></div></div>
 <form class="card rk-filters" method="get">
   <label>{{ 'Permisos' if es else 'Permissions' }}
     <select name="group">
@@ -33,7 +38,7 @@
 </form>
 <p>{% if pick %}{{ 'Sugerencia por intervalo de finalización' if es else 'Suggested by completion interval' }} · <b>{{ pick }}</b>
 {% else %}{{ 'Sin evidencia suficiente para recomendar un agente.' if es else 'Not enough evidence to recommend an agent.' }}{% endif %}</p>
-<div class="evidence-list">
+{% if rows %}<div class="evidence-list">
 {% for r in rows %}
   <article class="kpi">
     <b>{{ r.agent }}</b>
@@ -42,8 +47,8 @@
     <span>{{ 'Mediana' if es else 'Median' }} · {{ r.seconds//60 }} min {{ r.seconds%60 }} s</span>
     <span>{{ 'Sin retoques' if es else 'Rework score' }} · {% if r.rated %}{{ r.rework }}/10 (n={{ r.rated }}){% else %}—{% endif %}</span>
   </article>
-{% else %}<p>{{ unknown }}</p>{% endfor %}
-</div>
+{% endfor %}
+</div>{% endif %}
 <p class="small muted">{{ 'Tareas locales completadas o fallidas, agrupadas por palabras del título. Un 10 significa que no hubo que retocar la entrega. La dificultad puede variar. Comprueba disponibilidad y permisos en la tarea. Tu selección se mantiene.' if es else 'Completed or failed local tasks, grouped by title keywords. A 10 means no edits needed. Difficulty may vary. Check availability and permissions in the task. Your selection stays unchanged.' }}</p>
 <section class="card rk-card">
   <h3>{{ 'Validación histórica del grupo de permisos' if es else 'Historical validation by permission group' }}</h3>

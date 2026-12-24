@@ -573,4 +573,5 @@ to these IDs; agents do not need to read it.
 - [x] [HX-126] 2026-12-24 One frame for every page: the strip of his places and the list of his conversations
 - [x] [HX-127] 2026-12-24 One inbox: what finished, what waits, what the helpers found (after: HX-126)
 - [x] [HX-131] 2026-12-24 What his own log said: streams end with the server, a refusal of git is an answer, the watch of the remotes goes on ([handoff](huo-2-handoff.md))
+- [x] [HX-133] 2026-12-24 Where he is: the name of a long page goes up to the bar, and on a phone every page has one ([why](design.md#where-he-is-hx-133-2026-12-24))
 - [x] [HX-128] 2026-12-24 Write from Telegram to a chat or a helper (after: HX-127)

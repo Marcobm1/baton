@@ -1,5 +1,10 @@
 {% extends "base.html" %}
 {% block title %}{{ t.dv_title }} · {{ title }}{% endblock %}
+{% block mobile_loc -%}
+  <a class="mobile-loc-parent" href="/ranking">{{ t.ranking }}</a>
+  <span class="mobile-loc-sep" aria-hidden="true">›</span>
+  <span class="mobile-loc-cur">{{ t.dv_short }}</span>
+{%- endblock %}
 {% block main %}
 {# AO-06: derived from the tasks, fix rounds, flaky.json, review verdicts and task_runs. #}
 {% macro share(r) -%}

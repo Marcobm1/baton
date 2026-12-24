@@ -15,10 +15,11 @@
 {% block main %}
 {% import "_macros.html" as m with context %}
 <div class="page-head">{{ m.up('/townhall', t.townhall_nav) }}<h2>{{ t.thh_title }}</h2></div>
-<form class="thh-form" method="get" action="/townhall/history" role="search">
+<form class="thh-form" method="get" data-filters-box action="/townhall/history" role="search">
   <div class="thh-q">{{ icon('search') }}
-    <input type="search" name="q" aria-label="{{ t.thh_q }}" value="{{ request.query_params.get('q', '')[:200] }}" minlength="3" maxlength="200" placeholder="{{ t.thh_q }}"></div>
-  <div class="thh-by">
+    <input type="search" name="q" aria-label="{{ t.thh_q }}" value="{{ request.query_params.get('q', '')[:200] }}" minlength="3" maxlength="200" placeholder="{{ t.thh_q }}">
+    <button class="btn ghost small thh-more" type="button" data-filters-toggle aria-expanded="false" aria-controls="thh-by">{{ t.filters_btn }}{% if f.chosen %} · {{ f.chosen }}{% endif %}</button></div>
+  <div class="thh-by" id="thh-by">
   {% if kinds %}{{ choose('kind', t.thh_kind, t.thh_all, [('debate', t.thh_k_debate), ('objective', t.thh_k_objective)], f.kind) }}{% endif %}
   {% set ns = namespace(o=[]) %}{% for p in projects %}{% set ns.o = ns.o + [(p, p|repo_label)] %}{% endfor %}
   {{ choose('project', t.thh_project, t.thh_all, ns.o, f.project) }}
@@ -61,4 +62,5 @@
   {% if more %}<a class="btn ghost small" href="{{ f.address(f.page + 1) }}">{{ t.th_older_page }} →</a>{% endif %}
 </nav>
 {% endif %}
+<script src="/static/task-filters.js?v={{ css_v }}" defer></script>
 {% endblock %}

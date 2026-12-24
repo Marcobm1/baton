@@ -15,7 +15,7 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse, JSONResponse
 
 from .. import own_settings, project_sources, projects, workbench
-from ..agents import AGENTS
+from ..agents import AGENTS, repo_key
 from ..chat_rules import levels_for
 from ..mcp_servers import McpError
 from ..projects import ProjectError
@@ -187,6 +187,49 @@ async def change(request: Request, ctx: AppContext = CTX):
 
     done = await _run(ctx, keep)
     return private(done, 409 if "ask" in done else 200)
+
+
+# ------------------------------------------------------------------ the keys of its tasks (HX-140)
+
+def _secrets(ctx: AppContext, key: str) -> dict[str, Any]:
+    """What the page may know: their names, when each one was written and whether it still opens here."""
+    return {"on": ctx.project_secrets.ready, "secrets": ctx.project_secrets.listed(key)}
+
+
+def _repo(ctx: AppContext, key: Any) -> str:
+    """The repository of a project: tasks work in repositories, so nothing else has keys."""
+    folder = _one(ctx, str(key or ""))
+    if projects.is_local(folder["key"]) or folder.get("kind"):
+        raise ProjectError("gone", 404)
+    return repo_key(folder["key"])
+
+
+@router.get("/secrets")
+async def secrets(key: str = Query("", max_length=300), ctx: AppContext = CTX):
+    return private(await _run(ctx, lambda: _secrets(ctx, _repo(ctx, key))))
+
+
+@router.post("/secrets")
+async def keep_secret(request: Request, ctx: AppContext = CTX):
+    """{key, name, value}: a new one, or a new value for the one with that name. No answer has a value."""
+    body = await sent(request, ctx)
+
+    def go() -> dict[str, Any]:
+        repo = _repo(ctx, body.get("key"))
+        ctx.project_secrets.put(repo, body.get("name"), body.get("value"))
+        return _secrets(ctx, repo)
+    return private(await _run(ctx, go))
+
+
+@router.post("/secrets/remove")
+async def remove_secret(request: Request, ctx: AppContext = CTX):
+    body = await sent(request, ctx)
+
+    def go() -> dict[str, Any]:
+        repo = _repo(ctx, body.get("key"))
+        ctx.project_secrets.remove(repo, body.get("name"))
+        return _secrets(ctx, repo)
+    return private(await _run(ctx, go))
 
 
 # ------------------------------------------------------------------ adding one

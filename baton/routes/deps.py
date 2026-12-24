@@ -147,6 +147,7 @@ class AppContext:
     cleaner: Any = None         # copy_rules.Cleaner (HX-90): the copies that go by themselves
     clones: Any = None          # project_sources.Clones (HX-68)
     voice: Any = None           # voice.Voice (HX-64)
+    project_secrets: Any = None     # project_secrets.ProjectSecrets (HX-140): the keys of his projects, for their tasks
     mcp: Any = None             # mcp_servers.McpServers (HX-69): his MCP servers, for the agents of the chats and tasks
     following: Any = None       # project_sources.Following: the projects that keep up with GitHub by themselves
     # AO-08: the server's event loop, so a chat turn or Telegram's poller can run a route's coroutine.

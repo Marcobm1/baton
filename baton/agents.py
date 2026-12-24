@@ -461,10 +461,11 @@ def review_start_note(task: Task) -> str:
             f" `git diff origin/{task.start_from}...HEAD`.")
 
 
-def build_prompt(task: Task, *, choices: str = "", owner_tag: str = DEFAULT_OWNER_TAG, say: str = "") -> str:
-    """`say`: how the agent runs `baton` when its task has an outbox (AO-03), else ""."""
+def build_prompt(task: Task, *, choices: str = "", owner_tag: str = DEFAULT_OWNER_TAG, say: str = "", keys: str = "") -> str:
+    """`say`: how the agent runs `baton` when its task has an outbox (AO-03), else "".
+    `keys`: the line on the project's keys it has (HX-140, `project_secrets.rule`), else ""."""
     return PROMPT.format(
-        progress_rule=prompt_rule(say) if say else PROGRESS_RULE,
+        progress_rule=(prompt_rule(say) if say else PROGRESS_RULE) + keys,
         repo=task.repo,
         branch=task.branch,
         base=task.base,
@@ -503,13 +504,13 @@ Follow-up: {title}
 
 
 def build_resume_prompt(task: Task, folder: Path | str, instruction: str, *, choices: str = "",
-                        owner_tag: str = DEFAULT_OWNER_TAG, say: str = "") -> str:
+                        owner_tag: str = DEFAULT_OWNER_TAG, say: str = "", keys: str = "") -> str:
     """AO-02: what a resumed session gets: where it now is, the rules, and only the new
     instruction (the original task and its summary are already in the session)."""
     return RESUME_PROMPT.format(
         repo=task.repo, folder=folder, branch=task.branch, base=task.base, start_note=start_note(task),
         agent=task.agent, next_task_request=next_task_request(choices, owner_tag=owner_tag),
-        docker_rule=DOCKER_RULE, progress_rule=prompt_rule(say) if say else PROGRESS_RULE,
+        docker_rule=DOCKER_RULE, progress_rule=(prompt_rule(say) if say else PROGRESS_RULE) + keys,
         summary_request=SUMMARY_REQUEST, title=task.title, instruction=instruction or "(no more details)",
     )
 

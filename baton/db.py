@@ -252,6 +252,14 @@ _SCHEMA_SQL = (
         updated_at REAL NOT NULL,
         PRIMARY KEY(subject, topic, part, item)
     )""",
+    # HX-140: the keys of a project (project_secrets.py), sealed by Windows for his user: `sealed` opens nowhere else.
+    """CREATE TABLE IF NOT EXISTS project_secrets (
+        repo TEXT NOT NULL,
+        name TEXT NOT NULL,
+        sealed BLOB NOT NULL,
+        changed_at REAL NOT NULL,
+        PRIMARY KEY(repo, name)
+    )""",
     # LE-20: today's session (learn_session.py). items: a JSON list fixed when it starts, each
     # with its answer once given. day is the day it began in his time zone.
     """CREATE TABLE IF NOT EXISTS learn_sessions (

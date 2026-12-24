@@ -75,7 +75,7 @@ from .agents import (
 )
 from . import (agent_guard, agent_prefs, agent_session, attempt_workspace, commit_text, fix_round, folder_changes,
                guard_stop, inbox_sandbox, map_fit, outbox, places,
-               preflight, quota_hold, run_record, run_trail, shift_left, subagents, task_plan, usage_limits)
+               preflight, project_secrets, quota_hold, run_record, run_trail, shift_left, subagents, task_plan, usage_limits)
 from .egress import provider_hosts
 from .artifacts import collect_worktree_artifacts
 from .codex_turns import LogFollower
@@ -234,6 +234,8 @@ class Runner:
         # HX-69: (agent, repository) -> his MCP servers for a task, the ones he switched on for them; set by web.py.
         self.servers_for: Callable[[str, str], TaskServers | None] | None = None
         self.worktree_commands: Callable[[str], list[dict]] | None = None          # HX-90: his, for a repository's new worktrees
+        self.secrets: project_secrets.ProjectSecrets | None = None                 # HX-140: the keys of his projects
+        self._given: dict[str, project_secrets.Given] = {}                         # task id -> the ones it has
         # The same lock also guards the queue: while a task is "queued" the
         # queue is its only writer (start, priority change, cancel), always
         # under this lock; once "running", its own thread is.
@@ -1081,6 +1083,8 @@ class Runner:
     # ------------------------------------------------------------------- git
     def _write_git(self, task: Task, repo_dir: Path, *args: str, cwd: Path | None = None,
                    check: bool = True) -> str:
+        if args[0] == "push":
+            self._check_keys(task, cwd or repo_dir)
         return run_locked(repo_dir, lambda: self._git(cwd or repo_dir, *args, check=check),
                           lambda n: self._log(task, f"Git lock contention: retrying git {args[0]} (attempt {n}/3)"))
 
@@ -1170,7 +1174,7 @@ class Runner:
             self._log(task, f"== Could not list models to recommend for the next task ({type(exc).__name__})")
         # AO-03: one sentence on `baton say`, only for a task that gets an outbox.
         say = outbox.say_command() if outbox.allowed(task) else ""
-        return build_prompt(task, choices=choices, owner_tag=self.owner_tag, say=say)
+        return build_prompt(task, choices=choices, owner_tag=self.owner_tag, say=say, keys=self._keys_rule(task))
 
     def _folder_prompt(self, task: Task) -> str:
         return build_folder_prompt(task, self.folders().get(task.repo, ""))
@@ -1188,7 +1192,32 @@ class Runner:
             self._log(task, f"== Could not list models to recommend for the next task ({type(exc).__name__})")
         say = outbox.say_command() if outbox.allowed(task) else ""
         return build_resume_prompt(task, wt, agent_session.instruction(task.details), choices=choices,
-                                   owner_tag=self.owner_tag, say=say)
+                                   owner_tag=self.owner_tag, say=say, keys=self._keys_rule(task))
+
+    # ------------------------------------------------------------ the project's keys (HX-140)
+    def _keys(self, task: Task) -> project_secrets.Given:
+        """The ones this task has, the same from its start to its end."""
+        given = self._given.get(task.id)
+        if given is None:
+            given = self.secrets.for_task(task) if self.secrets is not None else project_secrets.NOTHING
+            self._given[task.id] = given
+            if given.values:
+                self._log(task, f"== Keys of the project in its environment: {', '.join(given.values)}")
+            if given.closed:
+                self._log(task, f"!! Not given, because Windows could not open them: {', '.join(given.closed)}. "
+                                "Write them again in the project's settings.")
+        return given
+
+    def _keys_rule(self, task: Task) -> str:
+        return project_secrets.rule(list(self._keys(task).values))
+
+    def _check_keys(self, task: Task, folder: Path) -> None:
+        """Just before a push: none of its commits has the value of a key."""
+        given = self._given.get(task.id)
+        name = project_secrets.in_push(folder, given.hider) if given is not None and given.values else ""
+        if name:
+            raise RuntimeError(f"The work has the value of {name}, a key of this project, so nothing was pushed. It is on the local "
+                               f"branch {task.branch}. If that commit was ever shared, change the key where it comes from.")
 
     def _session_to_resume(self, task: Task) -> tuple[Task, str] | None:
         """AO-02: (the earlier task, its agent's session id) when this run may resume it."""
@@ -1532,7 +1561,7 @@ class Runner:
             # Closes the inbox task's egress route (GN-207) when the run ends.
             delegations = self.inbox_sandbox.session(run)
         else:
-            env = agent_env()
+            env = {**agent_env(), **self._keys(task).env()}
             # AO-10: agent-guard's hook journals each allowed call to the data folder.
             env.update(run_trail.hook_env(journal, cwd))
             if task.agent == "opencode":
@@ -1572,14 +1601,16 @@ class Runner:
         group = {} if os.name == "nt" else {"start_new_session": True}
         log_path = self.store.log_path(task.id)
         start = log_path.stat().st_size if log_path.exists() else 0
-        with open(log_path, "a", encoding="utf-8") as log, delegations as env:
+        hider = self._keys(task).hider if self._keys(task).values else None
+        with (open(log_path, "a", encoding="utf-8") as log, delegations as env,
+              hider.through(log_path) if hider is not None else nullcontext(log) as out):
             with self._lock:
                 if task.id in self._cancelled:
                     raise Cancelled()
                 fence = self.policy_bridge.launch_fence(task) if managed else nullcontext()
                 with fence:
                     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE,
-                                            stdout=log, stderr=subprocess.STDOUT, text=True,
+                                            stdout=out, stderr=subprocess.STDOUT, text=True,
                                             encoding="utf-8", errors="replace", cwd=str(cwd),
                                             env=env, **group, **_NO_WINDOW)
                 if not folder:
@@ -1632,6 +1663,8 @@ class Runner:
                 tally = self._tallies.get(task.id)
                 if tally is not None:
                     tally.ran(time.monotonic() - ran_from)
+                if hider is not None:
+                    out.end(2)          # the last it said is in the log before the followers read it
                 if follower is not None:
                     follower.finish()
                 if guard_follower is not None:
@@ -1909,8 +1942,10 @@ class Runner:
             close_job(proc)
 
         group = {} if os.name == "nt" else {"start_new_session": True}
-        return preflight.run_command(argv, wt, timeout, agent_env(), started, ended, kill_tree,
-                                     extra={**group, **_NO_WINDOW})
+        given = self._keys(task)
+        code, said = preflight.run_command(argv, wt, timeout, {**agent_env(), **given.env()}, started, ended, kill_tree,
+                                           extra={**group, **_NO_WINDOW})
+        return code, given.hider.text(said)
 
     def _run_in_folder(self, task: Task, step) -> None:
         """A task in a work folder: the agent works in the folder itself.
@@ -2498,6 +2533,7 @@ class Runner:
             self._write_run_record(task)
             with self._lock:
                 self._outputs.pop(task.id, None)
+                self._given.pop(task.id, None)
                 self._guard_stops.pop(task.id, None)
                 self._guard_continued.discard(task.id)
                 self._cancelled.discard(task.id)

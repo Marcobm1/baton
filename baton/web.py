@@ -36,7 +36,7 @@ from jinja2 import BytecodeCache
 from markdown_it import MarkdownIt
 from townhall.workflow import ResourceKind
 
-from . import (__version__, agent_guard, agent_prefs, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_kept, chat_quota, chat_resend, chat_visuals, chat_workers, db, error_pages, hooks, keys, marks, maths, model_lists, next_step, old_files, outside, own_settings, project_commands, project_sources, projects, pull_watch, pwa, quotas,
+from . import (__version__, agent_guard, agent_prefs, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_kept, chat_quota, chat_resend, chat_visuals, chat_workers, db, error_pages, hooks, keys, marks, maths, model_lists, next_step, old_files, outside, own_settings, project_commands, project_secrets, project_sources, projects, pull_watch, pwa, quotas,
                restart_continue, stored_text, task_card, task_plan, task_questions, usage, worker_requests)
 from .agent_chat import AgentChats
 from .agent_health import AgentHealth
@@ -78,6 +78,7 @@ from .mcp_servers import McpServers
 from .models import LocalModels
 from .notify import LOCAL_URL, Notifier
 from .plain_report import PlainReports
+from .project_secrets import ProjectSecrets
 from .pulls import Pulls
 from .ping import Scheduler, find_agy, find_claude, find_codex, refresh as refresh_quota_reading
 from .reach import Reach
@@ -780,6 +781,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     ctx.setups = copies_routes.setups(ctx)                   # HX-90
     chat_history.on_away = lambda folder: terminals_routes.put_away(ctx, folder)
     runner.worktree_commands = lambda repo: [c for c in project_commands.of(settings.data_dir, repo) if c["on_copy"] and c.get("on_task")] if ctx.terminal_ready else []
+    ctx.project_secrets = runner.secrets = ProjectSecrets(settings.data_dir, project_secrets.windows())       # HX-140
     runner.add_update_guard(ctx.setups.making)
     ctx.cleaner = cleaning_routes.cleaner(ctx)
     # HX-68: clones from the page, and the projects that keep up with GitHub by themselves.

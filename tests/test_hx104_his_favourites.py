@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from baton import db, pull_watch, usage_page
+from baton import db, marks, pull_watch, usage_page
 from baton.task_store import Task
 from test_chat_layout_browser import chat_site
 from test_hx25_composer_menu import _start, browser_only, chromium, huo  # noqa: F401
@@ -100,6 +100,7 @@ def test_the_line_goes_through_the_figures_and_never_past_them():
 
 # The ink of an element over what is behind it, with the opacity of all it is in.
 SEEN = """el => {
+  if (!el.isConnected) return 0;               // the list was drawn again just now
   const px = c => { const x = document.createElement('canvas').getContext('2d', {willReadFrequently: true}); x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data]; };
   const over = (a, b, k) => a.slice(0, 3).map((v, i) => v * k + b[i] * (1 - k));
   let see = 1, layers = [];
@@ -109,6 +110,10 @@ SEEN = """el => {
   const [a, b] = [light(over(ink, back, see * ink[3] / 255)), light(back)].sort((x, y) => y - x);
   return (a + .05) / (b + .05);
 }"""
+
+
+def _ink(at):
+    return next(filter(None, (at.evaluate(SEEN) for _ in range(20))), 0)
 
 
 @browser_only
@@ -123,14 +128,14 @@ def test_the_list_says_what_each_one_is_at(chromium, huo, look, theme):  # noqa:
     chat = app.state.agent_chats.get(_start(huo, "claude-code"))
     client.post(f"/api/agents/{chat.id}/prompt", headers=headers, json={"text": "slow 60"})
     assert _until(lambda: chat._thread_id and chat.busy)
-    seen = json.dumps({done: -1})
     try:
         with chat_site(app) as base:
             for width, height in ((1440, 900), (390, 820)):
                 phone = width < 500
+                marks.save(ctx.settings.data_dir, [("chat:" + done, "unseen", 0)])            # opened on the other one, it is read here too
                 context = browser.new_context(viewport={"width": width, "height": height}, color_scheme=theme, has_touch=phone, is_mobile=phone, reduced_motion="reduce")
                 page = context.new_page()
-                page.add_init_script(f"localStorage.setItem('baton-look', '{look}'); localStorage.setItem('baton-theme', '{theme}'); if (!localStorage.getItem('baton-chat-seen')) localStorage.setItem('baton-chat-seen', '{seen}')")
+                page.add_init_script(f"localStorage.setItem('baton-look', '{look}'); localStorage.setItem('baton-theme', '{theme}')")
                 page.goto(f"{base}/chat?agent=codex&thread={old}")
                 row = lambda tid: page.locator(f'.thread-item[data-thread-id="{tid}"]')  # noqa: E731, B023
                 expect(row(old)).to_have_count(1, timeout=15000)
@@ -149,9 +154,9 @@ def test_the_list_says_what_each_one_is_at(chromium, huo, look, theme):  # noqa:
                 # What needs nothing from him steps back, and can still be read.
                 for tid in (chat._thread_id, waits, done, broke, old):
                     for part in (".thread-title", ".thread-time"):
-                        ratio = row(tid).locator(part).first.evaluate(SEEN)
+                        ratio = _ink(row(tid).locator(part).first)
                         assert ratio >= 4.5, (look, theme, width, tid, part, round(ratio, 2))
-                assert row(waits).locator(".thread-title").evaluate(SEEN) < row(done).locator(".thread-title").evaluate(SEEN)
+                assert _ink(row(waits).locator(".thread-title")) < _ink(row(done).locator(".thread-title"))
                 assert page.evaluate("[...document.querySelectorAll('.thread-item')].every(el => el.scrollWidth <= el.clientWidth + 1)")
                 if SHOTS:
                     page.screenshot(path=str(Path(SHOTS) / f"list-{look or 'huo'}-{theme}-{width}.png"))

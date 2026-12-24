@@ -28,6 +28,7 @@
 {% endif %}</div>
 {# GN-112: opening a task that waits on the owner counts as seeing it (static/needs-you.js). #}
 {% set seen_key = needs_owner_key(task) if needs_owner_key is defined else '' %}
+{% if not seen_key and task.finished_at and task.status in ('done', 'failed') and is_new is defined %}{% set ended = task.id ~ ':' ~ task.status %}{% if is_new(ended, task.finished_at) %}{% set seen_key = ended %}{% endif %}{% endif %}      {# HX-127 #}
 <article class="detail" data-task-id="{{ task.id }}" data-task-status="{{ task.status }}"{% if seen_key %} data-needs-seen="{{ seen_key }}"{% endif %}
          data-no-step="{{ t.no_step }}" data-no-progress="{{ t.no_progress }}" data-questions-sig="{{ questions_sig }}" data-plan-sig="{{ plan_sig }}">
   <h2>{{ task.title }} <span id="task-status" class="pill st st-{{ task.status }}">{{ t.fail_limit_stop|lower if task.limit_stop and task.status == 'failed' else t['st_' ~ task.status] }}</span>{% if task.merged %} <span class="pill st-done">{{ t.merged }}</span>{% elif task.pr_closed %} <span class="pill pr-bad">{{ t.pr_closed_unmerged }}</span>{% endif %}</h2>

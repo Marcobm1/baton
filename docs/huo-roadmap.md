@@ -152,11 +152,10 @@ saves. Recent result titles and links require opt-in and are cleared on opt-out.
 There is no offline copy of the entire workspace. The last visible data can
 remain on screen while the tab reconnects.
 
-Enable alert sync on each trusted device under View (HTTPS or localhost).
-Only the current installation is shared. The database holds hashed item keys,
-timestamps and seen/deferred choices. Expired records are pruned on access
-after 30 days. Disabling sync stops sharing on that browser. The browser
-retains its own local state. Read-only integration tokens gain no endpoints.
+What he has seen or put off is the same on all his devices since
+[HX-127](inbox.md#seen-is-one-state-for-all-his-devices): there is nothing to turn on. The
+database holds the names of the items, timestamps and the choice, never a title.
+Marks last 30 days. Read-only integration tokens gain no endpoints.
 
 ### 4. Conversation and task tools
 

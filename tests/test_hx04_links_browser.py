@@ -57,7 +57,7 @@ def test_a_task_goes_back_to_where_the_chat_started_it(chromium, server, width):
         expect(topic).to_be_visible()
         assert topic.input_value().startswith("Avisos duplicados") and "Pregunta 11" in topic.input_value()
         expect(page.locator("[data-th-form] .from-chat").first).to_contain_text("Avisos duplicados")
-        # Looking at all of it started nothing.
-        assert [u for u in posts if "/seen" not in u and "/read" not in u] == [] and not faults
+        # Looking at all of it started nothing: only that he has seen it is said (HX-127).
+        assert [u for u in posts if not u.endswith(("/seen", "/read", "/api/workspace/marks"))] == [] and not faults
     finally:
         context.close()

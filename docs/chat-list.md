@@ -20,7 +20,7 @@ a chat starts it with what is open, any other page as plain links), answers two 
 | `running` | Working 43s | blue dashed ring, turning slowly (still under `prefers-reduced-motion`) | a live agent is in a turn; the time is that of the turn |
 | `waiting` | Waiting 4m | grey dashed ring with a dot | its agent is still, and something it started goes on (`waits`): a subagent, a task, or the checks of the pull request it follows. The time is since its last answer |
 | `limit`, `failed` | Limit, Failed | amber, red mark | the last turn ended so and nobody has written since |
-| (unread) | Done | green check | it answered and this device has not opened it (GN-157) |
+| (unread) | Done | green check | it answered and he has not opened it, on [any of his devices](inbox.md#seen-is-one-state-for-all-his-devices) (GN-157, HX-127) |
 | (none) | the time | none | quiet |
 
 Precedence: what asks him, running, limit or failed (until he has opened it), waiting, unread. *Waiting* wins over *Done* on purpose: "Done" says there is

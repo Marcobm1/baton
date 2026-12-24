@@ -1,7 +1,7 @@
 """GN-157: a "New reply" dot in the chat list and "Mark unread" in the row.
 
-The list tells the page when each chat was last answered (`answered_at`); the page keeps,
-per device in localStorage, when it last showed each chat. The dot logic runs in the browser,
+The list tells the page when each chat was last answered (`answered_at`) and when he last saw it on any
+of his devices (`seen`, HX-127). The dot logic runs in the browser,
 so here: the server field, the strings in both languages, and the wiring in the script.
 """
 
@@ -40,11 +40,10 @@ def test_the_strings_exist_in_both_languages_and_reach_the_page():
     assert "stateUnread: T.state_unread" in common and "markUnread: T.mark_unread" in common
 
 
-def test_the_dot_is_per_device_and_yields_to_the_other_states():
+def test_the_dot_yields_to_the_other_states():
     js = (ROOT / "baton" / "static" / "thread-list.js").read_text(encoding="utf-8")
-    assert 'SEEN_KEY = "baton-chat-seen"' in js           # localStorage, not the server
-    assert "if (!state && isUnread(th, seenMap)) state = \"unread\"" in js
-    assert "seen[th.id] = -1" in js                       # Mark unread
+    assert "if (!state && isUnread(th)) state = \"unread\"" in js
+    assert "sayWasSeen([th.id], false)" in js             # Mark unread
     assert "th.answered_at" in js
     css = (ROOT / "baton" / "static" / "thread-list.css").read_text(encoding="utf-8")
     assert '.thread-dot[data-state="unread"]' in css

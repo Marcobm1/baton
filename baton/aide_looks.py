@@ -181,6 +181,12 @@ def counts(data_dir: Path) -> dict[str, int]:
         return {row["aide_id"]: row["n"] for row in conn.execute("SELECT aide_id, COUNT(*) AS n FROM aide_proposals WHERE state = 'open' GROUP BY aide_id")}
 
 
+def waiting(data_dir: Path) -> list[dict[str, Any]]:
+    """The open ones of every helper, the last first (HX-127)."""
+    with db.connect(data_dir) as conn:
+        return [dict(row) for row in conn.execute("SELECT id, aide_id, title, why, at FROM aide_proposals WHERE state = 'open' ORDER BY at DESC, rank")]
+
+
 def take(data_dir: Path, aide_id: str, found: list[Proposal], now: float | None = None) -> list[str]:
     """The list of a look that ended well. Returns the titles of the new ones."""
     now = time.time() if now is None else now

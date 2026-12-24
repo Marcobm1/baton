@@ -47,6 +47,7 @@ from ..task_map import execution_items, execution_order
 from ..secret_scrub import scrub
 from ..sse import PING
 from . import once
+from . import inbox as inbox_routes
 from . import race as race_routes
 from .deps import CTX, AppContext
 from .voice import button as voice_button
@@ -719,10 +720,10 @@ async def needs_items(ctx: AppContext) -> list[dict[str, Any]]:
 async def needs_you(ctx: AppContext = CTX):
     """GN-156: what waits on the owner, for the badge, the page title and the toast.
 
-    Read only and small: the badge's keys plus each item's title and link. The page polls
-    it every 30 s while visible (static/needs-you.js); seen and snoozed stay in the browser."""
+    Read only and small: the badge's keys plus each item's title and link, and how many things are
+    new in the inbox (HX-127). The page polls it every 30 s while visible (static/needs-you.js)."""
     items = await needs_items(ctx)
-    return JSONResponse({"keys": [x["key"] for x in items], "items": items},
+    return JSONResponse({"keys": [x["key"] for x in items], "items": items, "inbox": await asyncio.to_thread(inbox_routes.fresh, ctx)},
                         headers={"Cache-Control": "no-store"})
 
 

@@ -529,6 +529,15 @@ class TaskStore:
             ).fetchall()
         return [_task_from_row(r) for r in rows]
 
+    def ended_since(self, at: float, limit: int = 100) -> list[Task]:
+        """The ones that ended well or failed since then, the last first (HX-127)."""
+        with db_connect(self.dir) as conn:
+            self._maybe_migrate(conn)
+            rows = conn.execute(
+                "SELECT * FROM tasks WHERE status IN ('done', 'failed') AND finished_at >= ? ORDER BY finished_at DESC LIMIT ?", (at, int(limit))
+            ).fetchall()
+        return [_task_from_row(r) for r in rows]
+
     def api_overview(self, finished_limit: int = 10) -> list[Task]:
         """Active tasks plus the latest N finished tasks (for GET /api/tasks)."""
         with db_connect(self.dir) as conn:
@@ -597,7 +606,7 @@ class TaskStore:
         with db_connect(self.dir) as conn:
             self._maybe_migrate(conn)
             rows = conn.execute(
-                "SELECT id, repo, title, status, pr_url, merged, message, created_at, finished_at, questions, plan "
+                "SELECT id, repo, title, agent, where_kind, status, pr_url, merged, message, created_at, finished_at, questions, plan "
                 "FROM tasks WHERE (status = 'done' AND pr_url != '' AND merged = 0 AND pr_closed = 0) "
                 "OR (status = 'queued' AND message LIKE 'Waiting at an owner checkpoint%') "
                 # json.dumps writes `"state": "pending"`; a quote inside a text comes escaped.
@@ -610,8 +619,8 @@ class TaskStore:
                 repo=r["repo"] or "",
                 title=r["title"] or "",
                 details="",
-                agent="",
-                where="",
+                agent=r["agent"] or "",
+                where=r["where_kind"] or "",
                 created_at=r["created_at"] or 0.0,
                 status=r["status"] or "queued",
                 pr_url=r["pr_url"] or "",

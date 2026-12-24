@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import re
 import time
 from typing import Literal
@@ -11,14 +10,13 @@ from fastapi import APIRouter, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from .. import chat_approvals, db
+from .. import chat_approvals, db, marks
 from ..task_queue import ordered_queue
 from ..auth import COOKIE_NAME, verify_session_token
 from .deps import CTX, AppContext
 
 router = APIRouter()
 PRIVATE = {"Cache-Control": "private, no-store"}
-RETENTION_MS = 30 * 86400 * 1000
 
 
 class Mark(BaseModel):
@@ -27,43 +25,20 @@ class Mark(BaseModel):
     until: int = Field(default=0, ge=0, le=2**53 - 1)
 
 
-def save_marks(folder, changes):
-    now = int(time.time() * 1000)
-    with db.connect(folder) as conn:
-        conn.execute("DELETE FROM workspace_marks WHERE changed_ms < ?", (now - RETENTION_MS,))
-        for item in changes:
-            key = hashlib.sha256(item.key.encode()).hexdigest()
-            if item.action == "seen":
-                conn.execute("""INSERT INTO workspace_marks(key,seen,changed_ms) VALUES(?,1,?)
-                    ON CONFLICT(key) DO UPDATE SET seen=1,changed_ms=excluded.changed_ms""", (key, now))
-            elif item.action == "unseen":   # TL-12: Undo after "Mark all seen"
-                conn.execute("UPDATE workspace_marks SET seen=0,changed_ms=? WHERE key=?", (now, key))
-            else:
-                how = None if item.action == "wake" else item.action
-                until = min(item.until, now + RETENTION_MS)
-                conn.execute("""INSERT INTO workspace_marks(key,how,until_ms,changed_ms) VALUES(?,?,?,?)
-                    ON CONFLICT(key) DO UPDATE SET how=excluded.how,until_ms=excluded.until_ms,
-                    changed_ms=excluded.changed_ms""", (key, how, until, now))
-        conn.execute("""INSERT INTO meta(key,value) VALUES ('workspace_marks','1')
-                     ON CONFLICT(key) DO UPDATE SET value=CAST(value AS INTEGER)+1""")
-
-
 @router.post("/api/workspace/marks")
 async def mark(request: Request, changes: list[Mark], ctx: AppContext = CTX):
     ctx.check_post(request, request.headers.get("X-CSRF-Token", ""))
     if not 0 < len(changes) <= 100:
         return JSONResponse({"error": "Invalid batch length"}, status_code=422)
-    await asyncio.to_thread(save_marks, ctx.store.dir, changes)
+    await asyncio.to_thread(marks.save, ctx.store.dir, [(one.key, one.action, one.until) for one in changes])
     return JSONResponse({"ok": True}, headers=PRIVATE)
 
 
 @router.get("/api/workspace/marks")
-def marks(ctx: AppContext = CTX):
-    now = int(time.time() * 1000)
-    with db.connect(ctx.store.dir) as conn:
-        rows = conn.execute("""SELECT * FROM workspace_marks WHERE changed_ms >= ?
-            ORDER BY changed_ms DESC LIMIT 2000""", (now - RETENTION_MS,))
-        return JSONResponse({row["key"]: dict(row) for row in rows}, headers=PRIVATE)
+def all_marks(ctx: AppContext = CTX):
+    """What a page keeps at hand: what he put off or woke, and what he did with what waits for him ("Needs you"). When he
+    read the rest comes with each thing."""
+    return JSONResponse({key: mark for key, mark in marks.every(ctx.store.dir).items() if mark["until_ms"] is not None or not key.startswith("chat:")}, headers=PRIVATE)
 
 
 @router.get("/api/workspace/activity")

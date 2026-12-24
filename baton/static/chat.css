@@ -556,7 +556,6 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
   height: 6px; border-right: 1.5px solid var(--panel); border-bottom: 1.5px solid var(--panel); transform: rotate(45deg); }
 .cc-plan-item.is-completed .cc-plan-text { color: var(--muted); }
 
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Documents attached to a message (CH-08) */
 .attach-doc { position: relative; display: inline-flex; flex-direction: column; gap: .1rem; max-width: min(100%, 17rem);

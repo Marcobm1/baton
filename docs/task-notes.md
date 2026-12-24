@@ -203,10 +203,7 @@ found missing are HX-127, HX-128 and HX-129.
 
 ## HX-127
 
-One inbox (he said yes to it after the frame, 2026-12-24). What finished, what waits for him and what the helpers found, newest first,
-read or not, answered there. Today it is in four places: Tasks ("new for you"), Projects ("Needs your attention"), the list of
-conversations and Helpers. Read only from what those four already keep, so nothing is counted twice; what he answers goes through the route it has now.
-Check: the same thing marked as seen in one place is seen in the other; phone, both themes, keyboard.
+One inbox, done on 2026-12-24 ([what it is and why](inbox.md)).
 
 ## HX-128
 

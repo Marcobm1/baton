@@ -27,7 +27,7 @@ def test_api_needs_lists_keys_titles_and_links(app):  # noqa: F811  (the importe
 
 def test_api_needs_is_empty_when_nothing_waits(app):  # noqa: F811  (the imported fixture)
     client, _store = app()
-    assert client.get("/api/needs").json() == {"keys": [], "items": []}
+    assert client.get("/api/needs").json() == {"keys": [], "items": [], "inbox": 0}
 
 
 def test_script_polls_titles_and_toasts_once():

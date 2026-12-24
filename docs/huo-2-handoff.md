@@ -1774,7 +1774,20 @@ The first thing of the review, with his yes ([what it is and why](design.md#one-
 - **Seen** at 390, 920, 1024, 1440 and 1920 px, in Paper and Night, with the side panel open and with helpers in the list.
 - **Left out:** Learn, which is for reading and has the course at its side.
 
-**Next:** HX-127 (one inbox), then HX-128 (write from Telegram). What waits for Marco: HX-34, HX-101 and HX-129.
+## HX-127 | One inbox (2026-12-24)
+
+The second thing he said yes to ([what it is and why](inbox.md)).
+
+- **Where things are now:** `baton/inbox.py` (what goes in, in what order), `baton/routes/inbox.py` (the page and the count of the dot), `templates/inbox.html`,
+  `static/inbox.js` and `.css`. It keeps nothing: each thing is read from where it lives, and each press uses the call of its own page.
+- **Seen and put off are one state for all his devices** (`baton/marks.py`, table `workspace_marks`). The box "share alerts" of View and the `baton-chat-seen` of
+  each browser are gone. `HuoNeeds.see` and `unsee` are the only ones that say it; the list of conversations says its own.
+- **A permission is allowed in the row only when all of it is there** (`whole`).
+- **Found on the way:** the list of conversations thought it was drawn when the mark of the open one had just been taken away (`markActive`), which only showed once
+  opening a chat stopped writing something each time.
+- **Left out:** the attention blocks of Projects and the bar of Tasks stay as they are. If he uses the inbox, they can go.
+
+**Next:** HX-128 (write from Telegram). What waits for Marco: HX-34, HX-101 and HX-129.
 
 ## Update protocol
 

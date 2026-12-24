@@ -88,9 +88,7 @@ def test_unseen_undoes_a_synced_seen(app):  # noqa: F811
     page = client.get("/tasks").text
     csrf = re.search(r'<meta name="huo-csrf" content="([^"]+)"', page).group(1)
     headers = {"X-CSRF-Token": csrf}
-    import hashlib
-    key = hashlib.sha256(b"t:pr").hexdigest()
     assert client.post("/api/workspace/marks", json=[{"key": "t:pr", "action": "seen"}], headers=headers).status_code == 200
-    assert client.get("/api/workspace/marks").json()[key]["seen"]
+    assert client.get("/api/workspace/marks").json()["t:pr"]["seen"]
     assert client.post("/api/workspace/marks", json=[{"key": "t:pr", "action": "unseen"}], headers=headers).status_code == 200
-    assert not client.get("/api/workspace/marks").json()[key]["seen"]
+    assert not client.get("/api/workspace/marks").json()["t:pr"]["seen"]

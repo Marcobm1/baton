@@ -30,7 +30,7 @@ from ..chat_notify import viewing
 from ..chat_documents import DocumentError, from_page, read_document, save_for_agent, seen_path
 from ..learn_pages import part_for_chat
 from .. import agent_prefs, aide_cards, aide_looks, aides, next_step, prompt_links, chat_approvals, chat_rules, chat_compare, chat_context, chat_continue, chat_files, chat_fork, chat_fresh, chat_given, chat_handover, chat_helpers, chat_limit, chat_list, chat_mentions, chat_questions, chat_quota, chat_resend, chat_reviewed, chat_stash, chat_steps, chat_workers, db, goal_check, outside, own_settings, projects, pull_watch, quotas, snooze, strain, worker_requests
-from .. import chat_goal, step_output
+from .. import chat_goal, marks, step_output
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..agents import AGENTS, repo_key
 from ..chat_history import BY, HOOK, MAX_LISTED, TIMER, VALID_AGENTS, sent_meta
@@ -335,7 +335,9 @@ def _list_threads(ctx: AppContext, *, limit: int = 60, query: str = "", archived
     threads = ctx.chat_history.list_threads(limit=limit, query=query, archived=archived, snoozed=None if archived or done else snoozed,
                                             done=None if archived or snoozed else done, folders=folders, aided=aided)
     starters, going = outside.starters(ctx.settings.data_dir), _going_on(ctx) if threads else {}
+    seen = marks.seen(ctx.settings.data_dir)
     for thread in threads:
+        thread["seen"] = round(seen.at("chat:" + thread["id"]), 3)      # HX-127: on any of his devices
         if thread["id"] in starters:
             thread["by"] = starters[thread["id"]]         # HX-78: another agent asked for it
         at = _live_state(ctx, thread["id"])

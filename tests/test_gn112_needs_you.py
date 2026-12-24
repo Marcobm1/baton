@@ -117,7 +117,7 @@ def test_task_page_marks_its_key_seen(app):  # noqa: F811
     client, store = app("en")
     _fill(store)
     assert 'data-needs-seen="openpr:pr"' in client.get("/tasks/openpr").text
-    assert "data-needs-seen" not in client.get("/tasks/merged").text
+    assert 'data-needs-seen="merged:done"' in client.get("/tasks/merged").text          # HX-127: it is in the inbox until he opens it
 
 
 def test_spanish_badge(app):  # noqa: F811

@@ -991,7 +991,9 @@
       return;
     }
     streaming = true;
-    if (event.detail === "connected" || event.detail === "pulse" || event.detail === "marks" || (event.detail === "approvals" && !document.getElementById("projects-live"))) return;
+    // What he saw, on another device too, is only of the inbox (HX-127); what waits for a permission, of the projects as well.
+    var inbox = document.getElementById("inbox-live");
+    if ((event.detail === "connected" && !inbox) || event.detail === "pulse" || (event.detail === "marks" && !inbox) || (event.detail === "approvals" && !inbox && !document.getElementById("projects-live"))) return;
     if (inflight) changeQueued = true;
     else schedule(100);
   });

@@ -1,5 +1,4 @@
 """Workspace checks use disposable data, real event streams and no provider."""
-import hashlib
 import os
 import time
 
@@ -26,12 +25,10 @@ def test_activity_and_attention_privacy(tmp_path, monkeypatch):
     headers = {"X-CSRF-Token": ctx.csrf_token}
     assert client.post(path, json=changes).status_code == 403
     assert client.post(path, json=changes, headers=headers).status_code == 200
-    marks = client.get(path)
-    assert "task:pr" not in marks.text
-    key = hashlib.sha256(b"task:pr").hexdigest()
-    assert marks.json()[key]["seen"] and marks.json()[key]["how"] == "change"
+    mark = client.get(path).json()["task:pr"]
+    assert mark["seen"] and mark["how"] == "change"
     assert client.post(path, json=[{"key": "task:pr", "action": "wake"}], headers=headers).is_success
-    assert client.get(path).json()[key]["how"] is None
+    assert client.get(path).json()["task:pr"]["how"] is None
     assert client.get("/api/workspace-search?q=dmeo").json()["projects"][0]["id"] == "x/demo"
 
 
@@ -53,7 +50,6 @@ def test_shared_stream_daily_and_reconnect(chromium, tmp_path, monkeypatch, widt
         expect(first.locator("#daily-summary")).to_contain_text("Today")
         first.locator("[data-daily-settings]").click()
         first.check("#daily-compact")
-        first.check("#daily-sync")
         first.keyboard.press("Escape")
         first.locator(".attn-row [data-snooze-open]").first.click()
         first.locator("[data-snooze-for=hour]").click()
@@ -83,14 +79,11 @@ def test_shared_stream_daily_and_reconnect(chromium, tmp_path, monkeypatch, widt
         first.keyboard.press("Escape")
         first.keyboard.press("Control+k")
         expect(first.locator("#jump-list a").first).to_contain_text("Favourite")
-        # A separate browser profile opts in and retrieves the same deferred decision.
+        # What he put off is put off on his other devices too (HX-127).
         other = browser.new_context()
         try:
             phone = other.new_page()
             phone.goto(url)
-            phone.locator("[data-daily-settings]").click()
-            phone.check("#daily-sync")
-            phone.keyboard.press("Escape")
             expect(phone.locator("[data-snooze-count]")).to_have_text("11")
             other.set_offline(True)
             expect(phone.locator("#daily-summary")).to_contain_text("Offline")

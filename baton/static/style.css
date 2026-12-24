@@ -114,6 +114,10 @@ html:not(.js) .theme-cycle { display: none; }
 .rail :is(a, .rail-btn) > .nav-badge { position: absolute; top: 1px; right: 0; box-sizing: border-box; min-width: 15px; height: 15px; margin: 0; padding: 0 4px; border-radius: 999px; background: var(--accent); color: var(--on-accent);
   font: 600 .625rem/15px var(--sans); font-variant-numeric: tabular-nums; text-align: center; box-shadow: 0 0 0 2px var(--sidebar); }
 .rail .nav-badge[data-alert-badge] { background: var(--bad); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* HX-127: something in the inbox is new. How many is said to who asks for its name. */
+.inbox-dot { flex: none; width: 7px; height: 7px; margin-left: auto; border-radius: 50%; background: var(--accent); } .inbox-dot[hidden] { display: none; }
+.rail .inbox-dot { position: absolute; top: 6px; right: 6px; margin: 0; } .tab-bar > a > .inbox-dot { position: absolute; top: 7px; right: calc(50% - 15px); margin: 0; }
 /* Its name, beside it: at once with the keyboard, and with the pointer when it rests there. */
 .rail [data-tip]::after { content: attr(data-tip); position: absolute; left: calc(100% + 12px); top: 50%; z-index: 1; display: none; width: max-content; max-width: 18rem; padding: .25rem .55rem; translate: 0 -50%; border: 1px solid var(--line);
   border-radius: var(--radius-sm); background: var(--raised); color: var(--ink); font: 400 var(--fs-md)/1.5 var(--sans); box-shadow: var(--shadow); pointer-events: none; }

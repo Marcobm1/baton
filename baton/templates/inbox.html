@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{# HX-127: what waits for him, what finished and what his helpers found, in one list (baton/inbox.py). What can be answered
+   in the row is; the rest of the presses are static/inbox.js. Without scripts each row is still a link to its page. #}
+{% block title %}{{ t.ib_title }} · {{ title }}{% endblock %}
+{% block refresh %}<noscript><meta http-equiv="refresh" content="60"></noscript>{% endblock %}
+{% block styles %}<link rel="stylesheet" href="/static/inbox.css?v={{ css_v }}">{% endblock %}
+{% set group_of = {'waits': t.ib_waits, 'today': t.chat_group_today, 'yesterday': t.chat_group_yesterday, 'earlier': t.chat_group_earlier} %}
+{% macro press(name, label, what) -%}<button type="button" class="ib-icon" {{ what }} aria-label="{{ label }}" title="{{ label }}">{{ icon(name) }}</button>{%- endmacro %}
+{% block main %}
+{% import "_macros.html" as m with context %}
+<div class="page-head">
+  <h2>{{ t.ib_title }}</h2>
+  <nav class="page-tabs" aria-label="{{ t.ib_title }}"><a href="/inbox"{% if not everything %} aria-current="page"{% endif %}>{{ t.ib_new }}</a><a href="/inbox?show=all"{% if everything %} aria-current="page"{% endif %}>{{ t.ib_all }}</a></nav>
+  <div class="page-head-actions">{{ m.live_status() }}<button type="button" class="btn ghost small" data-ib-all{% if not new %} hidden{% endif %}>{{ icon('check') }}{{ t.ib_read_all }}</button></div>
+</div>
+<div id="inbox-live" class="ib" data-live="60" data-new="{{ new }}" data-csrf="{{ csrf }}" data-read="{{ t.ib_read_done }}" data-unread="{{ t.ib_unread_done }}" data-dismissed="{{ t.hp_dismissed }}" data-allowed="{{ t.ib_allowed }}" data-denied="{{ t.ib_denied }}" data-failed="{{ t.ib_failed }}">
+{% for name, rows in groups %}
+<section aria-labelledby="ib-{{ name }}">
+  <h3 id="ib-{{ name }}">{{ group_of[name] }}</h3>
+  <ul class="ib-list" data-snooze-list="inbox-{{ name }}">
+    {% for row in rows %}{% set x = row.it %}
+    <li class="ib-row is-{{ x.state }}{% if x.new %} is-new{% endif %}" data-ib-key="{{ x.key }}" data-live-key="{{ x.key }}"{% if x.later %} data-snooze-key="{{ x.key }}"{% endif %}>
+      <span class="ib-who">{% if x.face %}<img class="hp-face" src="/static/faces/{{ x.face }}.webp?v={{ css_v }}" alt="" width="20" height="20">{% elif x.mark %}<span class="agent-mark" data-mark="{{ x.mark }}" aria-hidden="true"></span>{% else %}{{ icon('townhall' if x.key.startswith('hall:') else 'flow' if x.key.startswith('wf-') else 'tasks') }}{% endif %}</span>
+      <div class="ib-body">
+        <p class="ib-top"><a class="ib-title" href="{{ x.href }}">{% if x.new %}<span class="sr-only">{{ t.needs_new }}: </span>{% endif %}{{ x.title }}</a><time datetime="{{ row.iso }}" data-ago="{{ row.age }}" data-live-ignore title="{{ x.at|when }}">{{ row.when }}</time></p>
+        <p class="ib-line"><span class="ib-word">{{ icon(x.sign) }}{{ x.word }}</span>{% if x.where %}<span>{{ x.where }}</span>{% endif %}{% if row.text and not x.ask.what %}<span class="ib-text">{{ row.text|stored }}</span>{% endif %}</p>
+        {% if x.ask.what %}<pre class="ib-what" tabindex="0" aria-label="{{ x.text }}">{{ x.ask.what }}</pre>
+        <p class="ib-answer"><button type="button" class="btn small" data-ib-answer="allow" data-chat="{{ x.ask.chat }}" data-id="{{ x.ask.id }}">{{ t.ag_allow }}</button><button type="button" class="btn ghost small" data-ib-answer="deny" data-chat="{{ x.ask.chat }}" data-id="{{ x.ask.id }}">{{ t.ag_deny }}</button></p>
+        {% elif x.ask.proposal %}<p class="ib-answer"><a class="btn ghost small" href="/chat?aide={{ x.ask.aide|urlencode }}&amp;proposal={{ x.ask.proposal|urlencode }}">{{ t.hp_start }}</a><button type="button" class="btn ghost small" data-ib-dismiss="{{ x.ask.proposal }}" data-aide="{{ x.ask.aide }}">{{ t.hp_dismiss }}</button></p>{% endif %}
+      </div>
+      <span class="ib-does">{% if x.later %}<button type="button" class="snooze-btn" data-snooze-open aria-haspopup="menu" aria-expanded="false" aria-controls="snooze-menu" hidden>{{ t.snooze_later }}</button>{% endif %}
+        {%- if x.new %}{{ press('check', t.ib_read, 'data-ib-read') }}{% else %}{{ press('unread', t.ib_unread, 'data-ib-unread') }}{% endif %}</span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% else %}
+<div class="empty-state" data-empty-state="inbox">
+  <span class="empty-icon" aria-hidden="true">{{ icon('inbox') }}</span>
+  <h3 class="empty-title">{{ t.ib_none }}</h3>
+  <p class="empty-body">{{ t.ib_none_body }}</p>
+  {% if not everything %}<div class="empty-actions"><a class="btn ghost" href="/inbox?show=all">{{ t.ib_see_all }}</a></div>{% endif %}
+</div>
+{% endfor %}
+</div>
+<script src="/static/inbox.js?v={{ css_v }}" defer></script>
+{% endblock %}

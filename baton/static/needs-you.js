@@ -12,9 +12,10 @@
 //   [data-needs-seen]        a task page: opening it counts as seeing it
 //
 // A key is seen once its task page is opened, its row's link is followed, or
-// "Mark all seen" is pressed. Seen is per browser: the phone and the PC keep their own.
+// "Mark all seen" is pressed. HX-127: seen and put off are shared by all his devices, and
+// [data-inbox-dot] on the links to the inbox says that something in it is new.
 //
-// GN-155, "Later" (snooze), also per browser:
+// GN-155, "Later" (snooze):
 //
 //   [data-snooze-key]        an item that can be put off: a "Your turn" or failed row,
 //                            a Needs-attention item. The key names the item's state
@@ -314,6 +315,14 @@
       return keys().filter(function (k) { return seen.indexOf(k) < 0 && !isSnoozed(k, map) && !inView(k); }).length;
     },
     markAll: function () { markAllSeen(); },
+    // HX-127: the inbox says what he read, and takes it back. They end when the server knows.
+    see: function (more) { markSeen(more); return sending; },
+    unsee: function (more) {
+      writeSeen(readSeen().filter(function (k) { return more.indexOf(k) < 0; }));
+      share(more.map(function (key) { return { key: key, action: "unseen" }; }));
+      paint();
+      return sending;
+    },
     viewing: function (threadId) { if (viewing !== (threadId || "")) { viewing = threadId || ""; paint(); } }
   };
 
@@ -372,6 +381,16 @@
       label: shell.dataset.needsOpen || "Open", onClick: function () { window.location.href = first.href; } } });
   }
 
+  // HX-127: something new in the inbox. The page comes with it; from then on it is kept here.
+  function dot(n) {
+    document.querySelectorAll("[data-inbox-dot]").forEach(function (el) {
+      el.hidden = !n;
+      var link = el.closest("a");
+      if (link) link.setAttribute("aria-label", n ? fmt(el.dataset.fmt, n) : el.dataset.label);
+    });
+    document.dispatchEvent(new CustomEvent("huo:inbox", { detail: n }));
+  }
+
   function poll() {
     if (polling || document.hidden) return;
     polling = true;
@@ -380,6 +399,7 @@
       .then(function (data) {
         if (!data || !Array.isArray(data.keys)) return;
         shell.dataset.needsYou = data.keys.join(" ");
+        dot(Number(data.inbox) || 0);
         writeSeen(readSeen());
         announce(Array.isArray(data.items) ? data.items : []);
         paint();
@@ -387,12 +407,14 @@
       .catch(function () { /* offline or a slow link: the next poll tries again (GN-151 shows the state) */ })
       .then(function () { polling = false; });
   }
-  var streaming = false, lastPoll = 0;
+  var streaming = false, lastPoll = 0, soon = 0;
   document.addEventListener("huo:change", function (event) {
     streaming = event.detail !== "down";
     if (["tasks", "approvals", "ready"].indexOf(event.detail) >= 0) {
       lastPoll = Date.now();
       poll();
+    } else if (["chats", "marks"].indexOf(event.detail) >= 0 && !soon) {
+      soon = setTimeout(function () { soon = 0; lastPoll = Date.now(); poll(); }, 700);      // the dot of the inbox
     }
   });
   setInterval(function () {
@@ -401,59 +423,59 @@
   document.addEventListener("visibilitychange", function () { if (!document.hidden) poll(); });
 
   // A task page that waits on the owner: seen by opening it.
-  var syncChain = Promise.resolve();
-  function syncing() {
-    try { return localStorage.getItem("huo-sync") === "1"; } catch { return false; }
-  }
-  function syncError() {
-    const es = document.documentElement.lang.startsWith("es");
-    window.BatonNotify?.toast(es ? "No se han sincronizado los avisos" : "Alert sync unavailable", {kind:"bad"});
-  }
+  var sending = Promise.resolve(), sent = 0;
+  // HX-127: what he saw or put off is one state for all his devices (baton/marks.py). What is kept here is what the
+  // page paints before the server answers, and what holds when it does not.
+  function sayNot(error) { console.warn("Seen and put off on this device only:", error && error.message); }
+  // One after the other, and before anything else: he may be on his way to another page.
   function share(changes) {
-    if (!syncing() || !changes.length || !window.crypto?.subtle) return;
-    syncChain = syncChain.then(async () => {
+    if (!changes.length) return;
+    sent += 1;
+    sending = sending.then(async () => {
       for (let i=0; i<changes.length; i+=100) {
         const r = await fetch("/api/workspace/marks", {method:"POST",
           headers:{"Content-Type":"application/json","X-CSRF-Token":document.querySelector("meta[name=huo-csrf]").content},
           body:JSON.stringify(changes.slice(i,i+100)),keepalive:true});
-        if (!r.ok) throw new Error("sync");
+        if (!r.ok) throw new Error("HTTP " + r.status);
       }
-    }).catch(syncError);
+    }).catch(sayNot);
   }
   function pullMarks() {
-    if (!syncing() || document.hidden || !window.crypto?.subtle) return;
-    syncChain = syncChain.then(async () => {
+    if (document.hidden) return;
+    const before = sent;
+    sending.then(async () => {
       const response = await fetch("/api/workspace/marks",{cache:"no-store"});
-      if (!response.ok) throw new Error("sync");
-      const data = await response.json();
-      const names = new Set([...keys(), ...Object.keys(readSnooze()),
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      const data = await response.json(), map = readSnooze();
+      if (before !== sent) return pullMarks();        // he said something meanwhile: this answer does not know it
+      const names = new Set([...keys(), ...Object.keys(map),
         ...Array.from(document.querySelectorAll("[data-snooze-key]"), x => x.dataset.snoozeKey)]);
-      const pairs = await Promise.all([...names].map(async key => {
-        const hash = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(key));
-        return [key, data[Array.from(new Uint8Array(hash), x => x.toString(16).padStart(2,"0")).join("")]];
-      }));
-      if (!syncing()) return;
-      const seen = readSeen(), map = readSnooze();
-      for (const [key, entry] of pairs) {
+      let seen = readSeen();
+      for (const key of names) {
+        const entry = Object.hasOwn(data, key) && data[key];
         if (!entry) continue;
-        if (entry.seen) seen.push(key);
+        if (entry.seen === 1) seen.push(key);
+        if (entry.seen === 0) seen = seen.filter(k => k !== key);
         if (!entry.how) delete map[key];
         else map[key] = {until:entry.until_ms,at:entry.changed_ms,how:entry.how};
       }
       writeSeen(seen);
       writeSnooze(map);
       paint();
-    }).catch(syncError);
+    }).catch(sayNot);
   }
-  document.addEventListener("huo:sync", () => {
-    // Opt-in deliberately publishes current local choices before the first merge.
+  // What this device kept for itself until now goes too, once.
+  (function () {
+    try {
+      if (localStorage.getItem("huo-marks-sent")) return;
+      localStorage.setItem("huo-marks-sent", "1");
+    } catch { return; }  // private mode: it has nothing kept
     const local = readSeen().map(key => ({key,action:"seen"}));
     for (const [key,entry] of Object.entries(readSnooze())) {
-      if (live(entry,Date.now())) local.push({key,action:entry.how,until:entry.until || 0});
+      if (live(entry,Date.now())) local.push({key,action:entry.how || "change",until:Number(entry.until) || 0});
     }
     share(local);
-    pullMarks();
-  });
+  })();
   document.addEventListener("visibilitychange",pullMarks);
   document.addEventListener("huo:change",e => { if (["ready","marks"].includes(e.detail)) pullMarks(); });
   document.addEventListener("baton:live",pullMarks);
@@ -461,6 +483,7 @@
   pullMarks();
   var opened = Array.prototype.map.call(document.querySelectorAll("[data-needs-seen]"),
     function (el) { return el.dataset.needsSeen; });
+  opened = opened.filter(function (k) { return readSeen().indexOf(k) < 0; });
   if (opened.length) markSeen(opened); else if (readSeen().length) writeSeen(readSeen());
 
   // Delegated on document: the bar and the rows are replaced by live updates (static/live.js).

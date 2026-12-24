@@ -29,8 +29,6 @@
         <button class="btn ghost small" aria-label="{{ 'Cerrar' if es else 'Close' }}">{{ icon('x') }}</button></div>
       <label><input type="checkbox" id="daily-compact"> {{ 'Vista compacta' if es else 'Compact view' }}</label>
       <label><input type="checkbox" id="daily-report"> {{ 'Abrir el resumen del día al entrar' if es else 'Open the daily report on arrival' }}</label>
-      <label><input type="checkbox" id="daily-sync"> {{ 'Sincronizar avisos vistos y aplazados' if es else 'Sync seen and deferred alerts' }}</label>
-      <p class="small muted">{{ 'Actívalo en cada dispositivo. Esta instalación comparte huellas de identificadores y fechas durante 30 días. Desactivarlo detiene la sincronización en este dispositivo.' if es else 'Enable on each device. This installation shares hashed identifiers and times for 30 days. Switching off stops sync on this device.' }}</p>
       <label><input type="checkbox" id="daily-remember"> {{ 'Recordar búsquedas recientes en este navegador' if es else 'Remember recent results on this browser' }}</label>
       <p class="small muted">{{ 'Guarda títulos y enlaces de los resultados abiertos. Desactívalo para borrarlos. Los favoritos se guardan al marcarlos.' if es else 'Stores titles and links of opened results. Switch off to clear. Favourites are saved when starred.' }}</p>
       <p class="small muted">Ctrl / ⌘ K · {{ t.jump }} · Esc · {{ 'Cerrar' if es else 'Close' }}</p>

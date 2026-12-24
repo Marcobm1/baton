@@ -475,43 +475,54 @@ SOFTWARE.
       mark.append(icon(STATE_ICON[state]));
       return mark;
     }
-    // "New reply" (GN-157), per device: id -> seconds when this device last saw the chat
-    // (-1 = marked unread by hand). A chat with no entry counts as seen at the first load.
-    var SEEN_KEY = "baton-chat-seen", SEEN_BASE_KEY = "baton-chat-seen-base";
-    function readSeen() {
-      try { var v = JSON.parse(localStorage.getItem(SEEN_KEY) || "{}"); return v && typeof v === "object" ? v : {}; }
-      catch (e) { return {}; } // silent: private mode or bad JSON, nothing is unread
+    // "New reply" (GN-157). When he last saw each one is one state for all his devices (HX-127, baton/marks.py): the list
+    // brings it as `seen`, in seconds, or -1 when he marked it unread by hand. `mine`: what this page has just said and
+    // an answer that was on its way may not know yet.
+    var mine = {};
+    // What this device knew by itself until then: said once, of what has not changed since.
+    function sayOld() {
+      var old = null;
+      try { old = JSON.parse(localStorage.getItem("baton-chat-seen")); localStorage.removeItem("baton-chat-seen"); localStorage.removeItem("baton-chat-seen-base"); } catch (e) { /* silent: they are only old */ }
+      if (old) sayWasSeen(all().filter(function (th) { return old[th.id] >= Math.max(Number(th.answered_at) || 0, Number(th.updated_at) || 0) && (isUnread(th) || th.failed || th.limited); }).map(function (th) { return th.id; }).slice(0, 100), true);
     }
-    function writeSeen(seen) {
-      try { localStorage.setItem(SEEN_KEY, JSON.stringify(seen)); } catch (e) { /* silent: it just lasts this page */ }
+    function seenAt(th) { return th.id in mine ? mine[th.id] : Number(th.seen) || 0; }
+    function isUnread(th) { var at = seenAt(th); return at === -1 || Number(th.answered_at || 0) > at; }
+    function sayWasSeen(ids, seen) {
+      if (!ids.length) return;
+      ids.forEach(function (id) {
+        var th = all().find(function (one) { return one.id === id; }) || {};
+        mine[id] = seen ? Math.max(Date.now() / 1000, Number(th.answered_at) || 0, Number(th.updated_at) || 0) : -1;       // whatever the clock of a phone says
+      });
+      fetch("/api/workspace/marks", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+        body: JSON.stringify(ids.map(function (id) { return { key: "chat:" + id, action: seen ? "seen" : "unseen" }; })) })
+        .then(function (r) {
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          setTimeout(function () {
+            ids.forEach(function (id) { all().forEach(function (th) { if (th.id === id && id in mine) th.seen = mine[id]; }); delete mine[id]; });
+          }, 1500);
+        })
+        .catch(function (error) { console.warn("Seen on this page only:", error && error.message); });
     }
-    function seenBase() {
-      var base = 0;
-      try {
-        base = Number(localStorage.getItem(SEEN_BASE_KEY)) || 0;
-        if (!base) { base = Date.now() / 1000; localStorage.setItem(SEEN_BASE_KEY, String(base)); }
-      } catch (e) { base = Date.now() / 1000; } // silent: private mode, baseline is this page's start
-      return base;
-    }
-    var seenBaseAt = seenBase();
-    function isUnread(th, seen) {
-      var at = seen[th.id];
-      if (at === -1) return true;
-      return Number(th.answered_at || 0) > (typeof at === "number" ? at : seenBaseAt);
-    }
+    // A window left open on a conversation has not read what comes to it: he has, if he was at it a moment ago.
+    var AWAY = 3 * 60000, lastHere = Date.now();
+    function here() { return !document.hidden && Date.now() - lastHere < AWAY; }
+    ["pointerdown", "pointermove", "keydown", "wheel", "touchstart"].forEach(function (name) {
+      window.addEventListener(name, function () {
+        var back = Date.now() - lastHere >= AWAY;
+        lastHere = Date.now();
+        if (back && !still()) render(lastThreads);
+      }, { passive: true, capture: true });
+    });
     function markSeen(th, force) {
-      var seen = readSeen();
-      if (!force && seen[th.id] === -1) return;
-      var now = Math.max(Date.now() / 1000, Number(th.answered_at || 0));
-      if (seen[th.id] === now) return;
-      seen[th.id] = now;
-      writeSeen(seen);
+      if (!force && (seenAt(th) === -1 || !here())) return;
+      var failed = (th.state === "failed" || th.state === "limit") && th.updated_at > seenAt(th);
+      if (isUnread(th) || failed) sayWasSeen([th.id], true);
     }
     var localState = {};      // id -> state the page itself knows (a local model's turn runs in the page)
     // A failure he has opened since is no longer news (HX-14); the chat itself still shows it.
-    function stateOf(th, seen) {
+    function stateOf(th) {
       var state = localState[th.id] || th.state || "";
-      if ((state === "failed" || state === "limit") && seen[th.id] >= th.updated_at) state = "";
+      if ((state === "failed" || state === "limit") && seenAt(th) >= th.updated_at) state = "";
       return state || (th.waits ? "waiting" : "");
     }
     // HX-58: what he left written in it, in this browser.
@@ -657,7 +668,7 @@ SOFTWARE.
         button("clock", T.sn_title || "Put off until…", function (b) { var list = chosen(); window.HuoMenu.open(b, T.sn_title || "Put off until…", snoozeItems(list).map(function (it) {
           return it && Object.assign({}, it, { run: function () { unpick(); it.run(); } });
         })); }),
-        button("unread", labels.markUnread || "Mark unread", function () { var seen = readSeen(); picked.forEach(function (id) { seen[id] = -1; }); writeSeen(seen); unpick(); render(lastThreads); }),
+        button("unread", labels.markUnread || "Mark unread", function () { sayWasSeen(Array.from(picked), false); unpick(); render(lastThreads); }),
         drop, button("x", T.bulk_stop || "Stop selecting", unpick));
     }
     document.addEventListener("keydown", function (ev) {
@@ -758,8 +769,8 @@ SOFTWARE.
       name.title = f.title || f.label;
       if (f.pinned) { var mark = icon("pin"); mark.classList.add("thread-pin"); header.appendChild(mark); }
       header.appendChild(document.createElement("small")).textContent = f.rows.length;
-      var seenNow = readSeen(), order = ["approval", "question", "limit", "failed", "running", "waiting", "unread"], inside = f.rows.map(function (th) {
-        return stateOf(th, seenNow) || (isUnread(th, seenNow) && th.id !== activeId ? "unread" : "");
+      var order = ["approval", "question", "limit", "failed", "running", "waiting", "unread"], inside = f.rows.map(function (th) {
+        return stateOf(th) || (isUnread(th) && th.id !== activeId ? "unread" : "");
       }).filter(Boolean).sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); })[0];
       if (inside) header.appendChild(stateMark(inside));
       if (f.tools) {
@@ -846,7 +857,7 @@ SOFTWARE.
     function render(threads) {
       var scroll = listEl.scrollTop;
       var now = JSON.stringify([threads, activeId, total, grouping && grouping.value, searchEl && searchEl.value.trim(),
-        localState, readSeen(), Object.keys(hiddenThreads), away, awayOpen, pinnedProjects, dressedAs, L.looks(), (threads || []).map(hasDraft), Array.from(folded), Array.from(expanded),
+        localState, mine, here(), Object.keys(hiddenThreads), away, awayOpen, pinnedProjects, dressedAs, L.looks(), (threads || []).map(hasDraft), Array.from(folded), Array.from(expanded),
         (threads || []).map(function (th) { return relTime(th.updated_at) + dayGroup(th.updated_at); })]);
       if (now === drawnAs && !listEl.querySelector(".rename-input, .thread-more:disabled")) {
         lastThreads = threads || [];
@@ -908,13 +919,12 @@ SOFTWARE.
         if (q || showArchived() || !away.length && !L.looks()[3]) return;
         if (!L.filtered() && away.length) box.remove();                     // all of them put off: their group below says so
       }
-      var seenMap = readSeen();
       var byProject = grouping && grouping.value === "project";
       function appendThread(th, target, lifted) {
-        if (th.id === activeId) { markSeen(th, false); seenMap = readSeen(); }
-        var state = stateOf(th, seenMap);
+        if (th.id === activeId) markSeen(th, false);
+        var state = stateOf(th);
         if (!state && th.id !== activeId) state = th.back ? "back" : "";
-        if (!state && isUnread(th, seenMap)) state = "unread";
+        if (!state && isUnread(th)) state = "unread";
         var draft = !state && hasDraft(th);
         var item = document.createElement("div");
         item.className = "thread-item" + (th.id === activeId ? " is-active" : "");
@@ -1037,9 +1047,7 @@ SOFTWARE.
           });
         }
         function markUnread() {
-          var seen = readSeen();
-          seen[th.id] = -1;
-          writeSeen(seen);
+          sayWasSeen([th.id], false);
           render(lastThreads);
         }
         var more = document.createElement("button");
@@ -1168,14 +1176,14 @@ SOFTWARE.
       }
       if (!searching && !showArchived()) {
         lift("needs", T.group_needs || "Needs you", function (th) {
-          var state = stateOf(th, seenMap);
+          var state = stateOf(th);
           return state === "approval" || state === "question" || ((state === "failed" || state === "limit" || (th.back && !state)) && th.id !== activeId);
         });
         lift("pinned", T.group_pinned || "Pinned", function (th) { return th.pinned; });
         rest = L.drawGroups(rest, appendThread, folderBox);
         rest = L.drawAides(rest, appendThread, folderBox, heading);
         if (byProject && rest.length && listEl.querySelector('[data-group="aides"]')) heading("projects", T.projects || "Projects");
-        if (!byProject) lift("working", T.ls.working, function (th) { return ["running", "waiting"].indexOf(stateOf(th, seenMap)) >= 0; });
+        if (!byProject) lift("working", T.ls.working, function (th) { return ["running", "waiting"].indexOf(stateOf(th)) >= 0; });
       }
       if (byProject) renderProjects(rest, appendThread);
       else {
@@ -1214,16 +1222,16 @@ SOFTWARE.
     }
     // HX-14: with the list closed, its button says that a chat waits, failed or answered.
     function markToggle() {
-      var seen = readSeen();
       var news = lastThreads.some(function (th) {
         if (th.id === activeId || th.archived) return false;
-        var state = stateOf(th, seen);
-        return ["approval", "question", "failed", "limit"].indexOf(state) >= 0 || (!state && isUnread(th, seen));
+        var state = stateOf(th);
+        return ["approval", "question", "failed", "limit"].indexOf(state) >= 0 || (!state && isUnread(th));
       });
       toggleBtns.forEach(function (b) { b.classList.toggle("has-news", news); });
     }
 
     function markActive() {
+      drawnAs = "";                          // not what `render` left any more
       listEl.querySelectorAll(".thread-item").forEach(function (el) {
         var on = el.dataset.threadId === activeId;
         el.classList.toggle("is-active", on);
@@ -1254,6 +1262,7 @@ SOFTWARE.
           L.take(d);
           dressedAs = JSON.stringify(d.projects || {});
           render(d.threads);
+          sayOld();
           remember();
           seenBack();
           if (activeId && opts.onActiveMeta) {
@@ -1310,7 +1319,7 @@ SOFTWARE.
     // HX-57: a conversation changed, here or on another device: the list follows at once.
     var soon = 0;
     document.addEventListener("huo:change", function (ev) {
-      if (["chats", "ready"].indexOf(ev.detail) < 0 || soon) return;
+      if (["chats", "marks", "ready"].indexOf(ev.detail) < 0 || soon) return;
       soon = setTimeout(function () { soon = 0; if (!still()) refresh(); }, 250);
     });
     var POLL_MS = 5000;

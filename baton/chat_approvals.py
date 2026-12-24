@@ -30,6 +30,7 @@ PENDING, ANSWERED, EXPIRED = "pending", "answered", "expired"
 # an approval allowed or denied, a question answered or skipped (GN-163).
 _ANSWERED_OUTCOMES = frozenset({"allowed", "denied", "replied", "skipped"})
 _ASKING_EVENTS = ("permission", "question")
+WHOLE = 4000            # HX-127: longer than this, it is read in the conversation
 
 
 def _asked(chat: Any, permission_id: str) -> dict:
@@ -66,6 +67,9 @@ def pending(chats: list[Any], now: float | None = None) -> list[dict]:
                 "agent_label": AGENT_LABELS.get(chat.agent, chat.agent),
                 "folder": chat.folder_label,
                 "title": str(asked.get("title") or asked.get("kind") or ""),
+                # HX-127: what is allowed with it, and whether that says all of it: not when it changes files or was cut.
+                "what": (what := str(asked.get("command") or asked.get("input") or "")),
+                "whole": bool(what and asked.get("type") != "question" and asked.get("can_allow", True) and not asked.get("diffs") and len(what) < WHOLE),
                 "since": perm.created,
                 "waiting": max(0.0, now - perm.created),
                 "expires": perm.expires,
@@ -73,6 +77,11 @@ def pending(chats: list[Any], now: float | None = None) -> list[dict]:
                     chat.id, pid, urlencode({"agent": chat.agent, "thread": thread_id})),
             })
     return sorted(items, key=lambda item: item["since"])
+
+
+def needs_key(asked: dict) -> str:
+    """The name of one of `pending`, for "Needs you" and the inbox."""
+    return re.sub(r"\s", "_", f"chat-{asked['thread_id'] or asked['chat_id']}:ask-{asked['id']}")
 
 
 def needs_items(chats: list[Any], titles: Callable[[list[str]], dict[str, str]],
@@ -83,7 +92,7 @@ def needs_items(chats: list[Any], titles: Callable[[list[str]], dict[str, str]],
     it the item, so nothing can be resolved twice."""
     asked = pending(chats)
     names = titles([x["thread_id"] for x in asked if x["thread_id"]]) if asked else {}
-    return [{"key": re.sub(r"\s", "_", f"chat-{x['thread_id'] or x['chat_id']}:ask-{x['id']}"),
+    return [{"key": needs_key(x),
              "href": x["href"],
              "title": f"{labels[x['kind']]}: {names.get(x['thread_id']) or x['agent_label']}"} for x in asked]
 

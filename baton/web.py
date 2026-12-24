@@ -36,7 +36,7 @@ from jinja2 import BytecodeCache
 from markdown_it import MarkdownIt
 from townhall.workflow import ResourceKind
 
-from . import (__version__, agent_guard, agent_prefs, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_kept, chat_quota, chat_resend, chat_visuals, chat_workers, db, error_pages, hooks, keys, maths, model_lists, next_step, old_files, outside, own_settings, project_commands, project_sources, projects, pull_watch, pwa, quotas,
+from . import (__version__, agent_guard, agent_prefs, alert_snooze, api_tokens, chat_approvals, chat_copies, chat_kept, chat_quota, chat_resend, chat_visuals, chat_workers, db, error_pages, hooks, keys, marks, maths, model_lists, next_step, old_files, outside, own_settings, project_commands, project_sources, projects, pull_watch, pwa, quotas,
                restart_continue, stored_text, task_card, task_plan, task_questions, usage, worker_requests)
 from .agent_chat import AgentChats
 from .agent_health import AgentHealth
@@ -84,6 +84,7 @@ from .routes import AppContext, register_routes
 from .routes import flow_steps as flow_steps_routes
 from .voice import Voice
 from .routes import chat as chat_routes, chat_list as chat_list_routes
+from .routes import inbox as inbox_routes
 from .routes import pull_watch as pull_watch_routes
 from .routes import recurring_chat as recurring_chat_routes
 from .routes import agent_tools as agent_tools_routes
@@ -974,6 +975,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     app = FastAPI(title="Baton", version=__version__, docs_url=None, redoc_url=None,
                   lifespan=lifespan)
     app.state.ctx = ctx
+    templates.env.globals["inbox_new"] = lambda: inbox_routes.fresh(ctx)      # HX-127: the dot of its place
+    templates.env.globals["is_new"] = lambda key, at: marks.seen(settings.data_dir).new(key, at or 0)
     app.state.quota_tick = _quota_tick   # the minute tick, so tests can run it once
     app.state.agent_chats = agent_chats
     app.state.local_harness = local_harness

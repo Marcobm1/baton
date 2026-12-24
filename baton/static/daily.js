@@ -123,17 +123,12 @@
     if (!$("list").hidden) load();
   };
   root.querySelector("[data-daily-settings]").onclick = () => $("settings").showModal();
-  for (const key of ["compact","sync","report","remember"]) {
+  for (const key of ["compact","report","remember"]) {
     const box = $(key);
-    if (key === "sync" && !window.crypto?.subtle) {
-      box.disabled = true;
-      box.parentNode.append(t(" (requiere HTTPS o localhost)"," (requires HTTPS or localhost)"));
-    }
     box.checked = read(key) === "1";
     box.onchange = () => {
       persist(key, box.checked ? "1" : "0");
       if (key === "compact") document.body.classList.toggle("daily-compact",box.checked);
-      if (key === "sync") document.dispatchEvent(new Event("huo:sync"));
       if (key === "report" && box.checked) { period.value = "today"; expand(true); load(); }
       if (key === "remember" && !box.checked) persist("recent","[]");
     };

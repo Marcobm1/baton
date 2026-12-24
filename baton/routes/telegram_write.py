@@ -15,6 +15,7 @@ from fastapi import HTTPException
 from .. import aides
 from ..agent_chat import CHAT_AGENTS
 from ..telegram_write import CHATS, HELPERS, NotSent, Place, Sent
+from ..voice import VoiceError, from_ogg
 from . import chat as chats
 from .deps import AppContext
 from .workers import _loop_call
@@ -48,6 +49,17 @@ class Sends:
         except TimeoutError as exc:
             going.cancel()
             raise NotSent(self.ctx.t["tg_slow"]) from exc
+
+    def deaf(self) -> str:
+        """HX-132: what is missing on this computer to write down what he says. Said before anything is fetched."""
+        state, t = self.ctx.voice.state(), self.ctx.t
+        return "" if state["ready"] else t["voc_err_model" if state["server"] else "voc_err_server"]
+
+    def hear(self, sound: bytes) -> str:
+        try:
+            return self.ctx.voice.write(from_ogg(sound))
+        except VoiceError as exc:
+            raise NotSent(self.ctx.t["voc_err_" + exc.key].format(**exc.words)) from exc
 
     async def _send(self, key: str, text: str, message_id: int) -> Sent:
         ctx, (kind, _, ident) = self.ctx, key.partition(":")

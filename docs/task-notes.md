@@ -203,18 +203,7 @@ Check: the time of the `test (windows-latest)` job before and after, and the sam
 
 ## HX-132
 
-From the phone, speaking is easier than writing. Huo already turns voice into text on this computer ([dictation](dictation.md)), so a voice message to the bot
-(`message.voice`, OGG with Opus) can be a message like any other: Huo downloads it (`getFile`, with a limit of size and length), writes it down, shows him what it
-understood under his message, and sends that. Nothing goes to another company that Telegram did not have already.
-
-- Only while HX-128 is on and the dictation is downloaded; if not, the bot says what is missing. The rules of [who and what](telegram-write.md#what-holds-it) are the same.
-- To decide: whether it goes at once, with what it understood in sight, or waits for his press. A word heard wrong gives work to an agent.
-- The address of the file has the token of the bot in it: never in a log nor in an error.
-- **It needs a program more, so it is his to decide** (seen on 2026-12-24). The voice model of the dictation reads WAV, MP3 and FLAC, and Telegram sends OGG with Opus.
-  Something has to turn one into the other: a Python package pinned in `pyproject.toml` (`av`, 30 MB, FFmpeg inside and nothing else; or `soundfile`, 1 MB and
-  the 13 MB of `numpy`), or FFmpeg installed by him. The recommendation is `av`: one package, no other program to keep up to date, and it comes with Huo's own update.
-
-Check: tests with a fake Telegram and a fake dictation: too long, too big, forwarded, without the dictation, and one it did not understand.
+A voice message to the bot, done on 2026-12-24 ([how it goes, and why `av`](telegram-write.md#with-his-voice-hx-132-2026-12-24)).
 
 ## HX-128
 
@@ -223,7 +212,7 @@ Writing from Telegram to a chat or a helper, done on 2026-12-24 ([how it goes an
 ## HX-130
 
 For him, two minutes: Settings, Notices, turn on "Write from Telegram". Write "hola" to the bot, choose a conversation, see that the answer comes back under it; reply to
-that answer; write `/chats`. If the bot does not ask anything, look for `409` in Settings, Diagnostics: another program is reading the same bot.
+that answer; write `/chats`. With the dictation downloaded (Settings, Dictation, 1 GB), say something to it: it shows what it understood and waits for "Send". If the bot does not ask anything, look for `409` in Settings, Diagnostics: another program is reading the same bot.
 
 ## HX-129
 

@@ -537,7 +537,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
         telegram_approvals.writer = Writer(
             data_dir=settings.data_dir, bot_token=settings.telegram_bot_token, chat_id=settings.telegram_chat_id,
             on=lambda: own_settings.get(settings.data_dir, "telegram_write"), sends=TelegramSends(lambda: ctx), words=lambda: ctx.t,
-            post=telegram_approvals.call, asks=telegram_approvals.asks)
+            post=telegram_approvals.call, asks=telegram_approvals.asks, fetch=telegram_approvals.fetch)
     # GN-205, HX-78: Bearer tokens that may only GET the status endpoints, or only use the conversations.
     read_tokens = api_tokens.ApiTokenStore(settings.data_dir)
     t = Words(settings.lang, settings.title)                              # HX-93: in the language of who asks

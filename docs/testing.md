@@ -144,6 +144,9 @@ Huo tests a new version on his PC before it goes in. That night, with the comput
 | Before | 4277 | 27 min 55 s | 6525 s |
 | With the copies, one loop, and no round | 4292 | 20 min 11 s | 4686 s |
 | With all of it | 4294 | 10 min 23 s | 2380 s |
+| The same, in the pull request | 4299 | 14 min 16 s | not measured |
+
+The machines of GitHub are not all as quick, so it is between a third and a half. On his PC the update before took 620 s and the one after 362 s.
 
 Tried and left: the garbage collector off (3 to 10 %, and it hides what is not closed).
 

@@ -1853,7 +1853,7 @@ Nothing changes for who calls it: a block, a transaction, and after it the conne
 
 ## HX-137 | The tests of an update (2026-12-24)
 
-The suite that Huo runs before each update takes a third of what it took ([what each test begins with](testing.md#what-each-test-begins-with-hx-137-2026-12-24)). It is all in
+The suite that Huo runs before each update takes half of what it took, or less ([what each test begins with](testing.md#what-each-test-begins-with-hx-137-2026-12-24)). It is all in
 `tests/conftest.py`; in Huo only `web.TICK_AT_START` is new, and it is on.
 
 - **For whoever writes a test:** the connections to its database stay open until it ends. If it deletes the folder of the database, its name goes in `_NOT_HELD`.
@@ -1867,7 +1867,15 @@ The suite that Huo runs before each update takes a third of what it took ([what 
   What they say is of that moment: ask again after a write.
 - Left as it was: a press asks before and after it writes. The second one is what tells him the truth.
 
-**Next:** HX-132 (a voice message to the bot) needs a package more, so [it is his to decide](task-notes.md#hx-132). LE-22 (Python blocks he edits, with hidden tests) needs [two decisions](task-notes.md#le-22) of his first. What waits for Marco: HX-34, HX-101, HX-129, HX-130 and HX-132.
+## HX-132 | A voice message to the bot (2026-12-24)
+
+He said yes to the package `av`. What he says to the bot is written down here, shown to him, and sent when he presses ([how, and what holds it](telegram-write.md#with-his-voice-hx-132-2026-12-24)).
+
+- `voice.from_ogg` is the only place that opens a sound that came from outside. It says which box and which sound it takes; keep it so.
+- `Writer._heard` runs in the writer's own thread: what fails there is said to him, because nobody else would see it.
+- **Not tried** with a real voice message and the real model (HX-130).
+
+**Next:** LE-22 (Python blocks he edits, with hidden tests) needs [two decisions](task-notes.md#le-22) of his first. What waits for Marco: HX-34, HX-101, HX-129 and HX-130.
 
 ## Update protocol
 

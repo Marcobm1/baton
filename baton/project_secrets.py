@@ -231,9 +231,11 @@ class Given:
     closed: tuple[str, ...] = ()            # kept, but Windows did not open them here
     hider: Hider = field(default_factory=lambda: Hider({}), repr=False)
 
-    def env(self) -> dict[str, str]:
-        """With the list of their names, so that `agent_env` leaves them out of what an agent starts with `baton`."""
-        return {**self.values, SECRET_NAMES: ",".join(self.values)} if self.values else {}
+    def over(self, env: Mapping[str, str]) -> dict[str, str]:
+        """`env` with them, in the place of any of the same name (to Windows `Pay_Key` is `PAY_KEY`), and with the list of their
+        names, so that `agent_env` leaves them out of what an agent starts with `baton`."""
+        rest = {name: value for name, value in env.items() if name.upper() not in self.values}
+        return {**rest, **self.values, SECRET_NAMES: ",".join(self.values)} if self.values else rest
 
 
 NOTHING = Given()

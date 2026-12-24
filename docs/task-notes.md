@@ -226,7 +226,7 @@ Check: `baton learn check` passes; each one tried once in the page with a right 
 
 He decided on 2026-12-24: 1 yes, with no hurry (HX-140); 2 not now. The third is open.
 
-1. **Secrets of a project** kept by Windows and given to its tasks as environment variables. Not the keys of the AI providers, which Huo never touches.
+1. **Secrets of a project** kept by Windows and given to its tasks as environment variables: done, HX-140 ([how](project-keys.md)).
 2. **Sessions begun outside Huo**, in a terminal: to find them and go on with them. It needs reading what the CLIs keep of a conversation, and
    the rule of `usage.py` is numbers only.
 3. **Fewer places**: what is scheduled is in four (Scheduled, Tasks, Town Hall, Helpers).

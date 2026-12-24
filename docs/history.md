@@ -1328,6 +1328,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-24 (baton status compact)
 
 ### Done recently
+- 2026-12-24: HX-139: Projects has only the projects, each with what waits for him; what repeated the inbox is gone ([what went where](docs/inbox.md#projects-has-only-the-projects-hx-139-2026-12-24))
 - 2026-12-24: HX-132: he can say it to the bot: it is written down on his computer, he sees it and presses Send ([how](docs/telegram-write.md#with-his-voice-hx-132-2026-12-24))
 - 2026-12-24: HX-138: the panel of a chat knows how its repository stands in about half the time ([numbers](docs/performance.md#how-a-repository-stands-hx-138-2026-12-24))
 - 2026-12-24: HX-137: the tests that Huo runs before each update take 6 minutes on his PC and not 10 ([numbers](docs/testing.md#what-each-test-begins-with-hx-137-2026-12-24))
@@ -1345,6 +1346,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-23: HX-123: asked for in the chat, a helper is created with its skills and its hours, up to three ([how](docs/helpers.md))
 
 ### Log
+- 2026-12-24 (claude-code): HX-137: tests/conftest.py, `TICK_AT_START` in web.py, `_Kept.clean` in db.py; docs/testing.md
 - 2026-12-24 (claude-code): HX-136: `_Kept`, `_Shelf`, `held_open` and `connect` in db.py, task_store.py; tests/test_hx136_kept.py, test_hx98_light.py
 - 2026-12-24 (claude-code): HX-135: `under` in tongue.py, routes/*.py, web.py; tests/test_hx135_words.py, test_le21_steps_browser.py; HX-132 is his to decide
 - 2026-12-24 (claude-code): HX-134: aide_changes.py, routes/aide_changes.py, `aide_changes` in db.py, aide_cards.py, static/aide-change.js, aides.js; tests/test_hx134_changes.py and _pages.py

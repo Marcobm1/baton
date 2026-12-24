@@ -172,15 +172,15 @@ def test_only_the_tasks_he_can_trust(kept):
     kept.put("x/demo", "PAY_KEY", VALUE)
     for agent in ("claude-code", "codex", "gemini"):
         given = kept.for_task(task(agent=agent))
-        assert given.env() == {"PAY_KEY": VALUE, "BATON_SECRET_NAMES": "PAY_KEY"}
+        assert given.over({"PATH": "p", "Pay_Key": "an older one"}) == {"PATH": "p", "PAY_KEY": VALUE, "BATON_SECRET_NAMES": "PAY_KEY"}
     for more in ({"agent": "opencode"}, {"agent": "local"}, {"untrusted": True}, {"policy_key": "p"}, {"where": "github"}, {"repo": "folder:notes"}, {"repo": "x/other"}):
-        assert kept.for_task(task(**more)).env() == {}, more
+        assert kept.for_task(task(**more)).over({"PATH": "p"}) == {"PATH": "p"}, more
 
 
 def test_what_the_agent_starts_with_baton_does_not_have_them(kept):
     kept.put("x/demo", "PAY_KEY", VALUE)
-    env = {"PATH": "p", "Pay_Key": VALUE, **kept.for_task(task()).env()}
-    assert agent_env(env) == {"PATH": "p"}
+    env = kept.for_task(task()).over({"PATH": "p"})
+    assert VALUE in env.values() and agent_env(env) == agent_env({**env, "Pay_Key": VALUE}) == {"PATH": "p"}
     assert agent_env({"PATH": "p", "PAY_KEY": "x"}) == {"PATH": "p", "PAY_KEY": "x"}      # without the list it is any variable
 
 

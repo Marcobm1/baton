@@ -1561,7 +1561,7 @@ class Runner:
             # Closes the inbox task's egress route (GN-207) when the run ends.
             delegations = self.inbox_sandbox.session(run)
         else:
-            env = {**agent_env(), **self._keys(task).env()}
+            env = self._keys(task).over(agent_env())
             # AO-10: agent-guard's hook journals each allowed call to the data folder.
             env.update(run_trail.hook_env(journal, cwd))
             if task.agent == "opencode":
@@ -1943,7 +1943,7 @@ class Runner:
 
         group = {} if os.name == "nt" else {"start_new_session": True}
         given = self._keys(task)
-        code, said = preflight.run_command(argv, wt, timeout, {**agent_env(), **given.env()}, started, ended, kill_tree,
+        code, said = preflight.run_command(argv, wt, timeout, given.over(agent_env()), started, ended, kill_tree,
                                            extra={**group, **_NO_WINDOW})
         return code, given.hider.text(said)
 

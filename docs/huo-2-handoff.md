@@ -1900,7 +1900,19 @@ He said yes to code he edits, isolated and with no network. A `python check` blo
 - Tried in real containers with `python:3.13`; **not** with the runner's own image, which he has not built (LE-17), nor on his phone. His course has no such block yet (LE-31).
 - In his answer of 2026-12-24 he also decided HX-129: secrets of a project, yes (HX-140); sessions begun outside Huo, not now; the guest link and the Android emulator, no; Learn with his projects, later.
 
-**Next:** HX-140 (secrets of a project). What waits for Marco: HX-34, HX-101 and HX-130.
+## HX-140 | Keys of a project (2026-12-24)
+
+He writes a key once, in the settings of a project; its tasks get it as an environment variable ([how, who gets it and what it does not stop](project-keys.md)).
+
+- `project_secrets.py` has all of it: `Dpapi` (Windows' encryption), `ProjectSecrets` (the table `project_secrets`), `Hider` (takes the values out of a text
+  or of what a program writes) and `in_push` (looks in the commits that would go). The runner asks once for a task (`_keys`) and forgets them when it ends.
+- **For whoever starts a program for a task:** its environment is `self._keys(task).over(agent_env())` only for the agent, the quick checks and the
+  preparation of the worktree. Anything else gets `agent_env()`. What such a program prints goes through `given.hider` before it is kept.
+- **For whoever pushes the work of a task:** through `_write_git(task, …, "push", …)`, which is where the commits are looked at.
+- `secret_scrub.scrub` also hides the keys that tasks have got since Huo started.
+- Tried with invented agents; **not** with the real ones. Conversations do not get them.
+
+**Next:** nothing of HX is open for an agent. What waits for Marco: HX-34, HX-101, HX-129 and HX-130.
 
 ## Update protocol
 

@@ -156,7 +156,7 @@ def test_on_a_phone_it_is_a_drawer_over_any_page(chromium, server):  # noqa: F81
         page.locator(".mobile-top [data-sidebar-toggle]").click()
         page.locator(f'[data-thread-id="{newest}"] a').first.click()
         page.wait_for_url(re.compile(newest))
-        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
     finally:
         context.close()
 

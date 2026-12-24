@@ -36,7 +36,7 @@ import tempfile
 import threading
 import time
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -206,6 +206,16 @@ class LogStore:
         with db.connect(self.data_dir) as conn:
             rows = conn.execute("SELECT * FROM learn_log_asks WHERE reading=? ORDER BY id", (reading_id,)).fetchall()
         return [_ask(row) for row in rows]
+
+    def one_ask(self, ask_id: int) -> Ask | None:
+        with db.connect(self.data_dir) as conn:
+            row = conn.execute("SELECT * FROM learn_log_asks WHERE id=?", (ask_id,)).fetchone()
+        return _ask(row) if row else None
+
+    def drop_ask(self, ask_id: int) -> bool:
+        """Whether it was still there."""
+        with db.connect(self.data_dir) as conn:
+            return conn.execute("DELETE FROM learn_log_asks WHERE id=?", (ask_id,)).rowcount == 1
 
     def export(self) -> dict:
         return {"readings": [{**r.export(), "questions": [a.export() for a in self.asks(r.id)]} for r in self.all()]}
@@ -625,6 +635,7 @@ class LogReader:
         self._turn, self._ask_turn = threading.Lock(), threading.Lock()
         self._busy: dict[int, str] = {}              # reading id -> what is being done: waiting | getting | reading
         self._asking: set[int] = set()
+        self._marks = threading.Lock()               # held while something is begun: its row and its mark, together
 
     @property
     def on(self) -> bool:
@@ -635,17 +646,34 @@ class LogReader:
         """What the page says while it works; "" when nothing is being done."""
         return self._busy.get(reading.id, "")
 
-    def state(self, reading: Reading) -> tuple[str, str]:
-        """``(state, reason)``: one cut off because Huo stopped is a failed one that can be sent again.
-        A ready one with a reason keeps its explanation: the new one he asked for did not come."""
-        if reading.state == "working" and reading.id not in self._busy:
-            return "ready" if reading.result else "failed", "interrupted"
-        return reading.state, reading.reason
+    # What he has, for the pages. A row says "working" also when Huo stopped in the middle, so whether somebody
+    # is at it is looked at too, and here, not by each page (LE-30): what ended between the reading of its row
+    # and that look was told as cut off, and sending it again threw away an answer that was there.
 
-    def ask_state(self, ask: Ask) -> tuple[str, str]:
-        if ask.state == "working" and ask.id not in self._asking:
-            return "failed", "interrupted"
-        return ask.state, ask.reason
+    def get(self, reading_id: int) -> Reading | None:
+        return self._settled(self.store.get(reading_id), self._busy, self.store.get)
+
+    def all(self) -> list[Reading]:
+        rows = (self._settled(row, self._busy, self.store.get) for row in self.store.all())
+        return [row for row in rows if row is not None]
+
+    def asks(self, reading_id: int) -> list[Ask]:
+        rows = (self._settled(row, self._asking, self.store.one_ask) for row in self.store.asks(reading_id))
+        return [row for row in rows if row is not None]
+
+    def _settled(self, row, at_it, again: Callable):
+        """``row`` with a state that is true: one cut off because Huo stopped is a failed one that can be sent
+        again, or a ready one with a reason when it keeps the explanation it had. Who writes it leaves
+        ``at_it`` only after its result is kept, so with nobody at it the row read now is the last word."""
+        if row is None or row.state != "working":
+            return row
+        with self._marks:
+            if row.id in at_it:
+                return row
+        row = again(row.id)
+        if row is None or row.state != "working":
+            return row
+        return replace(row, state="ready" if row.result else "failed", reason="interrupted")
 
     def next_number(self, rows: Iterable[Row]) -> int:
         return next_number(rows)
@@ -670,9 +698,10 @@ class LogReader:
         """Start (or start again) the explanation of ``reading``. ``given`` is a PDF or a text of his;
         ``again`` uses the text already kept, when there is one."""
         model, effort = model or self.model, effort or self.effort
-        if reading.id in self._busy:
-            return
-        self._busy[reading.id] = "waiting"
+        with self._marks:
+            if reading.id in self._busy:
+                return
+            self._busy[reading.id] = "waiting"
         self.store.change(reading.id, state="working", reason="", model=model, effort=effort, label=label or model)
         self._start(lambda: self._explain(reading, desk, model, effort, given, again), f"learn-log-{reading.id}")
 
@@ -758,15 +787,15 @@ class LogReader:
 
     def ask(self, reading: Reading, desk: Desk, question: str, picked: str = "") -> Ask:
         """Keep the question and answer it in the background, with the model the reading was explained with."""
-        ask = self.store.add_ask(reading.id, question, reading.label, picked)
-        self._asking.add(ask.id)
+        with self._marks:
+            ask = self.store.add_ask(reading.id, question, reading.label, picked)
+            self._asking.add(ask.id)
         self._start(lambda: self._answer(reading, desk, ask), f"learn-log-ask-{ask.id}")
         return ask
 
     def ask_again(self, reading: Reading, desk: Desk, ask: Ask) -> None:
-        with db.connect(self.store.data_dir) as conn:
-            conn.execute("DELETE FROM learn_log_asks WHERE id=?", (ask.id,))
-        self.ask(reading, desk, ask.question, ask.picked)
+        if self.store.drop_ask(ask.id):              # pressed twice, it is asked once
+            self.ask(reading, desk, ask.question, ask.picked)
 
     def _answer(self, reading: Reading, desk: Desk, ask: Ask) -> None:
         reason, result = "failed", None

@@ -250,7 +250,8 @@ def test_he_sees_all_of_it_and_no_key(lines, repo, tmp_path):  # noqa: F811
     _git(repo, "config", "core.editor", "x" * 500)
     shown = {line["name"]: line["value"] for line in lines.look(repo)["lines"]}
     assert shown["core.gitproxy"] == "https://***@proxy/x" and shown["core.pager"] == "less ; evil" and shown["core.editor"].endswith("… (+260)")
-    assert b"ghp_secret" not in (tmp_path / "data/baton.sqlite3").read_bytes()
+    kept = [one.read_bytes() for one in (tmp_path / "data").glob("baton.sqlite3*")]        # its journal too
+    assert kept and not any(b"ghp_secret" in one for one in kept)
 
 
 # ------------------------------------------------------------------ in Huo

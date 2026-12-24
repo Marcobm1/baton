@@ -14,6 +14,7 @@ import contextlib
 import functools
 import os
 import shutil
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -422,35 +423,96 @@ def _host_claude_rules_hidden(monkeypatch):
 
 
 _TEMPLATES = Path(config.__file__).resolve().parent / "templates"
-_MOULD: list[bytes] = []
+
+
+def _without_waiting(real):
+    """``sqlite3.connect`` that does not wait for the disk at each write (HX-137): only a power cut could tell, and a test has nothing to lose."""
+    def connect(*args, **kwargs):
+        conn = real(*args, **kwargs)
+        with contextlib.suppress(sqlite3.Error):            # silent: a file that is not a database says so when it is asked something
+            sqlite3.Connection.execute(conn, "PRAGMA synchronous = OFF")
+        return conn
+    return connect
+
+
+sqlite3.connect = _without_waiting(sqlite3.connect)
+_MOULDS: dict[str, bytes] = {}
+
+
+def _mould(tmp_path_factory, name: str, make) -> bytes:
+    """A new database of that kind, as Huo makes it. Once for each process of tests."""
+    if name not in _MOULDS:
+        first = tmp_path_factory.mktemp("mould") / f"{name}.sqlite3"
+        make(first)
+        with contextlib.closing(sqlite3.connect(first)) as conn:
+            conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        _MOULDS[name] = first.read_bytes()
+    return _MOULDS[name]
 
 
 @pytest.fixture(autouse=True)
 def _a_new_database_is_a_copy(request, monkeypatch, tmp_path_factory):
     # HX-137: nearly every test has a database of its own, and making its hundred tables was a good part of what a small one took. The
-    # first one of each process is made as Huo makes it, and the others are copies of it. Not where that is what is tried, nor where the
-    # folder has something of an older Huo to bring in.
+    # first one of each process is made as Huo makes it, and the others are copies of it. While a test goes on its connections are
+    # used again, as they are while Huo serves (HX-136), and all are closed when it ends. Not where that is what is tried, nor where
+    # the folder has something of an older Huo to bring in.
     from baton import db
 
-    if request.module.__name__.rpartition(".")[2] == "test_db":
+    module = request.module.__name__.rpartition(".")[2]
+    if module == "test_db":
+        yield
         return
-    real = db._ensure_initialized
+    real, held, lock = db._ensure_initialized, {}, threading.RLock()
 
     def made(data_dir, path):
         if db._file_key(path) is None and not any((path.parent / name).exists() for name in ("tasks.json", "ranking.sqlite3")):
-            if not _MOULD:
-                first = tmp_path_factory.mktemp("mould")
-                real(first, first / db.DB_NAME)
-                _MOULD.append((first / db.DB_NAME).read_bytes())
+            empty = _mould(tmp_path_factory, "baton", lambda first: real(first.parent, first))
             with db._init_lock:
                 if db._file_key(path) is None:
                     path.parent.mkdir(parents=True, exist_ok=True)
-                    path.write_bytes(_MOULD[0])
+                    path.write_bytes(empty)
                     db._schema_init_count += 1
                     db._initialized[path] = db._file_key(path)
         real(data_dir, path)
+        if path not in held and module not in ("test_hx136_kept", "test_hx98_light"):
+            with lock:
+                if path not in held:
+                    held[path] = db.held_open(data_dir)
+                    held[path].__enter__()
 
     monkeypatch.setattr(db, "_ensure_initialized", made)
+    yield
+    for one in list(held.values()):
+        one.__exit__(None, None, None)
+
+
+@pytest.fixture(autouse=True)
+def _so_are_those_of_the_town_hall(monkeypatch, tmp_path_factory):
+    # The same for its two, which each app opens when it begins.
+    from townhall.store import TownHallStore
+    from townhall.workflow_store import WorkflowJournal
+
+    def copied(kind):
+        real = kind.__init__
+
+        def begin(self, db_path, *args, **kwargs):
+            path = Path(db_path)
+            if not path.exists():
+                empty = _mould(tmp_path_factory, kind.__name__, lambda first: real(kind.__new__(kind), first))
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(empty)
+            real(self, db_path, *args, **kwargs)
+        monkeypatch.setattr(kind, "__init__", begin)
+    copied(TownHallStore)
+    copied(WorkflowJournal)
+
+    opened = WorkflowJournal._connect
+
+    def connect(self):
+        conn = opened(self)                                 # it asks to wait for the disk
+        conn.execute("PRAGMA synchronous = OFF")
+        return conn
+    monkeypatch.setattr(WorkflowJournal, "_connect", connect)
 
 
 @pytest.fixture(autouse=True)

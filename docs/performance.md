@@ -264,7 +264,8 @@ two at once are two of them. Outside of that (the commands of `baton`, most test
 that connection next would read the old state, and nobody would see it.
 
 - A kept connection (`_Kept`) knows its cursors, and closes those that somebody still has when it is given back. Before, closing the connection did it.
-- One that got a function of its own, a temporary table or another way of committing is closed, not kept. So is one whose block ended with an error.
+- One that got a function of its own, a temporary table, another kind of rows or another way of committing, or that no longer looks at the foreign keys, is
+  closed, not kept. So is one whose block ended with an error.
 - If another file is there now with that name, the connections of the one before are not used.
 - What a write waits for has not changed: it is on the disk before it goes on (`synchronous` stays `FULL`). `NORMAL` would be 0.07 ms, and a power cut could
   take the last messages with it.

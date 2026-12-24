@@ -1839,7 +1839,8 @@ The other half of what he asked in HX-123: the cards made new helpers, and one t
 A page went over all the words of Huo about nine times to pick those of its scripts, and a chat more than twenty ([numbers](performance.md#the-words-of-a-page-hx-135-2026-12-24)).
 
 - **For whoever gives words to a script:** `under(ctx.t, "xx_")` from `tongue.py`, not `for k, v in ctx.t.items()`. A test looks for the second one.
-- A Learn test failed once in CI: it waited for the answer to a request sent as the page left, and Chromium does not always tell of it. It waits for the request now.
+- A Learn test failed twice in CI and it was the page, not the test: "Leave it here" sent the place and asked for home at the same time, and home could come with the
+  place of before. It saves first, and then goes (three seconds at most, so that with no network he goes too).
 
 ## HX-136 | The same connection again (2026-12-24)
 

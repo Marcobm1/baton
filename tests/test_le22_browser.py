@@ -129,3 +129,17 @@ def test_the_keys_of_the_box(opened):
     assert text() == before and not page.evaluate("document.activeElement.matches('[data-learn-try-code]')")
     kept = client.app.state.ctx.learn_code.of_part("01-python-basics", "01-lists", "02-copies")["with-item"]
     assert (kept.code, kept.tries) == (before.strip("\n"), 0)
+
+    # Who goes through the page with Tab goes through the box too: it is his indent only once he is at work in it.
+    here = "document.activeElement.matches('[data-learn-try-code]')"
+    before = text()
+    for key, back in (("Tab", "Shift+Tab"), ("Shift+Tab", "Tab")):
+        page.evaluate("document.activeElement.blur()")
+        page.evaluate("e => e.focus()", box.element_handle())
+        page.keyboard.press(key)
+        assert text() == before and not page.evaluate(here), key
+        page.keyboard.press(back)
+        assert text() == before and page.evaluate(here), key
+    box.click()
+    page.keyboard.press("Tab")
+    assert text() != before

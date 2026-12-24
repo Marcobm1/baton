@@ -1252,8 +1252,8 @@ tests; it does not run it, so **whoever writes a block tries it once in the page
 It is not an exam: his code runs in the same Python as the tests and could read them there, and they are in
 his own folder. What it must not do is tell him the answer by accident.
 
-**The box.** Enter keeps the indent and adds one after a colon, Tab and Shift+Tab move lines, Escape and
-then Tab leaves it, Ctrl+Enter checks. A phone has no such keys, so there it has a row with the indent and
+**The box.** Enter keeps the indent and adds one after a colon, Tab and Shift+Tab move lines once he is
+writing in it (before, they go on through the page), Escape and then Tab leaves it, Ctrl+Enter checks. A phone has no such keys, so there it has a row with the indent and
 the signs of Python. What he writes is kept a moment after he stops (`learn_code`, on this computer, in the
 progress export), so he can go on from the phone. "Start again" has a way back.
 

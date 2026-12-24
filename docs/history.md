@@ -1328,6 +1328,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-24 (baton status compact)
 
 ### Done recently
+- 2026-12-24: HX-135: a page picks the words of its scripts by halves, and it was a third of its time ([numbers](docs/performance.md#the-words-of-a-page-hx-135-2026-12-24))
 - 2026-12-24: HX-134: he says in the chat how a helper should change, and applies it from a card, with an undo ([how](docs/helpers.md#changed-in-the-chat-hx-134))
 - 2026-12-24: HX-133: the bar says the name of a long page when it has gone up, and on a phone no page is without one ([why](docs/design.md#where-he-is-hx-133-2026-12-24))
 - 2026-12-24: LE-21: a part of the course is read by its sections, each a step of a few minutes ([how](docs/learning.md#by-sections-le-21-2026-12-24))
@@ -1340,6 +1341,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-23: HX-123: asked for in the chat, a helper is created with its skills and its hours, up to three ([how](docs/helpers.md))
 
 ### Log
+- 2026-12-24 (claude-code): LE-21: learn_steps.py, `learn_sections` in db.py, learn_reading.py, learn_home.py, learn.js and .css, learn_part.html; tests/test_le21_steps.py and _browser.py
 - 2026-12-24 (claude-code): HX-131: closing.py, `_server` in __main__.py, git_lines.py, agent_guard.py, workbench.py, web.py; tests/test_hx131_closing.py
 - 2026-12-24 (claude-code): HX-128: telegram_write.py, routes/telegram_write.py, telegram_approvals.py, chat_notify.py, notify.py, `telegram_messages` in db.py; tests/test_hx128_telegram_write.py
 - 2026-12-24 (claude-code): HX-127: inbox.py, marks.py, routes/inbox.py, inbox.html, inbox.js and .css, needs-you.js, thread-list.js, routes/workspace.py; tests/test_hx127_inbox.py, tests/test_hx127_inbox_pages.py

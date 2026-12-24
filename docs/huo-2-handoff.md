@@ -1859,6 +1859,14 @@ The suite that Huo runs before each update takes a third of what it took ([what 
 - **For whoever writes a test:** the connections to its database stay open until it ends. If it deletes the folder of the database, its name goes in `_NOT_HELD`.
 - If a test needs the round of the minute, it calls it: the app of a test begins without it.
 
+## HX-138 | How a repository stands (2026-12-24)
+
+`git_actions.state` starts 4 to 6 git programs and not 9 to 14 ([numbers](performance.md#how-a-repository-stands-hx-138-2026-12-24)).
+
+- **For whoever asks git something:** `workbench.look(folder)` and `workbench.refs(folder, "refs/heads", ...)` have nearly all of it already; pass `seen` to `status` and `apart`.
+  What they say is of that moment: ask again after a write.
+- Left as it was: a press asks before and after it writes. The second one is what tells him the truth.
+
 **Next:** HX-132 (a voice message to the bot) needs a package more, so [it is his to decide](task-notes.md#hx-132). LE-22 (Python blocks he edits, with hidden tests) needs [two decisions](task-notes.md#le-22) of his first. What waits for Marco: HX-34, HX-101, HX-129, HX-130 and HX-132.
 
 ## Update protocol

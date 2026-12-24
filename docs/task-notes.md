@@ -28,12 +28,6 @@ Also switch Open web on in a running chat (new container, line in the chat). Rec
 With Docker up and `BATON_INBOX_AGENT=claude-code`: the task log shows "Docker sandbox ready" and the egress hosts,
 the PR opens and is not merged. Then stop Docker and allow another issue: the task fails saying it is not ready.
 
-## LE-17
-
-First add `requirements-run.txt` with `numpy==2.5.5` at the root of `Marcobm1/aprendizaje`, then `baton learn build-runner`
-(or the button under a block). The 43 NumPy blocks should print what the text says; `import urllib.request; urllib.request.urlopen("https://example.com")`
-in a test copy fails with no network. Then stop Docker: the page says why and keeps Copy.
-
 ## LE-25
 
 The helper on a part (LE-24) with the real Claude Code, on a part he is really reading:
@@ -213,14 +207,6 @@ Writing from Telegram to a chat or a helper, done on 2026-12-24 ([how it goes an
 
 For him, two minutes: Settings, Notices, turn on "Write from Telegram". Write "hola" to the bot, choose a conversation, see that the answer comes back under it; reply to
 that answer; write `/chats`. With the dictation downloaded (Settings, Dictation, 1 GB), say something to it: it shows what it understood and waits for "Send". If the bot does not ask anything, look for `409` in Settings, Diagnostics: another program is reading the same bot.
-
-## LE-31
-
-In `Marcobm1/aprendizaje`, three to five `python check` blocks in parts he has already read, where a mistake is worth
-making: a view that changes the original, an axis that is the other one. The format is in
-[learning.md](learning.md#python-he-writes-le-22-2026-12-24). The course needs `requirements-run.txt` (LE-17) for them to run.
-
-Check: `baton learn check` passes; each one tried once in the page with a right answer and with the mistake it is about.
 
 ## HX-129
 

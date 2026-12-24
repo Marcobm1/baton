@@ -1185,9 +1185,9 @@ in the container (Linux), CPython is 64-bit and NumPy's default integer is `int6
 the numbers match the text (checked on 2026-12-13: Python 3.13.15, NumPy 2.5.5,
 `np.array([1]).dtype` is `int64`). One difference remains: `np.long` (C `long`) is 32-bit
 on Windows and 64-bit on Linux (the LLP64 and LP64 data models of the C compilers; no
-block of his uses it). **His course has no `requirements-run.txt` yet** (it lives in
-`Marcobm1/aprendizaje`), so until it is added there the page says the course cannot run
-and offers Copy.
+block of his uses it). His course has its `requirements-run.txt` (NumPy, pandas and
+scikit-learn, with exact versions); without that file the page says that the course
+cannot run and offers Copy.
 
 ### What the sandbox protects against, and what it does not
 
@@ -1200,7 +1200,9 @@ and offers Copy.
 | Fork bombs, memory floods, endless loops, output floods: limits, then removal | A misleading output: what the code prints is shown (as text, never as HTML) |
 | A container left behind: `--rm`, and `docker rm -f` by name when Baton stops it | The packages themselves: the build downloads pinned wheels from PyPI. Exact pins and binary wheels only, but no `--require-hashes` yet, and `python:3.13-slim` is a tag, not a digest (a rebuild takes the latest 3.13 patch) |
 
-Live check on this PC with Docker up and his course: task LE-17 in `STATUS.md`.
+Live check on his PC with his course and the image built from it (LE-17, 2026-12-24; 646 MB on the disk):
+the 45 NumPy blocks ran without an error; the pandas block that reads `/data/conexiones.csv` gave `(308, 8)` and the
+eight types; `urlopen` failed for want of a network, writing in `/data` for being read-only, and the user is 10001.
 
 ## Python he writes (LE-22, 2026-12-24)
 

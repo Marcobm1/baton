@@ -92,9 +92,13 @@ the fix in [#213](https://github.com/Marcobm1/baton/pull/213). Baton still runs
 the full `pytest -q` suite first. On pytest exit code 1, it reads the failed
 node IDs from a fresh cache created for that update. It passes those IDs to
 one more pytest run, including the exact parametrized cases. Both runs use
-the copy as the pytest root so the cached paths resolve there. Both runs are parallel (`-n auto` from
+the copy as the pytest root so the cached paths resolve there. The first run is parallel (`-n auto` from
 `pyproject.toml`, GN-122); pytest-xdist still writes the failed IDs to that
 cache. See [testing.md](testing.md) for how long the suite takes.
+
+The second run goes one test at a time (`-n 0`, HX-141) when up to 60 failed. On 2026-12-24, with other heavy programs
+on the PC, the same 17 tests failed in both parallel runs and passed one by one: a busy PC held back a good version.
+With more than 60 the second run is parallel too: that many is no accident, and one by one would take too long.
 
 If the retry succeeds, validation continues to restart. The `validated` and
 `running` entries in `updates.jsonl` include `flaky_tests` with the test names

@@ -34,6 +34,10 @@ PYTEST_TIMEOUT = 3600
 NOT_ITS_FAULT = ("pytest -q timed out", update_copy.TROUBLE)
 SLOW_AGAIN = 2 * 3600
 SLOW_TRIES = 3                  # HX-124: how many runs in all may end like that before it waits for him
+# HX-141: what failed is run again one test at a time, up to this many. With other work of his on the PC
+# (2026-12-24) the same 17 tests failed together twice, and all passed one by one.
+# More than these at once is no accident, and one by one they would take too long.
+ONE_BY_ONE = 60
 # TL-10: building the app once in a fresh process takes seconds; this is generous.
 SMOKE_TIMEOUT = 180
 SETTLE = 180
@@ -270,8 +274,9 @@ class SelfUpdate:
                 if not all(_TEST_NAME.fullmatch(name) for name in names):
                     raise RuntimeError(f"{first}. Could not select failed tests by ID") from first
                 names = list(dict.fromkeys(names))
+                alone = ["-n", "0"] if len(failed) <= ONE_BY_ONE else []
                 try:
-                    command(root, [*argv, "--", *failed], "pytest retry", timeout=PYTEST_TIMEOUT, env=around)
+                    command(root, [*argv, *alone, "--", *failed], "pytest retry", timeout=PYTEST_TIMEOUT, env=around)
                 except (OSError, RuntimeError) as retry:
                     raise RuntimeError(f"{first} [{', '.join(names)}]. Retry failed ({retry})") from retry
                 self.flaky_tests = names

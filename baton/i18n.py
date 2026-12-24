@@ -3683,6 +3683,8 @@ STRINGS = {
         "learn_search_failed": "Search is not available. Try again.",
         "learn_notice_saved": "Notes saved", "learn_notice_added": "“%s” added to review", "learn_in_review": "In your review",
         "learn_notes_too_long": "Notes take at most %s characters.",
+        "learn_step_sections": "Sections of this part", "learn_step_left": "about %s min left", "learn_step_leave": "Leave it here",
+        "learn_step_at": "You were at “%s”", "learn_step_next": "Next: “%s”", "learn_step_last": "All that is left is the question at its end.",
         "learn_resume_at": "You were at “%s”.", "learn_resume_here": "You were further down this part.",
         "learn_resume_go": "Go back there",
         # LE-13: seen and demonstrated, and the subject page (docs/learn-redesign.md).
@@ -7466,6 +7468,8 @@ STRINGS = {
         "learn_search_failed": "La búsqueda no está disponible. Inténtalo de nuevo.",
         "learn_notice_saved": "Notas guardadas", "learn_notice_added": "«%s» añadido al repaso", "learn_in_review": "En tu repaso",
         "learn_notes_too_long": "Las notas admiten como mucho %s caracteres.",
+        "learn_step_sections": "Secciones de esta parte", "learn_step_left": "quedan unos %s min", "learn_step_leave": "Dejarlo aquí",
+        "learn_step_at": "Ibas por «%s»", "learn_step_next": "Ahora: «%s»", "learn_step_last": "Solo queda la pregunta del final.",
         "learn_resume_at": "Ibas por «%s».", "learn_resume_here": "Ibas más abajo en esta parte.",
         "learn_resume_go": "Volver ahí",
         # LE-13: seen and demonstrated, and the subject page (docs/learn-redesign.md).

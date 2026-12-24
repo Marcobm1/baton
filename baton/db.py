@@ -228,6 +228,15 @@ _SCHEMA_SQL = (
         updated_at REAL NOT NULL,
         PRIMARY KEY(subject, topic, part)
     )""",
+    # LE-21: the sections of a part whose end he reached reading: where he goes on, never progress.
+    """CREATE TABLE IF NOT EXISTS learn_sections (
+        subject TEXT NOT NULL,
+        topic TEXT NOT NULL,
+        part TEXT NOT NULL,
+        section TEXT NOT NULL,
+        at REAL NOT NULL,
+        PRIMARY KEY(subject, topic, part, section)
+    )""",
     # LE-20: today's session (learn_session.py). items: a JSON list fixed when it starts, each
     # with its answer once given. day is the day it began in his time zone.
     """CREATE TABLE IF NOT EXISTS learn_sessions (

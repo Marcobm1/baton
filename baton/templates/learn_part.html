@@ -18,7 +18,7 @@
 {% block main %}
 {% set part = step.part %}
 {# Drawn first: the stop lists the sections and the rail the terms the text draws. #}
-{% set article = render.part(part) %}
+{% set article = with_breaks(render.part(part)) %}
 {% set unit = progress.unit('part', step.key) %}
 {% set next_url = next_step.url if next_step else '/learn/' ~ subject.id %}
 {% set next_title = next_step.title if next_step else subject.title %}
@@ -117,7 +117,16 @@
         {% for item in topic.parts %}
         {% if item.id is defined %}
         {% set done = progress.unit('part', item.id) %}
-        <li{% if done and done.done %} class="is-read"{% endif %}><a href="{{ topic_href }}/{{ item.id }}"{% if item.id == part.id %} aria-current="page"{% endif %}><span class="learn-dot" aria-hidden="true"></span><span>{{ item.title }}</span>{% if done and done.done %}<span class="learn-sr"> · {{ t.learn_read }}</span>{% endif %}</a></li>
+        <li{% if done and done.done %} class="is-read"{% endif %}><a href="{{ topic_href }}/{{ item.id }}"{% if item.id == part.id %} aria-current="page"{% endif %}><span class="learn-dot" aria-hidden="true"></span><span>{{ item.title }}</span>{% if done and done.done %}<span class="learn-sr"> · {{ t.learn_read }}</span>{% endif %}</a>
+          {%- if item.id == part.id and part_steps %}
+          {# LE-21: the part by its sections, each a step. Read is a mark of place: no ring knows of it. #}
+          <ol class="learn-outline-sections" aria-label="{{ t.learn_step_sections }}" data-learn-sections data-msg-read="{{ t.learn_read }}">
+            {% for one in part_steps %}
+            {% set was = (done and done.done) or one.id in steps_read %}
+            <li{% if was %} class="is-read"{% endif %}><a href="#{{ one.id }}" data-minutes="{{ one.minutes or '' }}"><span class="learn-dot" aria-hidden="true"></span><span class="learn-step-title">{{ one.title }}</span>{% if one.minutes %}<span class="learn-step-min">{{ t.learn_minutes|format(one.minutes) }}</span>{% endif %}{% if was %}<span class="learn-sr"> · {{ t.learn_read }}</span>{% endif %}</a></li>
+            {% endfor %}
+          </ol>
+          {%- endif %}</li>
         {% else %}
         <li class="is-planned"><span class="learn-outline-planned"><span class="learn-dot" aria-hidden="true"></span><span>{{ item.title }}</span></span></li>
         {% endif %}

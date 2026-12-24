@@ -55,11 +55,14 @@
   <h2 class="learn-continue-title" id="learn-continue-title">{{ card.unit.title }}</h2>
   <p class="learn-continue-where">{{ card.topic.title }}
     {%- if card.part_number %} · {{ t.learn_part_n_of|format(card.part_number, card.parts_total) }}
-    {%- if card.minutes %} · {{ t.learn_about_minutes|format(card.minutes) }}{% endif %}
+    {%- if card.section and card.section.minutes and card.section.anchor %} · {{ t.learn_step_left|format(card.section.minutes) }}
+    {%- elif card.minutes and not (card.section and not card.section.step) %} · {{ t.learn_about_minutes|format(card.minutes) }}{% endif %}
     {%- else %} · {{ card.subject.title }}{% endif %}</p>
   {{ L.phase_bar(card.phases) }}
-  <p class="learn-continue-phase">{% if card.section %}{{ t.learn_resume_at|format(card.section) }}{% else %}{{ t.learn_in_phase|format(card.phase.title, card.phase_number) }}{% endif %}</p>
-  <a class="learn-continue" href="{{ card.unit.url }}">{{ t.learn_continue if card.started else t.learn_start }}</a>
+  <p class="learn-continue-phase">{% if card.section and card.section.step %}{{ (t.learn_step_at if card.section.was else t.learn_step_next)|format(card.section.step.title) }}
+    {%- if card.section.step.minutes %} · {{ t.learn_about_minutes|format(card.section.step.minutes) }}{% endif %}
+    {%- elif card.section %}{{ t.learn_step_last }}{% else %}{{ t.learn_in_phase|format(card.phase.title, card.phase_number) }}{% endif %}</p>
+  <a class="learn-continue" href="{{ card.url }}">{{ t.learn_continue if card.started else t.learn_start }}</a>
 </section>
 {% endif %}
 

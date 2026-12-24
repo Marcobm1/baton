@@ -11,6 +11,8 @@ they are his, and the progress export has them.
   and how far into that section he was, from 0 to 1. A section id survives edits
   above it, which a pixel offset or a share of the whole part would not. The page
   offers to go back there; it never jumps by itself (docs/learn-redesign.md).
+- ``learn_sections`` (LE-21): the sections whose end he reached while reading. A mark of
+  place, never progress (``learn_steps``).
 """
 
 from __future__ import annotations
@@ -28,6 +30,7 @@ from .learn_progress import iso
 MAX_NOTE = 20_000                                # characters (the textarea's maxlength too)
 # What learn_render.PartRenderer.section_id makes: "s-" and a slug, or "" for the start.
 SECTION_ID = re.compile(r"(?:s-[a-z0-9-]{1,100})?")
+MAX_SECTIONS = 200                               # the page says are read, in one go
 
 
 @dataclass
@@ -54,6 +57,16 @@ def valid_position(section, ratio) -> tuple[str, float] | None:
     if isinstance(ratio, bool) or not isinstance(ratio, (int, float)) or not 0 <= ratio <= 1:
         return None
     return section, round(float(ratio), 4)
+
+
+def valid_sections(sections) -> list[str] | None:
+    """The sections the page says are read, or ``None`` when it sent something else. Whether the part has
+    them is for who knows the part."""
+    if not isinstance(sections, list) or len(sections) > MAX_SECTIONS:
+        return None
+    if not all(isinstance(s, str) and s and SECTION_ID.fullmatch(s) for s in sections):
+        return None
+    return list(dict.fromkeys(sections))
 
 
 class ReadingStore:
@@ -103,10 +116,24 @@ class ReadingStore:
                          (subject, topic, part, section, ratio, now))
         return Position(section, ratio, now)
 
+    # the sections he has read (LE-21) --------------------------------------------------
+
+    def sections(self, subject: str, topic: str, part: str) -> set[str]:
+        with db.connect(self.data_dir) as conn:
+            return {r["section"] for r in conn.execute("SELECT section FROM learn_sections WHERE subject=? AND topic=? AND part=?",
+                                                       (subject, topic, part))}
+
+    def mark_sections(self, subject: str, topic: str, part: str, sections: list[str]) -> None:
+        """The first time counts: a section read again keeps its date."""
+        now = self.clock()
+        with db.connect(self.data_dir) as conn:
+            conn.executemany("INSERT OR IGNORE INTO learn_sections(subject, topic, part, section, at) VALUES (?,?,?,?,?)",
+                             [(subject, topic, part, section, now) for section in sections])
+
     # the export ----------------------------------------------------------------------
 
     def export(self) -> dict:
-        """Every note and position, for the progress export. Parts the content dropped stay in."""
+        """Every note, position and section read, for the progress export. Parts the content dropped stay in."""
         with db.connect(self.data_dir) as conn:
             notes = [{"subject": r["subject"], "topic": r["topic"], "part": r["part"], "text": r["text"],
                       "updated_at": iso(r["updated_at"])}
@@ -114,4 +141,6 @@ class ReadingStore:
             positions = [{"subject": r["subject"], "topic": r["topic"], "part": r["part"], "section": r["section"],
                           "ratio": r["ratio"], "updated_at": iso(r["updated_at"])}
                          for r in conn.execute("SELECT * FROM learn_positions ORDER BY subject, topic, part")]
-        return {"notes": notes, "positions": positions}
+            sections = [{"subject": r["subject"], "topic": r["topic"], "part": r["part"], "section": r["section"], "at": iso(r["at"])}
+                        for r in conn.execute("SELECT * FROM learn_sections ORDER BY subject, topic, part, at, section")]
+        return {"notes": notes, "positions": positions, "sections": sections}

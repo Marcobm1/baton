@@ -292,7 +292,7 @@ def test_notes_and_positions_are_in_the_progress_export(tmp_path):
     assert [(n["subject"], n["topic"], n["part"], n["text"]) for n in data["notes"]] == [
         (SUBJECT_ID, TOPIC_ID, PART2_ID, "copia superficial")]
     assert data["notes"][0]["updated_at"]
-    assert [(p["part"], p["section"], p["ratio"]) for p in data["positions"]] == [(PART2_ID, "", 0.75)]
+    assert [(p["part"], p["section"], p["ratio"]) for p in data["positions"]] == [(PART2_ID, "", 0.75)] and data["sections"] == []
     json.dumps(data)
 
 
@@ -339,13 +339,13 @@ def test_home_says_the_section_he_was_in(tmp_path, lang, course_copy):  # noqa: 
     def phase_line():
         home = html.unescape(main_of(client.get("/learn").text))
         return re.search(r'<p class="learn-continue-phase">(.*?)</p>', home)[1]
-    phase = t["learn_in_phase"] % ("Theory" if lang == "en" else "Teoría", 1)
-    assert phase_line() == phase
-    first = re.search(r'<h2 id="(s-[^"]+)">(.*?)</h2>', html.unescape(client.get(PART1).text))
-    section, text = first[1], re.sub("<[^>]+>", "", first[2])
+    heads = re.findall(r'<h2 id="(s-[^"]+)">(.*?)</h2>', html.unescape(client.get(PART1).text))
+    section, text = heads[1][0], re.sub("<[^>]+>", "", heads[1][1])
     store = reading(client)
+    phase = phase_line()                                                    # LE-21: the first section
+    assert phase.startswith(t["learn_step_next"] % heads[0][1] + " · ")
     store.save_position(SUBJECT_ID, TOPIC_ID, PART1_ID, section, 0.4)
-    assert phase_line() == t["learn_resume_at"] % text                      # as the part itself says it
+    assert phase_line().startswith(t["learn_step_at"] % text + " · ")       # as the part itself says it
     store.save_position(SUBJECT_ID, TOPIC_ID, PART1_ID, "s-gone-since", 0.4)
     assert phase_line() == phase                                            # the text no longer has it
     store.save_position(SUBJECT_ID, TOPIC_ID, PART1_ID, "", 0.1)

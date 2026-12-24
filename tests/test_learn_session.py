@@ -308,7 +308,7 @@ def test_each_check_knows_its_section_and_the_page_has_that_id(tmp_path, course_
         assert f'<h2 id="{section(qid).url.split("#")[1]}"' in part, qid
     # No heading above it: the part itself, and no minutes when the part gives none.
     assert (section(CHECK2).url, section(CHECK2).minutes) == (PART2, None)
-    assert "learn-check" not in "".join(map(str, course(client)._derived["check_sections"].values()))
+    assert "learn-check" not in "".join(map(str, course(client)._derived["part_sections"].values()))
 
 
 # --- the rest of the site ---------------------------------------------------------------------------

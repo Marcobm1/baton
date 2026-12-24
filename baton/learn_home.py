@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from .learn_mastery import SubjectScore, TopicEvidence, TopicScore, shown, subject_score
 from .learn_pages import PHASES, written_parts
 from .learn_progress import SKIPPED_STATUSES, Snapshot, TopicProgress, Unit
+from .learn_steps import Next
 from .learning import Subject, Topic
 
 # A unit's kind -> the phase it belongs to.
@@ -47,11 +48,15 @@ class ContinueCard:
     part_number: int = 0           # for a part: n of m, and its minutes
     parts_total: int = 0
     minutes: int | None = None
-    section: str = ""              # LE-16: for a part he left halfway, the heading he was under
+    section: Next | None = None    # LE-21: the section of the part he goes on with, when it has several
 
     @property
     def phase(self) -> PhaseBar:
         return self.phases[self.phase_number - 1]
+
+    @property
+    def url(self) -> str:
+        return f"{self.unit.url}#{self.section.anchor}" if self.section and self.section.anchor else self.unit.url
 
 
 def phase_bars(progress: TopicProgress, titles: dict[str, str]) -> list[PhaseBar]:
@@ -64,9 +69,9 @@ def phase_bars(progress: TopicProgress, titles: dict[str, str]) -> list[PhaseBar
 
 
 def continue_card(subject: Subject, topic: Topic, unit: Unit, progress: TopicProgress,
-                  titles: dict[str, str], section: str = "") -> ContinueCard:
+                  titles: dict[str, str], section: Next | None = None) -> ContinueCard:
     """``titles`` names the four phases in the UI language (theory, reading-check, exercises, quiz);
-    ``section`` is the text of the heading he was under, when the unit is a part."""
+    ``section`` is where he goes on inside it, when the unit is a part."""
     phases = phase_bars(progress, titles)
     card = ContinueCard(topic, subject, unit, progress.started, phases, PHASES.index(UNIT_PHASE[unit.kind]) + 1)
     if unit.kind == "part":

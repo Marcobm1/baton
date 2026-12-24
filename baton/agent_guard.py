@@ -285,6 +285,9 @@ def _save_known(h: Path, remotes: dict[Path, dict[str, str]]) -> None:
         print(f"agent-guard: could not save {KNOWN_REMOTES_FILE}: {type(e).__name__}", file=sys.stderr)
 
 
+TOO_LATE = 3                    # folders where git does not answer before the audit gives up
+
+
 def audit(roots: Iterable[Path], home: Path | None = None) -> list[dict]:
     """Findings for the owner's repositories; logs each new remote as `remote_added`.
 
@@ -305,11 +308,20 @@ def audit(roots: Iterable[Path], home: Path | None = None) -> list[dict]:
     first_run = not known
     remotes: dict[Path, dict[str, str]] = {}
     asked: dict[tuple[str, bytes], tuple[str, dict[str, str]]] = {}
+    late = 0
     for repo in find_repos(roots):
         shared = _shared_config(repo)
         said = asked.get(shared) if shared else None
         if said is None:
-            said = _git("config", "--local", "--get", "core.hooksPath", cwd=repo).stdout.strip(), repo_remotes(repo)
+            try:
+                said = _git("config", "--local", "--get", "core.hooksPath", cwd=repo).stdout.strip(), repo_remotes(repo)
+            except subprocess.TimeoutExpired:
+                late += 1
+                if late == TOO_LATE:            # it is not that folder: git does not answer at all
+                    raise
+                if str(repo) in known:
+                    remotes[repo] = known[str(repo)]
+                continue
             if shared and said[1]:          # none may be a git that did not answer: the next one is asked
                 asked[shared] = said
         local, by_name = said
@@ -328,6 +340,8 @@ def audit(roots: Iterable[Path], home: Path | None = None) -> list[dict]:
             if not allowed:
                 findings.append({"kind": "unapproved_remote", "repo": str(repo), "remote": name,
                                  "url": normalize_url(url)})
+    if late:
+        print(f"agent-guard: git did not answer in time in {late} folder(s); what was known of them is kept", file=sys.stderr)
     _save_known(h, remotes)
     return findings
 

@@ -104,6 +104,27 @@ def test_git_is_not_asked_again_about_what_says_the_same(lines, repo, tmp_path, 
     assert looks() == looks() == {side, repo}
 
 
+def test_a_folder_of_another_account_is_asked_about_once(lines, repo, monkeypatch, caplog):  # noqa: F811
+    asked, says = [], workbench.REFUSED
+
+    def refuses(folder, *a, **k):
+        asked.append(folder)
+        raise WorkbenchError("git", 502, f"fatal: {says} in repository at 'x'")
+
+    monkeypatch.setattr(git_lines, "git", refuses)
+    lines.watch([repo])
+    lines.watch([repo])
+    assert asked == [repo]
+    _git(repo, "config", "alias.st", "!evil")
+    lines.watch([repo])
+    assert asked == [repo, repo]                # its files say something else: git is asked again
+    says = "something else"                     # and any other failure is asked about every time
+    _git(repo, "config", "alias.co", "!evil")
+    lines.watch([repo])
+    lines.watch([repo])
+    assert len(asked) == 4
+
+
 def test_what_a_confined_agent_already_had_is_not_taken_as_his(lines, repo, tmp_path, inside):  # noqa: F811
     inside.append(repo)
     _git(repo, "config", "filter.evil.clean", "evil")

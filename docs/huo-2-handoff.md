@@ -1798,7 +1798,28 @@ The third ([how it goes and what holds it](telegram-write.md)). Off until he tur
 - **Not tried with the real Telegram** (HX-130): it needs his bot.
 - **Left out:** voice messages (Huo can already turn voice into text on this computer, so they would be the next step), photos and files.
 
-**Next:** LE-21 (read a part by sections). What waits for Marco: HX-34, HX-101, HX-129 and HX-130.
+## HX-131 | What his own log said (2026-12-24)
+
+Asked to go on making the pages better, first they were measured: with 150 conversations every page is drawn in under 0.2 s, so there was little to win there. The log of
+the Huo that runs on his PC had more to say.
+
+- **Each update cut a page's stream by force**, after waiting five seconds for it, with an error of forty lines. `baton/closing.py` ends them at once
+  ([how](self-update.md#restarting-with-pages-open)).
+- **17 folders were asked about every ten minutes, for ever.** Their files are of another Windows account and git refuses to work there ("dubious ownership"). That is an
+  answer: `GitLines.watch` keeps it until the files change, and it is no news for the log. Nothing in those folders was touched.
+- **The watch of the remotes stopped at the first folder where git did not answer in time** (a PC that was testing an update), eight times in two days, and that round said
+  nothing of the others. Now it goes on, keeps what was known of that one, and gives up at the third.
+- **The fonts of Learn were asked about at each page**: the browser had them from before they were kept for good, and a 304 did not say so.
+
+## LE-21 | A part by its sections (2026-12-24)
+
+What he opens most these days is Learn ([how it goes and why](learning.md#by-sections-le-21-2026-12-24)). `learn_steps.py` has the sections, their minutes and which is next;
+`learn_reading.py` keeps the marks; the reading screen of `static/learn.js` decides when one is read. Looked at with his real course, only reading: 38 parts of
+20 to 60 minutes give steps of 1 to 19.
+
+- **For whoever changes a page of Learn:** a template there cannot use the name `sections`; `base.html` has it for the places of the menu, and a list came out empty.
+
+**Next:** HX-132 (a voice message to the bot, [what it is](task-notes.md#hx-132)). LE-22 (Python blocks he edits, with hidden tests) needs [two decisions](task-notes.md#le-22) of his first. What waits for Marco: HX-34, HX-101, HX-129 and HX-130.
 
 ## Update protocol
 

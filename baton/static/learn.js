@@ -762,6 +762,7 @@
 
   var SAVE_AFTER_MS = 1500;     // quiet time after scrolling before the position is sent
   var INPUT_MS = 1000;          // a scroll this soon after his own input is his (not the browser's)
+  var AWAY_MS = 180000;         // no key, scroll or touch for this long: he is not reading (LE-21)
 
   function setupReading() {
     var root = document.querySelector(".learn-reading");
@@ -828,24 +829,76 @@
     ["wheel", "touchstart", "touchmove", "keydown", "pointerdown"].forEach(function (name) {
       window.addEventListener(name, function () { lastInput = Date.now(); }, {passive: true, capture: true});
     });
-    function save(keepalive) {
-      if (!moved || !url) return;
-      var at = where();
+    function save(keepalive, at) {
+      if (!url || (!moved && !at)) return;
+      at = at || where();
+      var news = Object.keys(unsent);
       var key = at.section + ":" + at.ratio;
-      if (key === sent) return;
+      if (key === sent && !news.length) return;
       sent = key;
+      unsent = {};
+      function failed(err) {
+        sent = "";
+        news.forEach(function (id) { unsent[id] = true; });     // they go with the next one
+        console.warn("Learn: position not saved", err && err.message);
+      }
       try {
         fetch(url, {
           method: "POST", keepalive: !!keepalive, credentials: "same-origin",
           headers: {"Content-Type": "application/json", "X-Baton-CSRF": csrf()},
-          body: JSON.stringify(at)
-        }).catch(function (err) {
-          sent = "";
-          console.warn("Learn: position not saved", err && err.name);
-        });
+          body: JSON.stringify({section: at.section, ratio: at.ratio, read: news})
+        }).then(function (response) { if (!response.ok) failed(new Error("HTTP " + response.status)); }).catch(failed);
       } catch (err) {
-        console.warn("Learn: position not saved", err && err.name);
+        failed(err);
       }
+    }
+
+    // LE-21: the part by its sections. One is read when its end has been on the screen and he spent some time in it, so
+    // that running through the page marks nothing. It is a mark of place: no ring and no part read comes from it.
+    var unsent = {}, rows = {}, spent = {};
+    var list = root.querySelector("[data-learn-sections]");
+    if (list) Array.prototype.forEach.call(list.children, function (row) {
+      var link = row.querySelector("a");
+      rows[link.getAttribute("href").slice(1)] = {row: row, link: link, minutes: Number(link.getAttribute("data-minutes")) || 1};
+    });
+    function markRead(id) {
+      var one = rows[id];
+      if (!one || one.row.classList.contains("is-read")) return false;
+      one.row.classList.add("is-read");
+      var said = document.createElement("span");
+      said.className = "learn-sr";
+      said.textContent = " · " + list.getAttribute("data-msg-read");
+      one.link.appendChild(said);
+      unsent[id] = true;
+      return true;
+    }
+    function here() {
+      var id = where(window.innerHeight / 3).section;
+      Object.keys(rows).forEach(function (one) {
+        if (one === id) rows[one].link.setAttribute("aria-current", "location");
+        else rows[one].link.removeAttribute("aria-current");
+      });
+      return id;
+    }
+    function second() {
+      if (document.visibilityState !== "visible") return;
+      var id = here(), one = rows[id];
+      if (!one || Date.now() - lastInput > AWAY_MS) return;
+      spent[id] = (spent[id] || 0) + 1;
+      var range = span(document.getElementById(id));
+      if (range[0] + range[1] > window.scrollY + window.innerHeight) return;        // its end has not come yet
+      if (spent[id] >= Math.max(5, Math.min(20, one.minutes * 6)) && markRead(id)) save(false);
+    }
+    if (list) {
+      here();
+      window.setInterval(second, 1000);
+      article.addEventListener("click", function (event) {
+        var link = event.target.closest ? event.target.closest("[data-learn-leave]") : null;
+        if (!link) return;                      // the link goes home by itself
+        markRead(link.getAttribute("data-learn-left"));
+        moved = false;                          // and leaving the page does not write where the screen was over it
+        save(true, {section: link.getAttribute("data-learn-leave"), ratio: 0});
+      });
     }
     window.addEventListener("scroll", function () {
       if (Date.now() - lastInput > INPUT_MS) return;

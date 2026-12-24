@@ -24,7 +24,6 @@ from __future__ import annotations
 
 import json
 import time
-from collections import defaultdict
 from collections.abc import Callable, Iterator
 from dataclasses import asdict, dataclass
 from datetime import date, timedelta
@@ -32,15 +31,14 @@ from pathlib import Path
 
 from . import db
 from .learn_progress import SKIPPED_STATUSES, Snapshot, iso
-from .learn_render import PartRenderer
 from .learn_review import Queue, questions, today
+from .learn_steps import sections_of
 from .learning import Course, Part, Question, Topic
 
 SIZE = 5               # questions in a session
 REVIEWS = 3            # at most this many are reviews while there is something new to ask
 BEHIND = 10            # with more cards than this due, one more of them is a review
 # Interface strings for a drawing nobody sees (only its headings and text length are read).
-_NO_STRINGS: dict[str, str] = defaultdict(str)
 
 
 @dataclass
@@ -131,24 +129,11 @@ class Section:
 
 
 def answer_section(course: Course, topic: Topic, part: Part, question: Question) -> Section:
-    """The section of ``part`` a check closes (its ``##`` above it), or the part itself.
-
-    The ids are the ones the part's page gives, so it is drawn once with the same
-    renderer; the result is kept with the loaded course."""
-    cached = course._derived.setdefault("check_sections", {})
-    found = cached.get(part.file)
-    if found is None:
-        found = cached[part.file] = _sections(course, topic, part)
-    return found.get(question.id) or Section(part.title, f"/learn/{topic.subject}/{topic.id}/{part.id}", part.minutes)
-
-
-def _sections(course: Course, topic: Topic, part: Part) -> dict[str, Section]:
-    titles, sizes, where = PartRenderer(course, _NO_STRINGS, topic=topic).outline(part)
-    total = sum(sizes.values()) or 1
-    base = f"/learn/{topic.subject}/{topic.id}/{part.id}"
-    return {check: Section(titles[section], f"{base}#{section}",
-                           max(1, round(part.minutes * sizes[section] / total)) if part.minutes else None)
-            for check, section in where.items() if section}
+    """The section of ``part`` a check closes (its ``##`` above it), or the part itself."""
+    found, where = sections_of(course, topic, part)
+    step = next((s for s in found if s.id == where.get(question.id)), None)
+    url = f"/learn/{topic.subject}/{topic.id}/{part.id}"
+    return Section(step.title, f"{url}#{step.id}", step.minutes) if step else Section(part.title, url, part.minutes)
 
 
 # --- what is stored -----------------------------------------------------------------------------

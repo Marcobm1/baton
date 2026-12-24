@@ -174,11 +174,15 @@ project's map kept Baton down for three minutes after an update, until the tab
 was closed. Since every project now opens on its map, that would have happened
 on most updates.
 
-The server now gives open connections `SHUTDOWN_GRACE` seconds (5) and then
-closes them (`timeout_graceful_shutdown` in `baton/__main__.py`). The pages
-reconnect by themselves once the new process is up. The log shows one
-`CancelledError ... timeout graceful shutdown exceeded` line per stream that
-was cut; that is expected.
+So the server gives open connections `SHUTDOWN_GRACE` seconds (5) and then
+closes them (`timeout_graceful_shutdown` in `baton/__main__.py`).
+
+Since HX-131 (2026-12-24) the streams of the pages do not use those seconds.
+`baton/closing.py` ends each one the moment the server is told to close, as an
+answer ends, so a restart is five seconds shorter and the log has no
+`CancelledError` of forty lines. The five seconds are for an answer that is being
+written (a POST: a local model). The pages reconnect by themselves, as before,
+once the new process is up.
 
 ## Tests that pass in CI but fail on the PC (GN-70, 2026-11-30)
 

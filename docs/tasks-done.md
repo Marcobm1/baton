@@ -362,6 +362,7 @@ to these IDs; agents do not need to read it.
 - [x] [LE-11] 2026-12-23 Let a check name its glossary terms (after: LE-09)
 - [x] [LE-28] 2026-12-23 Readings: what is ready to read under the box, what he has read in a column beside it (after: LE-26)
 - [x] [LE-29] 2026-12-23 Readings: the helper beside each one, and no section on what it changes for his own work (after: LE-28)
+- [x] [LE-21] 2026-12-24 Read a part by sections, each a step (after: LE-20)
 
 ### Design system (DS)
 - [x] [DS-01] 2026-12-13 (Marco) Graphite (#344) is dropped in favour of Paper and Night
@@ -571,4 +572,5 @@ to these IDs; agents do not need to read it.
 - [x] [HX-125] 2026-12-24 One word and one colour for "it works", and three small defects
 - [x] [HX-126] 2026-12-24 One frame for every page: the strip of his places and the list of his conversations
 - [x] [HX-127] 2026-12-24 One inbox: what finished, what waits, what the helpers found (after: HX-126)
+- [x] [HX-131] 2026-12-24 What his own log said: streams end with the server, a refusal of git is an answer, the watch of the remotes goes on ([handoff](huo-2-handoff.md))
 - [x] [HX-128] 2026-12-24 Write from Telegram to a chat or a helper (after: HX-127)

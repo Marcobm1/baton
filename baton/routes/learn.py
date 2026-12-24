@@ -91,7 +91,7 @@ from ..learn_pages import (FILTER_FIELDS, FIRST_PROBLEMS, LIBRARY_KINDS, PHASES,
                            filter_options, kind_entries, library_groups, library_rows, library_url,
                            neighbours, steps, term_language, term_names, topic_resources, usable,
                            written_parts)
-from ..learn_reading import MAX_NOTE, ReadingStore, valid_position
+from ..learn_reading import MAX_NOTE, ReadingStore, valid_position, valid_sections
 from ..learn_progress import (Attempt, ProgressStore, Snapshot, continue_unit,
                               course_progress, grade, parse_choice, topic_progress)
 from ..learn_render import PartRenderer, value_html, web_address
@@ -100,6 +100,7 @@ from ..learn_run import Refused, Status, block_ref, state_key
 from ..learn_review import questions as all_questions
 from ..learn_search import SearchIndex
 from ..learn_session import SessionStore, pick
+from ..learn_steps import Next, next_of, steps_of, with_breaks
 from ..learn_time import StudyTime, minutes
 from ..learn_widgets import WIDGET_HEADERS, widget_stat
 from ..learning import Course, Entry, Exercise, Part, Question, Reference, Subject, Term, Topic
@@ -214,16 +215,14 @@ def _chosen(ctx: AppContext, topic: Topic, question: Question, raw: Any) -> list
     return _order(ctx).original(topic.subject, topic.id, question, parse_choice(question, raw))
 
 
-def _section_he_left(ctx: AppContext, course: Course, topic: Topic, part_id: str) -> str:
-    """LE-16: the heading he was under in this part, as the part's own page names it. "" at the start,
-    or when the text no longer has it."""
-    position = _reading(ctx).position(topic.subject, topic.id, part_id)
+def _goes_on(ctx: AppContext, course: Course, topic: Topic, part_id: str) -> Next | None:
+    """LE-21: the section of this part he goes on with. ``None`` when the part is one step."""
     part = next((p for p in written_parts(topic) if p.id == part_id), None)
-    if part is None or position is None or not position.section:
-        return ""
-    render = PartRenderer(course, ctx.t, topic=topic)
-    render.part(part)                       # the course keeps what it draws: only the first time costs
-    return dict(render.sections).get(position.section, "")
+    if part is None:
+        return None
+    reading, key = _reading(ctx), (topic.subject, topic.id, part_id)
+    position = reading.position(*key)
+    return next_of(steps_of(course, topic, part), reading.sections(*key), position.section if position else "")
 
 
 async def _snapshot(ctx: AppContext) -> Snapshot:
@@ -310,7 +309,7 @@ async def learn_home(request: Request, ctx: AppContext = CTX):
     card = None
     if found:
         topic, unit = found
-        section = await asyncio.to_thread(_section_he_left, ctx, course, topic, unit.id) if unit.kind == "part" else ""
+        section = await asyncio.to_thread(_goes_on, ctx, course, topic, unit.id) if unit.kind == "part" else None
         card = continue_card(_subject(course, topic.subject), topic, unit, progress[(topic.subject, topic.id)],
                              titles, section)
     scores = course_scores(course_evidence(course, snap, corrected))
@@ -865,10 +864,11 @@ async def learn_part(subject_id: str, topic_id: str, part_id: str, request: Requ
     if part is None:
         raise HTTPException(404, "No such part.")
     reading = _reading(ctx)
-    snap, note, position, (_, corrected) = await asyncio.gather(
+    snap, note, position, read, (_, corrected) = await asyncio.gather(
         _topic_snapshot(ctx, subject.id, topic.id),
         asyncio.to_thread(reading.note, subject.id, topic.id, part.id),
         asyncio.to_thread(reading.position, subject.id, topic.id, part.id),
+        asyncio.to_thread(reading.sections, subject.id, topic.id, part.id),
         _sent_and_corrected(ctx, subject.id, topic.id),
     )
     # No-script reply to an answer: this one check is shown graded, from what was stored.
@@ -886,8 +886,10 @@ async def learn_part(subject_id: str, topic_id: str, part_id: str, request: Requ
                                      failed=request.query_params.get("help_failed", ""))
     render = _renderer(ctx, course, topic=topic, graded=graded)
     render.helper = helper is not None
+    found = steps_of(course, topic, part)                   # LE-21
     return _topic_page(request, ctx, course, subject, topic, "part", part_id, snap=snap, render=render, ask_url=ask,
-                       template="learn_part.html", note=note, position=position, max_note=MAX_NOTE, helper=helper,
+                       template="learn_part.html", note=note, position=position, part_steps=found, steps_read=read,
+                       with_breaks=lambda html: with_breaks(html, found, ctx.t), max_note=MAX_NOTE, helper=helper,
                        demonstrated=shown(score.demonstrated), seen=shown(score.seen))
 
 
@@ -1022,7 +1024,8 @@ async def learn_note(subject_id: str, topic_id: str, part_id: str, request: Requ
 @router.post("/learn/{subject_id}/{topic_id}/position/{part_id}")
 async def learn_position(subject_id: str, topic_id: str, part_id: str, request: Request, ctx: AppContext = CTX):
     """LE-14: where he is inside a part, ``{"section": id, "ratio": 0..1}``, sent by the page
-    while he reads (``static/learn.js``) with the ``X-Baton-CSRF`` header."""
+    while he reads (``static/learn.js``) with the ``X-Baton-CSRF`` header. LE-21: ``"read"``, when
+    it is there, are the sections whose end he has reached; one the part does not have is dropped."""
     ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
     try:
         body = await request.json()
@@ -1031,9 +1034,17 @@ async def learn_position(subject_id: str, topic_id: str, part_id: str, request: 
     found = valid_position(body.get("section"), body.get("ratio")) if isinstance(body, dict) else None
     if found is None:
         raise HTTPException(400, "section must be a section id and ratio a number from 0 to 1.")
+    read = valid_sections(body.get("read", []))
+    if read is None:
+        raise HTTPException(400, "read must be a list of section ids.")
     course = await _course(ctx)
-    _part_of(course, subject_id, topic_id, part_id)
-    await asyncio.to_thread(_reading(ctx).save_position, subject_id, topic_id, part_id, *found)
+    part = _part_of(course, subject_id, topic_id, part_id)
+    reading, key = _reading(ctx), (subject_id, topic_id, part_id)
+    await asyncio.to_thread(reading.save_position, *key, *found)
+    if read:
+        _, topic = _topic(course, subject_id, topic_id)
+        has = {step.id for step in await asyncio.to_thread(steps_of, course, topic, part)}
+        await asyncio.to_thread(reading.mark_sections, *key, [one for one in read if one in has])
     return JSONResponse({"saved": True}, headers={"Cache-Control": "no-store"})
 
 

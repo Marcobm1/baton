@@ -70,6 +70,7 @@ from .github import Hub
 from .i18n import ordinal, strings
 from .local_harness import TOOLS as HARNESS_TOOLS, CommandSandbox, LocalHarnessManager
 from .chat_notes import Notes
+from .closing import EndsStreams, Streams
 from .shift_left import ShiftLeftLog
 from .user_tools import UserTools
 from .machines import MachineStore
@@ -995,6 +996,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     # Text responses travel compressed (CSS and JS shrink ~4x); compresslevel=5 cuts CPU
     # ~3x vs level 9 with <2% size difference. Starlette leaves SSE streams uncompressed.
+    app.state.streams = Streams()               # HX-131: `__main__._server` ends them
+    app.add_middleware(EndsStreams, streams=app.state.streams)
     app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=5)
 
     _version_q = f"v={static_v}".encode("ascii")
@@ -1028,7 +1031,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
                         headers.append((b"x-frame-options", b"SAMEORIGIN"))
                         if not any(h[0].lower() == b"content-security-policy" for h in headers):
                             headers.append((b"content-security-policy", b"frame-ancestors 'self'"))
-                    if is_static and message.get("status") == 200:
+                    if is_static and message.get("status") in (200, 304):       # 304 renews what the browser keeps
                         cc = b"public, max-age=31536000, immutable" if is_versioned else b"no-cache"
                         headers = [h for h in headers if h[0].lower() != b"cache-control"]
                         headers.append((b"cache-control", cc))

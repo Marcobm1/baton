@@ -296,7 +296,8 @@ Decided while building, where this document was silent or open:
    "Desde el principio"; a part with no sections offers only that.
 7. **Sections** are the `h2` headings (Markdown `#` and `##`), with ids `s-<slug>`,
    unique on the page.
-8. **The position is stored by Baton, not the browser**, so the phone and the PC share
+8. (Since LE-21 "Continue" on home opens the section it names; the offer is for the other ways in.)
+   **The position is stored by Baton, not the browser**, so the phone and the PC share
    it. It is always offered, never jumped to, also when the address has no `#section`;
    the offer goes away when he scrolls a screen away or closes it.
 9. **The outline's line** says only "n % visto" (parts marked read over written parts)

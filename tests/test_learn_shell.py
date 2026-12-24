@@ -161,7 +161,7 @@ def test_home_in_spanish_has_its_three_blocks(tmp_path):
     for key in ("learn_home_start", "learn_review_today", "learn_time_week", "learn_subjects", "learn_mastery_total"):
         assert ES[key] in body, key
     assert ES["learn_part_n_of"] % (1, 2) in body and ES["learn_about_minutes"] % 15 in body
-    assert ES["learn_in_phase"] % ("Teoría", 1) in body
+    assert ES["learn_step_next"] % "The mechanism" in body         # LE-21: the first of its sections
     assert '<span class="learn-ring-n">0 %</span>' in body
     assert body.index("learn-continue-card") < body.index("learn-tiles") < body.index('id="subjects"')
 

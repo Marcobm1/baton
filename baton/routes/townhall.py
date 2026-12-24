@@ -41,6 +41,7 @@ from ..townhall_bridge import (
     total_seconds,
 )
 from ..sse import PING
+from ..tongue import under
 from . import once
 from .deps import CTX, AppContext
 
@@ -328,7 +329,7 @@ async def render_townhall(
         asyncio.to_thread(_recent_turn_times, ctx.townhall.store),
     )
     picker_i18n = {
-        "team": {key[5:]: value for key, value in ctx.t.items() if key.startswith("team_")},
+        "team": under(ctx.t, "team_"),
         "moderator": ctx.t["th_moderator"],
         "timings": timings,
         "choose_family": ctx.t["th_choose_family"],

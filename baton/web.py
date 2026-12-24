@@ -116,7 +116,7 @@ from .update_view import UpdateView, tell as tell_update
 from .web_push import WebPush
 from .web_view import WebViews
 from .web_view import sweep as sweep_visits
-from .tongue import Language, PerDevice, Words, now
+from .tongue import Language, PerDevice, Words, now, under
 from .townhall_bridge import TownHallService
 from .colleague_transport import contained_adapters
 from .orchestration import OrchestrationService, Workspace
@@ -140,6 +140,7 @@ ADMISSION_MAX_QUOTA_AGE_SECONDS = 15 * 60
 ADMISSION_WINDOWS = {"opencode": ("5h", "week", "month")}
 # How often the GPU temperature is checked; read on every round so a test can shorten it.
 THERMAL_CHECK_SECONDS = 5
+TICK_AT_START = True         # the minute's round begins with Huo; a test that wants one asks for it (HX-137)
 _STATIC_V: str | None = None
 
 
@@ -554,7 +555,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     )
 
     def agent_words() -> dict[str, str]:
-        return {k: v for k, v in t.items() if k[:4] in ("agv_", "agm_", "agh_")}
+        return under(t, "agv_", 0) | under(t, "agm_", 0) | under(t, "agh_", 0)
 
     def speak(lang: str) -> None:
         """Change the language of everything that is running (HX-75), but for the devices that chose theirs
@@ -595,10 +596,19 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     # HX-95: while a new version is being checked the folder has it already, and there is nothing to restart.
     templates.env.globals["code_stale"] = lambda: updater.reason != "moving" and not updater.restarting and updater.stale()
     update_view = UpdateView(updater)
-    templates.env.globals["update_words"] = lambda: {k[4:]: v for k, v in t.items() if k.startswith("upd_") and "_note_" not in k} | {"now": update_view.state(notes=False)}
+    templates.env.globals["update_words"] = lambda: {k: v for k, v in under(t, "upd_").items() if not k.startswith("note_") and "_note_" not in k} | {"now": update_view.state(notes=False)}
     shortcuts = keys.Keys(settings.data_dir)                               # HX-81
     templates.env.globals["keys_now"] = shortcuts.page
-    templates.env.globals["list_words"] = lambda: chat_routes.list_words(t, now(settings.lang))      # HX-126
+    list_words: dict[str, dict] = {}
+
+    def words_of_the_list() -> dict:
+        """HX-126: on every page, and always the same ones in a language, so they are picked once (HX-135)."""
+        lang = now(settings.lang)
+        if lang not in list_words:
+            list_words[lang] = chat_routes.list_words(t, lang)
+        return list_words[lang]
+
+    templates.env.globals["list_words"] = words_of_the_list
     templates.env.globals["once"] = lambda: secrets.token_urlsafe(16)      # GN-238: the mark of a page's form
     # TL-03: the build this process serves, <commit7>-<css_v>. Pages carry it in
     # <meta name="huo-build"> and every answer in X-Huo-Build, so a page left open
@@ -885,11 +895,14 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     async def _loop(stopping: asyncio.Event):
         # Check once a minute whether usage or quota refreshes are due; work runs
         # in a thread so HTTP handlers stay responsive.
+        first = True
         while not stopping.is_set():
             try:
-                await asyncio.to_thread(_quota_tick)
+                if TICK_AT_START or not first:
+                    await asyncio.to_thread(_quota_tick)
             except Exception:  # never let the loop die
                 logging.getLogger(__name__).exception("Background tick failed")
+            first = False
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(stopping.wait(), 60)
 
@@ -1003,6 +1016,9 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     _version_q = f"v={static_v}".encode("ascii")
     _build = templates.env.globals["build_id"].encode("ascii")
 
+    # The style sheets ask for the agents' marks with no version, on every page: a day without asking again (HX-135).
+    _AGENT_MARKS = {f"/static/{name}.svg" for name in ("anthropic", "gemini", "openai", "opencode")}
+
     class _StaticCacheAndMarkerMiddleware:
         """Pure-ASGI middleware: adds X-Huo: 1 (GN-118), X-Huo-Build (TL-03) and immutable Cache-Control on
         versioned static assets and self-hosted fonts without BaseHTTPMiddleware overhead."""
@@ -1019,6 +1035,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
             is_font = path.startswith("/static/fonts/")
             qs = scope.get("query_string", b"")
             is_versioned = is_font or (_version_q in qs.split(b"&") if is_static and qs else False)
+            is_mark = path in _AGENT_MARKS
 
             async def _send(message):
                 if message["type"] == "http.response.start":
@@ -1032,7 +1049,8 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
                         if not any(h[0].lower() == b"content-security-policy" for h in headers):
                             headers.append((b"content-security-policy", b"frame-ancestors 'self'"))
                     if is_static and message.get("status") in (200, 304):       # 304 renews what the browser keeps
-                        cc = b"public, max-age=31536000, immutable" if is_versioned else b"no-cache"
+                        cc = (b"public, max-age=31536000, immutable" if is_versioned
+                              else b"public, max-age=86400" if is_mark else b"no-cache")
                         headers = [h for h in headers if h[0].lower() != b"cache-control"]
                         headers.append((b"cache-control", cc))
                     message = {**message, "headers": headers}

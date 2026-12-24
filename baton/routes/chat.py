@@ -46,6 +46,7 @@ from ..workbench import WorkbenchError
 from ..sandbox import is_local_opencode_model, setup_text
 from ..task_models import readable_model_name
 from ..sse import PING
+from ..tongue import under
 from . import once
 from . import shift_left as shift_left_routes
 from .deps import CTX, AppContext
@@ -512,11 +513,11 @@ async def chat_page(
     if own["chat_enter"] == "line":
         chat_js["kbd_hint"] = ctx.t["chat_kbd_hint_line"]
     chat_js |= {"steers": own["chat_busy"] == "steer", "sent_on": ctx.t["more_sent_on"], "sent_open": ctx.t["more_sent_open"]}
-    chat_js["vis"] = {k[4:]: v for k, v in ctx.t.items() if k.startswith("vis_")} | {"off": not own["chat_visuals"]}      # HX-63
+    chat_js["vis"] = under(ctx.t, "vis_") | {"off": not own["chat_visuals"]}      # HX-63
     for part in ("read", "save", "fresh", "outbox"):                                        # HX-83, HX-82
-        chat_js[part] = {k[len(part) + 1:]: v for k, v in ctx.t.items() if k.startswith(part + "_")}
+        chat_js[part] = under(ctx.t, part + "_")
     chat_js["ls"] = _ls_words(ctx.t)
-    more = {k[5:]: v for k, v in ctx.t.items() if k.startswith("more_")} | {"steers": chat_js["steers"], "suggests": own["chat_suggest"]}
+    more = under(ctx.t, "more_") | {"steers": chat_js["steers"], "suggests": own["chat_suggest"]}
     # AO-13: the named checks a goal may end on, by chat folder (names only).
     goal_checks = await asyncio.to_thread(
         goal_check.checks_by_folder, ctx.settings.data_dir, [f["key"] for f in oc["folders"]]
@@ -529,12 +530,12 @@ async def chat_page(
                 if start else None),
         aide=of_aide.short() if of_aide and is_agent else None, proposal=proposed.id if proposed else "",
         selected_folder=folder, dressed=projects.dressed(kept), pinned_projects=await asyncio.to_thread(projects.pinned, ctx.settings.data_dir),
-        chosen_here=bool(start or of_aide) and not request.query_params.get("agent") and not active_thread, linked_prompt=linked_prompt, linked_hidden=linked_hidden, linked_model=model[:200] if is_agent else "", linked_docs=linked_docs, local_folders=local_folders, alt_agents=alt_agents, chat_js=chat_js, find_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("find_")},
-        voice=await asyncio.to_thread(voice_button, ctx), own_enter=own["chat_enter"], own_compact=own["chat_compact"], own_changes=own["chat_changes"], more_strings=more, shared_strings={k[4:]: v for k, v in ctx.t.items() if k.startswith("shr_")}, keys_strings={k[5:]: v for k, v in ctx.t.items() if k.startswith("keys_")},
-        wb_strings={k: v for k, v in ctx.t.items() if k.startswith("wb_")}, pull_strings={k[3:]: v for k, v in ctx.t.items() if k.startswith("pw_")},
+        chosen_here=bool(start or of_aide) and not request.query_params.get("agent") and not active_thread, linked_prompt=linked_prompt, linked_hidden=linked_hidden, linked_model=model[:200] if is_agent else "", linked_docs=linked_docs, local_folders=local_folders, alt_agents=alt_agents, chat_js=chat_js, find_strings=under(ctx.t, "find_"),
+        voice=await asyncio.to_thread(voice_button, ctx), own_enter=own["chat_enter"], own_compact=own["chat_compact"], own_changes=own["chat_changes"], more_strings=more, shared_strings=under(ctx.t, "shr_"), keys_strings=under(ctx.t, "keys_"),
+        wb_strings=under(ctx.t, "wb_", 0), pull_strings=under(ctx.t, "pw_"),
         approval=approval, container_confirm=container_confirm, goal_checks=goal_checks,
         disk=os.name, terminal_ready=ctx.terminal_ready, editor_ready=is_agent and await asyncio.to_thread(here, request),
-        card_strings={key: ctx.t[key] for key in ctx.t if key.startswith("cw_") and not key.startswith("cw_scope")},
+        card_strings={key: text for key, text in under(ctx.t, "cw_", 0).items() if not key.startswith("cw_scope")},
     )
 
 
@@ -544,7 +545,7 @@ _AIDE_WORDS = ("needs_1", "needs_n", "working_1", "working_n", "proposed_1", "pr
 
 def _ls_words(t: Mapping[str, str]) -> dict:
     """HX-91, HX-112: what the list says of his groups, his projects and his helpers."""
-    return {k[3:]: v for k, v in t.items() if k.startswith("ls_")} | {"icons": chat_list.ICONS} | {"aide_" + k: t["hp_" + k] for k in _AIDE_WORDS}
+    return under(t, "ls_") | {"icons": chat_list.ICONS} | {"aide_" + k: t["hp_" + k] for k in _AIDE_WORDS}
 
 
 # HX-126: the words of the chat that its list uses too, for the pages that have the list and no chat (static/thread-list.js).
@@ -599,8 +600,8 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         "search_empty": t["chat_search_empty"], "clear_search": t["chat_clear_search"],
         "untitled": t["chat_untitled"], "new_chat": t["chat_new"],
         "by_start": t["chat_by_start"], "by_msg": t["chat_by_msg"],                     # HX-78
-        **{k: t["chat_" + k] for k in ("by_timer", "by_hook", "by_flow", "repeat_menu")}, "later": {k[11:]: v for k, v in t.items() if k.startswith("chat_later_")},        # HX-79
-        "ans": {k[4:]: v for k, v in t.items() if k.startswith("ans_")}, "ag_cut_next": t["ans_cut_next"],                # HX-88
+        **{k: t["chat_" + k] for k in ("by_timer", "by_hook", "by_flow", "repeat_menu")}, "later": under(t, "chat_later_"),        # HX-79
+        "ans": under(t, "ans_"), "ag_cut_next": t["ans_cut_next"],                # HX-88
         "rename": t["chat_rename"], "del": t["chat_delete"],
         "projects": t["cp_title"], "project_add": t["cp_add"], "project_settings": t["cp_settings_one"],       # HX-68
         # GN-115: delete with Undo, rename in place, Quote, fold long messages, send/queue/stop.
@@ -667,7 +668,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
             "done_reason": t["ag_done_reason"], "closed": t["ag_closed"],
             "ag_effort_missing": t["ag_effort_missing"], "ag_resumed": t["ag_resumed"],
             "web_agent_on": t["wb_web_agent_on"], "web_agent_off": t["wb_web_agent_off"],
-            **{key: text for key, text in t.items() if key.startswith("mcp_n_")},       # HX-69
+            **under(t, "mcp_n_", 0),       # HX-69
             "full_off": t["ag_full_off"], "full_help": t["ag_full_help"],
             "full_off_agent": t["ag_full_off_agent"], "full_help_agent": t["ag_full_help_agent"],
             "full_local_only": t["ag_full_local_only"], "full_abliterated": t["ag_full_abliterated"],
@@ -725,7 +726,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
                 "aside_menu", "aside_title", "aside_help", "aside_placeholder", "aside_send", "aside_add",
                 "aside_close", "aside_starting", "aside_quote", "aside_declined", "aside_err_none")},
             **{key: t["wb_" + key] for key in ("cmp_btn", "cmp_from", "cmp_see")},     # HX-06
-            **{key[3:]: t[key] for key in t if key.startswith("wb_h_")},                # HX-61
+            **under(t, "wb_h_", 3),                # HX-61
             **{key: t[key] for key in (
                 "goal", "goal_chip_off", "goal_chip_on", "goal_off", "goal_off_desc", "goal_turns_one", "goal_turns",
                 "goal_help", "goal_count", "goal_end_btn", "goal_continue", "goal_err_busy",
@@ -769,7 +770,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
             "lh_rounds": t["lh_rounds"],
             "lbl_mode": t["lh_mode"], "lbl_preset": t["chat_preset"],
             # See the loop (CH-12).
-            **{key: t[key] for key in t if key.startswith("loop")},
+            **under(t, "loop", 0),
             # Messages while the model works (CH-13).
             "queue_title": t["lh_queue_title"], "queue_held": t["lh_queue_held"], "queue_now": t["ag_queue_now"],
             "queue_now_help": t["lh_queue_now_help"], "queue_edit": t["chat_edit"],

@@ -27,6 +27,7 @@ from ..chat_notes import MAX_NOTE_CHARS, NoteError
 from ..prompt_links import chat_href
 from ..task_models import readable_model_name
 from ..task_store import UpdateInProgress
+from ..tongue import under
 from . import chat as chats
 from . import looks
 from . import recurring as scheduled
@@ -108,7 +109,7 @@ def _all(ctx: AppContext, one: str = "") -> dict[str, Any]:
 
 def _texts(ctx: AppContext) -> dict[str, str]:
     """The words of the page, and of its tab in the panel of the chat (HX-112)."""
-    return ({k[3:]: v for k, v in ctx.t.items() if k.startswith("hp_")} | {k[5:]: v for k, v in ctx.t.items() if k.startswith(("chat_waits_", "chat_pull_"))}
+    return (under(ctx.t, "hp_") | under(ctx.t, "chat_waits_", 5) | under(ctx.t, "chat_pull_", 5)
             | {k[3:]: ctx.t[k] for k in ("rt_days", "rt_time", "rt_more_times", "rt_less_time", "rt_run_now", "rt_turn_on", "rt_turn_off", "rt_cap", *(f"rt_day_{d}" for d in range(7)))})
 
 

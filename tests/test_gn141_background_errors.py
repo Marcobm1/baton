@@ -1,13 +1,14 @@
 """GN-141: caught background failures are visible without exposing their tracebacks."""
 
 import logging
+import threading
 import time
 
 from fastapi.testclient import TestClient
 
 from baton.background import Steps
 from baton.config import Settings
-from baton.web import create_app
+from baton.web import TICK_AT_START as _AS_IT_COMES, create_app
 
 
 def test_error_report_counts_failures_and_keeps_five_clean_one_line_summaries():
@@ -30,6 +31,18 @@ def test_error_report_counts_failures_and_keeps_five_clean_one_line_summaries():
     assert "\n" not in latest["message"]
     assert "s3cr3t-token" not in repr(report)
     assert "Traceback (most recent call last)" not in repr(report)
+
+
+def test_the_round_of_the_minute_begins_with_huo(tmp_path, monkeypatch):
+    # The other tests open the app without it (conftest.py, HX-137): a Huo just started does not wait a minute.
+    from baton import web
+
+    assert _AS_IT_COMES is True
+    came = threading.Event()
+    monkeypatch.setattr(web, "TICK_AT_START", True)
+    monkeypatch.setattr(web.old_files, "tick", lambda *_args: came.set())
+    with TestClient(create_app(Settings(data_dir=tmp_path, self_update=False))):
+        assert came.wait(30)
 
 
 def test_a_caught_minute_tick_error_raises_the_counter_on_machines(tmp_path, monkeypatch):

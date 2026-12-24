@@ -15,6 +15,7 @@ from fastapi.responses import JSONResponse
 from .. import mcp_read, mcp_servers, mcp_try, projects
 from ..agents import AGENTS
 from ..mcp_servers import McpError
+from ..tongue import under
 from .deps import CTX, AppContext
 from .pulls import private, sent
 
@@ -59,7 +60,7 @@ async def listed(ctx: AppContext = CTX):
 @router.get("/words")
 async def words(ctx: AppContext = CTX):
     """The texts of `mcp-servers.js`. Its address has the build."""
-    return JSONResponse({k[4:]: v for k, v in ctx.t.items() if k.startswith("mcp_") and not k.startswith(("mcp_err_", "mcp_n_"))},
+    return JSONResponse({k: v for k, v in under(ctx.t, "mcp_").items() if not k.startswith(("err_", "n_"))},
                         headers={"Cache-Control": "private, max-age=86400"})
 
 

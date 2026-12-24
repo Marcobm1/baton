@@ -151,6 +151,7 @@ And in Settings, `git log` for "What the last updates brought", 35 ms.
 - `Words` gives the dictionary of the language of who asks, once for each pass over it.
 - `db.held_open()`: while Huo serves, one connection that asks nothing stays open, so no other is the last. Not a pool: a
   connection used again could keep reading an old state if something held a cursor of it, and that is a mistake that would not be seen.
+  (That mistake can no longer happen, and since HX-136 [they are used again](#the-same-connection-again-hx-136-2026-12-24).)
 - `diagnostics.brought()` remembers what a commit brought. `icons.js` reads each icon once and copies it.
 
 ## Before and after (medians of 3, milliseconds)
@@ -234,3 +235,49 @@ folders (270 of them worktrees of finished tasks) that was 10 s of a whole core 
 
 - `nvidia-smi` every 5 s is about 1 % of a core. It is what stops everything when the graphics card is too hot.
 - A very long chat is drawn whole. His have 14 messages at most, and the browser already skips what is off screen (HX-16).
+
+# The words of a page (HX-135, 2026-12-24)
+
+A script gets its words as a group: all those whose name begins with `wb_`, or `ls_`. Each group was made by going over all the words
+of Huo, some four thousand, and a page has a dozen: 36,000 comparisons for each page, and twice that in a chat. It was a third of what a small page took.
+
+- `tongue.under(t, "wb_")` finds the group by halves, in the names put in order once, as one looks up a word in a dictionary. `tests/test_hx135_words.py`
+  checks that it gives the same as before for each group in use, in both languages, and that no page goes over all the words again.
+- The words of the list of conversations, on every page since HX-126, are the same in a language: they are picked once.
+- The drawings of the agents, which the style sheets ask for with no version, are kept by the browser for a day. It asked about them on every page.
+
+Every page was compared with the one before it, in both languages: the same words. The server: `/settings` 48 -> 42 ms, `/chat` 66 -> 55, `/` 18 -> 16.
+
+# The same connection again (HX-136, 2026-12-24)
+
+With one connection held open (HX-98), each question still opened the file and closed it. Measured on his PC, with the computer busy:
+
+| Milliseconds | Opened each time | Used again |
+|---|---:|---:|
+| Read one value | 1.6 | 0.04 |
+| Write one value | 8.4 | 0.4 |
+
+A chat asks some thirty times. So while Huo serves (`db.held_open`), `db.connect` takes a connection from a shelf and gives it back: six wait there at most, and
+two at once are two of them. Outside of that (the commands of `baton`, most tests) each one is opened and closed as always.
+
+**What could go wrong, and what holds it.** HX-98 said no to this: a query read half-way holds the database as it was when it began, so whoever gets
+that connection next would read the old state, and nobody would see it.
+
+- A kept connection (`_Kept`) knows its cursors, and closes those that somebody still has when it is given back. Before, closing the connection did it.
+- One that got a function of its own, a temporary table or another way of committing is closed, not kept. So is one whose block ended with an error.
+- If another file is there now with that name, the connections of the one before are not used.
+- What a write waits for has not changed: it is on the disk before it goes on (`synchronous` stays `FULL`). `NORMAL` would be 0.07 ms, and a power cut could
+  take the last messages with it.
+
+`tests/test_hx136_kept.py` tries each of them; without the closing of the cursors it reads "old" where "new" is.
+
+| The server, milliseconds | HX-134 | HX-135 | HX-136 |
+|---|---:|---:|---:|
+| A chat with Claude Code | 66 | 55 | 15 |
+| The list of conversations | 32 | 31 | 5 |
+| Inbox | 37 | 34 | 10 |
+| Settings | 48 | 42 | 18 |
+| Tasks | 21 | 18 | 7 |
+| Town Hall | 32 | 29 | 16 |
+
+Medians of 12, the better of two rounds, with nothing in the database.

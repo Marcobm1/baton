@@ -61,7 +61,8 @@ def test_reading_by_sections(chromium, served, width, scheme):  # noqa: F811
         assert page.evaluate("[...document.querySelectorAll('.learn-step-end a, [data-learn-sections] a')].every(a => a.getBoundingClientRect().height >= 43.5)")
         # "Leave it here": home, the section above is read and the one below is where he goes on.
         leave = page.locator(f'[data-learn-leave="{ids[4]}"]')
-        with page.expect_response(lambda r: "/position/" in r.url and r.request.method == "POST"):
+        # The request, not its answer: the page is gone by then, and Chromium does not always tell of an answer to a page that left.
+        with page.expect_request(lambda r: "/position/" in r.url and r.method == "POST"):
             leave.click()
         page.wait_for_url(BASE + "/learn")
         assert store.sections(*KEY) == {ids[2], ids[3]} and store.position(*KEY).section == ids[4]

@@ -83,7 +83,7 @@ def test_what_an_update_brought_is_asked_to_git_once(tmp_path):
     assert diagnostics.brought(updater) and len(asked) == 2
 
 
-@pytest.mark.parametrize("path,most", [("/chat?agent=claude-code", 40), ("/settings", 40), ("/tasks", 30)])
+@pytest.mark.parametrize("path,most", [("/chat?agent=claude-code", 2), ("/settings", 2), ("/tasks", 2)])
 def test_a_page_opens_the_database_a_few_times(huo, opened, monkeypatch, path, most):  # noqa: F811
     client = huo[1]
     client.get(path)

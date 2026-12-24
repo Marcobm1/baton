@@ -628,8 +628,8 @@ hidden without scripts and on wide screens, where the Cancel button in the page 
 
 ## Project overview and daily work (2026-12-11)
 
-The attention list gives each decision a row. Projects show current work or the
-next step, priority and progress. Open the name for the project, the live task
+Projects show current work or the next step, what waits for him, priority and
+progress. What happened is in [the inbox](inbox.md) (HX-139). Open the name for the project, the live task
 for its log, or the chevron for context and task actions. The disclosure follows
 the project ID through a live reorder. A phone uses the native status picker
 once its listener is ready. Without scripts the status links remain available.

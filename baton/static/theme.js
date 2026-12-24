@@ -108,7 +108,7 @@
   });
   // HX-75: sizes, widths and letters of this device, as data-type-<key> on <html> (style.css). Each
   // one that is not the usual is in "baton-type"; base.html puts them there before the first paint.
-  var TYPE = ["ui", "chat", "code", "wide", "lines", "font", "mono", "diff", "still", "contrast", "awake", "buzz"];
+  var TYPE = ["ui", "chat", "code", "wide", "lines", "font", "mono", "diff", "still", "contrast", "awake", "buzz", "cards", "recall"];
   function nameOf(key) { return "type" + key.charAt(0).toUpperCase() + key.slice(1); }
   function type() {
     var out = {};
@@ -127,6 +127,7 @@
     else if (value) d.dataset[nameOf(key)] = value;
     else delete d.dataset[nameOf(key)];
     try { localStorage.setItem("baton-type", JSON.stringify(type())); } catch (e) { /* silent: this page only */ }
+    if (!d.dataset.typeRecall) ["huo-recent", "huo-recent-actions"].forEach(function (one) { try { localStorage.removeItem(one); } catch (e) { /* silent: nothing was kept */ } });
     paintType();
     window.dispatchEvent(new Event("resize"));      // what measures itself (the composer, a terminal) does it again
   }
@@ -134,6 +135,13 @@
     b.addEventListener("click", function () { applyType(b.dataset.typeKey, b.dataset.typeValue); });
   });
   document.querySelectorAll("[data-type-reset]").forEach(function (b) { b.addEventListener("click", function () { applyType(null); }); });
+  // HX-139: these two were in a dialog of Projects, each with a key of its own. What he chose there stays.
+  [["huo-remember", "recall", "yes"], ["huo-compact", "cards", "s"]].forEach(function (one) {
+    try {
+      if (localStorage.getItem(one[0]) === "1") applyType(one[1], one[2]);
+      localStorage.removeItem(one[0]);
+    } catch (e) { /* silent: no storage, nothing to bring */ }
+  });
   if (dusk) dusk.addEventListener("change", dress);
   paint();
   paintLook();

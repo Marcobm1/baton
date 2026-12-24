@@ -97,7 +97,7 @@ def test_task_list_updates_in_place_and_typed_text_survives(chromium, tmp_path, 
         sock.close()
 
 
-def test_project_inbox_updates_in_place(chromium, tmp_path, monkeypatch):
+def test_projects_update_in_place(chromium, tmp_path, monkeypatch):
     app = _web(tmp_path, monkeypatch, tmp_path, tmp_path / "gates", lang="en").app
     runner = app.state.ctx.runner
     server, worker, sock = _serve(app)
@@ -108,15 +108,15 @@ def test_project_inbox_updates_in_place(chromium, tmp_path, monkeypatch):
         page.clock.install()
         page.goto(f"http://127.0.0.1:{sock.getsockname()[1]}/?refresh=1")
         page.evaluate("window.notReloaded = true")
-        expect(page.locator(".attn-box")).to_have_count(0)
+        expect(page.locator(".project-card")).to_have_count(1)
         requested = []
         page.on("request", lambda request: requested.append(request.url))
         failed = _task("broken")
-        failed.status = "failed"
+        failed.repo, failed.status, failed.finished_at = "x/demo", "failed", time.time()
         failed.title = "The task that failed"
         runner.store.save(failed)
         page.clock.run_for(61_000)
-        expect(page.locator(".attn-box")).to_contain_text("The task that failed")
+        expect(page.locator(".project-card")).to_contain_text("The task that failed")
         assert page.evaluate("window.notReloaded === true")
         # The update read the cached view, never the forced GitHub reload.
         assert requested and not any("refresh=1" in url for url in requested)

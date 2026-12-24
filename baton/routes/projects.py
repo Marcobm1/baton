@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import hashlib
 import json
 import logging
 import time
@@ -15,7 +14,7 @@ import httpx
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
 
-from .. import chat_approvals, ranking_view, similar, task_map
+from .. import ranking_view, similar, task_map
 from ..github import GitHubError
 from ..project_detail import finished_items, summary_headline
 from ..task_store import Task, UpdateInProgress, new_id, queue_key
@@ -24,15 +23,6 @@ from .deps import CTX, AppContext
 
 router = APIRouter()
 _log = logging.getLogger(__name__)
-
-
-def owner_snooze_key(pid: str, titles: list[str]) -> str:
-    """What "Later" puts off for a project's "Your turn" item (GN-155).
-
-    A short hash of the project and its owner actions: a new or finished action
-    changes the key, so the item comes back by itself."""
-    digest = hashlib.sha1("\n".join([pid, *titles]).encode("utf-8")).hexdigest()[:12]
-    return f"owner:{digest}"
 
 
 def _active_tasks_for(repo: str, ctx: AppContext):
@@ -118,69 +108,11 @@ async def projects_page(
         elif t.finished and rk not in latest_tasks:
             latest_tasks[rk] = t
 
-    # Chat approvals first (GN-83): an agent is stopped until they are answered, and
-    # each one is denied by itself after 10 minutes.
-    # A question with options from Claude (GN-163) is listed the same way, as "question".
-    attention: list[dict] = [{
-        "kind": item["kind"],
-        "project": item["agent_label"],
-        "label": item["title"] or item["folder"],
-        "count": 1,
-        "href": item["href"],
-        "waiting": item["waiting"],
-        "remaining": max(0, int(item["expires"] - time.time())),
-        "folder": item["folder"],
-    } for item in chat_approvals.pending(ctx.agent_chats.open_chats())]
-    for p in projects:
-        actions = p.status.sections.owner_actions
-        if actions:
-            attention.append({
-                "kind": "owner",
-                "project": p.status.name,
-                "label": actions[0].display_title,
-                "count": len(actions),
-                "href": f"/p/{p.id}?tab=next#owner-actions",
-                "snooze_key": owner_snooze_key(p.id, [a.display_title for a in actions]),
-            })
-    seen_repos: set[str] = set()
-    for task in all_tasks:
-        if task.status == "queued" and task.message.startswith("Waiting at an owner checkpoint"):
-            attention.append({"kind": "owner", "project": task.repo.split("/")[-1],
-                              "label": task.title, "count": 1, "href": f"/tasks/{task.id}",
-                              "snooze_key": f"{task.id}:checkpoint"})
-    for t in all_tasks:
-        rk = t.repo.casefold()
-        if rk in seen_repos:
-            continue
-        if t.status == "failed":
-            seen_repos.add(rk)
-            attention.append({
-                "kind": "failed",
-                "project": t.repo.split("/")[-1],
-                "label": t.title,
-                "count": 1,
-                "href": f"/tasks/{t.id}",
-                "snooze_key": f"{t.id}:failed",
-            })
-        elif t.status == "done" and t.pr_url and not t.merged and not t.pr_closed:
-            seen_repos.add(rk)
-            attention.append({
-                "kind": "open_pr",
-                "project": t.repo.split("/")[-1],
-                "label": t.title,
-                "count": 1,
-                "href": f"/tasks/{t.id}",
-                "snooze_key": f"{t.id}:pr",
-            })
-        elif t.status == "done":
-            seen_repos.add(rk)
-
     return ctx.page(
         request, "projects.html", "projects",
         groups=groups, status_filter=status, status_counts=status_counts,
         count=len(projects), errors=errors, no_token=not ctx.settings.github_token,
         running=running, running_tasks=running_tasks, latest_tasks=latest_tasks,
-        attention=attention,
     )
 
 

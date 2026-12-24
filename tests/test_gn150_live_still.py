@@ -27,17 +27,9 @@ def test_task_rows_carry_a_live_key_and_ignore_what_changes_by_itself(tmp_path, 
     assert '<span data-live-ignore class="task-line2-text queue-info">1st · ' in html
 
 
-def test_project_cards_and_attention_items_carry_a_live_key(tmp_path, monkeypatch):
-    c = _web(tmp_path, monkeypatch, tmp_path, tmp_path / "gates", lang="en")
-    failed = _task("broken")
-    failed.status = "failed"
-    c.app.state.ctx.runner.store.save(failed)
-    html = c.get("/?refresh=1").text
-    # GN-155: the key sits on the item's wrapper, which also holds its "Later" button.
-    assert re.search(r'class="attn-row" data-live-key="attn:', html)
+def test_project_cards_carry_a_live_key():
     template = (ROOT / "baton" / "templates" / "projects.html").read_text(encoding="utf-8")
     assert 'data-live-key="project:{{ p.id }}"' in template
-    assert 'class="attn-wait small muted" data-live-ignore' in template
 
 
 def test_script_waits_for_the_thumb_keeps_the_anchor_and_tints():

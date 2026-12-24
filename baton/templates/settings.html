@@ -154,6 +154,8 @@
     {{ device_row('still', [('', t.st_still_system), ('yes', t.st_still_yes)]) }}
     {{ device_row('awake', [('', t.st_awake_no), ('yes', t.st_awake_yes)]) }}
     {{ device_row('buzz', [('', t.st_buzz_yes), ('no', t.st_buzz_no)]) }}
+    {{ device_row('cards', [('', t.st_cards_all), ('s', t.st_cards_s)]) }}
+    {{ device_row('recall', [('', t.st_recall_no), ('yes', t.st_recall_yes)]) }}
     </div>
     <button type="button" class="btn ghost small st-reset" data-type-reset hidden>{{ t.st_look_reset }}</button>
   {% endcall %}

@@ -1,4 +1,4 @@
-"""GN-83: pending chat approvals in the projects page's "Needs attention" box.
+"""GN-83: pending chat approvals in the inbox (HX-127; until HX-139 also on the projects page).
 
 Against the fake ACP agent: a write in Confirm mode waits for the owner. The
 inbox lists it (agent, waiting time, link); the link and the answer check it
@@ -13,7 +13,7 @@ from test_agents_chat import ES, create, env, finished, pending_permission, say,
 
 
 def inbox(env) -> str:  # noqa: F811
-    return env["client"].get("/").text
+    return env["client"].get("/inbox").text
 
 
 def approval_links(page: str) -> list[str]:
@@ -22,16 +22,13 @@ def approval_links(page: str) -> list[str]:
 
 
 def test_a_pending_approval_is_listed_with_agent_waiting_time_and_link(env):  # noqa: F811
-    assert "attn-approval" not in inbox(env)
+    assert not approval_links(inbox(env))
     cid = create(env).json()["id"]
     chat = say(env, cid, "write a.txt listed")
     perm = pending_permission(chat)
 
     page = inbox(env)
-    assert ES["needs_attention"] in page and "attn-approval" in page
-    assert ES["attn_approval"] in page and "<strong>OpenCode</strong>" in page
-    assert ES["attn_waiting"].format(time="&lt;1m") in page
-    assert 'data-remaining="' in page and ES["attn_left"] in page
+    assert ES["ib_waits"] in page and ES["needs_ask_approval"] in page
     [link] = approval_links(page)
     assert link.startswith(f"/approvals/{cid}/{perm['id']}?")
     thread = chat._thread_id
@@ -61,7 +58,7 @@ def test_an_answered_approval_leaves_the_inbox_and_says_already_answered(env):  
     assert client.post(f"/api/agents/{cid}/permission", json={"id": perm["id"], "allow": True},
                        headers=headers).status_code == 200
     finished(chat)
-    assert "attn-approval" not in inbox(env)
+    assert not approval_links(inbox(env))
     assert chat_approvals.state(chat, perm["id"]) == chat_approvals.ANSWERED
 
     # A second answer (another device, a stale page) is told it was already answered.
@@ -83,7 +80,7 @@ def test_an_expired_approval_leaves_the_inbox_and_says_expired(env):  # noqa: F8
     chat = say(env, cid, "write late.txt expired")
     perm = next(e for e in stream(env, cid) if e["type"] == "permission")
     finished(chat)                                    # denied by its timer
-    assert "attn-approval" not in inbox(env)
+    assert not approval_links(inbox(env))
     assert chat_approvals.state(chat, perm["id"]) == chat_approvals.EXPIRED
 
     r = client.post(f"/api/agents/{cid}/permission", json={"id": perm["id"], "allow": True}, headers=headers)
@@ -102,7 +99,7 @@ def test_a_closed_conversation_s_approval_is_expired(env):  # noqa: F811
     perm = pending_permission(chat)
     thread = chat._thread_id
     assert client.post(f"/api/agents/{cid}/close", headers=headers).status_code == 200
-    assert "attn-approval" not in inbox(env)
+    assert not approval_links(inbox(env))
 
     # The conversation is gone: the link's own agent and thread say where to go.
     r = client.get(f"/approvals/{cid}/{perm['id']}?agent=opencode&thread={thread}", follow_redirects=False)

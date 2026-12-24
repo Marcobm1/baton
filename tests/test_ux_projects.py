@@ -1,4 +1,4 @@
-"""UX-2 tests: Projects overview filters, Needs attention tray, deliveries cards, and automatic git diff stats."""
+"""UX-2 tests: Projects overview filters, what waits for the owner in each one, deliveries cards, and automatic git diff stats."""
 
 from __future__ import annotations
 
@@ -70,7 +70,7 @@ def test_db_migrates_existing_tasks_table_adding_diff_stat(tmp_path):
     assert loaded is not None and loaded.diff_stat == diff
 
 
-def test_projects_filters_attention_tray_and_delivery_cards(tmp_path, monkeypatch):
+def test_projects_filters_and_delivery_cards(tmp_path, monkeypatch):
     active_p = github.Project(
         "u/app", "u/app", "STATUS.md", "main", False, "https://github.com/u/app", None,
         parse(
@@ -116,9 +116,9 @@ def test_projects_filters_attention_tray_and_delivery_cards(tmp_path, monkeypatc
 
     client = TestClient(create_app(Settings(data_dir=tmp_path, lang="es", self_update=False)))
 
-    # Overview shows Needs attention tray (owner action + open PR + failed task), live activity, and diff stat.
+    # Overview shows what waits for the owner on its own card, the last task of each one, and diff stat.
     home = client.get("/").text
-    assert "Requiere tu atención" in home
+    assert 'href="/p/u/app?tab=next#owner-actions"' in home and "Te toca" in home
     assert "Check release" in home
     assert "Broken migration" in home
     assert "+85" in home and "-12" in home

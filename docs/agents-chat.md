@@ -1208,6 +1208,8 @@ always means "inside the container, this folder only".
 
 ## Approvals in "Needs attention" (GN-83, 2026-12-02)
 
+Since HX-127 they are in [the inbox](inbox.md), and since HX-139 only there: the box on Projects is gone.
+
 A conversation in Confirm mode stops until the owner allows or denies each
 command or edit. The question used to show only on the chat page (and as a
 Telegram reminder after 30 s). Now the projects page lists it first in its

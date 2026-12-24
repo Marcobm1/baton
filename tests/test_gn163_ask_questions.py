@@ -245,8 +245,8 @@ def test_end_to_end_ask_answer_and_skip(tmp_path, monkeypatch):
         assert client.post(f"/api/agents/{cid}/prompt", json={"text": "ask"}, headers=headers).status_code == 202
         _wait(lambda: bool(chat.pending))
         qid = next(iter(chat.pending))
-        # It is in "Needs attention" as a question.
-        assert "attn-question" in client.get("/").text
+        # It waits in the inbox as a question.
+        assert "is-asks" in client.get("/inbox").text
         # Allow through the approval endpoint is refused; wrong answers are a 400.
         assert client.post(f"/api/agents/{cid}/permission", json={"id": qid, "allow": True},
                            headers=headers).status_code == 400
@@ -294,5 +294,5 @@ def test_the_page_draws_the_card_and_carries_its_words():
         t = strings(lang)
         for key in ("title", "of", "multi", "other", "next", "back", "send", "skip", "expires", "replied"):
             assert t["ag_q_" + key]
-        assert t["attn_question"]
+        assert t["needs_ask_question"]
 

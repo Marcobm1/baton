@@ -1875,6 +1875,13 @@ He said yes to the package `av`. What he says to the bot is written down here, s
 - `Writer._heard` runs in the writer's own thread: what fails there is said to him, because nobody else would see it.
 - **Not tried** with a real voice message and the real model (HX-130).
 
+## HX-139 | Projects has only the projects (2026-12-24)
+
+He agreed to take "Needs attention" and "Activity" out of Projects: the inbox has them ([what went where](inbox.md#projects-has-only-the-projects-hx-139-2026-12-24)).
+
+- `daily.js`, `_daily.html` and `/api/workspace/activity` are gone. `daily.css` has the name of before and is what the dialogs of the chat and of a new task share.
+- A choice of a device goes in `TYPE` of theme.js **and** in the list of base.html; a test looks that they are the same.
+
 **Next:** LE-22 (Python blocks he edits, with hidden tests) needs [two decisions](task-notes.md#le-22) of his first. What waits for Marco: HX-34, HX-101, HX-129 and HX-130.
 
 ## Update protocol

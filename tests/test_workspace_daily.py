@@ -6,20 +6,13 @@ import pytest
 
 from baton.task_store import Task
 from test_chat_browser import chromium as chromium
-from test_queue import _web
 from test_queue_edits_browser import _serve
 from test_workspace_speed import workspace
 
 
-def test_activity_and_attention_privacy(tmp_path, monkeypatch):
+def test_marks_need_the_token(tmp_path, monkeypatch):
     client = workspace(tmp_path, monkeypatch)
     ctx = client.app.state.ctx
-    ctx.store.save(Task("recent", "x/demo", "Read report", "private text", "codex", "local",
-                        10, status="done", finished_at=20))
-    assert client.get("/api/workspace/activity?since=21").json()["counts"] == {}
-    data = client.get("/api/workspace/activity?since=20&repo=x/demo")
-    assert data.json()["counts"] == {"done": 1}
-    assert "private text" not in data.text
     path = "/api/workspace/marks"
     changes = [{"key": "task:pr", "action": "seen"}, {"key": "task:pr", "action": "change"}]
     headers = {"X-CSRF-Token": ctx.csrf_token}
@@ -34,7 +27,7 @@ def test_activity_and_attention_privacy(tmp_path, monkeypatch):
 
 @pytest.mark.skipif(os.environ.get("BATON_VISUAL_SMOKE") != "1", reason="Browser checks")
 @pytest.mark.parametrize("width", [360, 1280])
-def test_shared_stream_daily_and_reconnect(chromium, tmp_path, monkeypatch, width):
+def test_shared_stream_and_reconnect(chromium, tmp_path, monkeypatch, width):
     app = workspace(tmp_path, monkeypatch).app
     ctx = app.state.ctx
     server, worker, sock = _serve(app)
@@ -47,17 +40,13 @@ def test_shared_stream_daily_and_reconnect(chromium, tmp_path, monkeypatch, widt
         first = context.new_page()
         first.on("pageerror", lambda e: errors.append(str(e)))
         first.goto(url)
-        expect(first.locator("#daily-summary")).to_contain_text("Today")
-        first.locator("[data-daily-settings]").click()
-        first.check("#daily-compact")
-        first.keyboard.press("Escape")
-        first.locator(".attn-row [data-snooze-open]").first.click()
-        first.locator("[data-snooze-for=hour]").click()
-        expect(first.locator("[data-snooze-count]")).to_have_text("11")
-        first.wait_for_function("async () => Object.keys(await (await fetch('/api/workspace/marks')).json()).length > 0")
         second = context.new_page()
         second.on("pageerror", lambda e: errors.append(str(e)))
         second.goto(url + "/tasks")
+        second.locator(".task-list [data-snooze-open]").first.click()
+        second.locator("[data-snooze-for=hour]").click()
+        expect(second.locator("[data-snooze-fold]")).to_have_text("Snoozed (1)")
+        second.wait_for_function("async () => Object.keys(await (await fetch('/api/workspace/marks')).json()).length > 0")
         second.wait_for_timeout(900)
         assert len(streams) == 1
         start = time.monotonic()
@@ -65,12 +54,7 @@ def test_shared_stream_daily_and_reconnect(chromium, tmp_path, monkeypatch, widt
                             time.time()-20, status="done", finished_at=time.time()-2))
         expect(second.locator(".task-title", has_text="Fresh report")).to_be_visible(timeout=15000)
         print("delivery-ms", width, round((time.monotonic()-start)*1000))
-        expect(first.locator("#daily-summary")).to_contain_text("1 finished")
-        first.locator(".daily-heading").click()
-        first.locator(".daily-row").first.click()
-        expect(first.locator("#daily-detail")).to_have_text("Fresh report")
-        first.keyboard.press("Escape")
-        first.select_option("#daily-focus", "x/demo")
+        expect(first.locator(".project-card")).to_contain_text("Fresh report")
         assert first.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         first.keyboard.press("Control+k")
         first.fill("#workspace-jump input", "dmeo")
@@ -83,12 +67,8 @@ def test_shared_stream_daily_and_reconnect(chromium, tmp_path, monkeypatch, widt
         other = browser.new_context()
         try:
             phone = other.new_page()
-            phone.goto(url)
-            expect(phone.locator("[data-snooze-count]")).to_have_text("11")
-            other.set_offline(True)
-            expect(phone.locator("#daily-summary")).to_contain_text("Offline")
-            other.set_offline(False)
-            expect(phone.locator("#daily-summary")).to_contain_text("finished")
+            phone.goto(url + "/tasks")
+            expect(phone.locator("[data-snooze-fold]")).to_have_text("Snoozed (1)")
         finally:
             other.close()
         first.close()
@@ -237,7 +217,7 @@ def test_idle_request_budget(chromium, tmp_path, monkeypatch):
                 requests = []
                 page.on("request", lambda r, log=requests: log.append(r.url) if r.resource_type == "fetch" else None)
                 page.goto(url)
-                page.wait_for_function("document.querySelector('#daily-summary').textContent.includes('Today')")
+                page.wait_for_function("window.BatonLive")
                 if enabled:
                     page.wait_for_function("typeof window.beat === 'function'")
                     page.evaluate("window.beat('ready')")
@@ -255,36 +235,6 @@ def test_idle_request_budget(chromium, tmp_path, monkeypatch):
         print("idle-fetch-count", counts)
         assert counts[0] >= 16 and 0 < counts[1] <= counts[0] * 0.3
     finally:
-        server.should_exit = True
-        worker.join(timeout=5)
-        sock.close()
-
-
-@pytest.mark.skipif(os.environ.get("BATON_VISUAL_SMOKE") != "1", reason="Browser checks")
-def test_return_to_spanish_mobile_view(chromium, tmp_path, monkeypatch):
-    app = _web(tmp_path, monkeypatch, tmp_path, tmp_path / "gates", lang="es").app
-    server, worker, sock = _serve(app)
-    url = f"http://127.0.0.1:{sock.getsockname()[1]}"
-    browser, expect = chromium
-    context = browser.new_context(viewport={"width": 360, "height": 800}, color_scheme="dark",
-                                  is_mobile=True, has_touch=True)
-    try:
-        page = context.new_page()
-        page.goto(url)
-        summary = page.locator("#daily-summary")
-        expect(summary).to_contain_text("Hoy")
-        page.goto("about:blank")
-        app.state.ctx.store.save(Task("new", "x/demo", "Probar móvil", "", "codex", "local",
-                                    time.time() - 50, status="failed", finished_at=time.time()))
-        page.wait_for_timeout(1100)  # The endpoint uses a half-open interval of whole seconds.
-        page.goto(url)
-        expect(summary).to_have_text("Desde tu última visita · 1 finalizada · 1 fallida")
-        summary.click()
-        page.locator(".daily-row").first.click()
-        expect(page.locator("#daily-detail")).to_have_text("Probar móvil")
-        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
-    finally:
-        context.close()
         server.should_exit = True
         worker.join(timeout=5)
         sock.close()

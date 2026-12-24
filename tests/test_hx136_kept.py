@@ -48,7 +48,9 @@ def test_a_question_does_not_open_the_file_again(tmp_path, opened):
 
 def test_outside_of_that_each_one_is_closed(tmp_path, opened):
     db.set_meta_value(tmp_path, "one", "1")
-    assert db.meta_value(tmp_path, "one") == "1" and len(opened) == 3 and all(map(_closed, opened))
+    opened.clear()                                          # the first one may have made the tables
+    db.set_meta_value(tmp_path, "one", "2")
+    assert db.meta_value(tmp_path, "one") == "2" and len(opened) == 2 and all(map(_closed, opened))
 
 
 def test_a_query_left_half_way_does_not_keep_the_old_answer(tmp_path):

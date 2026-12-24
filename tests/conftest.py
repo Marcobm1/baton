@@ -416,6 +416,57 @@ def _host_claude_rules_hidden(monkeypatch):
     monkeypatch.setattr(claude_own, "allowed", lambda: real() if os.environ.get("CLAUDE_CONFIG_DIR") != host else [])
 
 
+_MOULD: list[bytes] = []
+
+
+@pytest.fixture(autouse=True)
+def _a_new_database_is_a_copy(request, monkeypatch, tmp_path_factory):
+    # HX-137: nearly every test has a database of its own, and making its hundred tables was a good part of what a small one took. The
+    # first one of each process is made as Huo makes it, and the others are copies of it. Not where that is what is tried, nor where the
+    # folder has something of an older Huo to bring in.
+    from baton import db
+
+    if request.module.__name__.rpartition(".")[2] == "test_db":
+        return
+    real = db._ensure_initialized
+
+    def made(data_dir, path):
+        if db._file_key(path) is None and not any((path.parent / name).exists() for name in ("tasks.json", "ranking.sqlite3")):
+            if not _MOULD:
+                first = tmp_path_factory.mktemp("mould")
+                real(first, first / db.DB_NAME)
+                _MOULD.append((first / db.DB_NAME).read_bytes())
+            with db._init_lock:
+                if db._file_key(path) is None:
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(_MOULD[0])
+                    db._schema_init_count += 1
+                    db._initialized[path] = db._file_key(path)
+        real(data_dir, path)
+
+    monkeypatch.setattr(db, "_ensure_initialized", made)
+
+
+_HEAD: list[str] = []
+
+
+@pytest.fixture(autouse=True)
+def _the_commit_of_huo_is_asked_once(monkeypatch):
+    # HX-137: each app that a test opens asks git which commit it runs, a program for each. It is the same one in the whole run.
+    from baton import self_update
+
+    here, real = Path(self_update.__file__).resolve().parent.parent, self_update.command
+
+    def command(root, argv, *args, **how):
+        if list(argv) != ["git", "rev-parse", "HEAD"] or Path(root).resolve() != here:
+            return real(root, argv, *args, **how)
+        if not _HEAD:
+            _HEAD.append(real(root, argv, *args, **how))
+        return _HEAD[0]
+
+    monkeypatch.setattr(self_update, "command", command)
+
+
 @pytest.fixture(autouse=True)
 def _host_git_config_hidden(monkeypatch, tmp_path_factory):
     # GN-196: the owner's PC sets a global core.hooksPath (agent-guard, GN-191)

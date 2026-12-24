@@ -194,6 +194,13 @@ found missing are HX-127, HX-128 and HX-129.
 
 One inbox, done on 2026-12-24 ([what it is and why](inbox.md)).
 
+## HX-137
+
+Huo tests each new version on his PC before it goes in. The suite took 2 minutes on 2026-12-04 and 21 on 2026-12-24, and that night, with the computer busy, it went over
+its hour and the update waited. Measure on GitHub's Windows, not on his PC, which tests and which fixtures take the time; make them lighter without trying less.
+
+Check: the time of the `test (windows-latest)` job before and after, and the same number of tests.
+
 ## HX-132
 
 From the phone, speaking is easier than writing. Huo already turns voice into text on this computer ([dictation](dictation.md)), so a voice message to the bot

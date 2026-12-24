@@ -234,3 +234,15 @@ folders (270 of them worktrees of finished tasks) that was 10 s of a whole core 
 
 - `nvidia-smi` every 5 s is about 1 % of a core. It is what stops everything when the graphics card is too hot.
 - A very long chat is drawn whole. His have 14 messages at most, and the browser already skips what is off screen (HX-16).
+
+# The words of a page (HX-135, 2026-12-24)
+
+A script gets its words as a group: all those whose name begins with `wb_`, or `ls_`. Each group was made by going over all the words
+of Huo, some four thousand, and a page has a dozen: 36,000 comparisons for each page, and twice that in a chat. It was a third of what a small page took.
+
+- `tongue.under(t, "wb_")` finds the group by halves, in the names put in order once, as one looks up a word in a dictionary. `tests/test_hx135_words.py`
+  checks that it gives the same as before for each group in use, in both languages, and that no page goes over all the words again.
+- The words of the list of conversations, on every page since HX-126, are the same in a language: they are picked once.
+- The drawings of the agents, which the style sheets ask for with no version, are kept by the browser for a day. It asked about them on every page.
+
+Every page was compared with the one before it, in both languages: the same words. The server: `/settings` 48 -> 42 ms, `/chat` 66 -> 55, `/` 18 -> 16.

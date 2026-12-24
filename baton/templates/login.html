@@ -16,6 +16,7 @@
       var d = document.documentElement, theme = "auto";
       d.classList.add("js");
       try { theme = localStorage.getItem("baton-theme") || "auto"; } catch (e) {}
+      try { sessionStorage.removeItem("huo-list-was"); } catch (e) {} // signed out: the names of his conversations go too
       if (theme === "light" || theme === "dark") d.dataset.theme = theme;
     })();
   </script>

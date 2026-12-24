@@ -164,6 +164,12 @@
   function place() {
     if (!from?.isConnected) return;
     const r = from.getBoundingClientRect(), wide = card.offsetWidth, edge = 8, above = r.top - edge * 2;
+    if (from.closest(".rail")) {                 // HX-126: beside the rail, up from the button
+      card.style.left = r.right + edge * 2 + "px";
+      card.style.maxHeight = r.bottom - edge * 2 + "px";
+      card.style.top = Math.max(edge, r.bottom - card.offsetHeight) + "px";
+      return;
+    }
     card.style.left = Math.max(edge, Math.min(innerWidth - wide - edge, r.right - wide)) + "px";
     card.style.maxHeight = Math.max(180, above) + "px";
     card.style.top = Math.max(edge, r.top - card.offsetHeight - edge) + "px";

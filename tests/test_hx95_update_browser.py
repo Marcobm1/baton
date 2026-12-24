@@ -50,7 +50,7 @@ def test_the_button_says_how_the_update_goes(chromium, huo, width, height, kind,
         page.goto(base + "/chat?agent=claude-code")
         if width < 960:
             page.locator(".sidebar-toggle").click()
-        spot = page.locator(".lk-foot [data-update-spot]")
+        spot = page.locator(".lk-foot [data-update-spot]" if width < 960 else ".rail [data-update-spot]")
         expect(spot).to_be_visible()
         expect(spot).to_have_attribute("data-tone", tone)
         spot.click()
@@ -79,10 +79,11 @@ def test_there_is_no_button_while_there_is_nothing_to_say(chromium, huo):  # noq
     with chat_site(app) as base:
         page = browser.new_page(viewport={"width": 1440, "height": 900})
         page.goto(base + "/chat?agent=claude-code")                       # the first time here nothing is news
-        expect(page.locator(".lk-foot .theme-cycle")).to_be_visible()
-        expect(page.locator(".lk-foot [data-update-spot]")).to_be_hidden()
+        expect(page.locator(".rail .theme-cycle")).to_be_visible()
+        expect(page.locator(".rail [data-update-spot]")).to_be_hidden()
         page.goto(base + "/tasks")
-        expect(page.locator(".side-foot [data-update-spot]")).to_be_hidden()
+        expect(page.locator(".rail .theme-cycle")).to_be_visible()
+        expect(page.locator(".rail [data-update-spot]")).to_be_hidden()
         page.close()
 
 
@@ -98,7 +99,7 @@ def test_the_other_pages_have_it_too(chromium, huo, width, height):  # noqa: F81
         if width < 960:
             expect(page.locator(".tab-more [data-update-dot]")).to_be_visible()
             page.locator(".tab-more > summary").click()
-        spot = page.locator(".tab-update" if width < 960 else ".side-update")
+        spot = page.locator(".tab-update" if width < 960 else ".rail [data-update-spot]")
         expect(spot).to_be_visible()
         _look(page, f"tasks-{width}")
         spot.click()
@@ -117,11 +118,11 @@ def test_a_page_of_the_version_before_says_it_there(chromium, huo):  # noqa: F81
         page.goto(base + "/chat?agent=claude-code")
         page.route("**/api/needs", lambda route: route.fulfill(status=200, headers={"X-Huo-Build": "ccccccc-1", "Content-Type": "application/json"}, body='{"keys": [], "items": []}'))
         page.evaluate("fetch('/api/needs')")
-        spot = page.locator(".lk-foot [data-update-spot]")
+        spot = page.locator(".rail [data-update-spot]")
         expect(spot).to_have_attribute("data-tone", "go")
         assert page.locator(".stale-code").count() == 0
         page.goto(base + "/tasks")
-        page.evaluate("document.querySelector('.sidebar').style.display = 'none'; fetch('/api/needs')")
+        page.evaluate("document.querySelector('.rail').style.display = 'none'; fetch('/api/needs')")
         expect(page.locator(".stale-code")).to_be_visible()                # with no button in sight, as always
         page.close()
 
@@ -151,7 +152,7 @@ def test_the_page_and_its_app_talk(chromium, huo):  # noqa: F811
         page.evaluate("HuoNotices.badge(3)")
         assert {"do": "badge", "n": 3} in page.evaluate("said")
 
-        spot, card = page.locator(".lk-foot [data-update-spot]"), page.locator("#up-card")
+        spot, card = page.locator(".rail [data-update-spot]"), page.locator("#up-card")
         page.evaluate("HuoShell.tell({ state: 'current' })")
         expect(page.locator("html")).to_have_attribute("data-shell", "desktop")
         expect(spot).to_be_hidden()
@@ -202,7 +203,7 @@ def test_the_top_bars_leave_room_for_the_buttons_of_a_window(chromium, huo):  # 
             assert after["x"] + after["width"] <= 1440 - 138 or after["y"] >= 40, path
             assert before["y"] < 60 or path == "/settings"
             _look(page, "window" + path.split("?")[0].replace("/", "-"))
-        assert page.evaluate("getComputedStyle(document.querySelector('.side-top')).webkitAppRegion || 'drag'") == "drag"
+        assert page.evaluate("getComputedStyle(document.querySelector('.lk-top')).webkitAppRegion || 'drag'") == "drag"
         page.goto(base + "/chat?agent=claude-code")
         page.add_style_tag(content=WINDOW)
         page.locator("[data-panel-toggle]").click()

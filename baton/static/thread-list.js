@@ -27,12 +27,14 @@ SOFTWARE.
 (function () {
   // The words: those of the chat, or on another page only those of the list.
   var STR = null;
-  function str(key, fallback) {
+  function words() {
     if (STR === null) {
-      try { STR = JSON.parse((document.getElementById("chat-strings") || document.getElementById("list-strings")).textContent) || {}; } catch (e) { STR = {}; } // silent: English words
+      try { STR = JSON.parse((document.getElementById("list-strings") || document.getElementById("chat-strings")).textContent) || {}; } catch (e) { STR = {}; } // silent: English words
     }
-    return STR[key] || fallback;
+    return STR;
   }
+  function str(key, fallback) { return words()[key] || fallback; }
+  function token() { var meta = document.querySelector('meta[name="huo-csrf"]'); return meta ? meta.content : ""; }
   function icon(name) { return window.HuoIcon ? window.HuoIcon.el(name) : document.createTextNode(""); }
 
   // ---- Delete with Undo and rename in place (GN-115) ------------------------------------------
@@ -268,12 +270,12 @@ SOFTWARE.
 
   // Sidebar thread history controller shared by local and agents chat.
   function start(opts) {
-    var shell = document.querySelector("[data-chat-shell]");
+    var shell = document.querySelector(".shell"), page = document.documentElement;
     var listEl = document.querySelector("[data-thread-list]");
     var searchEl = document.querySelector("[data-thread-search]");
     var backdrop = document.querySelector("[data-sidebar-backdrop]");
-    var sidebarEl = shell ? shell.querySelector(".chat-sidebar") : null;
-    var toggleBtns = shell ? Array.from(shell.querySelectorAll("[data-sidebar-toggle]")) : [];
+    var sidebarEl = document.querySelector(".chat-sidebar");
+    var toggleBtns = Array.from(document.querySelectorAll("[data-sidebar-toggle]"));
     var newBtn = document.querySelector("[data-sidebar-new]");
     if (!shell || !listEl) return { refresh: function () {}, setActive: function () {}, closeDrawer: function () {} };
 
@@ -295,10 +297,11 @@ SOFTWARE.
     var lastThreads = [], away = [], pinnedProjects = first.pinned_projects || [];      // `away`: the ones he put off (HX-58)
     var opener = null;
 
-    // Desktop history is a column. Only the mobile overlay owns a Back entry.
+    // Where there is room the list is a column, there or folded on every page (HX-126: base.html says so before the
+    // first paint). On a phone it is a drawer over the page, and only that owns a Back entry.
     var wide = window.matchMedia("(min-width: 960px)");
     function syncHistory() {
-      var visible = wide.matches ? !shell.classList.contains("history-folded") : shell.classList.contains("sidebar-open");
+      var visible = wide.matches ? page.dataset.list !== "folded" : shell.classList.contains("sidebar-open");
       toggleBtns.forEach(function (b) { b.setAttribute("aria-expanded", String(visible)); });
     }
 
@@ -326,11 +329,9 @@ SOFTWARE.
     toggleBtns.forEach(function (b) {
       b.addEventListener("click", function () {
         if (wide.matches) {
-          var folded = shell.classList.toggle("history-folded");
+          if (page.dataset.list === "folded") delete page.dataset.list; else page.dataset.list = "folded";
+          try { localStorage.setItem("huo-list", page.dataset.list || ""); } catch (e) { /* silent: this page only */ }
           syncHistory();
-          // The pressed button goes away with the list, or with the header's: the focus moves to the other.
-          var next = toggleBtns.find(function (t) { return !!sidebarEl && sidebarEl.contains(t) !== folded; });
-          if (next) next.focus();
           return;
         }
         var opening = !shell.classList.contains("sidebar-open");
@@ -986,11 +987,11 @@ SOFTWARE.
             pick(th.id, ev.shiftKey);
             return;
           }
+          L.noteSearch();
           if (th.agent === currentAgent && opts.onSelect) {
             ev.preventDefault();
             if (th.id !== activeId) L.step();
             L.stay();
-            L.noteSearch();
             window.HuoFindNext = th.found ? th.found.text.slice(th.found.at, th.found.at + th.found.len) : "";
             activeId = th.id;
             markSeen(th, true);
@@ -1260,7 +1261,7 @@ SOFTWARE.
             if (match) opts.onActiveMeta(match);
           }
         })
-        .catch(function () {});
+        .catch(function (error) { console.warn("The list of conversations was not drawn:", error && error.message); });
     }
 
     if (searchEl) {
@@ -1285,7 +1286,7 @@ SOFTWARE.
 
     L.take(first);
     if (Array.isArray(opts.initialThreads)) render(opts.initialThreads);
-    if (lastThreads.length >= PAGE || L.asks()) refresh();     // how many older ones there are, and what the page was not told
+    if (!opts.initialThreads || lastThreads.length >= PAGE || L.asks()) refresh();     // how many older ones there are, and what the page was not told
     // A delete started, was undone or went through (here or from the header menu).
     document.addEventListener("baton-threads-changed", function () { refresh(); });
 
@@ -1322,6 +1323,15 @@ SOFTWARE.
     setInterval(function () { if (!still()) refresh(); }, 60000);
     document.addEventListener("visibilitychange", function () { if (!still()) refresh(); });
 
+    // HX-126: what the next page shows until its own list is drawn (_threads.html): the same rows, none of them open.
+    window.addEventListener("pagehide", function () {
+      if (!drawnAs || searchEl && searchEl.value || showArchived()) return;
+      var rows = listEl.cloneNode(true), build = document.querySelector('meta[name="huo-build"]');
+      rows.querySelectorAll(".is-active, [aria-current], .rename-input").forEach(function (el) { el.classList.remove("is-active"); el.removeAttribute("aria-current"); });
+      try { sessionStorage.setItem("huo-list-was", JSON.stringify({ build: build ? build.content : "", lang: page.lang, html: rows.innerHTML, top: listEl.scrollTop })); }
+      catch (e) { /* silent: the next page draws it from nothing */ }
+    });
+
     function setActive(id) {
       activeId = id || "";
       if (activeId) L.stay();
@@ -1346,10 +1356,9 @@ SOFTWARE.
 
   // HX-57: a model writes the conversation's name again; it shows on the name itself while it does.
   function nameAgain(id, node) {
-    var root = document.querySelector("[data-chat-root]"), T = {};
-    try { T = JSON.parse(document.getElementById("chat-strings").textContent) || {}; } catch (_e) { T = {}; } // silent: English words
+    var T = words();
     if (node) node.classList.add("is-naming");
-    return fetch("/api/chat-threads/" + encodeURIComponent(id) + "/name", { method: "POST", headers: { "X-Baton-CSRF": root ? root.dataset.csrf : "" } })
+    return fetch("/api/chat-threads/" + encodeURIComponent(id) + "/name", { method: "POST", headers: { "X-Baton-CSRF": token() } })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) throw new Error(j.detail || ""); return j.title; }); })
       .then(function (title) { document.dispatchEvent(new Event("baton-threads-changed")); return title; })
       .catch(function (e) { window.BatonNotify.toast(e.message || T.name_none || "No model answered.", { kind: "bad" }); return ""; })
@@ -1414,4 +1423,8 @@ SOFTWARE.
     start: start, listLabels: listLabels, remove: deleteWithUndo, rename: renameInPlace, undoBar: showUndoBar, askWorkers: askCancelWorkers,
     nameAgain: nameAgain, soonItems: soonItems, repeatOf: repeatOf
   };
+  // On the chat its own script starts the list, with what is open. Everywhere else nothing is, and its rows are plain links.
+  if (!document.querySelector("[data-chat-root]")) {
+    start({ csrf: token(), T: words(), labels: listLabels(words()), onNew: function () { location.href = "/chat"; } });
+  }
 })();

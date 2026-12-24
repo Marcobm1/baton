@@ -1,6 +1,6 @@
 // HX-91: what he does with the list of conversations: groups of his own, the order by hand (menu or mouse), those that are
 // done, only some projects, another project for one, the last searches, back and forward, and what weighs on this computer.
-//   HuoList.start(ctx) → what `initSidebar` (chat-common.js) asks while it draws; `ctx` is its own side of it.
+//   HuoList.start(ctx) → what `start` (thread-list.js) asks while it draws; `ctx` is its own side of it.
 (() => {
   "use strict";
   const FILTER = "huo-list-projects", SEARCHES = "huo-recent-searches", DONE = "huo-done-open", QUIET = "huo-strain-quiet", PAGE = 20;
@@ -397,7 +397,7 @@
         bell = el("button", "lk-icon ls-strain"); bell.type = "button"; bell.append(icon("activity"));
         bell.setAttribute("aria-haspopup", "menu"); bell.setAttribute("aria-expanded", "false");
         bell.addEventListener("click", openWeight);
-        document.querySelector(".lk-foot")?.prepend(bell);
+        document.querySelector(".lk-brand")?.after(bell);
       }
       bell.title = text; bell.setAttribute("aria-label", text);
     }

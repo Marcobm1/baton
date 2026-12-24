@@ -144,7 +144,7 @@ const panel = {
     }})).catch(error => window.BatonNotify.toast(t("failed"), {kind: "bad"}) || console.warn("Outside files failed to load:", error?.name));
   },
   width(px) {
-    const top = Math.max(360, Math.min(innerWidth * .7, innerWidth - 700));
+    const top = Math.max(360, Math.min(innerWidth * .7, innerWidth - 752));      // what is left holds the rail, the list and the conversation
     this.px = Math.round(Math.max(360, Math.min(px, top)));
     this.shell.style.setProperty("--wb-width", this.px + "px");
     this.grip.setAttribute("aria-valuenow", this.px);

@@ -67,31 +67,31 @@ def test_back_and_forward_only_in_a_window_of_its_own(chromium, huo):  # noqa: F
     with chat_site(app) as base:
         page = browser.new_page(viewport={"width": 1440, "height": 820})
         page.goto(base + "/tasks")
-        expect(page.locator(".side-top .side-toggle")).to_be_visible()
-        expect(page.locator(".lk-steps")).to_be_hidden()                       # a browser has its own
+        expect(page.locator(".rail [data-sidebar-toggle]")).to_be_visible()
+        expect(page.locator(".lk-steps:visible")).to_have_count(0)             # a browser has its own
         page.add_init_script(SHELL)
         page.goto(base + "/chat?agent=claude-code")
         page.evaluate("HuoShell.tell({ state: 'current' })")
-        expect(page.locator(".lk-steps [data-past]")).to_have_count(2)
+        expect(page.locator(".lk-steps [data-past]:visible")).to_have_count(2)
         _look(page, "steps-chat")
-        page.locator('.lk-steps [data-past="back"]').click()
+        page.locator('.lk-top [data-past="back"]').click()
         expect(page).to_have_url(re.compile("/tasks$"))
         page.evaluate("HuoShell.tell({ state: 'current' })")
         _look(page, "steps-tasks")
-        page.locator('.lk-steps [data-past="forward"]').focus()
+        page.locator('.lk-top [data-past="forward"]').focus()
         page.keyboard.press("Enter")
         expect(page).to_have_url(re.compile("/chat"))
-        # Folded to its icons, the list still has them.
+        # With the list folded, the rail has them.
         page.goto(base + "/tasks")
         page.evaluate("HuoShell.tell({ state: 'current' })")
-        page.locator(".side-toggle").click()
-        expect(page.locator('.lk-steps [data-past="back"]')).to_be_in_viewport(ratio=1)
-        middle = page.locator(".sidebar").evaluate("""e => [...e.querySelectorAll('.side-top .mark, .side-foot .icon')].filter(i => i.checkVisibility()).map(i => i.getBoundingClientRect()).map(b => Math.round(b.left + b.width / 2))""")
-        assert len(middle) >= 3 and max(middle) - min(middle) <= 1                     # one under the other
+        page.locator(".rail [data-sidebar-toggle]").click()
+        expect(page.locator('.lk-steps [data-past="back"]:visible')).to_be_in_viewport(ratio=1)
+        middle = page.locator(".rail").evaluate("""e => [...e.querySelectorAll('.icon')].filter(i => i.checkVisibility()).map(i => i.getBoundingClientRect()).map(b => Math.round(b.left + b.width / 2))""")
+        assert len(middle) >= 12 and max(middle) - min(middle) <= 1                     # one under the other
         _look(page, "steps-folded")
         # A telephone has its own gesture.
         page.evaluate("HuoShell.run({ data: JSON.stringify({ shell: 'android', version: '1', os: 'android', update: {} }) })")
-        expect(page.locator(".lk-steps")).to_be_hidden()
+        expect(page.locator(".lk-steps:visible")).to_have_count(0)
         page.close()
 
 

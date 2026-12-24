@@ -147,7 +147,7 @@
     }
   });
 
-  const pages = Array.from(document.querySelectorAll("#side-nav a"), a => ({
+  const pages = Array.from(document.querySelectorAll("#side-nav a[href]"), a => ({
     title: a.querySelector(".side-text").textContent, href: a.getAttribute("href")
   }));
   pages.push({title: labels.flows, href: "/tasks/workflows"});        // HX-80: half of a page of the menu

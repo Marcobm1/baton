@@ -1331,4 +1331,5 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-23: HX-123: asked for in the chat, a helper is created with its skills and its hours, up to three ([how](docs/helpers.md))
 
 ### Log
+- 2026-12-23 (claude-code): LE-28: learn_readings.html, learn-log.css, `_group` in routes/learn_log.py, `plain_address` in learn_log.py; tests/test_learn_log.py, tests/test_learn_log_browser.py
 - 2026-12-23 (claude-code): HX-122: `WAKES` in recurring.py, `_look` in routes/flow_steps.py, `Pulls.main`, `TaskStore.ended_in`; tests/test_hx122_wakes.py, tests/test_hx122_pages.py

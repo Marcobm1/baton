@@ -83,7 +83,7 @@ from .reach import Reach
 from .routes import AppContext, register_routes
 from .routes import flow_steps as flow_steps_routes
 from .voice import Voice
-from .routes import chat_list as chat_list_routes
+from .routes import chat as chat_routes, chat_list as chat_list_routes
 from .routes import pull_watch as pull_watch_routes
 from .routes import recurring_chat as recurring_chat_routes
 from .routes import agent_tools as agent_tools_routes
@@ -589,6 +589,7 @@ def create_app(settings: Settings | None = None, *, restart=None) -> FastAPI:
     templates.env.globals["update_words"] = lambda: {k[4:]: v for k, v in t.items() if k.startswith("upd_") and "_note_" not in k} | {"now": update_view.state(notes=False)}
     shortcuts = keys.Keys(settings.data_dir)                               # HX-81
     templates.env.globals["keys_now"] = shortcuts.page
+    templates.env.globals["list_words"] = lambda: chat_routes.list_words(t, now(settings.lang))      # HX-126
     templates.env.globals["once"] = lambda: secrets.token_urlsafe(16)      # GN-238: the mark of a page's form
     # TL-03: the build this process serves, <commit7>-<css_v>. Pages carry it in
     # <meta name="huo-build"> and every answer in X-Huo-Build, so a page left open

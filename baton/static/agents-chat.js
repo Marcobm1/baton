@@ -877,11 +877,7 @@
       else if (confirmRadio) confirmRadio.checked = true;
       var msg = T.fixed.replace("{model}", info.model).replace("{folder}", info.folder);
       if (fixedText) fixedText.textContent = msg; else if (fixed) fixed.textContent = msg;
-      if (fullBadge) {
-        fullBadge.hidden = info.mode !== "full" && info.mode !== "host";
-        fullBadge.textContent = info.mode === "host" ? T.host_badge : T.full_badge;
-        fullBadge.classList.toggle("is-host", info.mode === "host");
-      }
+      if (fullBadge) fullBadge.hidden = info.mode !== "full";      // "On this computer" is said once, in the message box (HX-126)
       if (webBadge) webBadge.hidden = !info.open_web;
     } else {
       if (fullBadge) fullBadge.hidden = true;

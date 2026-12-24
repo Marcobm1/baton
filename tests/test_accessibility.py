@@ -92,8 +92,8 @@ def test_accessibility_attributes_in_rendered_html(tmp_path, monkeypatch, lang, 
     client, thread_id = _make_client(tmp_path, monkeypatch, lang=lang)
 
     home = client.get("/").text
-    assert 'aria-controls="side-nav"' in home
-    assert 'aria-expanded="true"' in home
+    assert '<nav id="side-nav" class="rail" aria-label="' in home
+    assert 'data-sidebar-toggle aria-controls="chat-sidebar" aria-expanded="true"' in home
     assert f'data-label-prefix="{theme_prefix}"' in home
     assert f'data-label-auto="{auto_name}"' in home
     assert f'data-label-light="{light_name}"' in home
@@ -145,7 +145,7 @@ def test_keyboard_walk_menus_dialogs_and_focus_return(tmp_path, monkeypatch, wid
             # 1. Global toggles on / (sidebar on desktop, theme cycle on both, More menu on phone).
             page.goto("http://testserver/")
             if not mobile:
-                side_btn = page.locator(".sidebar [data-sidebar-toggle]")
+                side_btn = page.locator(".rail [data-sidebar-toggle]")
                 pw.expect(side_btn).to_have_attribute("aria-expanded", "true")
                 side_btn.focus()
                 page.keyboard.press("Enter")
@@ -153,7 +153,7 @@ def test_keyboard_walk_menus_dialogs_and_focus_return(tmp_path, monkeypatch, wid
                 page.keyboard.press("Enter")
                 pw.expect(side_btn).to_have_attribute("aria-expanded", "true")
 
-                theme_btn = page.locator(".sidebar [data-theme-cycle]")
+                theme_btn = page.locator(".rail [data-theme-cycle]")
                 pw.expect(theme_btn).to_have_attribute("aria-label", "Mode: Auto")
                 theme_btn.focus()
                 page.keyboard.press("Enter")
@@ -187,21 +187,20 @@ def test_keyboard_walk_menus_dialogs_and_focus_return(tmp_path, monkeypatch, wid
                 page.keyboard.press("Enter")
                 pw.expect(drawer_btn).to_have_attribute("aria-expanded", "true")
                 pw.expect(page.locator("[data-sidebar-new]")).to_be_focused()
-                # Global sidebar state was not corrupted by opening the chat drawer.
-                assert page.evaluate("document.documentElement.dataset.sidebar") == "collapsed"
+                # The drawer of a phone says nothing of the column of a wide window.
+                assert page.evaluate("document.documentElement.dataset.list") is None
                 page.keyboard.press("Escape")
                 pw.expect(drawer_btn).to_have_attribute("aria-expanded", "false")
                 pw.expect(drawer_btn).to_be_focused()
             else:
                 # Folding desktop history never opens a mobile drawer.
-                rail_btn = page.locator(".chat-sidebar [data-sidebar-toggle]")
+                rail_btn = page.locator(".rail [data-sidebar-toggle]")
                 before = rail_btn.get_attribute("aria-expanded")
                 rail_btn.focus()
                 page.keyboard.press("Enter")
                 assert rail_btn.get_attribute("aria-expanded") != before
-                # HX-30: that button went away with the list; the focus is on the header's, which brings it back.
-                pw.expect(page.locator(".chat .sidebar-toggle")).to_be_focused()
-                assert not page.locator("[data-chat-shell]").evaluate("el => el.classList.contains('sidebar-open')")
+                pw.expect(rail_btn).to_be_focused()                 # HX-126: the button stays where it was
+                assert not page.locator(".shell").evaluate("el => el.classList.contains('sidebar-open')")
 
             # Chat overflow menu: Enter opens, focuses first item, ArrowDown navigates, Escape returns focus.
             # Its items, in groups (HX-41): find and rename; then where the conversation goes on.
@@ -361,7 +360,7 @@ def test_phone_touch_targets_are_at_least_44px_and_states_not_colour_only(tmp_pa
             # Global phone shell: top bar + More sheet + connection states not by colour alone.
             page.goto("http://testserver/")
             assert not page.evaluate("document.documentElement.scrollWidth > document.documentElement.clientWidth + 2")
-            for sel in (".mobile-brand", ".mobile-top [data-theme-cycle]", "[data-tab-more] > summary"):
+            for sel in (".mobile-top [data-sidebar-toggle]", ".mobile-top [data-theme-cycle]", "[data-tab-more] > summary"):
                 b = box(page.locator(sel))
                 assert b["h"] >= 44 and b["w"] >= 44, (sel, b)
 

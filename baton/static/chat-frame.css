@@ -6,20 +6,17 @@
 .paper-night .page-chat ::-webkit-scrollbar { width: 6px; height: 6px; }
 .paper-night .page-chat ::-webkit-scrollbar-thumb { background: var(--track); border-radius: 999px; }
 .paper-night .page-chat ::-webkit-scrollbar-track { background: transparent; }
+/* The rail opens and folds the list, and a new one starts from the list (HX-126). */
 @media (min-width: 960px) {
-  .paper-night .chat-shell { grid-template-columns: var(--side-width, 272px) minmax(0, 1fr); }
-  .paper-night .chat-shell.history-folded { grid-template-columns: minmax(0, 1fr); }
-  .paper-night .chat-shell:not(.history-folded) .chat-topbar :is(.sidebar-toggle, .chat-new-icon) { display: none; }
+  .paper-night .chat-topbar .sidebar-toggle, .paper-night:not([data-list="folded"]) .chat-topbar .chat-new-icon { display: none; }
 }
-@media (min-width: 1100px) {
-  .paper-night .chat-shell.has-panel { grid-template-columns: min(var(--side-width, 256px), 24vw) minmax(360px, 1fr) var(--wb-width, 540px); }
-  .paper-night .chat-shell.has-panel.history-folded { grid-template-columns: minmax(360px, 1fr) var(--wb-width, 540px); }
-}
+/* With the panel open the list gives up some of its width. */
+@media (min-width: 1100px) { :root:has(.chat-shell.has-panel) { --list-w: min(var(--side-width, 256px), 22vw); } }
 
 /* --- header -------------------------------------------------------------------------- */
 .paper-night .chat .chat-topbar { min-height: 52px; height: 52px; padding: 0 .65rem 0 1.25rem; border-bottom: 0; background: var(--bg); }
 .paper-night .chat-topbar-main { gap: 0; }
-.paper-night .chat-topbar-main > :is(.sidebar-toggle, .chat-exit) { margin-right: .5rem; }
+.paper-night .chat-topbar-main > .sidebar-toggle { margin-right: .5rem; }
 .paper-night .chat-topbar-meta { display: contents; }
 .paper-night .chat-topbar .chat-meta-chip { order: 1; border-radius: 0; flex: 0 1 auto; max-width: 16rem; padding: 0; border: 0; background: none; font: 400 var(--fs-base)/20px var(--sans); color: var(--muted); }
 .paper-night .chat-topbar .chat-meta-chip:not([hidden], .chat-meta-branch) { display: inline-flex; align-items: center; }
@@ -129,7 +126,6 @@
 /* --- phone --------------------------------------------------------------------------- */
 @media (max-width: 959px) {
   .paper-night .chat .chat-topbar { padding: 0 .35rem; }
-  .paper-night .chat-topbar :is(.space-trigger) { display: none; }
   .paper-night .chat-topbar-actions :is(.btn, .chat-menu-trigger), .paper-night .chat .chat-topbar .sidebar-toggle { min-width: 44px; width: 44px; height: 44px; min-height: 44px; padding: 0; }
   .paper-night .composer-chips .cc-chip { height: 44px; min-height: 44px; } .paper-night .composer-chips .cc-icon-chip { min-width: 44px; justify-content: center; }
   .paper-night .chat .cc-send[data-mode] { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
@@ -148,7 +144,8 @@
 .paper-night .ag-turn-fold:hover { background: none; color: var(--ink); }
 .paper-night .ag-turn-caret { order: 2; } .paper-night .ag-turn-caret .icon { width: 14px; height: 14px; }
 @media (max-width: 959px) {
-  .paper-night .chat .chat-topbar .sidebar-toggle { border: 0; background: none; color: var(--muted); }
+  .paper-night .chat .chat-topbar .sidebar-toggle { justify-content: center; border: 0; background: none; color: var(--muted); }
+  .paper-night .chat .chat-topbar .sidebar-toggle .icon { width: 18px; height: 18px; }
   .paper-night .chat .composer .composer-chips { flex-wrap: nowrap; overflow: visible; }
   .paper-night .chat .composer .composer-chips::before { content: none; }
   .paper-night .chat .composer .composer-chips [data-attach-btn] { order: 0; }
@@ -190,7 +187,7 @@
 .paper-night .chat-log > :is(.ag-tool, .ag-tool-group) + :is(.ag-tool, .ag-tool-group) { margin-top: -.85rem; }
 .paper-night .chat .cc-send[data-mode="stop"] { background: var(--bad); color: var(--on-accent) !important; }
 .paper-night .ag-full-badge { margin-left: .6rem; padding: .1rem .5rem; background: color-mix(in srgb, var(--bad) 14%, var(--bg)); color: var(--bad); font: 500 var(--fs-xs)/1.5 var(--sans); letter-spacing: 0; text-transform: lowercase; white-space: nowrap; }
-.paper-night .ag-full-badge:is(.is-host, .is-web) { background: color-mix(in srgb, var(--warn) 14%, var(--bg)); color: var(--warn); }
+.paper-night .ag-full-badge.is-web { background: color-mix(in srgb, var(--warn) 14%, var(--bg)); color: var(--warn); }
 .paper-night .ag-full-badge::first-letter { text-transform: uppercase; }
 .paper-night .scroll-bottom { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--raised); color: var(--muted); }
 .paper-night .scroll-bottom .icon { width: 16px; height: 16px; }

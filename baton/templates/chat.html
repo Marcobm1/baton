@@ -6,7 +6,6 @@
 {% block styles %}
 <link rel="stylesheet" href="/static/workbench.css?v={{ css_v }}">
 <link rel="stylesheet" href="/static/replay.css?v={{ css_v }}">
-<link rel="stylesheet" href="/static/thread-list.css?v={{ css_v }}">
 <link rel="stylesheet" href="/static/chat.css?v={{ css_v }}">
 <link rel="stylesheet" href="/static/answer.css?v={{ css_v }}">
 <link rel="stylesheet" href="/static/chat-frame.css?v={{ css_v }}">
@@ -30,55 +29,6 @@
 {% set empty_text = t['ag_empty' ~ suffix] if is_agent else t.chat_empty %}
 {% set suggestions = [t.chat_sug_arch, t.chat_sug_diff, t.chat_sug_plan] if is_agent else [t.chat_sug_explain, t.chat_sug_review, t.chat_sug_ideas] %}
 <div class="chat-shell" data-chat-shell>
-  <aside id="chat-sidebar" class="chat-sidebar" aria-label="{{ t.chat_history }}">
-    <div class="lk-top">
-      <button type="button" class="lk-icon" data-sidebar-toggle aria-controls="chat-sidebar" aria-expanded="false" aria-label="{{ t.chat_history }}" title="{{ t.chat_history }}">{{ icon('sidebar') }}</button>
-      <a class="lk-brand" href="/" title="{{ t.projects }}"><img src="/static/huo-icon.svg?v={{ css_v }}" width="20" height="20" alt="">{{ title }}</a>
-      {{ conn_status('sidebar') }}
-      {{ steps() }}
-    </div>
-    <div class="lk-search">
-      <label>{{ icon('search') }}<input type="search" data-thread-search placeholder="{{ 'Buscar' if lang == 'es' else 'Search' }}" aria-label="{{ t.chat_search }}"></label>
-      <button type="button" class="lk-icon" data-list-projects aria-haspopup="true" aria-expanded="false" aria-label="{{ t.ls_filter }}" title="{{ t.ls_filter }}">{{ icon('folder') }}</button>
-      <span class="lk-icon lk-group" title="{{ 'Agrupar historial' if lang == 'es' else 'Group history' }}">{{ icon('filter') }}
-      <select data-history-view aria-label="{{ 'Agrupar historial' if lang == 'es' else 'Group history' }}"
-              data-unassigned="{{ 'Sin proyecto' if lang == 'es' else 'No project' }}"
-              data-more="{{ 'Ver {n} más' if lang == 'es' else 'Show {n} more' }}"
-              data-less="{{ 'Ver menos' if lang == 'es' else 'Show less' }}">
-        <option value="date">{{ 'Por fecha' if lang == 'es' else 'By date' }}</option>
-        <option value="project">{{ 'Por proyecto' if lang == 'es' else 'By project' }}</option>
-        <option value="archived">{{ 'Archivadas' if lang == 'es' else 'Archived' }}</option>
-      </select>
-      </span>
-      <button type="button" class="lk-icon" data-sidebar-new aria-label="{{ t.chat_new }}" title="{{ t.chat_new }}">{{ icon('compose') }}</button>
-    </div>
-    <div class="thread-list" data-thread-list>
-      {% if not threads %}
-      <div class="thread-empty">
-        <p class="muted small">{{ t.chat_history_empty }}</p>
-        <p class="muted small thread-empty-hint">{{ t.chat_history_empty_hint }}</p>
-      </div>
-      {% endif %}
-    </div>
-    <div class="lk-foot">
-      {{ space_button('lk-icon') }}
-      <a class="lk-icon" href="/tasks" aria-label="{{ t.tasks_nav or 'Tasks' }}" title="{{ t.tasks_nav or 'Tasks' }}">{{ icon('tasks') }}</a>
-      <a class="lk-icon" href="/quotas" aria-label="{{ t.quotas }}" title="{{ t.quotas }}">{{ icon('quotas') }}</a>
-      <a class="lk-icon" href="/settings" aria-label="{{ t.st_title }}" title="{{ t.st_title }}">{{ icon('settings') }}</a>
-      <button class="lk-icon" type="button" data-jump hidden aria-haspopup="dialog" aria-label="{{ t.jump }}" title="{{ t.jump }}">{{ icon('keyboard') }}</button>
-      {{ look_button('lk-icon lk-look') }}
-      <button type="button" class="theme-cycle" data-theme-cycle
-              data-label-prefix="{{ t.theme }}" data-label-auto="{{ t.theme_auto }}"
-              data-label-light="{{ t.theme_light }}" data-label-dark="{{ t.theme_dark }}"
-              aria-label="{{ t.theme }}" title="{{ t.theme }}">
-        <span data-when="auto">{{ icon('auto') }}</span><span data-when="light">{{ icon('light') }}</span><span data-when="dark">{{ icon('dark') }}</span>
-      </button>
-      {{ update_button('lk-icon') }}
-    </div>
-    <div class="side-grip" data-side-grip role="separator" aria-orientation="vertical" aria-valuemin="220" aria-valuemax="460" aria-label="{{ t.chat_side_width }}" tabindex="0"></div>
-  </aside>
-  <div class="chat-sidebar-backdrop" data-sidebar-backdrop></div>
-
   <div class="chat-pane">
     <section class="chat is-blank" data-chat-root data-enter="{{ own_enter }}" data-drop="{{ t.chat_drop }}" data-agent="{{ agent }}" data-csrf="{{ csrf }}"
              {% if is_agent %}data-agents data-container-confirm="{{ '1' if container_confirm else '0' }}" data-sandbox-ready="{{ '1' if oc.sandbox_ready else '0' }}" data-sandbox-setup="{{ oc.sandbox_setup or '' }}" data-confirm-setup="{{ oc.confirm_setup if oc.confirm_setup is defined else (oc.sandbox_setup or '') }}"{% else %}data-chat{% endif %}>
@@ -86,7 +36,6 @@
         <div class="chat-topbar-main">
           <button type="button" class="btn ghost small sidebar-toggle" data-sidebar-toggle aria-controls="chat-sidebar" aria-expanded="false" aria-label="{{ t.chat_history }}">{{ icon('sidebar') }}</button>
           {{ conn_status('mobile') }}
-          {{ space_button('chat-exit') }}
           <h2 class="chat-topbar-title" data-chat-title>{{ active_thread.title if active_thread and active_thread.title else t.chat_new }}</h2>
           <div class="chat-topbar-meta">
             {% if is_agent %}<a class="chat-meta-chip chat-meta-aide" data-chat-aide hidden></a>{% endif %}
@@ -444,11 +393,8 @@
     <script src="/static/review-loader.js?v={{ css_v }}" defer></script>
     <script id="chat-bootstrap" type="application/json">{{ dict(list_first, **{'threads': threads, 'active_thread': active_thread, 'selected_folder': selected_folder, 'aide': aide, 'proposal': proposal, 'linked_prompt': linked_prompt, 'linked_hidden': linked_hidden, 'linked_model': linked_model, 'shared': 'shared' in request.query_params, 'starts': starts, 'chosen_here': chosen_here, 'projects': dressed, 'pinned_projects': pinned_projects, 'favourites': oc.fav or [], 'fast': oc.fast or [], 'new_models': oc.new or [], 'linked_docs': linked_docs or [], 'goal_checks': goal_checks or {}})|tojson }}</script>
     <script src="/static/code-colour.js?v={{ css_v }}" defer></script>
-    <script src="/static/chat-list.js?v={{ css_v }}" defer></script>
-    <script src="/static/thread-list.js?v={{ css_v }}" defer></script>
     <script src="/static/chat-common.js?v={{ css_v }}" defer></script>
     <script src="/static/diagram.js?v={{ css_v }}" defer></script>
-    <script src="/static/menu.js?v={{ css_v }}" defer></script>
     <script src="/static/frame.js?v={{ css_v }}" defer></script>
     <script src="/static/visuals.js?v={{ css_v }}" defer></script>
     <script src="/static/chat-files.js?v={{ css_v }}" defer></script>
@@ -458,14 +404,12 @@
     <script src="/static/chat-answers.js?v={{ css_v }}" defer></script>
     <script src="/static/chat-hands.js?v={{ css_v }}" defer></script>
     <script src="/static/phone.js?v={{ css_v }}" defer></script>
-    <script src="/static/chat-swipe.js?v={{ css_v }}" defer></script>
     <script src="/static/chat-outbox.js?v={{ css_v }}" defer></script>
     <script src="/static/chat-marks.js?v={{ css_v }}" defer></script>
     <script id="find-strings" type="application/json">{{ find_strings|tojson }}</script>
     <script src="/static/chat-find.js?v={{ css_v }}" defer></script>
     <script id="keys-strings" type="application/json">{{ keys_strings|tojson }}</script>
     <script src="/static/chat-keys.js?v={{ css_v }}" defer></script>
-    <script src="/static/chat-recent.js?v={{ css_v }}" defer></script>
     {% if not can_chat %}<script src="/static/chat-saved.js?v={{ css_v }}" defer></script>{% endif %}
     {% if is_agent and can_chat %}<script id="wb-strings" type="application/json">{{ wb_strings|tojson }}</script>
     <script src="/static/workbench-loader.js?v={{ css_v }}" defer></script>

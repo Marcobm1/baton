@@ -96,15 +96,14 @@ def test_chat_owns_the_viewport_and_history_collapses(chromium, server):
     page = browser.new_page(viewport={"width": 1280, "height": 800})
     try:
         assert page.goto(f"{base}/chat?agent=codex").ok
-        toggle = page.locator("[data-sidebar-toggle]:visible")     # the list's, or the header's when it is folded
+        toggle = page.locator("[data-sidebar-toggle]:visible")     # HX-126: one, on the rail, whether it is folded or not
         expect(toggle).to_have_attribute("aria-expanded", "true")
-        expect(page.locator(".sidebar, .tab-bar, .mobile-top")).to_have_count(0)
+        expect(page.locator(".tab-bar, .mobile-top")).to_have_count(0)
         toggle.click()
         expect(page.locator("#chat-sidebar")).to_be_hidden()
         expect(toggle).to_be_focused()
-        expect(page.locator(".chat-exit")).to_be_visible()
         expect(page.locator("button[data-new]")).to_be_visible()
-        assert page.locator(".chat-pane").bounding_box()["width"] == 1280
+        assert page.locator(".chat-pane").bounding_box()["width"] == 1280 - 52
         page.set_viewport_size({"width": 390, "height": 700})
         header_toggle = page.locator(".sidebar-toggle")
         expect(header_toggle).to_have_attribute("aria-expanded", "false")

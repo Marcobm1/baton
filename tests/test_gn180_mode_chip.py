@@ -86,7 +86,7 @@ def test_work_folders_and_session_places_are_marked(env):
 @pytest.mark.parametrize("lang", ["en", "es"])
 def test_the_page_script_gets_the_host_strings(env, lang):
     t = strings(lang)
-    for key in ("ag_host", "ag_host_help", "ag_host_badge", "ag_mode_changed_host", "ag_place_host", "ag_place_container"):
+    for key in ("ag_host", "ag_host_help", "ag_mode_changed_host", "ag_place_host", "ag_place_container"):
         assert t[key]
     client, _ = env
     page = client.get("/chat?agent=codex").text

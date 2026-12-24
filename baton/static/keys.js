@@ -37,14 +37,15 @@
   // A title that says its press, "Terminal (Ctrl+J)", says the one it has now.
   document.querySelectorAll("[data-key-title]").forEach(function (el) {
     var text = window.HuoKey.text(el.dataset.keyTitle);
-    el.title = (el.getAttribute("aria-label") || el.title) + (text ? " (" + text + ")" : "");
+    var said = (el.dataset.tip || el.getAttribute("aria-label") || el.title) + (text ? " (" + text + ")" : "");
+    if (el.dataset.tip) el.dataset.tip = said; else el.title = said;      // the rail draws its own (HX-126)
   });
   document.querySelectorAll("[data-key-text]").forEach(function (el) { el.textContent = (window.HuoKey.keys(el.dataset.keyText)[0] || []).join(" "); });
 
   // ---------------------------------------------------------------- on every page
   function writing(at) { return at.closest && at.closest("input, textarea, select, [contenteditable]"); }
-  // F6: from one part of the page to the next: the list, the conversation, the message, the panel, the terminal.
-  var AREAS = [".chat-sidebar, .sidebar", document.querySelector("[data-log]") ? "[data-log]" : "main", ".composer", "[data-workbench]", "[data-terminal-drawer]"], last = new Map();
+  // F6: from one part of the page to the next: the places, the list, the conversation, the message, the panel, the terminal.
+  var AREAS = [".rail", ".chat-sidebar", document.querySelector("[data-log]") ? "[data-log]" : "main", ".composer", "[data-workbench]", "[data-terminal-drawer]"], last = new Map();
   function area(by) {
     var here = AREAS.map(function (what) { return Array.from(document.querySelectorAll(what)).find(function (el) { return el.getClientRects().length > 0; }); })
       .filter(function (el, i, all) { return el && all.indexOf(el) === i; });
@@ -65,7 +66,12 @@
     settings: function () { location.href = "/settings"; return true; },
     usage: function () { location.href = "/quotas"; return true; },
     theme: function () { var t = window.HuoTheme; if (t) t.apply(t.dark() ? "light" : "dark"); return !!t; },
-    "new": function () { if (document.querySelector("[data-chat-root]")) return false; location.href = "/chat"; return true; }
+    "new": function () { if (document.querySelector("[data-chat-root]")) return false; location.href = "/chat"; return true; },
+    list: function () {
+      var one = !document.querySelector("[data-chat-root]") && Array.from(document.querySelectorAll("[data-sidebar-toggle]")).find(function (el) { return el.getClientRects().length > 0; });
+      if (one) one.click();
+      return !!one;
+    }
   };
   document.addEventListener("keydown", function (event) {
     if (event.defaultPrevented || event.isComposing || event.repeat || document.querySelector("dialog[open]")) return;

@@ -17,6 +17,5 @@
 <div class="fl" data-flows data-csrf="{{ csrf }}"></div>
 <script id="fl-strings" type="application/json">{{ texts|tojson }}</script>
 <script id="fl-first" type="application/json">{{ first|tojson }}</script>
-<script src="/static/menu.js?v={{ css_v }}" defer></script>
 <script type="module" src="/static/flows.js?v={{ css_v }}"></script>
 {% endblock %}

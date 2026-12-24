@@ -1,22 +1,13 @@
 /* HX-108, HX-112: his helpers. Quiet as the rest: grey for what is there, colour only for how it stands. The frame of the
    page is the one of the workflows (flows.css): the list beside the one that is open, and on a phone one after the other. */
 
-/* ---- a helper in a list, and its mark with how it stands on the corner ---- */
-.hp-tile { position: relative; display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 9px; background: var(--row-on); } .hp-face { display: block; width: 100%; height: 100%; border-radius: inherit; object-fit: contain; object-position: bottom; }
-.hp-tile > i { position: absolute; right: -4px; bottom: -4px; width: 12px; height: 12px; border: 2px solid var(--hp-ground, var(--bg)); border-radius: 50%; } .hp-tile > i.is-asks { background: var(--accent); }
-.hp-tile > i.is-going { border: 0; background: var(--hp-ground, var(--bg)); } .hp-tile > i.is-going::after { content: ""; position: absolute; inset: 1.5px; border: 2px solid var(--accent-text); border-top-color: transparent; border-radius: 50%; animation: hp-turn 1.6s linear infinite; }
-@keyframes hp-turn { to { transform: rotate(1turn); } } @media (prefers-reduced-motion: reduce) { .hp-tile > i.is-going::after { animation: none; } }
+/* ---- a helper in a list; its mark, with how it stands on the corner, is in thread-list.css: every page has it (HX-126) ---- */
 .fl-runs.hp-box { grid-template-columns: 17rem minmax(0, 1fr); border: 0; border-radius: 0; background: none; } .hp-box > .fl-list { padding: .1rem .8rem .4rem 0; } .hp-box > .fl-one { padding: .1rem 0 2rem 1.75rem; }
 .hp-box > .fl-list a { display: flex; gap: .7rem; min-height: 50px; padding: .4rem .55rem; } .hp-box > .fl-list li + li { margin-top: 2px; }
 .hp-said { flex: 1; min-width: 0; } .hp-said :is(strong, small) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .hp-said strong { font-weight: 500; line-height: 1.4; } .hp-said small { color: var(--muted); font-size: var(--fs-sm); line-height: 1.5; } .hp .hp-said small.is-asks { color: var(--accent-text); }
 .hp-box > .fl-list time { flex: none; align-self: flex-start; padding-top: .15rem; color: var(--faint); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 
-/* In the side list of the chat: its mark, its name over how it stands, and the arrow at the end of the row. */
-.paper-night .thread-folder[data-aide] > summary { gap: .6rem; min-height: 46px; padding: .3rem .5rem; border-radius: var(--radius-sm); list-style: none; --hp-ground: var(--sidebar); } .thread-folder[data-aide] > summary::-webkit-details-marker { display: none; }
-.thread-folder[data-aide] > summary > .hp-tile { width: 30px; height: 30px; overflow: visible; }
-.ls-aide-said { flex: 1; min-width: 0; } .ls-aide-said > span { display: block; } .ls-aide-said > span:first-child { color: var(--ink); font-weight: 500; line-height: 1.4; } .ls-aide-line { color: var(--muted); font-weight: 400; font-size: var(--fs-sm); line-height: 1.45; } .ls-aide-line.is-asks { color: var(--accent-text); }
-.paper-night .thread-folder[data-aide] > summary::before { order: 9; margin: 0 0 0 .1rem; opacity: .7; } .paper-night .thread-folder[data-aide] > summary > small { padding-left: 0; }
-.paper-night .thread-folder[data-aide] .thread-item { padding-left: 2.95rem; } .hp-list button, .hp-box > .fl-list a { width: 100%; }
+.hp-list button, .hp-box > .fl-list a { width: 100%; }
 .paper-night main .hp-list button { display: flex; align-items: center; gap: .7rem; min-height: 50px; padding: .4rem .55rem; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink); font: 400 var(--fs-base)/1.4 var(--sans); text-align: left; cursor: pointer; } .paper-night main .hp-list button:hover { background: var(--row-hover); filter: none; } .hp-list time { align-self: flex-start; color: var(--faint); font-size: var(--fs-sm); } .hp-all > .btn { margin: .6rem 0 0 .55rem; }
 
 /* ---- the home of one: the same on its page and in the panel of its chat ---- */

@@ -114,7 +114,7 @@ def test_the_card_of_the_update_says_it(chromium, huo, width, mode):  # noqa: F8
         page.goto(base + "/chat?agent=claude-code")
         if width < 960:
             page.locator(".sidebar-toggle").click()
-        page.locator(".lk-foot [data-update-spot]").click()
+        page.locator(".lk-foot [data-update-spot]" if width < 960 else ".rail [data-update-spot]").click()
         card = page.locator("#up-card")
         expect(card.locator(".up-notes").first.locator("li")).to_have_text(["write a.txt xgoes on by itself"])
         page.wait_for_timeout(100)

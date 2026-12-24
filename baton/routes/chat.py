@@ -10,6 +10,7 @@ import re
 import secrets
 import threading
 import time
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Annotated, Any, Literal
 from urllib.parse import quote
@@ -512,7 +513,7 @@ async def chat_page(
     chat_js["vis"] = {k[4:]: v for k, v in ctx.t.items() if k.startswith("vis_")} | {"off": not own["chat_visuals"]}      # HX-63
     for part in ("read", "save", "fresh", "outbox"):                                        # HX-83, HX-82
         chat_js[part] = {k[len(part) + 1:]: v for k, v in ctx.t.items() if k.startswith(part + "_")}
-    chat_js["ls"] = {k[3:]: v for k, v in ctx.t.items() if k.startswith("ls_")} | {"icons": chat_list.ICONS} | {"aide_" + k: ctx.t["hp_" + k] for k in _AIDE_WORDS}               # HX-91, HX-112
+    chat_js["ls"] = _ls_words(ctx.t)
     more = {k[5:]: v for k, v in ctx.t.items() if k.startswith("more_")} | {"steers": chat_js["steers"], "suggests": own["chat_suggest"]}
     # AO-13: the named checks a goal may end on, by chat folder (names only).
     goal_checks = await asyncio.to_thread(
@@ -537,6 +538,32 @@ async def chat_page(
 
 # HX-112: how a helper stands, as its page says it, for its row in the list.
 _AIDE_WORDS = ("needs_1", "needs_n", "working_1", "working_n", "proposed_1", "proposed_n", "looking", "quiet")
+
+
+def _ls_words(t: Mapping[str, str]) -> dict:
+    """HX-91, HX-112: what the list says of his groups, his projects and his helpers."""
+    return {k[3:]: v for k, v in t.items() if k.startswith("ls_")} | {"icons": chat_list.ICONS} | {"aide_" + k: t["hp_" + k] for k in _AIDE_WORDS}
+
+
+# HX-126: the words of the chat that its list uses too, for the pages that have the list and no chat (static/thread-list.js).
+_LIST_WORDS = (
+    "archive", "archived_done", "archived_empty", "archived_tag", "bulk", "bulk_archived", "bulk_delete", "bulk_n", "bulk_select", "bulk_stop",
+    "bulk_sure", "by_start", "clear_search", "copy_all", "copy_branch", "copy_id", "copy_link", "copy_menu", "del", "delete_failed", "deleted", "error",
+    "gl_merged", "gl_messages", "gl_you", "group_away", "group_earlier", "group_needs", "group_pinned", "group_today", "group_yesterday", "history_empty",
+    "history_empty_hint", "lang", "mark_unread", "name_again", "name_none", "new_here", "new_in", "new_window", "older", "only_off", "only_this",
+    "open_project", "pin", "pin_project", "place_failed", "project_settings", "projects", "pull_closed", "pull_draft", "pull_merged", "pull_open", "rename",
+    "rename_failed", "rename_label", "repeat_menu", "row_menu", "search_empty", "sn_cancel", "sn_day", "sn_done", "sn_hour", "sn_menu", "sn_ok", "sn_pick",
+    "sn_title", "sn_tomorrow", "sn_tonight", "sn_wake", "state_approval", "state_failed", "state_limit", "state_question", "state_running", "state_unread",
+    "state_waiting", "time_day", "time_hour", "time_min", "time_now", "unarchive", "undo", "unpin", "untitled", "waits_checks", "waits_helpers", "waits_tasks",
+    "word_approval", "word_back", "word_done", "word_draft", "word_failed", "word_limit", "word_question", "word_running", "word_waiting")
+
+
+def list_words(t: Mapping[str, str], lang: str) -> dict:
+    """The words of the list by itself. A chat has them among its own."""
+    said = _chat_strings(t, lang, "local")
+    return {key: said[key] for key in _LIST_WORDS if key in said} | {
+        "ls": _ls_words(t), "ans": {"copy_path": t["ans_copy_path"]}, "recent": t["keys_recent"],
+        **{key: t[key] for key in ("wreq_also_cancel", "wreq_also_cancel_one", "wreq_cancel", "wreq_delete", "wreq_delete_title")}}
 
 
 async def _start_with(ctx: AppContext, prefs: dict, own: dict | None = None) -> tuple[dict, str]:
@@ -644,7 +671,7 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
             "full_local_only": t["ag_full_local_only"], "full_abliterated": t["ag_full_abliterated"],
             "full_badge": t["ag_full_badge"], "confirm_label": t["ag_confirm"], "full_label": t["ag_full"],
             "confirm_help": t["ag_confirm_help" + suffix],
-            "host_label": t["ag_host"], "host_help": t["ag_host_help"], "host_badge": t["ag_host_badge"],
+            "host_label": t["ag_host"], "host_help": t["ag_host_help"],
             # GN-193: Confirm's "Open web" switch.
             **{"open_web_" + key: t["ag_open_web_" + key] for key in (
                 "label", "state_on", "state_off", "desc_on", "desc_off", "on", "off")},

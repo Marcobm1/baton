@@ -64,7 +64,8 @@ def test_black_and_white_is_one_press_and_stays(chromium, server):  # noqa: F811
     try:
         page.goto(server[0] + "/chat?agent=codex")
         before = page.evaluate(ground)
-        button = page.locator("[data-look-toggle]:visible")
+        button, more = page.locator("[data-look-toggle]:visible"), page.locator('[popovertarget="rail-more"]')
+        more.click()                                          # HX-126: in "More", on the rail
         button.click()
         assert page.evaluate(ground) == "rgb(0, 0, 0)" != before
         page.reload()
@@ -73,6 +74,7 @@ def test_black_and_white_is_one_press_and_stays(chromium, server):  # noqa: F811
         page.goto(server[0] + "/tasks")                       # every page, not only the chat
         assert page.evaluate(ground) == "rgb(0, 0, 0)"
         seen = []
+        more.click()
         for _ in range(3):                                    # HX-93: two sets more, and back to Huo's
             page.locator("[data-look-toggle]:visible").click()
             seen.append(page.evaluate(ground))

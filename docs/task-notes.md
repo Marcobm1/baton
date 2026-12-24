@@ -198,18 +198,30 @@ an old answer. The cost was guessed at 1 GB of disk; measured, it is 261 MB.
 
 ## HX-126
 
-What the review of 2026-12-24 found missing, in the order it is worth. Marco says which.
+One frame, done on 2026-12-24 after his yes ([what it is](design.md#one-frame-hx-126-2026-12-24)). The other things the review of that day
+found missing are HX-127, HX-128 and HX-129.
 
-1. **One frame.** The chat has its own sidebar (the list of threads) and the other pages have another (13 places), so leaving the chat takes
-   the list away. In the app we look at, the issues, the pull requests, the usage and the settings open beside the same list. The biggest
-   difference that is left, and the biggest piece: every page, the phone and the keyboard.
-2. **One inbox.** What finished, what waits for him and what the helpers found, newest first, read or not, answered there. Today it is in four places
-   (Tasks, Projects, the list of chats, Helpers).
-3. **Writing from Telegram** to a chat or a helper. `telegram_approvals.handle_update` only takes buttons. Only from his own chat number.
-4. **Secrets of a project** kept by Windows and given to its tasks as environment variables. Not the keys of the AI providers, which Huo never touches.
-5. **Sessions begun outside Huo**, in a terminal: to find them and go on with them. It needs reading what the CLIs keep of a conversation, and
-   the rule of `usage.py` is numbers only. His decision before any code.
-6. **Fewer places**: what is scheduled is in four (Scheduled, Tasks, Town Hall, Helpers).
+## HX-127
+
+One inbox (he said yes to it after the frame, 2026-12-24). What finished, what waits for him and what the helpers found, newest first,
+read or not, answered there. Today it is in four places: Tasks ("new for you"), Projects ("Needs your attention"), the list of
+conversations and Helpers. Read only from what those four already keep, so nothing is counted twice; what he answers goes through the route it has now.
+Check: the same thing marked as seen in one place is seen in the other; phone, both themes, keyboard.
+
+## HX-128
+
+Writing from Telegram to a chat or a helper (after HX-127). `telegram_approvals.handle_update` only takes buttons today.
+Only from his own chat number, off until he turns it on, and what arrives is a message of his in that conversation: it never answers
+an approval nor changes a permission. Check: a message from another number is dropped and logged without its text.
+
+## HX-129
+
+For him to decide, before any code:
+
+1. **Secrets of a project** kept by Windows and given to its tasks as environment variables. Not the keys of the AI providers, which Huo never touches.
+2. **Sessions begun outside Huo**, in a terminal: to find them and go on with them. It needs reading what the CLIs keep of a conversation, and
+   the rule of `usage.py` is numbers only.
+3. **Fewer places**: what is scheduled is in four (Scheduled, Tasks, Town Hall, Helpers).
 
 ## HX-101
 

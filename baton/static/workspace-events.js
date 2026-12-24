@@ -1,7 +1,7 @@
 // One visible dashboard tab owns the stream. Other tabs receive only invalidations.
 (() => {
   "use strict";
-  if (!window.BatonStream || !document.querySelector("#tasks-live, #projects-live, [data-chat-root]")) return;
+  if (!window.BatonStream || !document.querySelector("#tasks-live, #projects-live, [data-thread-list]")) return;
   const shared = window.BroadcastChannel && navigator.locks;
   const channel = shared ? new BroadcastChannel("huo-workspace-v1") : null;
   let abort, release, lastPulse = 0, healthy = false, everHealthy = false;

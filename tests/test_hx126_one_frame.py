@@ -187,3 +187,27 @@ def test_the_header_of_the_chat_no_longer_says_where_it_runs(chromium, server, t
     expect(tab.locator("[data-composer], [data-form]").first).to_be_visible()
     assert "En este ordenador" not in tab.locator("[data-chat-topbar]").inner_text()
     assert "ag_host_badge" not in strings("es")
+
+
+def test_the_picture_of_the_list_takes_no_press_until_the_list_is_there(chromium, server, tab):  # noqa: F811
+    """The next page shows the same rows while it asks for its own. Their buttons do nothing yet, and say so: a press on one
+    was lost, and "Delete" waited for a menu that never came."""
+    _, expect = chromium
+    base, history = server
+    _threads(history, 2)
+    tab.goto(f"{base}/tasks")
+    expect(tab.locator(".thread-item")).to_have_count(2)
+    waiting, let = [], []
+    tab.route("**/api/chat-threads?*", lambda route: route.continue_() if let else waiting.append(route))
+    tab.goto(f"{base}/settings")
+    expect(tab.locator(".thread-item")).to_have_count(2)
+    press = tab.locator(".thread-item .thread-act").first
+    expect(press).to_be_disabled()
+    expect(tab.locator(".thread-item a").first).to_have_attribute("href", re.compile(r"/chat\?"))       # the links do work
+    let.append(True)
+    for route in waiting:
+        route.continue_()
+    expect(press).to_be_enabled()
+    tab.locator(".thread-item").first.hover()
+    press.click()
+    expect(tab.locator("#row-menu")).to_be_visible()

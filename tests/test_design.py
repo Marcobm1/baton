@@ -794,3 +794,11 @@ def test_tl04_finish_pack():
     # (tests/test_paper_night_browser.py checks the font of every main h1 and h2).
     assert ":where(:root.paper-night) :is(h1, h2) { font-family: var(--font-reading);" in (
         STATIC / "paper-night.css").read_text(encoding="utf-8")
+
+
+def test_nothing_hangs_from_the_top_of_the_page_with_has():
+    """`:root:has(.x) .y` makes the browser look for every `.y` of the page with each change of anything in it (HX-126: 64
+    elements with each piece of an answer, and not 9). A script puts a class on the page instead."""
+    asks = re.compile(r"(?:^|[\s,}{])(?::root|html|body)[^\s,{}>+~]*:has\((?:[^()]|\([^()]*\))*\)[^\s,{}>+~]*\s*[\s>+~]\s*[.#\[:*\w][^{}]*\{")
+    sheets = Path(__file__).parents[1].glob("baton/static/*.css")
+    assert [(one.name, found[0].strip()[:90]) for one in sheets for found in asks.finditer(re.sub(r"/\*.*?\*/", "", one.read_text(encoding="utf-8"), flags=re.S))] == []

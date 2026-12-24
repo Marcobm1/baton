@@ -11,8 +11,8 @@
 @media (min-width: 1100px) {
   .chat-shell.has-panel { grid-template-columns: minmax(360px, 1fr) var(--wb-width, 540px); }
   .chat-shell.has-panel.wb-max { grid-template-columns: minmax(0, 1fr); }
-  .chat-shell.wb-max > :not(.workbench), :root:has(.chat-shell.wb-max) .chat-sidebar { display: none; }
-  :root:has(.chat-shell.wb-max) .shell { grid-template-columns: var(--rail-w) minmax(0, 1fr); }
+  .chat-shell.wb-max > :not(.workbench), :root.wb-max .chat-sidebar { display: none; }
+  :root.wb-max .shell { grid-template-columns: var(--rail-w) minmax(0, 1fr); }
   .wb-dragging { cursor: col-resize; user-select: none; }
 }
 .wb-grip { position: absolute; inset: 0 auto 0 -4px; width: 8px; z-index: 3; cursor: col-resize; touch-action: none; }

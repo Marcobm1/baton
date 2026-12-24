@@ -733,7 +733,7 @@ ol.upcoming li:hover .btn.small, ol.upcoming .btn.small:focus-visible { opacity:
   html.js.filters-open .task-filter-panel { display: flex; }
   html.js .task-filter-panel .chip { min-height: 40px; }
   /* Room under the last card for the pinned bar (the page already leaves room for the tab bar). */
-  html.js body.page-tasks:has(.task-search-bar) main { padding-bottom: calc(var(--tab-h) + 5.2rem); }
+  html.js body.page-tasks main:has(.task-search-bar) { padding-bottom: calc(var(--tab-h) + 5.2rem); }
 }
 .pager { display: flex; align-items: center; justify-content: center; gap: .8rem; flex-wrap: wrap; margin: 1rem 0 .4rem; }
 .pager [aria-disabled] { opacity: .4; pointer-events: none; }

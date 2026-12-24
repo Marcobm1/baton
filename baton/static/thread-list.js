@@ -1318,9 +1318,11 @@ SOFTWARE.
       if (still()) return;
       if (lastThreads.some(function (th) { return ["running", "approval", "question"].indexOf(th.state) >= 0 || th.waits === "helpers"; })) refresh();
     }, POLL_MS);
-    // Once a minute, and when he comes back to the page: another device may have started or
-    // finished something (HX-14), and the times drift.
-    setInterval(function () { if (!still()) refresh(); }, 60000);
+    // Once a minute, and when he comes back to the page: another device may have started or finished something (HX-14).
+    // While the server says each change by itself, only the times are written again.
+    var told = false;
+    document.addEventListener("huo:change", function (ev) { told = ev.detail !== "down"; });
+    setInterval(function () { if (!still()) { if (told) render(lastThreads); else refresh(); } }, 60000);
     document.addEventListener("visibilitychange", function () { if (!still()) refresh(); });
 
     // HX-126: what the next page shows until its own list is drawn (_threads.html): the same rows, none of them open.
@@ -1328,6 +1330,7 @@ SOFTWARE.
       if (!drawnAs || searchEl && searchEl.value || showArchived()) return;
       var rows = listEl.cloneNode(true), build = document.querySelector('meta[name="huo-build"]');
       rows.querySelectorAll(".is-active, [aria-current], .rename-input").forEach(function (el) { el.classList.remove("is-active"); el.removeAttribute("aria-current"); });
+      rows.querySelectorAll("button").forEach(function (el) { el.disabled = true; });       // a picture of them: nothing would answer the press
       try { sessionStorage.setItem("huo-list-was", JSON.stringify({ build: build ? build.content : "", lang: page.lang, html: rows.innerHTML, top: listEl.scrollTop })); }
       catch (e) { /* silent: the next page draws it from nothing */ }
     });

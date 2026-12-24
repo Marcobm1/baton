@@ -143,6 +143,9 @@ const panel = {
       this.pick(id);
     }})).catch(error => window.BatonNotify.toast(t("failed"), {kind: "bad"}) || console.warn("Outside files failed to load:", error?.name));
   },
+  // The frame around the chat follows it too. A class and not `:root:has()`: with one of those the browser looks at the
+  // whole page again with each piece of an answer (tests/test_hx107_use.py).
+  say() { for (const name of ["has-panel", "wb-max"]) document.documentElement.classList.toggle(name, this.shell.classList.contains(name)); },
   width(px) {
     const top = Math.max(360, Math.min(innerWidth * .7, innerWidth - 752));      // what is left holds the rail, the list and the conversation
     this.px = Math.round(Math.max(360, Math.min(px, top)));
@@ -178,6 +181,7 @@ const panel = {
   },
   maximize() {
     const on = this.shell.classList.toggle("wb-max");
+    this.say();
     const label = t(on ? "min" : "max");
     this.wide.title = label;
     this.wide.setAttribute("aria-label", label);
@@ -347,6 +351,7 @@ const panel = {
   show(id) {
     this.root.hidden = false;
     this.shell.classList.add("has-panel");
+    this.say();
     if (id) this.pick(id); else this.shown();
     if (this.sheet()) this.strip.querySelector("[aria-selected=true]")?.focus();
     document.dispatchEvent(new CustomEvent("huo:panel", {detail: true}));
@@ -355,6 +360,7 @@ const panel = {
     this.root.hidden = true;
     this.live.get(this.active)?.hide?.();
     this.shell.classList.remove("has-panel", "wb-max");
+    this.say();
     document.dispatchEvent(new CustomEvent("huo:panel", {detail: false}));
     if (back) document.querySelector("[data-panel-toggle]")?.focus();
   },

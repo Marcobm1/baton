@@ -24,7 +24,7 @@ T3 paths: `w/` = apps/web/src/components/. Huo paths are relative to baton/. Lin
 | Right-click / menu on a row with its actions | w/threadActionMenu.logic.ts | YES | static/chat-common.js ~1220-1250 | - | - |
 | Hover card with a thread's details (branch, PR, model, last activity) | w/ThreadHoverCard.tsx | NO | Rows have only title attributes; details card exists only for the open chat (static/thread-card.js) | S | low: useless on phone |
 | Unsent drafts listed in the sidebar, with discard | w/sidebar/ (SidebarDraftBlock) | PARTLY | Drafts kept and restored (static/drafts.js) but neither listed nor marked in the list | S | high: typed text is easily forgotten |
-| Unread marker, and mark as unread by hand | docs/user/thread-sidebar.md | YES | static/chat-common.js (localStorage "baton-chat-seen", row menu "Mark unread"); per device only | - | - |
+| Unread marker, and mark as unread by hand | docs/user/thread-sidebar.md | YES | static/thread-list.js (row menu "Mark unread"), baton/marks.py: the same on every device since HX-127 | - | - |
 | Fold/hide the sidebar, drawer on a phone | docs/user/keyboard-focus.md; w/sidebar/ | YES | static/chat-common.js initSidebar (drawer, fold, Android back) | - | - |
 | Resize the sidebar by dragging | w/sidebar (ui) | NO | No resize handle seen | S | low |
 | Back / forward buttons between visited views | w/sidebar/ (SidebarChrome); keybindings.ts | PARTLY | Browser/Android back (routes are real URLs); no own buttons in the installed app | S | low |
@@ -64,7 +64,7 @@ T3 paths: `w/` = apps/web/src/components/. Huo paths are relative to baton/. Lin
 | Custom snooze date and time | w/CustomSnoozeDialog.tsx | NO | needs-you.js offers hour / tonight / tomorrow / until change only | S | low |
 | Edit the snooze presets | w/settings/SnoozePresetsSettings.tsx | NO | Presets are fixed in static/needs-you.js | S | low |
 | "Woke from snooze" badge that can be dismissed | w/sidebar/ | NO | Depends on chat snooze | S | low |
-| Snooze or dismiss attention items, with folded "Snoozed (n)" and undo | docs/user/triage.md | YES | static/needs-you.js (per device, optional sync /api/workspace/marks) | - | - |
+| Snooze or dismiss attention items, with folded "Snoozed (n)" and undo | docs/user/triage.md | YES | static/needs-you.js, baton/marks.py: the same on every device since HX-127 | - | - |
 | Settle / un-settle a thread (done, out of the way but not archived) | docs/user/triage.md; w/threadActionMenu.logic.ts:406-411 | PARTLY | Archive covers it; no settled state or section | M | medium |
 | Threads settle automatically when the PR is merged/closed or after inactivity | docs/user/triage.md | NO | left_open.py settles tasks only; no auto-archive of chats | S | high: keeps the list clean with no effort |
 | Mark all as seen | w/Sidebar.tsx | YES | static/needs-you.js and palette "Mark all seen" (static/workspace-jump.js) | - | - |

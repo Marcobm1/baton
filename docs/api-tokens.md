@@ -66,6 +66,7 @@ running, what is waiting, what finished".
 For the Telegram assistant (`Marcobm1/asistente-telegram` TG-25, TG-27): "what is
 waiting on me".
 
+- `inbox` is how many things are new in [the inbox](inbox.md) (HX-127): a number, never what they are.
 - `GET /api/needs` is the same route the "Needs you" badge polls (GN-156), now open
   to read tokens too. It answers
   `{"keys": ["..."], "items": [{"key": "...", "href": "/tasks/<id>", "title": "..."}]}`:

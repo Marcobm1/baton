@@ -34,9 +34,9 @@ HX-80 adds a run of a [workflow](workflows.md) that asks him or is paused: `wf-<
 
 ## Seen state
 
-Seen keys live in the browser's `localStorage` (`baton-needs-seen`), not on the
-server: Baton has one owner, and seen is a per-device question (the phone and the
-PC each keep their own). A key becomes seen when
+Since [HX-127](inbox.md#seen-is-one-state-for-all-his-devices) what he has seen is one state for all his devices, kept by Huo
+(`baton/marks.py`). Until then it was a question of each browser; the copy in `localStorage` (`baton-needs-seen`) stays so a page
+draws right at once. A key becomes seen when
 
 * its task page is opened (`data-needs-seen` on the page), or
 * a link in its row is followed (the title or "PR open ↗"), or
@@ -93,11 +93,10 @@ opening the fold shows it again with "Bring back". A put-off "Your turn" key
 also leaves the Tasks badge and the "N new for you" bar, and the Needs-attention
 count leaves out what was put off.
 
-**Per device, like the seen state.** What was put off lives in this browser's
-`localStorage` (`baton-needs-snooze`: `{key: {until, at, how}}`), never on the
-server. The alternative, a server table, would follow the owner across devices
-but needs a POST, CSRF and storage for what is only a view preference; the
-phone and the PC would also hide things from each other.
+**On all his devices, like the seen state** (since HX-127). The browser keeps a copy in
+`localStorage` (`baton-needs-snooze`: `{key: {until, at, how}}`) and tells Huo. It was per
+device at first, because it looked like a preference of the view; with an inbox it is
+not: what he put off on the phone came back on the PC.
 
 **It comes back by itself when the item changes.** The key names the item's
 state, not just the item:
@@ -121,7 +120,7 @@ on the owner (the badge's definition: open PR or checkpoint; the PR's wait
 starts when the task finished, the checkpoint's when it was created).
 The server (`task_card.next_for_you`, template global `needs_you_next`) lists up
 to ten, oldest first, and shows the first; `needs-you.js` shows instead the
-first one this device has not put off, and hides the line when none is left.
+first one he has not put off, and hides the line when none is left.
 Failures are not in it: they are not waiting on a decision.
 
 Left out (spec P12): a Telegram reminder when a snooze ends; the item simply
@@ -130,13 +129,14 @@ opt-in Chromium check at 360 px with `BATON_VISUAL_SMOKE=1`).
 
 ## Needs you everywhere (GN-156, 2026-12-07)
 
-`GET /api/needs` (`routes/tasks.py`) returns `{"keys": [...], "items": [{key, href, title}]}`
+`GET /api/needs` (`routes/tasks.py`) returns `{"keys": [...], "items": [{key, href, title}], "inbox": n}` (`n`: how many
+things are new in [the inbox](inbox.md))
 for what waits on the owner (the badge's definition, oldest first, at most 50), with
 `Cache-Control: no-store`. It sits behind the same sign-in as every page.
 `needs-you.js` polls it every 30 s while the page is visible, and once when the
 page becomes visible again. Each answer replaces the page's keys, so the Tasks
 badge is right on every page, and the title becomes "(2) Huo" (count of keys not
-seen and not snoozed on this device). A key that was not on the page at load, not
+seen and not snoozed). A key that was not on the page at load, not
 in a live `/tasks` update, and not in an earlier poll is new: if it is also
 unseen and not snoozed, one `BatonNotify` toast says "Needs you: <title>" with
 an "Open" button (several at once: the first plus "(+N)"). The keys on load are

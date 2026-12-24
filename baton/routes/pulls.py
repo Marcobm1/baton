@@ -16,6 +16,7 @@ from ..github import GitHubError, parse_pr_url
 from ..pr_patch import valid_sha
 from ..pulls import PullError, as_document
 from ..secret_scrub import scrub
+from ..tongue import under
 from .deps import CTX, AppContext
 
 _log = logging.getLogger(__name__)
@@ -64,18 +65,18 @@ async def view(ctx: AppContext, owner: str, name: str, number: int, fresh: bool 
 
 @router.get("/pulls", response_class=HTMLResponse)
 async def pulls_page(request: Request, ctx: AppContext = CTX):
-    return ctx.page(request, "pulls.html", "pulls", kind="pr", wb_strings={k: v for k, v in ctx.t.items() if k.startswith("wb_")})
+    return ctx.page(request, "pulls.html", "pulls", kind="pr", wb_strings=under(ctx.t, "wb_", 0))
 
 
 @router.get("/issues", response_class=HTMLResponse)
 async def issues_page(request: Request, ctx: AppContext = CTX):
-    return ctx.page(request, "pulls.html", "pulls", kind="issue", wb_strings={k: v for k, v in ctx.t.items() if k.startswith("wb_")})
+    return ctx.page(request, "pulls.html", "pulls", kind="issue", wb_strings=under(ctx.t, "wb_", 0))
 
 
 @router.get("/api/pulls/words")
 async def words(ctx: AppContext = CTX):
     """The texts of `pulls.js`, apart from the chat's page, which seldom needs them. Its address has the build."""
-    return JSONResponse({k[3:]: v for k, v in ctx.t.items() if k.startswith("gh_") and not k.startswith("gh_err_")},
+    return JSONResponse({k: v for k, v in under(ctx.t, "gh_").items() if not k.startswith("err_")},
                         headers={"Cache-Control": "private, max-age=86400"})
 
 

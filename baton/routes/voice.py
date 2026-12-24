@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 
 from .. import own_settings, projects
 from ..voice import MAX_SECONDS, MAX_WAV, MODELS, VoiceError
+from ..tongue import under
 from .deps import CTX, AppContext
 
 _log = logging.getLogger(__name__)
@@ -30,7 +31,7 @@ def view(ctx: AppContext) -> dict[str, Any]:
 def button(ctx: AppContext) -> dict[str, Any]:
     """What a page with a microphone needs (`_voice.html`)."""
     state = ctx.voice.state()
-    return {"on": state["on"], "ready": state["ready"], "words": {k[4:]: v for k, v in ctx.t.items() if k.startswith("voc_") and not k.startswith("voc_err_")}}
+    return {"on": state["on"], "ready": state["ready"], "words": {k: v for k, v in under(ctx.t, "voc_").items() if not k.startswith("err_")}}
 
 
 async def _shown(ctx: AppContext, status: int = 200) -> JSONResponse:

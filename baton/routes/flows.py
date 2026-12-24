@@ -22,6 +22,7 @@ from ..chat_approvals import thread_href
 from ..flow_runs import ALIVE, ASKING, FORK, OTHERS, PAUSED, Line, Run, in_words
 from ..flows import AGENT, ASK, COMMAND
 from ..project_commands import of as commands_of
+from ..tongue import under
 from . import chat as chats
 from . import outside as outside_routes
 from . import recurring as scheduled
@@ -99,7 +100,7 @@ def _all(ctx: AppContext) -> dict[str, Any]:
 
 @router.get(PAGE, response_class=HTMLResponse)
 async def flows_page(request: Request, ctx: AppContext = CTX):
-    texts = {k[3:]: v for k, v in ctx.t.items() if k.startswith("fl_") and not k.startswith(("fl_why_", "fl_err_", "fl_p_", "fl_x_"))}
+    texts = {k: v for k, v in under(ctx.t, "fl_").items() if not k.startswith(("why_", "err_", "p_", "x_"))}
     return ctx.page(request, "flows.html", "tasks", texts=texts, first=await asyncio.to_thread(_all, ctx))
 
 

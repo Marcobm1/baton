@@ -203,6 +203,9 @@ understood under his message, and sends that. Nothing goes to another company th
 - Only while HX-128 is on and the dictation is downloaded; if not, the bot says what is missing. The rules of [who and what](telegram-write.md#what-holds-it) are the same.
 - To decide: whether it goes at once, with what it understood in sight, or waits for his press. A word heard wrong gives work to an agent.
 - The address of the file has the token of the bot in it: never in a log nor in an error.
+- **It needs a program more, so it is his to decide** (seen on 2026-12-24). The voice model of the dictation reads WAV, MP3 and FLAC, and Telegram sends OGG with Opus.
+  Something has to turn one into the other: a Python package pinned in `pyproject.toml` (`av`, 30 MB, FFmpeg inside and nothing else; or `soundfile`, 1 MB and
+  the 13 MB of `numpy`), or FFmpeg installed by him. The recommendation is `av`: one package, no other program to keep up to date, and it comes with Huo's own update.
 
 Check: tests with a fake Telegram and a fake dictation: too long, too big, forwarded, without the dictation, and one it did not understand.
 

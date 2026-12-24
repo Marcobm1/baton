@@ -121,6 +121,16 @@ def test_widget_etag_returns_304_and_updates_on_edit(tmp_path):
     assert r3.headers.get("etag") != etag1
 
 
+def test_the_marks_of_the_agents_are_kept_for_a_day(tmp_path):
+    # The style sheets ask for them with no version. For ever would be too long: the next one would never arrive.
+    client = TestClient(create_app(Settings(data_dir=tmp_path, self_update=False)))
+    for name in ("anthropic", "gemini", "openai", "opencode"):
+        got = client.get(f"/static/{name}.svg")
+        assert got.status_code == 200 and got.headers["cache-control"] == "public, max-age=86400"
+        assert client.get(f"/static/{name}.svg", headers={"If-None-Match": got.headers["etag"]}).headers["cache-control"] == "public, max-age=86400"
+    assert client.get("/static/huo-icon.svg").headers["cache-control"] == "no-cache"
+
+
 def test_static_fonts_served_immutable(tmp_path):
     app = create_app(Settings(
         data_dir=tmp_path / "data",

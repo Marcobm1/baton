@@ -16,6 +16,7 @@ from fastapi.responses import JSONResponse
 
 from .. import shift_left
 from ..shift_left import APPLIED, DISCARDED, PROPOSED, ShiftLeftError
+from ..tongue import under
 from .deps import CTX, AppContext
 
 log = logging.getLogger(__name__)
@@ -27,7 +28,7 @@ META = "shift-left"     # chat message meta "shift-left:<id>", where its card is
 
 def strings(t: dict[str, str]) -> dict[str, str]:
     """What shift-left.js needs: the cards' words and the button's fixed message."""
-    out = {k: v for k, v in t.items() if k.startswith("sl_")}
+    out = under(t, "sl_", 0)
     out["notes_keep_global"] = t["notes_keep_global"]
     out.update(sl_request=shift_left.REQUEST, sl_correction=shift_left.CORRECTION)
     return out

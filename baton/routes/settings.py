@@ -18,6 +18,7 @@ from .. import config, diagnostics, keys, own_settings, places, restart_continue
 from ..agents import AGENTS
 from ..api_tokens import CHAT_SCOPES, READ
 from ..worktree_cleanup import MAX_DAYS
+from ..tongue import under
 from . import agent_tools
 from .deps import CTX, AppContext
 from .outside import connect
@@ -101,7 +102,7 @@ async def render(request: Request, ctx: AppContext, *, section: str = "", status
         st_sections=[(key, t[name], mark) for key, name, mark in SECTIONS],
         plain_draft=plain_draft, preferences_draft=preferences_draft,
         own=own, own_kinds=own_settings.SETTINGS, moments=snooze.chosen(own["chat_snooze"]),
-        moment_words={k[5:]: v for k, v in t.items() if k.startswith("ls_m_")} | {"failed": t["chat_place_failed"]},
+        moment_words=under(t, "ls_m_") | {"failed": t["chat_place_failed"]},
         agents_view=await asyncio.to_thread(agent_tools.for_page, ctx),
         notifier=ctx.notifier, notify_result=notify_result,
         restart_result=restart_result, env_file=ctx.settings.env_file,
@@ -123,11 +124,11 @@ async def render(request: Request, ctx: AppContext, *, section: str = "", status
         signed_out_notice=t["so_done"] if ask.get("signedout") == "1" else "",
         api_tokens=[one for one in tokens if one["scope"] == READ], api_token_error=api_token_error,
         api_token_created=api_token_created if api_token_created and api_token_created["scope"] == READ else None,
-        voice=await asyncio.to_thread(voice_view, ctx), voice_words={key[4:]: text for key, text in t.items() if key.startswith("voc_")},
+        voice=await asyncio.to_thread(voice_view, ctx), voice_words=under(t, "voc_"),
         outside=outside_view(ctx, tokens, api_token_created, ask.get("token") == "gone"),
         api_token_revoked=ask.get("token") == "revoked",
         shortcuts=ctx.shortcuts.page(), shortcut_groups=[(group, t[f"keys_group_{group}"]) for group in keys.GROUPS],
-        words={key: t[key] for key in t if key.startswith(("stj_", "dvj_", "clj_"))},
+        words=under(t, "stj_", 0) | under(t, "dvj_", 0) | under(t, "clj_", 0),
     )
 
 

@@ -18,9 +18,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-24: HX-140: the keys of a project, encrypted by Windows, given to its tasks and never in a log or a push ([how](docs/project-keys.md))
+- 2026-12-24: LE-22: code he writes in a part, checked in the sandbox by tests he does not see, with hints ([how](docs/learning.md#python-he-writes-le-22-2026-12-24))
 - 2026-12-24: LE-30: an answer about a reading that ends while its page is written is shown, not told as cut off ([why](docs/learning.md#readings-le-26-2026-12-22))
-- 2026-12-24: HX-139: Projects has only the projects, each with what waits for him; what repeated the inbox is gone ([what went where](docs/inbox.md#projects-has-only-the-projects-hx-139-2026-12-24))
-- 2026-12-24: HX-132: he can say it to the bot: it is written down on his computer, he sees it and presses Send ([how](docs/telegram-write.md#with-his-voice-hx-132-2026-12-24))
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -31,8 +31,8 @@ links:
   [Steps](docs/task-notes.md#hx-101)
 - [ ] [HX-130] (Marco) Live check: write to the bot from the phone (after: HX-128)
   [Steps](docs/task-notes.md#hx-130)
-- [ ] [HX-129] (Marco) Decide: secrets of a project, sessions begun outside Huo, fewer places
-  [What each one is](docs/task-notes.md#hx-129)
+- [ ] [HX-129] (Marco) Decide: whether what is scheduled goes in one place instead of four
+  [What it is](docs/task-notes.md#hx-129)
 ### Agents and orchestrator (AO)
 - [ ] [AO-25] (Marco) Live check: Plan first with the real Claude Code and Codex (after: AO-07)
   [Plan](docs/agents-plan.md#ao-07)
@@ -80,8 +80,10 @@ links:
   [Checks](docs/task-notes.md#le-25)
 - [ ] [LE-27] (Marco) Live check: give Readings the next thing he reads (after: LE-26)
   [Checks](docs/task-notes.md#le-27)
-- [ ] [LE-22] Python blocks he edits, checked by hidden tests (after: LE-07)
-  [Checks](docs/task-notes.md#le-22)
+- [ ] [LE-31] Write the first python check blocks of his course (after: LE-22)
+  [What to write and how to check it](docs/task-notes.md#le-31)
+  Repo: Marcobm1/aprendizaje
+  Recommended: claude-code, opus, high
 ### Team collaboration (TC)
 - [ ] [TC-15] Add execution dashboard (after: TC-10, TC-02)
   [Plan](docs/team-roadmap.md)
@@ -143,9 +145,9 @@ links:
 - 2026-12-20 (Marco): shift left (check > skill > repo > global > nota); Huo writes a global rule only on his click ([docs](docs/shift-left.md)).
 
 ## Log
+- 2026-12-24 (claude-code): HX-140: project_secrets.py, table `project_secrets`, `_keys` and `_check_keys` in runner.py, `SECRET_NAMES` in ping.py, `also` in secret_scrub.py
+- 2026-12-24 (claude-code): LE-22: learn_code.py, learn_judge.py, `python_check` in learning.py and learn_render.py, static/learn-code.js, table `learn_code`
 - 2026-12-24 (claude-code): LE-30: `get`, `all`, `asks` and `_settled` in learn_log.py, routes/learn_log.py; tests/test_le30_just_ended.py
 - 2026-12-24 (claude-code): HX-139: projects.html, routes/projects.py, theme.js, needs-you.js, daily.css; daily.js and _daily.html are gone; tests/test_hx139_projects.py
 - 2026-12-24 (claude-code): HX-132: `from_ogg` in voice.py, `_listen` and `_heard` in telegram_write.py, `fetch` in telegram_approvals.py; the package `av`
 - 2026-12-24 (claude-code): HX-138: `Look`, `look`, `refs` in workbench.py, `state` in git_actions.py; tests/test_hx138_fewer_gits.py
-- 2026-12-24 (claude-code): HX-137: tests/conftest.py, `TICK_AT_START` in web.py, `_Kept.clean` in db.py; docs/testing.md
-- 2026-12-24 (claude-code): HX-136: `_Kept`, `_Shelf`, `held_open` and `connect` in db.py, task_store.py; tests/test_hx136_kept.py, test_hx98_light.py

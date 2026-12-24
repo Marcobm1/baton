@@ -529,6 +529,8 @@ outside its folder), it hands it over as a card with Copy, Done and Skip; Huo
 never runs it.
 A **helper** is an agent with a job of its own ("review my pull requests"), what it
 remembers and its conversations ([docs/helpers.md](docs/helpers.md)).
+A project's tasks can have its **keys** (a payment service, a database), kept
+encrypted by Windows ([docs/project-keys.md](docs/project-keys.md)).
 A plan item or an answer can be sent to a **worker**: a task of the queue,
 linked to the conversation, whose result comes back to it as a card. It reaches
 the agent only if you give it.

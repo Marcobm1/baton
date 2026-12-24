@@ -724,10 +724,14 @@
       wait.className = "learn-run-status is-running";
       wait.textContent = block.getAttribute("data-msg-running");
       out.appendChild(wait);
-      post(block.getAttribute("data-run-url"), {sha: block.getAttribute("data-run-sha")}).then(function (reply) {
+      var body = {sha: block.getAttribute("data-run-sha")};
+      var box = block.querySelector("[data-learn-try-code]");      // LE-22: a block where he writes sends what he wrote
+      if (box) body.code = box.value;
+      post(block.getAttribute("data-run-url"), body).then(function (reply) {
         out.textContent = "";
         if (reply.ok && typeof reply.data.html === "string") {
           out.innerHTML = reply.data.html;      // drawn by the server, output escaped there
+          block.dispatchEvent(new CustomEvent("learn:ran", {detail: reply.data}));
           return;
         }
         var error = document.createElement("p");

@@ -53,6 +53,10 @@ AGENT_STRIPPED_VARS = frozenset({
 })
 
 
+# HX-140: which variables of a task are keys of its project. Its agent has them; what the agent starts with `baton` does not.
+SECRET_NAMES = "BATON_SECRET_NAMES"
+
+
 def agent_env(base: Mapping[str, str] | None = None) -> dict[str, str]:
     """Return a copy of the environment with Baton and GitHub secrets stripped.
 
@@ -61,9 +65,10 @@ def agent_env(base: Mapping[str, str] | None = None) -> dict[str, str]:
     only this filtered copy.
     """
     source = os.environ if base is None else base
+    hidden = AGENT_STRIPPED_VARS | {name for name in source.get(SECRET_NAMES, "").upper().split(",") if name}
     return {
         k: v for k, v in source.items()
-        if not k.upper().startswith("BATON_") and k.upper() not in AGENT_STRIPPED_VARS
+        if not k.upper().startswith("BATON_") and k.upper() not in hidden
     }
 
 

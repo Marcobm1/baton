@@ -1891,7 +1891,28 @@ Found because the browser check of #587 failed once and the same code passed in 
 - Corrections of exercises do not have it: they go by the hour a correction began.
 - **Seen and left:** `baton status compact` moves lines with `](docs/...)` as they are, so those links are broken on GitHub in the archives. Rewriting them there makes `status_merge.clashing_ids` see one task with two titles; it goes first.
 
-**Next:** LE-22 (Python blocks he edits, with hidden tests) needs [two decisions](task-notes.md#le-22) of his first. What waits for Marco: HX-34, HX-101, HX-129 and HX-130.
+## LE-22 | Python he writes (2026-12-24)
+
+He said yes to code he edits, isolated and with no network. A `python check` block has a statement, a box and tests he does not see ([the format, and the two rules that changed](learning.md#python-he-writes-le-22-2026-12-24)).
+
+- **For whoever draws, sends or indexes a part:** of a `PythonCheck` only `prompt` and `start` go out. The rest has `repr=False` so that it does not slip into a log; a test looks for it in every page.
+- `learn_judge.py` is sent to the container as text: standard library only, and nothing in Huo calls it.
+- Tried in real containers with `python:3.13`; **not** with the runner's own image, which he has not built (LE-17), nor on his phone. His course has no such block yet (LE-31).
+- In his answer of 2026-12-24 he also decided HX-129: secrets of a project, yes (HX-140); sessions begun outside Huo, not now; the guest link and the Android emulator, no; Learn with his projects, later.
+
+## HX-140 | Keys of a project (2026-12-24)
+
+He writes a key once, in the settings of a project; its tasks get it as an environment variable ([how, who gets it and what it does not stop](project-keys.md)).
+
+- `project_secrets.py` has all of it: `Dpapi` (Windows' encryption), `ProjectSecrets` (the table `project_secrets`), `Hider` (takes the values out of a text
+  or of what a program writes) and `in_push` (looks in the commits that would go). The runner asks once for a task (`_keys`) and forgets them when it ends.
+- **For whoever starts a program for a task:** its environment is `self._keys(task).over(agent_env())` only for the agent, the quick checks and the
+  preparation of the worktree. Anything else gets `agent_env()`. What such a program prints goes through `given.hider` before it is kept.
+- **For whoever pushes the work of a task:** through `_write_git(task, …, "push", …)`, which is where the commits are looked at.
+- `secret_scrub.scrub` also hides the keys that tasks have got since Huo started.
+- Tried with invented agents; **not** with the real ones. Conversations do not get them.
+
+**Next:** nothing of HX is open for an agent. What waits for Marco: HX-34, HX-101, HX-129 and HX-130.
 
 ## Update protocol
 

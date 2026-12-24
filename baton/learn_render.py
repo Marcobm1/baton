@@ -21,6 +21,9 @@ Each later task replaces exactly one method of ``PartRenderer`` (the seams):
                   file ``routes/learn.py`` serves through ``learn_widgets``
 - ``python_run``  LE-07 (built): the code with Copy and Run; ``run_result`` draws what a
                   run printed. The block names itself by position and hash, never by code
+- ``python_check``  LE-22 (built): the box where he writes, with Check and the hints;
+                  ``code_report`` draws how his tests went. Its tests, the hints he has not
+                  asked for and its explanation are never in what this draws before he passes
 
 LE-14, reading: every ``h2`` gets an id (``section_id``: ``s-`` and a slug of its
 text, unique on the page) and a part's sections are noted in ``sections``, for the
@@ -61,10 +64,11 @@ from markupsafe import Markup, escape
 from . import maths
 from .learn_pages import library_url, term_language, term_names
 from .learn_order import OptionOrder
-from .learn_progress import Answer
+from .learn_progress import Answer, day
+from .learn_code import MAX_CODE, Fault, Report, Tried
 from .learn_run import Limits, RunResult, code_hash, run_blocks
 from .learn_widgets import clamp_height, widget_url
-from .learning import (REFERENCE, Course, Exercise, Markdown, Part, PythonRun, Question, Reference, Term,
+from .learning import (REFERENCE, Course, Exercise, Markdown, Part, PythonCheck, PythonRun, Question, Reference, Term,
                        Topic, Widget, option_mentions)
 
 # The five GitHub alerts and what each one means in the content (docs/learning.md).
@@ -209,12 +213,14 @@ class PartRenderer:
     ``t`` is the page's UI strings (``i18n.strings``); content is shown as written."""
 
     def __init__(self, course: Course, t: dict[str, str], *, topic: Topic | None = None, csrf: str = "",
-                 graded: dict[str, Answer] | None = None, order: OptionOrder | None = None):
+                 graded: dict[str, Answer] | None = None, order: OptionOrder | None = None,
+                 tried: dict[str, Tried] | None = None):
         self.course = course
         self.t = t
         self.topic = topic                        # where checks send their answer (LE-04)
         self.csrf = csrf
         self.graded = graded or {}                # question id -> the answer to show graded (no-script reply)
+        self.tried = tried or {}                  # LE-22: python check id -> what he wrote and how it went
         self.order = order                        # LE-18: the shown order of a question's options
         self.used_terms: dict[str, Term] = {}     # glossary terms drawn so far, for ``term_data``
         self.sections: list[tuple[str, str]] = []  # LE-14: (id, text) of the h2 of the last part drawn
@@ -233,7 +239,8 @@ class PartRenderer:
         self.sections = []
         try:
             # Static blocks (Markdown, Widget, PythonRun) depend only on the loaded course and
-            # UI language; Question checks remain per-request (csrf, graded state, option order).
+            # UI language; Question checks remain per-request (csrf, graded state, option order),
+            # and so does the code he writes (LE-22).
             if type(self) is PartRenderer and not self._ids:
                 topic_key = (self.topic.subject, self.topic.id) if self.topic is not None else None
                 cache_key = ("part_static", part.file, topic_key, self._lang_key())
@@ -242,7 +249,7 @@ class PartRenderer:
                     probe = PartRenderer(self.course, self.t, topic=self.topic)
                     probe._part = part
                     slots: list[str | None] = [
-                        None if isinstance(block, Question) else probe.block(block)
+                        None if isinstance(block, (Question, PythonCheck)) else probe.block(block)
                         for block in part.blocks
                     ]
                     cached = (slots, tuple(probe.sections), frozenset(probe._ids), dict(probe.used_terms))
@@ -252,7 +259,7 @@ class PartRenderer:
                 self._ids.update(ids)
                 self.used_terms.update(terms)
                 return Markup("".join(
-                    self.check(block) if slot is None else slot
+                    self.block(block) if slot is None else slot
                     for slot, block in zip(slots, part.blocks, strict=True)
                 ))
             return Markup("".join(self.block(block) for block in part.blocks))
@@ -270,6 +277,9 @@ class PartRenderer:
             for block in part.blocks:
                 if isinstance(block, Question):
                     where[block.id] = current
+                    continue
+                if isinstance(block, PythonCheck):
+                    sizes[current] += len(block.prompt)
                     continue
                 before, *rest = _SECTION.split(self.block(block))
                 sizes[current] += len(_TAG.sub("", before))
@@ -304,6 +314,8 @@ class PartRenderer:
             return self.widget(block)
         if isinstance(block, PythonRun):
             return self.python_run(block)
+        if isinstance(block, PythonCheck):
+            return self.python_check(block)
         raise TypeError(f"unknown block {type(block).__name__}")
 
     def markdown(self, text: str) -> Markup:
@@ -608,6 +620,98 @@ class PartRenderer:
                if result.truncated else "")
         return (f'<div class="learn-run-result {state}" data-learn-run-result>\n'
                 f'<p class="learn-run-status">{escape(head)}</p>\n{body}{cut}</div>\n')
+
+
+    # LE-22: code he writes ---------------------------------------------------------
+
+    def python_check(self, block: PythonCheck) -> str:
+        """The statement and the box, with what he left in it. ``static/learn.js`` treats it as one more
+        runnable block (whether the sandbox is ready, one at a time); ``static/learn-code.js`` is the box.
+        Without scripts there is the statement and the code, and no Check."""
+        t, tried = self.t, self.tried.get(block.id) or Tried()
+        ask = f'<div class="learn-try-ask">{self.inline(block.prompt)}</div>\n'
+        if self.topic is None or self._part is None:
+            return ask + self.code_block(block.start, "python", pre_class="learn-code")
+        code = tried.code or block.start
+        base = f"/learn/{quote(self.topic.subject)}/{quote(self.topic.id)}"
+        url = f"{base}/code/{quote(self._part.id)}/{quote(block.id)}"
+        done = escape(t["learn_code_done"] % day(tried.passed_at)) if tried.passed_at else ""
+        keys = "".join(f'<button type="button" data-learn-key="{escape(key)}" aria-label="{escape(name)}">{escape(mark)}</button>'
+                       for key, mark, name in ((">", "⇥", t["learn_code_indent"]), ("<", "⇤", t["learn_code_outdent"]),
+                                               *((c, c, c) for c in ":()[]{}'\"=_#")))
+        hint = (f'<button type="button" class="learn-run-build" data-learn-hint{"" if tried.hints < len(block.hints) else " hidden"}>'
+                f'{escape(self.hint_label(block, tried.hints))}</button>') if block.hints else ""
+        return (f'<div class="learn-codeblock learn-run learn-try" id="code-{escape(block.id)}" data-learn-run data-learn-try'
+                f' data-run-url="{escape(url)}" data-run-sha="{block.sha}" data-run-status="{escape(base)}/run/status"'
+                f' data-msg-running="{escape(t["learn_code_running"])}" data-msg-failed="{escape(t["learn_run_failed"])}"'
+                f' data-msg-build="{escape(t["learn_run_build"])}" data-msg-not-kept="{escape(t["learn_code_not_kept"])}"'
+                f' data-msg-restart="{escape(t["learn_code_restart"])}" data-msg-back="{escape(t["learn_code_back"])}">\n'
+                f'<div class="learn-code-head"><span class="learn-code-lang">{escape(t["learn_code_title"])}</span>'
+                f'<span class="learn-try-done" data-learn-try-done{"" if done else " hidden"}>{done}</span></div>\n{ask}'
+                f'<textarea class="learn-try-code" data-learn-try-code aria-label="{escape(t["learn_code_label"])}"'
+                f' title="{escape(t["learn_code_help"])}" rows="{min(24, code.count(chr(10)) + 2)}" maxlength="{MAX_CODE}"'
+                f' spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off"'
+                f' data-start="{escape(block.start)}">\n{escape(code)}</textarea>\n'
+                f'<div class="learn-try-keys" role="toolbar" aria-label="{escape(t["learn_code_keys"])}">{keys}</div>\n'
+                f'<div class="learn-try-foot"><button type="button" class="learn-run-go" data-learn-run-go hidden>'
+                f'{escape(t["learn_code_check"])}</button>{hint}'
+                f'<button type="button" class="learn-code-copy" data-learn-try-restart hidden>{escape(t["learn_code_restart"])}</button></div>\n'
+                f'<ol class="learn-try-hints" data-learn-hints>{self.code_hints(block, tried.hints)}</ol>\n'
+                f'<p class="learn-run-note" data-learn-run-note hidden></p>\n'
+                f'<div class="learn-run-out" data-learn-run-out aria-live="polite"></div>\n'
+                f'</div>\n')
+
+    def hint_label(self, block: PythonCheck, asked: int) -> str:
+        return self.t["learn_code_hint"] % (min(asked + 1, len(block.hints)), len(block.hints))
+
+    def code_hints(self, block: PythonCheck, asked: int) -> str:
+        """The hints he has asked for, and no other."""
+        return "".join(f"<li>{self.inline(hint)}</li>" for hint in block.hints[:asked])
+
+    def code_report(self, block: PythonCheck, report: Report, limits: Limits) -> str:
+        """How his code did. Before it passes, of the tests only the first that fails is here."""
+        t = self.t
+
+        def row(name: str, text: str) -> str:
+            return f'<dt>{escape(t[name])}</dt><dd><pre><code>{escape(text)}</code></pre></dd>'
+
+        def fault(error: Fault) -> str:
+            at = f'<dt>{escape(t["learn_code_line"] % error.line)}</dt><dd><pre><code>{escape(error.code)}</code></pre></dd>' if error.line else ""
+            return row("learn_code_raised", f"{error.type}: {error.text}" if error.text else error.type) + at
+
+        def wanted(test) -> str:
+            return t["learn_code_raises"] % test.want if test.kind == "raises" else test.want
+
+        if report.passed:
+            tests = "".join(f'<dt>{n}</dt><dd><pre><code>{escape(test.call.strip() or t["learn_code_itself"])}\n→ {escape(wanted(test))}</code></pre></dd>'
+                            for n, test in enumerate(block.tests, 1))
+            explain = f'<div class="learn-try-explain">{self.inline(block.explain)}</div>\n' if block.explain else ""
+            return (f'<div class="learn-run-result is-ok" data-learn-run-result>\n<p class="learn-run-status">'
+                    f'{escape(t["learn_code_passed"] % (report.right, report.total))}</p>\n{explain}'
+                    f'<details class="learn-try-tests"><summary>{escape(t["learn_code_tests"])}</summary><dl class="learn-try-facts">{tests}</dl></details>\n</div>\n')
+        head, rows, note = t["learn_code_right"] % (report.right, report.total), "", ""
+        if report.broken:
+            head = t["learn_code_broken"]
+        elif report.stopped:
+            head = {"time": t["learn_code_time"] % _seconds(limits.seconds), "output": t["learn_run_stopped"]}.get(
+                report.stopped, t["learn_code_died"])
+        elif report.error:
+            head, rows = t["learn_code_error"], fault(report.error)
+        if report.failed and not report.error:
+            failed = report.failed
+            rows = row("learn_code_called", failed.test.call) if failed.test.call else ""
+            if failed.error:
+                rows += fault(failed.error)
+            elif not report.stopped:
+                rows += row("learn_code_printed" if failed.test.kind == "prints" else "learn_code_got", failed.got)
+            rows += row("learn_code_want", wanted(failed.test))
+            note = f'<div class="learn-try-explain">{self.inline(failed.test.note)}</div>\n' if failed.test.note else ""
+        said = report.said if not (report.failed and report.failed.test.kind == "prints" and not report.failed.error) else ""
+        printed = (f'<p class="learn-try-said">{escape(t["learn_code_said"])}</p>\n<pre class="learn-run-output"><code>{escape(said)}</code></pre>\n'
+                   if said.strip() else "")
+        facts = f'<dl class="learn-try-facts">{rows}</dl>\n' if rows else ""
+        return (f'<div class="learn-run-result {"is-stopped" if report.stopped else "is-error"}" data-learn-run-result>\n'
+                f'<p class="learn-run-status">{escape(head)}</p>\n{facts}{note}{printed}</div>\n')
 
 
 def _seconds(value: float) -> str:

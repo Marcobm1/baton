@@ -49,6 +49,10 @@ its code) and never carries code; ``learn_run`` reads it from disk and refuses a
 does not match. It passes ``ctx.check_post`` like every write. Building the image is its
 own POST, only when he presses the button.
 
+LE-22: a ``python check`` block is the one place where the page sends code: his, for a block that exists,
+to the same container (``learn_code``). ``POST .../code/{part}/{id}`` runs it with the block's tests,
+``.../keep`` keeps what he has written and ``.../hint`` gives the next hint.
+
 LE-18: the options of a question are drawn shuffled (``learn_order.OptionOrder``,
 ``ctx.learn_order``) and an option is sent as the place he saw it at. ``_chosen`` is the
 one way back: it checks those places (``parse_choice``) and maps them to YAML indices,
@@ -94,9 +98,11 @@ from ..learn_pages import (FILTER_FIELDS, FIRST_PROBLEMS, LIBRARY_KINDS, PHASES,
 from ..learn_reading import MAX_NOTE, ReadingStore, valid_position, valid_sections
 from ..learn_progress import (Attempt, ProgressStore, Snapshot, continue_unit,
                               course_progress, grade, parse_choice, topic_progress)
+from ..learn_progress import day
 from ..learn_render import PartRenderer, value_html, web_address
 from ..learn_review import INTERVALS, Card, Found, ReviewStore
 from ..learn_run import Refused, Status, block_ref, state_key
+from .. import learn_code
 from ..learn_review import questions as all_questions
 from ..learn_search import SearchIndex
 from ..learn_session import SessionStore, pick
@@ -344,7 +350,7 @@ async def learn_study_time(request: Request, ctx: AppContext = CTX):
 async def learn_progress_export(ctx: AppContext = CTX):
     """His progress as JSON, to keep or move (it is his data). Before the subject routes."""
     _require_learn(ctx)
-    data, subs, reviews, study, reading, sessions, helped, readings = await asyncio.gather(
+    data, subs, reviews, study, reading, sessions, helped, readings, written = await asyncio.gather(
         asyncio.to_thread(_store(ctx).export),
         asyncio.to_thread(_submissions(ctx).all),
         asyncio.to_thread(_reviews(ctx).export),
@@ -353,6 +359,7 @@ async def learn_progress_export(ctx: AppContext = CTX):
         asyncio.to_thread(_sessions(ctx).export),
         asyncio.to_thread(ctx.learn_helper.store.export),
         asyncio.to_thread(ctx.learn_log.store.export),
+        asyncio.to_thread(ctx.learn_code.export),
     )
     data["submissions"] = [sub.export() for sub in subs]
     data.update(reviews)
@@ -361,6 +368,7 @@ async def learn_progress_export(ctx: AppContext = CTX):
     data.update(sessions)
     data.update(helped)
     data.update(readings)
+    data.update(written)
     name = f"learn-progress-{time.strftime('%Y-%m-%d')}.json"
     return JSONResponse(data, headers={"Content-Disposition": f'attachment; filename="{name}"',
                                        "Cache-Control": "no-store"})
@@ -856,6 +864,43 @@ async def learn_run(subject_id: str, topic_id: str, part_id: str, index: str, re
                          "seconds": round(result.seconds, 2), "html": html}, headers=_NO_STORE)
 
 
+# --- code he writes (LE-22) ----------------------------------------------------------------
+
+@router.post("/learn/{subject_id}/{topic_id}/code/{part_id}/{item}")
+@router.post("/learn/{subject_id}/{topic_id}/code/{part_id}/{item}/{what}")
+async def learn_his_code(subject_id: str, topic_id: str, part_id: str, item: str, request: Request,
+                         what: str = "check", ctx: AppContext = CTX):
+    """``{"sha", "code"}``: try his code (nothing after the id), ``keep`` it as it is, or ask for a ``hint``."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    if what not in ("check", "keep", "hint"):
+        raise HTTPException(404, "Not found.")
+    try:
+        body = await request.json()
+    except ValueError:
+        raise HTTPException(400, "The body is not JSON.") from None
+    body = body if isinstance(body, dict) else {}
+    course, runner, store = await _course(ctx), _runner(ctx), ctx.learn_code
+    where = (subject_id, topic_id, part_id, item)
+    render = PartRenderer(course, ctx.t)
+    try:
+        topic, block = await asyncio.to_thread(learn_code.find_code, course, *where, body.get("sha"))
+        if what == "hint":
+            tried = await asyncio.to_thread(store.hint, where, len(block.hints))
+            return JSONResponse({"html": render.code_hints(block, tried.hints), "more": tried.hints < len(block.hints),
+                                 "label": render.hint_label(block, tried.hints) if block.hints else ""}, headers=_NO_STORE)
+        code = learn_code.his_code(body.get("code"))
+        # Kept before it runs: what he wrote is there whatever happens to the run.
+        await asyncio.to_thread(store.keep, where, code)
+        if what == "keep":
+            return JSONResponse({"ok": True}, headers=_NO_STORE)
+        report = await asyncio.to_thread(learn_code.check, runner, course, topic, part_id, block, code)
+    except Refused as exc:
+        return _refused(ctx.t, exc)
+    tried = await asyncio.to_thread(store.tried, where, code, report.passed)
+    return JSONResponse({"passed": report.passed, "html": render.code_report(block, report, runner.limits),
+                         "done": ctx.t["learn_code_done"] % day(tried.passed_at) if tried.passed_at else ""}, headers=_NO_STORE)
+
+
 @router.get("/learn/{subject_id}/{topic_id}/{part_id}", response_class=HTMLResponse)
 async def learn_part(subject_id: str, topic_id: str, part_id: str, request: Request, ctx: AppContext = CTX):
     course = await _course(ctx)
@@ -864,12 +909,13 @@ async def learn_part(subject_id: str, topic_id: str, part_id: str, request: Requ
     if part is None:
         raise HTTPException(404, "No such part.")
     reading = _reading(ctx)
-    snap, note, position, read, (_, corrected) = await asyncio.gather(
+    snap, note, position, read, (_, corrected), written = await asyncio.gather(
         _topic_snapshot(ctx, subject.id, topic.id),
         asyncio.to_thread(reading.note, subject.id, topic.id, part.id),
         asyncio.to_thread(reading.position, subject.id, topic.id, part.id),
         asyncio.to_thread(reading.sections, subject.id, topic.id, part.id),
         _sent_and_corrected(ctx, subject.id, topic.id),
+        asyncio.to_thread(ctx.learn_code.of_part, subject.id, topic.id, part.id),
     )
     # No-script reply to an answer: this one check is shown graded, from what was stored.
     graded = {}
@@ -884,7 +930,7 @@ async def learn_part(subject_id: str, topic_id: str, part_id: str, request: Requ
     helper = await asyncio.to_thread(_help_panel, ctx, course, topic, part, snap,
                                      check=request.query_params.get("help", ""),
                                      failed=request.query_params.get("help_failed", ""))
-    render = _renderer(ctx, course, topic=topic, graded=graded)
+    render = _renderer(ctx, course, topic=topic, graded=graded, tried=written)
     render.helper = helper is not None
     found = steps_of(course, topic, part)                   # LE-21
     return _topic_page(request, ctx, course, subject, topic, "part", part_id, snap=snap, render=render, ask_url=ask,
@@ -911,6 +957,7 @@ def _help_panel(ctx: AppContext, course: Course, topic: Topic, part: Part, snap:
 
 
 def _help_page(ctx: AppContext, course: Course, topic: Topic, part: Part, snap: Snapshot, sent: set) -> Page:
+    written = ctx.learn_code.of_part(topic.subject, topic.id, part.id) if part.codes else {}
     render = _renderer(ctx, course, topic=topic)
     where = (topic.subject, topic.id)
     drawn = "".join(render.block(block) for block in part.blocks if not isinstance(block, Question))
@@ -918,6 +965,7 @@ def _help_page(ctx: AppContext, course: Course, topic: Topic, part: Part, snap: 
     return Page(topic.subject, topic, part, part_text(part, render.reference_text), sections_text(drawn), titles,
                 pending=[q for q in part.checks if (*where, q.id) not in snap.last],
                 untried=[e for e in topic.exercises if (*where, "exercise", e.id) not in sent],
+                unsolved=[c for c in part.codes if c.id not in written or not written[c.id].passed_at],
                 language=course.language or ctx.lang, reader=course.reader)
 
 

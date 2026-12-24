@@ -129,6 +129,7 @@ class AppContext:
     learn_helper: Any = None     # learn_help.Helper (LE-24): questions about the part he is reading
     learn_log: Any = None        # learn_log.LogReader (LE-26): his readings, explained and kept
     learn_runner: Any = None     # learn_run.LearnRunner (LE-07): python run blocks in the Docker sandbox
+    learn_code: Any = None       # learn_code.CodeStore (LE-22): what he wrote in the python check blocks
     learn_order: Any = None      # learn_order.OptionOrder (LE-18): options shown shuffled, stable
     task_checks: Any = None      # task_checks.TaskChecks (TL-15): named checks from the task page
     race_judge: Any = None       # race.Judging (AO-15)
@@ -146,6 +147,7 @@ class AppContext:
     cleaner: Any = None         # copy_rules.Cleaner (HX-90): the copies that go by themselves
     clones: Any = None          # project_sources.Clones (HX-68)
     voice: Any = None           # voice.Voice (HX-64)
+    project_secrets: Any = None     # project_secrets.ProjectSecrets (HX-140): the keys of his projects, for their tasks
     mcp: Any = None             # mcp_servers.McpServers (HX-69): his MCP servers, for the agents of the chats and tasks
     following: Any = None       # project_sources.Following: the projects that keep up with GitHub by themselves
     # AO-08: the server's event loop, so a chat turn or Telegram's poller can run a route's coroutine.

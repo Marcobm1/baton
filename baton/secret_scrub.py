@@ -9,6 +9,7 @@ of the text untouched. It is a net for the common shapes, not a guarantee.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 
 HIDDEN = "[hidden]"
 
@@ -52,6 +53,15 @@ _ASSIGN = re.compile(
 )
 
 
+# HX-140: the keys of his projects have no shape of their own. Those a task has got since Huo started are hidden by what
+# they are: repository -> what hides its values.
+_exact: dict[str, Callable[[str], str]] = {}
+
+
+def also(whose: str, hide: Callable[[str], str]) -> None:
+    _exact[whose] = hide
+
+
 def known(text: str) -> bool:
     """Whether `text` has a key of a shape that is recognised by itself, whatever it is called."""
     return any(pattern.search(text) for pattern in _PATTERNS)
@@ -80,6 +90,8 @@ def scrub(text: str | None) -> str:
     out = str(text or "")
     if not out:
         return out
+    for hide in tuple(_exact.values()):
+        out = hide(out)
     for pattern in _PATTERNS:
         out = pattern.sub(HIDDEN, out)
     out = _BEARER.sub(_bearer, out)

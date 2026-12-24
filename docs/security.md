@@ -272,6 +272,14 @@ hand over a harmful command. So:
   past something only the owner can do.
 
 
+## Keys of a project (HX-140, 2026-12-24)
+
+[project-keys.md](project-keys.md) says how they are kept, who gets them and what that does not stop. In short: encrypted by Windows for his
+user, never shown again, given only to tasks of Claude Code, Codex and Gemini whose text is his, taken out of the output before it is
+written, and looked for in every commit before a push. No key of an AI provider.
+
+Unlike the values of an MCP server, these are in the agent's environment: its tests and its scripts have to find them there.
+
 ## MCP servers (HX-69, 2026-12-22)
 
 [mcp-servers.md](mcp-servers.md) says what they are and how each agent gets them. They change two things: programs he adds run on this

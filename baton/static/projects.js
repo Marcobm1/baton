@@ -381,7 +381,7 @@ function toggle(name, about, on, change) {
   return make("label", "cp-toggle", make("span", "", name, about ? hint : null), node);
 }
 
-function settings(key) {
+function settings(key, at = "") {
   let p = one(key);
   const wrong = problem(), said = make("span", "cp-saved"), ask = make("div", "cp-ask");
   said.setAttribute("role", "status");
@@ -465,6 +465,8 @@ function settings(key) {
     rules.addEventListener("change", write);
     parts.push(make("section", "cp-part", make("h3", "", t("texts")), make("p", "cp-note", t("texts_hint")), field(t("rules"), rules), field(t("conventional"), usual)));
   }
+  const keys = p.github ? secrets(key, wrong, at === "secrets") : null;
+  if (keys) parts.push(keys);
   const prefix = input(p.prefix, {maxLength: 40, placeholder: "huo/"});
   prefix.addEventListener("change", () => quiet(keep({prefix: prefix.value})));
   const sparse = make("textarea", "cp-lines");           // HX-90
@@ -476,6 +478,52 @@ function settings(key) {
     make("div", "cp-offer", make("div", "", make("p", "", t(p.hidden ? "out_group" : "out")), make("p", "cp-note", t("out_hint"))),
       press("btn ghost small", () => out(key, !p.hidden, wrong), t(p.hidden ? "put_back" : "out"))));
   show(t("settings_of", {name: called(p)}), [make("div", "cp-who", mark, make("div", "", name, make("code", "cp-path", p.path))), wrong, starts, ...parts, lists], {focus: title, aside: said});
+}
+// HX-140: the keys its tasks get. Only their names come to the page; a value goes from here once and never comes back.
+function secrets(key, wrong, back) {
+  const list = make("div", "cp-secrets"), ask = make("div", "cp-ask"), add = press("btn ghost small", () => secret(key), icon("plus"), t("secret_add"));
+  const part = make("section", "cp-part", make("h3", "", t("secrets")), make("p", "cp-note", t("secrets_hint")), list, ask, add);
+  ask.setAttribute("role", "alertdialog");
+  ask.hidden = add.hidden = true;
+  const day = at => new Date(at * 1000).toLocaleDateString(document.documentElement.lang, {day: "numeric", month: "short", year: "numeric"});
+  function sure(name, from) {
+    const no = press("btn ghost small", () => { ask.hidden = true; from.focus(); }, t("cancel")), yes = press("btn small", null, t("secret_yes"));
+    yes.addEventListener("click", busy(yes, wrong, async () => { draw(await call(AT + "/secrets/remove", {key, name})); add.focus(); }));
+    ask.replaceChildren(make("p", "", t("secret_sure", {name})), make("div", "cp-ask-buttons", no, yes));
+    ask.setAttribute("aria-label", t("secret_remove", {name}));
+    ask.hidden = false;
+    no.focus();
+  }
+  function draw(got) {
+    ask.hidden = true;
+    add.hidden = !got.on;
+    list.replaceChildren(...got.secrets.map(one => {
+      const name = one.name, change = press("btn ghost small", () => secret(key, name), t("change")), bin = press("cp-icon", () => sure(name, bin), icon("trash"));
+      change.setAttribute("aria-label", t("secret_change", {name}));
+      bin.title = t("secret_remove", {name});
+      bin.setAttribute("aria-label", bin.title);
+      return make("div", "cp-secret", icon("key"), make("div", "cp-row-text", make("code", "", name), make("small", one.opens ? "" : "cp-stop", one.opens ? t("secret_since", {day: day(one.at)}) : t("secret_closed"))), change, bin);
+    }), ...(got.on ? [] : [make("p", "cp-note", t("secrets_off"))]));
+  }
+  call(AT + "/secrets?" + new URLSearchParams({key})).then(got => {
+    draw(got);
+    if (back && part.isConnected) { part.scrollIntoView({block: "center"}); add.focus({preventScroll: true}); }
+  }).catch(error => { list.replaceChildren(make("p", "cp-problem", error.message)); });
+  return part;
+}
+function secret(key, name = "") {
+  const wrong = problem(), back = () => settings(key, "secrets"), named = input(name, {maxLength: 64, placeholder: "STRIPE_KEY", readOnly: Boolean(name)});
+  const value = input("", {type: "password", maxLength: 4100, autocomplete: "new-password"}), send = press("btn", null, t("secret_save"));
+  const go = busy(send, wrong, async () => {
+    await call(AT + "/secrets", {key, name: named.value, value: value.value});
+    value.value = "";
+    tell(t("saved"));
+    back();
+  });
+  send.addEventListener("click", go);
+  for (const one of [named, value]) one.addEventListener("keydown", event => { if (event.key === "Enter" && !event.isComposing) { event.preventDefault(); go(); } });
+  show(name ? t("secret_change", {name}) : t("secret_new"), [field(t("name"), named), field(t("secret_value"), value), make("p", "cp-note", t("secrets_kept")), wrong],
+    {back, focus: name ? value : named, buttons: [press("btn ghost", back, t("cancel")), send]});
 }
 function link(key, wrong) {
   const use = press("btn ghost small", null, t("link"));

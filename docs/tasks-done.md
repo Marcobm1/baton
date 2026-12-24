@@ -364,6 +364,7 @@ to these IDs; agents do not need to read it.
 - [x] [LE-29] 2026-12-23 Readings: the helper beside each one, and no section on what it changes for his own work (after: LE-28)
 - [x] [LE-21] 2026-12-24 Read a part by sections, each a step (after: LE-20)
 - [x] [LE-30] 2026-12-24 Readings: what just ended is shown as it ended ([why](learning.md#readings-le-26-2026-12-22)) (after: LE-29)
+- [x] [LE-22] 2026-12-24 Python he writes, checked by tests he does not see ([how](learning.md#python-he-writes-le-22-2026-12-24)) (after: LE-07)
 
 ### Design system (DS)
 - [x] [DS-01] 2026-12-13 (Marco) Graphite (#344) is dropped in favour of Paper and Night
@@ -583,3 +584,4 @@ to these IDs; agents do not need to read it.
 - [x] [HX-137] 2026-12-24 The tests of an update take half the time or less ([numbers](testing.md#what-each-test-begins-with-hx-137-2026-12-24)) (after: HX-99)
 - [x] [HX-139] 2026-12-24 Projects has only the projects; what repeated the inbox is gone ([what went where](inbox.md#projects-has-only-the-projects-hx-139-2026-12-24))
 - [x] [HX-132] 2026-12-24 A voice message to the bot is written down here, and goes when he presses ([how](telegram-write.md#with-his-voice-hx-132-2026-12-24)) (after: HX-128)
+- [x] [HX-140] 2026-12-24 Secrets of a project, kept by Windows and given to its tasks

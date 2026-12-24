@@ -578,3 +578,4 @@ to these IDs; agents do not need to read it.
 - [x] [HX-134] 2026-12-24 A helper that is there is changed from the chat, on a card with an undo (after: HX-123)
 - [x] [HX-133] 2026-12-24 Where he is: the name of a long page goes up to the bar, and on a phone every page has one ([why](design.md#where-he-is-hx-133-2026-12-24))
 - [x] [HX-128] 2026-12-24 Write from Telegram to a chat or a helper (after: HX-127)
+- [x] [HX-137] 2026-12-24 The tests of an update take a third of the time ([numbers](docs/testing.md#what-each-test-begins-with-hx-137-2026-12-24)) (after: HX-99)

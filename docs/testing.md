@@ -124,6 +124,31 @@ More that only his PC showed:
 - Run the suite from a plain PowerShell. `MSYS_NO_PATHCONV=1`, handy in Git Bash, breaks every `git push` to a folder of
   this computer: 74 tests failed for that alone.
 
+## What each test begins with (HX-137, 2026-12-24)
+
+Huo tests a new version on his PC before it goes in. That night, with the computer busy, the suite went over its hour twice. It was measured on GitHub's Windows
+(a branch that was never merged): the time of each test, and a profile of three hundred small ones. The tests themselves were quick. What each one *began with* was not.
+
+| What nearly every test did | What it does now | What is given up |
+|---|---|---|
+| Made a database with its hundred tables (99 ms) | Copies one made once for each process (3 ms) | Nothing: the first is made as Huo makes it, and `test_db.py` makes its own |
+| Opened the database for each question | Uses its connections again, as [Huo does while it serves](performance.md#the-same-connection-again-hx-136-2026-12-24) | A folder with a database in it cannot be deleted by the test: `_NOT_HELD` |
+| Waited for the disk after each write | `PRAGMA synchronous = OFF`, only in the tests | Only a power cut could tell |
+| Made a thread, an event loop and its pool for each request | One of them for each test | A test with `with TestClient(app)` has its own, as before |
+| Began the round of the minute with the app | `web.TICK_AT_START` is off; `test_gn141_background_errors.py` tries that it begins | A test that needs the round calls it |
+| Read and compiled the templates again | Reads them once for each process | A test cannot change a template |
+| Asked git which commit of Huo runs | Asks once | - |
+
+| The suite on GitHub's Windows | Tests that passed | On the clock | All the tests added up |
+|---|---|---|---|
+| Before | 4277 | 27 min 55 s | 6525 s |
+| With the copies, one loop, and no round | 4292 | 20 min 11 s | 4686 s |
+| With all of it | 4294 | 10 min 23 s | 2380 s |
+
+Tried and left: the garbage collector off (3 to 10 %, and it hides what is not closed).
+
+What takes longest now is what starts real programs: git, and the pretend agents.
+
 ## Two traps of the pretend phone (HX-103, 2026-12-23)
 
 - **`innerWidth` grows.** With `is_mobile`, a page of 437 px on a phone of 390 has `innerWidth` 437: the phone zooms out

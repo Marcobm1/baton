@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "A voice message to the bot, written down on this computer (HX-132)"
+next: "The tests of an update take less on his PC (HX-137)"
 updated: 2026-12-24
 updated_by: claude-code
 open_source: true
@@ -18,9 +18,9 @@ links:
 ---
 
 ## Done recently
-- 2026-12-24: LE-21: a part of the course is read by its sections, each a step of a few minutes ([how](docs/learning.md#by-sections-le-21-2026-12-24))
-- 2026-12-24: HX-131: what his own log said: an update waits for no open page, and git is not asked again where it refuses ([how](docs/huo-2-handoff.md))
-- 2026-12-24: HX-128: he writes to a conversation or a helper from Telegram, off until he turns it on ([how](docs/telegram-write.md))
+- 2026-12-24: HX-136: the database is not opened for each question, and the server answers a chat in 15 ms and not 66 ([numbers](docs/performance.md#the-same-connection-again-hx-136-2026-12-24))
+- 2026-12-24: HX-135: a page picks the words of its scripts by halves, and it was a third of its time ([numbers](docs/performance.md#the-words-of-a-page-hx-135-2026-12-24))
+- 2026-12-24: HX-134: he says in the chat how a helper should change, and applies it from a card, with an undo ([how](docs/helpers.md#changed-in-the-chat-hx-134))
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -33,9 +33,11 @@ links:
   [Steps](docs/task-notes.md#hx-130)
 - [ ] [HX-129] (Marco) Decide: secrets of a project, sessions begun outside Huo, fewer places
   [What each one is](docs/task-notes.md#hx-129)
-- [ ] [HX-132] A voice message to the bot, written down on this computer (after: HX-128)
-  [What it is](docs/task-notes.md#hx-132)
+- [ ] [HX-137] The tests of an update take less on his PC (after: HX-99)
+  [What it is](docs/task-notes.md#hx-137)
   Recommended: claude-code, opus, high
+- [ ] [HX-132] (Marco) Decide: a package more, `av`, so that a voice message to the bot can be written down here (after: HX-128)
+  [What it is](docs/task-notes.md#hx-132)
 ### Agents and orchestrator (AO)
 - [ ] [AO-25] (Marco) Live check: Plan first with the real Claude Code and Codex (after: AO-07)
   [Plan](docs/agents-plan.md#ao-07)
@@ -146,9 +148,9 @@ links:
 - 2026-12-20 (Marco): next come new capabilities for the orchestrator and the agents, launched until 01:00 while quota lasts ([plan](docs/agents-plan.md)).
 
 ## Log
+- 2026-12-24 (claude-code): HX-136: `_Kept`, `_Shelf`, `held_open` and `connect` in db.py, task_store.py; tests/test_hx136_kept.py, test_hx98_light.py
+- 2026-12-24 (claude-code): HX-135: `under` in tongue.py, routes/*.py, web.py; tests/test_hx135_words.py, test_le21_steps_browser.py; HX-132 is his to decide
+- 2026-12-24 (claude-code): HX-134: aide_changes.py, routes/aide_changes.py, `aide_changes` in db.py, aide_cards.py, static/aide-change.js, aides.js; tests/test_hx134_changes.py and _pages.py
+- 2026-12-24 (claude-code): HX-133: `back` in _macros.html, pages-frame.css, townhall_history.html, task-filters.js, ranking, evidence, delivery and inspection; tests/test_hx133_where.py
 - 2026-12-24 (claude-code): LE-21: learn_steps.py, `learn_sections` in db.py, learn_reading.py, learn_home.py, learn.js and .css, learn_part.html; tests/test_le21_steps.py and _browser.py
 - 2026-12-24 (claude-code): HX-131: closing.py, `_server` in __main__.py, git_lines.py, agent_guard.py, workbench.py, web.py; tests/test_hx131_closing.py
-- 2026-12-24 (claude-code): HX-128: telegram_write.py, routes/telegram_write.py, telegram_approvals.py, chat_notify.py, notify.py, `telegram_messages` in db.py; tests/test_hx128_telegram_write.py
-- 2026-12-24 (claude-code): HX-127: inbox.py, marks.py, routes/inbox.py, inbox.html, inbox.js and .css, needs-you.js, thread-list.js, routes/workspace.py; tests/test_hx127_inbox.py, tests/test_hx127_inbox_pages.py
-- 2026-12-24 (claude-code): HX-126: _rail.html, _threads.html, thread-list.js and .css, `list_words` in routes/chat.py, base.html, style.css; tests/test_hx126_one_frame.py
-- 2026-12-24 (claude-code): HX-125: `--info` for running in style.css, task-map.css and townhall.css, `quota_lines` in next_step.py, task_history.py, _execution.html, tasks.html; tests/test_workspace_speed.py, tests/test_gn161_quota_run_at.py

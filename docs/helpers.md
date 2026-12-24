@@ -1,4 +1,4 @@
-# Helpers (HX-108 to HX-123)
+# Helpers (HX-108 to HX-134)
 
 A helper is an agent with a job of its own: "review my pull requests", "look after the docs". It has a name, a job, an
 agent with its model and its project, what it asks him, what it remembers and its conversations. The page is `/helpers`
@@ -175,6 +175,25 @@ project, why, its job, a schedule and "Create". "Recommend me" on the page of he
 - **All or nothing:** if one of its schedules cannot be kept, neither the helper nor the others are made.
 
 Left out: the chat with a local model (its answers do not pass through the server in the same way), and a tool with which the agent makes them itself: then what it reads could make one.
+
+## Changed in the chat (HX-134)
+
+"Give Reviewer a skill to read migrations, and let it look every morning at 9". He says it to any agent, or to the helper itself in one of its conversations ("do it every
+morning"), and the answer brings a card with one row for each thing that would change: the job, a skill, what it does by itself. Each row has a box to leave it out, the
+text it would have and the one it has now. "Apply" does it, and "Undo" puts it back. "Change it by talking", in the form of a helper, is the way in from its page.
+
+- **When** (`aide_changes.meant`): his words name a helper of his, or speak of "my helpers", with a verb of change, a skill, or hours. In a conversation of a helper it needs no name.
+- **What the agent is told**: that helper whole (job, skills, what it does by itself with its ids), because what changes is written whole. Of the others, nothing.
+- **What a card may change**: the job, up to three skills, up to three things that it does by itself, and what it must lose. Not its name, its project, who does it, **nor what it asks
+  him**: that is his, on its page. One that says what is so already is no card.
+- **Only where he had asked** (`routes/aide_changes.found`, in his last twelve messages before that answer). A new helper asks him everything, but one he has can be free to do anything, so a
+  page the agent read must not be able to put a button there that rewrites its job. The press looks at it again.
+- **Hours come ticked** only if his words asked for them, as on the cards of new ones.
+- **All of it or nothing**, and once: the card remembers that it was done (`aide_changes` in the database, with what the helper had), so it says "Changed" on his other devices too.
+- **Undo** does not write over what he changed later: then it says so, and he does it on its page.
+- Its open conversations keep the job they began with, as when he changes it in the form.
+
+Left out: changing the hours on the card (he says another one, or edits it on its page), and doing it from Telegram, where there are no cards.
 
 ## Six to begin from (HX-111)
 

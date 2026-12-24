@@ -185,6 +185,7 @@ def drop(data_dir: Path, notes: Any, aide_id: str) -> None:
             raise AideError("gone", 404)
         conn.execute("UPDATE chat_threads SET aide_id = '' WHERE aide_id = ?", (aide_id,))
         conn.execute("DELETE FROM aide_proposals WHERE aide_id = ?", (aide_id,))
+        conn.execute("DELETE FROM aide_changes WHERE aide_id = ?", (aide_id,))
     notes.drop(scope(aide_id))
 
 

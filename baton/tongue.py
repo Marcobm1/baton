@@ -11,6 +11,7 @@ Huo's own.
 """
 from __future__ import annotations
 
+from bisect import bisect_left
 from collections.abc import Iterator, Mapping
 from contextvars import ContextVar
 from http.cookies import CookieError, SimpleCookie
@@ -33,6 +34,7 @@ class Words(Mapping[str, str]):
     def __init__(self, own: str, title: str):
         self._title = title
         self._all = {lang: strings(lang, title) for lang in LANGS}
+        self._names = {lang: sorted(words) for lang, words in self._all.items()}
         self.change_to(own)
 
     def change_to(self, own: str) -> None:
@@ -66,6 +68,25 @@ class Words(Mapping[str, str]):
 
     def __contains__(self, key: object) -> bool:
         return key in self._now()
+
+    def under(self, prefix: str, cut: int) -> dict[str, str]:
+        words, names = self._now(), self._names[now(self._own)]
+        at, found = bisect_left(names, prefix), {}
+        while at < len(names) and names[at].startswith(prefix):
+            found[names[at][cut:]] = words[names[at]]
+            at += 1
+        return found
+
+
+def under(t: Mapping[str, str], prefix: str, cut: int | None = None) -> dict[str, str]:
+    """The words whose name begins with `prefix`, said without it; `cut` is how many letters to leave out instead.
+
+    A script gets its words this way, and a page has a dozen scripts. Each of them went over all the words, some four
+    thousand, and that was a third of what a page took (HX-135). In order, those that begin alike are together."""
+    cut = len(prefix) if cut is None else cut
+    if isinstance(t, Words):
+        return t.under(prefix, cut)
+    return {name[cut:]: text for name, text in t.items() if name.startswith(prefix)}
 
 
 class Language:

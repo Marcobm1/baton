@@ -762,6 +762,7 @@
 
   var SAVE_AFTER_MS = 1500;     // quiet time after scrolling before the position is sent
   var INPUT_MS = 1000;          // a scroll this soon after his own input is his (not the browser's)
+  var LEAVE_MS = 3000;          // what "Leave it here" waits for the place to be saved
   var AWAY_MS = 180000;         // no key, scroll or touch for this long: he is not reading (LE-21)
 
   function setupReading() {
@@ -843,7 +844,7 @@
         console.warn("Learn: position not saved", err && err.message);
       }
       try {
-        fetch(url, {
+        return fetch(url, {
           method: "POST", keepalive: !!keepalive, credentials: "same-origin",
           headers: {"Content-Type": "application/json", "X-Baton-CSRF": csrf()},
           body: JSON.stringify({section: at.section, ratio: at.ratio, read: news})
@@ -894,10 +895,21 @@
       window.setInterval(second, 1000);
       article.addEventListener("click", function (event) {
         var link = event.target.closest ? event.target.closest("[data-learn-leave]") : null;
-        if (!link) return;                      // the link goes home by itself
+        if (!link) return;
         markRead(link.getAttribute("data-learn-left"));
         moved = false;                          // and leaving the page does not write where the screen was over it
-        save(true, {section: link.getAttribute("data-learn-leave"), ratio: 0});
+        var saved = save(true, {section: link.getAttribute("data-learn-leave"), ratio: 0});
+        if (event.ctrlKey || event.metaKey || event.shiftKey) return;       // another tab: the link goes by itself
+        // Home says where he goes on: asked for at the same time, it could come with the place of before. With no network he goes too.
+        event.preventDefault();
+        var gone = false;
+        function go() {
+          if (gone) return;
+          gone = true;
+          window.location.assign(link.href);
+        }
+        window.setTimeout(go, LEAVE_MS);
+        if (saved) saved.then(go); else go();
       });
     }
     window.addEventListener("scroll", function () {

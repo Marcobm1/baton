@@ -1,4 +1,4 @@
-// The "Filters" button on /tasks (GN-109). On a phone the search bar is pinned above the
+// The "Filters" button on /tasks (GN-109) and on the team's history (HX-133: [data-filters-box]). On a phone the search bar is pinned above the
 // tab bar and the filter chips open above it; on desktop with active filters the chips show and
 // the button is hidden by CSS. Without scripts the chips simply show (html:not(.js)).
 //
@@ -34,7 +34,7 @@
     if (!(target instanceof Element)) return;
     if (target.closest("[data-filters-toggle]")) {
       setOpen(!root.classList.contains("filters-open"), false);
-    } else if (root.classList.contains("filters-open") && !target.closest("#task-search-bar")) {
+    } else if (root.classList.contains("filters-open") && !target.closest("#task-search-bar, [data-filters-box]")) {
       setOpen(false, false);           // a tap anywhere else closes the chips
     }
   });

@@ -13,6 +13,7 @@
 .paper-night main .page-head h2 { min-width: 0; margin: 0; font-size: var(--fs-lg); font-weight: 600; line-height: 1.4; letter-spacing: -.015em; }
 .page-head > :last-child:not(:first-child, h2) { margin-left: auto; }
 .page-up-sep { color: var(--faint); margin-inline: -.3rem; } .paper-night .page-head .back-link { padding: 0; font-weight: 400; font-size: var(--fs-base); }
+.page-now { display: none; flex: 1 1 0; min-width: 0; overflow: hidden; font-size: var(--fs-base); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .page-links { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; } .paper-night main .page-links .chip { min-height: 30px; }
 .page-filters { margin-bottom: 1rem; } .paper-night main .warn { border-color: var(--line); } .page-lead { max-width: 46rem; margin: 0 0 1rem; color: var(--muted); font-size: var(--fs-md); }
 .page-tabs { display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--radius-sm); background: var(--row-hover); }
@@ -25,8 +26,16 @@
   .paper-night main :is(.page-head, .task-top) { position: sticky; top: var(--wco-high); z-index: 6; box-sizing: border-box; min-height: 52px; margin: 0 calc(-1 * var(--page-pad)) 1.25rem; padding: .5rem var(--page-pad); border-bottom: 1px solid var(--line); background: var(--bg); }
   .paper-night main .task-top > .page-head { position: static; min-height: 0; margin: 0; padding: 0; border: 0; }
   .paper-night main .page-head :is(.btn, .chip) { min-height: 30px; }
+  .paper-night main .page-head-back { flex-wrap: nowrap; } .page-head-back > :not(.page-now) { flex: none; } .task-top > .page-head { flex: 1 1 0; min-width: 0; }
+  /* HX-133: the name goes up under the bar and the bar says it. The page's own scroll moves it: no script, and nothing that moves by itself, so it
+     stays with less motion asked for. A browser that does not know how never shows it. */
+  @supports (timeline-scope: --page-name) {
+    main { timeline-scope: --page-name; } .page-name { view-timeline: --page-name block; view-timeline-inset: calc(var(--wco-high) + 52px) 0px; }
+    .paper-night main .page-now { display: block; animation: page-now linear both !important; animation-timeline: --page-name !important; animation-range: exit 40% exit 100% !important; }
+  }
 }
-@media (max-width: 899px) { .page-tabs { flex: 1 1 100%; } .page-tabs a { flex: 1; justify-content: center; min-height: 40px; } .page-lead { margin-top: .9rem; } }
+@keyframes page-now { from { opacity: 0; visibility: hidden; } to { opacity: 1; visibility: visible; } }
+@media (max-width: 899px) { .page-tabs { flex: 1 1 100%; } .page-tabs a { flex: 1; justify-content: center; min-height: 40px; } }
 
 /* Nothing here yet: a drawing, what this is, and the way to begin. The same on every page, with no box of its own. */
 .paper-night .empty-state { align-items: center; gap: .35rem; margin: 0; padding: 4rem 1rem; border: 0; border-radius: 0; background: none; box-shadow: none; text-align: center; }
@@ -150,6 +159,9 @@
 /* --- on a phone: the bar at the top already says the page's name ------------------------- */
 @media (max-width: 899px) {
   .paper-night .page-head { min-height: 0; margin-bottom: .9rem; } .paper-night main .page-head > h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .paper-night main .page-head:not(:has(> :not(h2, .back-link, .page-up-sep, .page-now), > .back-to-map)) { margin: 0; }      /* nothing of it is seen here */
+  main:has(> .project-detail) > .page-head { position: relative; z-index: 1; float: right; margin: 0 0 .25rem .75rem; }     /* its button, beside the name */
+  main > :is(.team-overview, #council, #orchestrations) { scroll-margin-top: 14rem; }        /* the address of a tab opens with the tabs in sight */
   .page-up-sep, .paper-night .page-head .back-link:not(.back-to-map) { display: none; } .page-head > :last-child:not(:first-child, h2) { margin-left: 0; } .page-head-back > :last-child:not(:first-child, .back-link) { margin-left: auto; } .page-tasks .page-links > .chip { display: none; }
   .paper-night main .page-head-actions { flex: 1; flex-wrap: nowrap; gap: .5rem; } .paper-night main .page-head-actions .live-status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .paper-night main .page-head-actions .live-status.is-failed { overflow: visible; white-space: normal; }     /* its Retry button */

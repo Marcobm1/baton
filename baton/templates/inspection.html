@@ -1,5 +1,10 @@
 {% extends "base.html" %}
 {% block title %}{{ t.inspection }} · {{ title }}{% endblock %}
+{% block mobile_loc -%}
+  <a class="mobile-loc-parent" href="/machines">{{ t.mach_title }}</a>
+  <span class="mobile-loc-sep" aria-hidden="true">›</span>
+  <span class="mobile-loc-cur">{{ t.inspection }}</span>
+{%- endblock %}
 {% block main %}
 {% import "_macros.html" as m with context %}
 {% set es = lang == 'es' %}

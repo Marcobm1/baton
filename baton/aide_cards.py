@@ -134,12 +134,19 @@ def _own(aide: Aide, by_itself: int) -> str:
     return f"- {aide.name} [{aide.folder_key}]: {said(aide.job, 160)}" + (" (works by itself)" if by_itself else "")
 
 
+def by_itself_rule(reads: bool) -> str:
+    """How an agent writes what a helper does by itself, on a card of a new one or of a change (`aide_changes.py`)."""
+    looks = ('"does" is "look" (it reads the project and proposes what to do, without changing anything) or "talk" (it begins a conversation with "say").'
+             if reads else '"does" is always "talk": it begins a conversation with "say".')
+    return (f'up to {PLANS}, one for each different thing that it does by itself. Each has "days" and "at" (at most {MAX_TIMES} times, his local time), or in their place "when", one of '
+            f'{", ".join(chr(34) + key + chr(34) for key in list(OPENS)[:5])}: it works each time that happens in its project, that has to be on GitHub ("checks_failed": those of the main branch; '
+            '"task_ended": a task he gave to an agent in Huo). ' + looks + " He turns it on himself, and it spends his quota: no more often than it is useful.")
+
+
 def block(places: Iterable[Place], own: Iterable[tuple[Aide, int]] = (), *, reads: bool = True) -> str:
     """What goes with his message. `own`: the helpers he has, and how many times each works by itself. `reads`: its agent can look
     around without changing anything (`aide_looks.READERS`), so it may propose that."""
     rows, own = _places(places), [_own(aide, n) for aide, n in own]
-    looks = ('"does" is "look" (it reads the project and proposes what to do, without changing anything) or "talk" (it begins a conversation with "say").'
-             if reads else '"does" is always "talk": it begins a conversation with "say".')
     parts = [
         "He may be asking for helpers of Huo, the app you are talking through. If his message is about something else that is called a helper, pass over all of this and do not mention it.",
         "A helper of Huo is an agent with a job of its own, its own memory and, if he wants, a schedule. He creates it by pressing a button on a card that you write. "
@@ -153,9 +160,7 @@ def block(places: Iterable[Place], own: Iterable[tuple[Aide, int]] = (), *, read
             '- "job": the message of an owner to whom does it, up to 1500 characters, concrete for that project. Say what it must leave to him: merge, publish, delete, install, spend.',
             f'- "skills": up to {SKILLS}, or [] when the job says it all. Each one is a method it follows for a part of the job, up to 1500 characters: steps in order, exact commands, '
             "what counts as good and as bad. It goes with every conversation, so nothing that any agent knows without it.",
-            f'- "by_itself": [] when it is better that he calls it. Otherwise up to {PLANS}, one for each different thing that it does by itself. Each has "days" and "at" (at most {MAX_TIMES} times, his local time), or in their place "when", one of '
-            f'{", ".join(chr(34) + key + chr(34) for key in list(OPENS)[:5])}: it works each time that happens in its project, that has to be on GitHub ("checks_failed": those of the main branch; '
-            '"task_ended": a task he gave to an agent in Huo). ' + looks + " He turns it on himself, and it spends his quota: no more often than it is useful.",
+            '- "by_itself": [] when it is better that he calls it. Otherwise ' + by_itself_rule(reads),
             '- If he asks for skills, every helper has at least one. If he asks for hours, a schedule or that they work by themselves, every helper has its "by_itself", with the hours he says, '
             'or with the ones that suit that job when he says none. If he asks you to change what is on the cards, answer with the whole block again.',
             "- Write in the language he writes in. Propose only what those projects need, and say so in \"why\" with what you know of them; do not invent facts.",
@@ -216,7 +221,7 @@ def read(answer: str, keys: Iterable[str]) -> list[Card] | None:
     found = aide_looks.lists((answer or "")[:aide_looks.MAX_ANSWER])
     if not found:
         return None
-    raws = [one for some in found for one in some]
+    raws = [one for some in found for one in some if not one.get("helper")]           # those change one he has (`aide_changes.py`)
     keys, out, seen = {k.casefold(): k for k in keys}, [], set()
     for raw in raws:
         name, job = said(raw.get("name"), MAX_NAME), said(raw.get("job"), MAX_JOB, lines=True)

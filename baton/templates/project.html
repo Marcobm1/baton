@@ -20,13 +20,13 @@
   </form>
 {%- endmacro %}
 <div class="page-head page-head-back">
-  <a class="back-link" href="/">← {{ t.back }}</a>
+  {{ m.back('/', t.projects, s.name) }}
   <a class="btn ghost small" href="/tasks/new?repo={{ p.repo|urlencode }}">{{ icon('plus') }} {{ t.task_button }}</a>
 </div>
 <article class="detail project-detail prio-{{ s.priority }}{% if p.blocked %} blocked{% endif %}">
   <header class="project-head{% if tab == 'map' %} compact{% endif %}">
     <div class="ph-row">
-      <h2>{{ s.name }} <span class="badge prio">{{ t[s.priority] }}</span> <span class="badge">{{ t[s.status] }}</span>
+      <h2 class="page-name">{{ s.name }} <span class="badge prio">{{ t[s.priority] }}</span> <span class="badge">{{ t[s.status] }}</span>
         {% if s.open_source %}<span class="badge os">{{ t.open_source }}</span>{% endif %}</h2>
       {% if content.checklist %}
       <label class="project-progress">{{ checked }}/{{ content.checklist|length }} · {{ (100 * checked / content.checklist|length)|round|int }} %

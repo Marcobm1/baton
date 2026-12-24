@@ -21,6 +21,7 @@ from ..mcp_servers import McpError
 from ..projects import ProjectError
 from ..pulls import PullError
 from ..workbench import WorkbenchError
+from ..tongue import under
 from .deps import CTX, AppContext
 from .pulls import private, refusal, sent
 from .workbench import actions, at_work, error_text
@@ -114,7 +115,7 @@ async def listed(ctx: AppContext = CTX):
 @router.get("/words")
 async def words(ctx: AppContext = CTX):
     """The texts of `projects.js`, apart from the pages, which seldom need them. Its address has the build."""
-    return JSONResponse({k[3:]: v for k, v in ctx.t.items() if k.startswith("cp_") and not k.startswith("cp_err_")},
+    return JSONResponse({k: v for k, v in under(ctx.t, "cp_").items() if not k.startswith("err_")},
                         headers={"Cache-Control": "private, max-age=86400"})
 
 

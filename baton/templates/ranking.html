@@ -29,7 +29,7 @@
 {% macro score(value) -%}{{ '%.1f'|format(value) if value is not none else '—' }}{%- endmacro %}
 
 <div class="page-head"><h2>{{ t.ranking }}</h2>
-  <div class="page-links"><a class="chip" href="/ranking/evidence">{{ t.evidence }}</a><a class="chip" href="/ranking/delivery">{{ t.dv_title }}</a></div>
+  <div class="page-links"><a class="chip" href="/ranking/evidence">{{ t.evidence }}</a><a class="chip" href="/ranking/delivery" title="{{ t.dv_title }}">{{ t.dv_short }}</a></div>
 </div>
 <nav class="chips page-filters" aria-label="{{ t.origin }}">
     {% for value, label in [('all', t.all_origins), ('task', t.baton_task), ('delegation', t.delegation)] %}

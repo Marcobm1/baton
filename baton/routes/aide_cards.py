@@ -158,10 +158,12 @@ async def cards_read(request: Request, ctx: AppContext = CTX):
     body = await sent(request, ctx)
 
     def look() -> dict[str, Any]:
+        from . import aide_changes as changed           # it uses this module
+
         found, labels, thread = _read(ctx, body)
         agent, _ = _who(ctx, thread)
         made = aides.made(ctx.settings.data_dir, thread["id"])
-        return {"on": _hours(ctx, thread["id"], str(body["text"])), "cards": [_view(ctx, c, labels, agent, made.get(c.hash)) for c in found], "projects": [{"key": k, "label": v} for k, v in labels.items()], "agent": AGENTS.get(agent, agent),
+        return {"on": _hours(ctx, thread["id"], str(body["text"])), "cards": [_view(ctx, c, labels, agent, made.get(c.hash)) for c in found], "changes": changed.views(ctx, thread["id"], str(body["text"]), labels), "projects": [{"key": k, "label": v} for k, v in labels.items()], "agent": AGENTS.get(agent, agent),
                 "asks": asks_words(ctx)["each"], "most": {"name": aides.MAX_NAME, "job": aides.MAX_JOB}, "texts": {k[3:]: ctx.t[k] for k in _WORDS}}
     try:
         return private(await asyncio.to_thread(look))
@@ -170,7 +172,7 @@ async def cards_read(request: Request, ctx: AppContext = CTX):
 
 
 _WORDS = ("hp_c_title", "hp_c_create", "hp_c_change", "hp_c_made", "hp_c_undo", "hp_c_pick", "hp_c_look", "hp_c_say", "hp_c_opened", "hp_c_on", "hp_c_at", "hp_c_asks", "hp_whole", "hp_less",
-          "hp_page", "hp_chat", "hp_f_name", "hp_f_job", "hp_f_project", "hp_skills", "hp_times")
+          "hp_page", "hp_chat", "hp_g_of", "hp_g_do", "hp_g_done", "hp_g_undo", "hp_g_new", "hp_g_now", "hp_g_next", "hp_f_name", "hp_f_job", "hp_f_project", "hp_skills", "hp_times")
 
 
 @router.post(API + "/make")

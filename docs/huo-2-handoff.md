@@ -1819,7 +1819,37 @@ What he opens most these days is Learn ([how it goes and why](learning.md#by-sec
 
 - **For whoever changes a page of Learn:** a template there cannot use the name `sections`; `base.html` has it for the places of the menu, and a list came out empty.
 
-**Next:** HX-132 (a voice message to the bot, [what it is](task-notes.md#hx-132)). LE-22 (Python blocks he edits, with hidden tests) needs [two decisions](task-notes.md#le-22) of his first. What waits for Marco: HX-34, HX-101, HX-129 and HX-130.
+## HX-133 | Where he is (2026-12-24)
+
+A look at every page at 1440 and 390 px with the new frame ([what was found and why it is so](design.md#where-he-is-hx-133-2026-12-24)). The heading of a page with a
+name of its own has the class `page-name`, and its bar is `m.back(address, label, name)`; the rest is in `pages-frame.css`.
+
+- **For whoever adds a page under another:** give it `{% block mobile_loc %}`. Its `h2` is folded on a phone and the page would have no name.
+
+## HX-134 | A helper changed from the chat (2026-12-24)
+
+The other half of what he asked in HX-123: the cards made new helpers, and one that was there could only be changed by hand ([how it goes and what holds it](helpers.md#changed-in-the-chat-hx-134)).
+`aide_changes.py` says when he asks, what the agent is told, what is read of its answer, and keeps what was before; `routes/aide_changes.py` has the card, the press and the undo;
+`static/aide-change.js` draws it. The block of the agent is the same (`huo-helpers`), and an element with `"helper"` is a change.
+
+- **Not tried with a real agent**: the tests write the answer themselves. If an agent writes the block badly he sees what it wrote.
+
+## HX-135 | The words of a page (2026-12-24)
+
+A page went over all the words of Huo about nine times to pick those of its scripts, and a chat more than twenty ([numbers](performance.md#the-words-of-a-page-hx-135-2026-12-24)).
+
+- **For whoever gives words to a script:** `under(ctx.t, "xx_")` from `tongue.py`, not `for k, v in ctx.t.items()`. A test looks for the second one.
+- A Learn test failed twice in CI and it was the page, not the test: "Leave it here" sent the place and asked for home at the same time, and home could come with the
+  place of before. It saves first, and then goes (three seconds at most, so that with no network he goes too).
+
+## HX-136 | The same connection again (2026-12-24)
+
+While Huo serves, `db.connect` gives a connection that is already open ([numbers, and what could go wrong](performance.md#the-same-connection-again-hx-136-2026-12-24)).
+Nothing changes for who calls it: a block, a transaction, and after it the connection and its cursors are not to be used.
+
+- **For whoever writes a query:** take the rows inside the block (`fetchall`, `fetchone`). A cursor carried out of it is closed, as it always was.
+
+**Next:** HX-137 (the tests of an update take less on his PC, [what it is](task-notes.md#hx-137)). HX-132 (a voice message to the bot) needs a package more, so [it is his to decide](task-notes.md#hx-132). LE-22 (Python blocks he edits, with hidden tests) needs [two decisions](task-notes.md#le-22) of his first. What waits for Marco: HX-34, HX-101, HX-129, HX-130 and HX-132.
 
 ## Update protocol
 

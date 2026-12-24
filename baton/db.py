@@ -15,6 +15,7 @@ import json
 import logging
 import sqlite3
 import threading
+import weakref
 from collections.abc import Iterable
 from contextlib import closing, contextmanager
 from pathlib import Path
@@ -596,6 +597,14 @@ _SCHEMA_SQL = (
         look_note TEXT NOT NULL DEFAULT '',
         origin TEXT NOT NULL DEFAULT '',
         skills TEXT NOT NULL DEFAULT ''
+    )""",
+    # HX-134: a change he made to a helper from the chat, with what it had before, to undo it (`aide_changes.py`).
+    """CREATE TABLE IF NOT EXISTS aide_changes (
+        id TEXT PRIMARY KEY,
+        aide_id TEXT NOT NULL,
+        at REAL NOT NULL,
+        before TEXT NOT NULL,
+        after TEXT NOT NULL
     )""",
     # HX-110: what a helper proposed when it looked around, and what he decided (`aide_looks.py`).
     """CREATE TABLE IF NOT EXISTS aide_proposals (
@@ -1400,28 +1409,131 @@ def _resolved_db_path(data_dir: Path | str) -> Path:
     return path
 
 
+class _Kept(sqlite3.Connection):
+    """A connection that serves more than one question, so it has to come back as it left (`clean`).
+
+    A query half read holds the database as it was when it began, and the next question would be answered with that:
+    the cursors somebody still has are closed, as they were when the connection was. One that got a function, a
+    temporary table or another way of committing is not for anybody else."""
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self._loose: weakref.WeakSet[sqlite3.Cursor] = weakref.WeakSet()
+        self._changed = False
+
+    def _known(self, cursor: sqlite3.Cursor) -> sqlite3.Cursor:
+        self._loose.add(cursor)
+        return cursor
+
+    def cursor(self, *args, **kwargs) -> sqlite3.Cursor:
+        return self._known(super().cursor(*args, **kwargs))
+
+    def execute(self, sql: str, *args) -> sqlite3.Cursor:
+        self._changed = self._changed or "TEMP " in sql
+        return self._known(super().execute(sql, *args))
+
+    def executemany(self, *args) -> sqlite3.Cursor:
+        return self._known(super().executemany(*args))
+
+    def create_function(self, *args, **kwargs) -> None:
+        self._changed = True
+        super().create_function(*args, **kwargs)
+
+    def clean(self) -> bool:
+        for cursor in list(self._loose):
+            cursor.close()
+        return not (self._changed or self.in_transaction or self.isolation_level != "")
+
+
+class _Shelf:
+    """The connections of a database that wait for the next question, the last one used on top."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._idle: list[tuple[tuple[int, int] | None, _Kept]] = []
+        self.holders = 0
+
+    def take(self, key: tuple[int, int] | None) -> _Kept | None:
+        with self._lock:
+            of, conn = self._idle.pop() if self._idle else (None, None)
+        if conn is not None and of != key:                  # another file is there now with that name
+            conn.close()
+            return None
+        return conn
+
+    def give(self, key: tuple[int, int] | None, conn: _Kept) -> bool:
+        with self._lock:
+            if not self.holders or len(self._idle) >= KEPT_CONNECTIONS:
+                return False
+            self._idle.append((key, conn))
+            return True
+
+    def empty(self) -> None:
+        with self._lock:
+            idle, self._idle = self._idle, []
+        for _key, conn in idle:
+            conn.close()
+
+
+KEPT_CONNECTIONS = 6
+_shelves: dict[Path, _Shelf] = {}
+_shelves_lock = threading.Lock()
+
+
 @contextmanager
 def held_open(data_dir: Path):
-    """While Huo serves, one connection that asks nothing stays open (HX-98). Whoever closes the last one has to copy the
-    journal into the file, so without it every small read paid for that: 2.3 ms each instead of 1.4."""
+    """While Huo serves, its connections are kept for the next question instead of opened for each one (HX-136): on
+    Windows opening costs 1.6 ms and the question 0.04, and a chat asks thirty. One that asks nothing stays open apart
+    (HX-98), since whoever closes the last one has to copy the journal into the file."""
     path = _resolved_db_path(data_dir)
     _ensure_initialized(Path(data_dir), path)
     with closing(sqlite3.connect(path, timeout=BUSY_TIMEOUT_MS / 1000.0, check_same_thread=False)) as conn:
         conn.execute("SELECT 1 FROM meta LIMIT 1").fetchall()
-        yield
+        with _shelves_lock:
+            shelf = _shelves.setdefault(path, _Shelf())
+            shelf.holders += 1
+        try:
+            yield
+        finally:
+            with _shelves_lock:
+                shelf.holders -= 1
+                if not shelf.holders:
+                    del _shelves[path]
+            if not shelf.holders:
+                shelf.empty()
+
+
+def _opened(path: Path, **how) -> sqlite3.Connection:
+    # sqlite3.connect(timeout=...) already sets SQLite's busy_timeout at the C level.
+    conn = sqlite3.connect(path, timeout=BUSY_TIMEOUT_MS / 1000.0, **how)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    # The one function every connection has: the list of tasks asks with it, and it is always the same one.
+    sqlite3.Connection.create_function(conn, "fold_repo", 1, str.casefold, deterministic=True)
+    return conn
 
 
 @contextmanager
 def connect(data_dir: Path):
-    """Open a WAL-mode connection to `<data_dir>/baton.sqlite3` inside a transaction."""
+    """A WAL-mode connection to `<data_dir>/baton.sqlite3` inside a transaction: a kept one while Huo serves it."""
     data_dir = Path(data_dir)
     path = _resolved_db_path(data_dir)
     _ensure_initialized(data_dir, path)
-    # sqlite3.connect(timeout=...) already sets SQLite's busy_timeout at the C level.
-    with closing(sqlite3.connect(path, timeout=BUSY_TIMEOUT_MS / 1000.0)) as conn, conn:
-        conn.row_factory = sqlite3.Row
-        conn.execute("PRAGMA foreign_keys = ON")
-        yield conn
+    shelf = _shelves.get(path)
+    if shelf is None:
+        with closing(_opened(path)) as conn, conn:
+            yield conn
+        return
+    key = _initialized.get(path)
+    conn = shelf.take(key) or _opened(path, check_same_thread=False, factory=_Kept)
+    kept = False
+    try:
+        with conn:
+            yield conn
+        kept = conn.clean() and shelf.give(key, conn)
+    finally:
+        if not kept:                                        # what ended badly is not used again
+            conn.close()
 
 
 def save_chat_session(

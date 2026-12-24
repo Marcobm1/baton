@@ -153,6 +153,21 @@ of his conversations (`templates/_threads.html`), and the page.
 - **Below 960 px** the list is a drawer over the page, on any page; below 900 the strip gives way to the phone's bar.
 - **Learn keeps its own**: it is for reading, and its side holds the course.
 
+### Where he is (HX-133, 2026-12-24)
+
+The thirty pages were looked at side by side, wide and on a phone, now that they share a frame.
+
+- **A long page loses its name when he goes down.** A task, a project, a debate, an objective: the name is big under the bar, and in the middle of a
+  long record the bar said only "← Tasks". Now the name goes up to the bar when it has left the page (`m.back` in `_macros.html`, `.page-name` on the
+  heading, `.page-now` in the bar), as in the apps of a phone and as T3 Code's bar always has the conversation's.
+- **Without a script:** `view-timeline` ties the copy in the bar to the heading's way out of the page. The alternative, an `IntersectionObserver`, is
+  one more file on each page and has to be tied again each time `live.js` puts new parts in. A browser that does not know it (Firefox for now) never shows the copy.
+- **Not always there**, which would be simpler: the name would be said twice, one line under the other. Not only in the bar either: a question of the Town Hall
+  can take three lines, and the bar cuts it.
+- **On a phone** the page's own bar is folded, so its name has to be in the bar of the phone (`mobile_loc`). Three pages did not give it ("Machines" for the
+  inspection, "Ranking" for two more), and `tests/test_hx133_where.py` asks it of those under another. Also there: the filters of the team's history are behind
+  "Filters", with how many are on; a tab of the Town Hall opened by its address has the tabs in sight; "New task" of a project is beside its name.
+
 ## Theme
 
 - Three choices: **Auto** (follow the system), **Paper**, **Night** (DS-02; they

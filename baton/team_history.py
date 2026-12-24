@@ -62,6 +62,11 @@ class Filters:
     def any(self) -> bool:
         return replace(self, page=1) != Filters()
 
+    @property
+    def chosen(self) -> int:
+        """How many of the filters under the box are on (HX-133: a phone folds them and says how many)."""
+        return sum(bool(one) for one in (self.kind, self.project, self.agent, self.result, self.since, self.until))
+
     def address(self, page: int) -> str:
         pairs = [("q", self.text), *((k, getattr(self, k)) for k in ("kind", "project", "agent", "result", "since", "until")),
                  ("page", page if page > 1 else "")]

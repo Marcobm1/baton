@@ -73,6 +73,10 @@ Huo keeps its own name, logo, colours and words. What is copied is what it does.
 | HX-126 | One frame: his conversations beside every page, and his places in a strip of drawings ([why](design.md#one-frame-hx-126-2026-12-24)) | done |
 | HX-127 | One inbox: what waits for him, what finished and what his helpers found; read on one device is read on all. After Orca's ([how](inbox.md)) | done |
 | HX-128 | Write to a conversation or a helper from Telegram, and its answer comes back there ([how](telegram-write.md)) | done |
+| HX-136 | The database is not opened for each question: a chat is answered in 15 ms and not 66 ([numbers](performance.md#the-same-connection-again-hx-136-2026-12-24)) | done |
+| HX-135 | The words of a page are picked by halves and not by going over all of them ([numbers](performance.md#the-words-of-a-page-hx-135-2026-12-24)) | done |
+| HX-134 | He says in the chat how a helper should change, and applies it from a card, with an undo ([how](helpers.md#changed-in-the-chat-hx-134)) | done |
+| HX-133 | The bar at the top says what he is looking at also when he has gone down the page ([why](design.md#where-he-is-hx-133-2026-12-24)) | done |
 | HX-105 | A conversation in a window of its own with the drawn bar, and pictures copied or saved with the right button ([apps](apps.md)) | done |
 
 On the evening of the same day somebody who had built none of it went through the rows that were not whole in the morning: of 443, 238 were done, 55 were left

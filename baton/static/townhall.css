@@ -426,7 +426,7 @@
 /* TC-17: the history of debates and objectives, searched together. */
 .thh-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
 .thh-form { margin: 0 0 1rem; }
-.thh-q { position: relative; display: block; }
+.thh-q { position: relative; display: block; } .thh-more { display: none; }
 .thh-q > .icon { position: absolute; left: .75rem; top: 50%; width: 15px; height: 15px; margin-top: -7.5px; color: var(--muted); }
 .paper-night main .thh-q > input { width: 100%; min-height: 40px; margin: 0; padding-left: 2.2rem; }
 .thh-by { display: flex; flex-wrap: wrap; align-items: end; gap: .6rem; margin-top: .6rem; }
@@ -442,6 +442,8 @@
 .paper-night main .thh-list .th-item .thh-tasks a { color: var(--accent-text); text-decoration: underline; }
 @media (max-width: 899px) {
   .thh-by { display: grid; grid-template-columns: 1fr 1fr; }
+  html.js .thh-q { display: flex; gap: .5rem; } html.js .thh-q > input { flex: 1; min-width: 0; } html.js .thh-more { display: inline-flex; flex: none; }
+  html.js:not(.filters-open) .thh-by { display: none; }
   .paper-night main .thh-by :is(select, input) { width: 100%; max-width: none; height: 44px; }
   .thh-go { grid-column: 1 / -1; } .thh-go .btn { flex: 1; min-height: 44px; justify-content: center; }
 }

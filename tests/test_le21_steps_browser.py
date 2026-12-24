@@ -61,9 +61,12 @@ def test_reading_by_sections(chromium, served, width, scheme):  # noqa: F811
         assert page.evaluate("[...document.querySelectorAll('.learn-step-end a, [data-learn-sections] a')].every(a => a.getBoundingClientRect().height >= 43.5)")
         # "Leave it here": home, the section above is read and the one below is where he goes on.
         leave = page.locator(f'[data-learn-leave="{ids[4]}"]')
-        with page.expect_response(lambda r: "/position/" in r.url and r.request.method == "POST"):
-            leave.click()
+        order = []
+        page.on("request", lambda r: order.append("home") if r.url == BASE + "/learn" else None)
+        page.on("response", lambda r: order.append("saved") if "/position/" in r.url else None)
+        leave.click()
         page.wait_for_url(BASE + "/learn")
+        assert order == ["saved", "home"]                       # at the same time, home came at times with the place of before
         assert store.sections(*KEY) == {ids[2], ids[3]} and store.position(*KEY).section == ids[4]
         go = page.locator("a.learn-continue")
         expect(page.locator(".learn-continue-phase")).to_contain_text(ES["learn_step_at"] % "Section 3")

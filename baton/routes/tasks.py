@@ -46,6 +46,7 @@ from ..townhall_bridge import townhall_task_draft
 from ..task_map import execution_items, execution_order
 from ..secret_scrub import scrub
 from ..sse import PING
+from ..tongue import under
 from . import once
 from . import inbox as inbox_routes
 from . import race as race_routes
@@ -574,7 +575,7 @@ async def task_detail(request: Request, task_id: str, ctx: AppContext = CTX):
         request, "task.html", "tasks", task=task, report=report, pending=pending, next_step=next_action,
         recurring_name=recurring_name, race=race, debate=debate,
         structured=structured, pr_state=pr_state, pr_files_url=pr_files_url,
-        replay_strings={k: v for k, v in ctx.t.items() if k.startswith("wb_o_") or k == "wb_failed"},
+        replay_strings=under(ctx.t, "wb_o_", 0) | {"wb_failed": ctx.t["wb_failed"]},
         trace=oversight.trace(task, structured, pr_state) if task.finished else None, decisions=decisions,
         log="\n".join(log_lines), log_start=log_start, log_lines=log_lines,
         can_cancel=ctx.runner.can_cancel(task.id),

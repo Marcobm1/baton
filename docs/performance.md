@@ -264,7 +264,8 @@ two at once are two of them. Outside of that (the commands of `baton`, most test
 that connection next would read the old state, and nobody would see it.
 
 - A kept connection (`_Kept`) knows its cursors, and closes those that somebody still has when it is given back. Before, closing the connection did it.
-- One that got a function of its own, a temporary table or another way of committing is closed, not kept. So is one whose block ended with an error.
+- One that got a function of its own, a temporary table, another kind of rows or another way of committing, or that no longer looks at the foreign keys, is
+  closed, not kept. So is one whose block ended with an error.
 - If another file is there now with that name, the connections of the one before are not used.
 - What a write waits for has not changed: it is on the disk before it goes on (`synchronous` stays `FULL`). `NORMAL` would be 0.07 ms, and a power cut could
   take the last messages with it.
@@ -281,3 +282,17 @@ that connection next would read the old state, and nobody would see it.
 | Town Hall | 32 | 29 | 16 |
 
 Medians of 12, the better of two rounds, with nothing in the database.
+
+# How a repository stands (HX-138, 2026-12-24)
+
+The panel of a chat asks how its folder stands after each turn and each press, and Huo started 9 to 14 git programs to answer. On Windows starting one is what
+costs, not what it does. Now one `rev-parse` says all the places at once, one `for-each-ref` all the branches with their commits, and one `config --list` the settings;
+what is the same commit is not counted.
+
+| One question, on his PC | Before | Now |
+|---|---:|---:|
+| A worktree with work of its own | 313 ms, 14 programs | 146-160 ms, 6 programs |
+| A clone, in step with GitHub | 260 ms, 9 programs | 180-205 ms, 5 programs |
+
+The old and the new code were asked the same about 47 repositories made for it (no commits, detached, a deleted branch, `origin/HEAD` to nowhere, names with accents,
+SHA-256, settings in another file...): the same answers. The safe way to ask is as it was: the same variables, the same refusals (GN-234, GN-236).

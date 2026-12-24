@@ -1428,9 +1428,8 @@ class _Kept(sqlite3.Connection):
     def cursor(self, *args, **kwargs) -> sqlite3.Cursor:
         return self._known(super().cursor(*args, **kwargs))
 
-    def execute(self, sql: str, *args) -> sqlite3.Cursor:
-        self._changed = self._changed or "TEMP " in sql
-        return self._known(super().execute(sql, *args))
+    def execute(self, *args) -> sqlite3.Cursor:
+        return self._known(super().execute(*args))
 
     def executemany(self, *args) -> sqlite3.Cursor:
         return self._known(super().executemany(*args))
@@ -1442,7 +1441,10 @@ class _Kept(sqlite3.Connection):
     def clean(self) -> bool:
         for cursor in list(self._loose):
             cursor.close()
-        return not (self._changed or self.in_transaction or self.isolation_level != "")
+        if self._changed or self.in_transaction or self.isolation_level != "" or self.row_factory is not sqlite3.Row:
+            return False
+        temporary = super().execute("SELECT 1 FROM sqlite_temp_master LIMIT 1").fetchone()
+        return temporary is None and super().execute("PRAGMA foreign_keys").fetchone()[0] == 1
 
 
 class _Shelf:

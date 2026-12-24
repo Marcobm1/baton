@@ -10,14 +10,20 @@ them by default, so a Codex chat goal saw the owner's real quota and stopped
 with "quota" whenever his Codex window was under 10 % (GN-98).
 """
 
+import contextlib
 import functools
 import os
 import shutil
+import sqlite3
 import subprocess
 import sys
+import threading
 from pathlib import Path
 
+import anyio.from_thread
 import pytest
+from jinja2 import FileSystemLoader
+from starlette.testclient import TestClient
 
 from baton import agent_chat, agents, config, egress, ping, plain_report, quotas, reach, usage
 
@@ -414,6 +420,174 @@ def _host_claude_rules_hidden(monkeypatch):
     from baton import claude_own
     real, host = claude_own.allowed, os.environ.get("CLAUDE_CONFIG_DIR")
     monkeypatch.setattr(claude_own, "allowed", lambda: real() if os.environ.get("CLAUDE_CONFIG_DIR") != host else [])
+
+
+_TEMPLATES = Path(config.__file__).resolve().parent / "templates"
+
+
+def _without_waiting(real):
+    """``sqlite3.connect`` that does not wait for the disk at each write (HX-137): only a power cut could tell, and a test has nothing to lose."""
+    def connect(*args, **kwargs):
+        conn = real(*args, **kwargs)
+        with contextlib.suppress(sqlite3.Error):            # silent: a file that is not a database says so when it is asked something
+            sqlite3.Connection.execute(conn, "PRAGMA synchronous = OFF")
+        return conn
+    return connect
+
+
+sqlite3.connect = _without_waiting(sqlite3.connect)
+_MOULDS: dict[str, bytes] = {}
+# What is tried there is how connections are opened, or that a folder with a database in it can be deleted (Windows does not with an open one).
+_NOT_HELD = ("test_hx136_kept", "test_hx98_light", "test_worktree_reviews_collected")
+
+
+def _mould(tmp_path_factory, name: str, make) -> bytes:
+    """A new database of that kind, as Huo makes it. Once for each process of tests."""
+    if name not in _MOULDS:
+        first = tmp_path_factory.mktemp("mould") / f"{name}.sqlite3"
+        make(first)
+        with contextlib.closing(sqlite3.connect(first)) as conn:
+            conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        _MOULDS[name] = first.read_bytes()
+    return _MOULDS[name]
+
+
+@pytest.fixture(autouse=True)
+def _a_new_database_is_a_copy(request, monkeypatch, tmp_path_factory):
+    # HX-137: nearly every test has a database of its own, and making its hundred tables was a good part of what a small one took. The
+    # first one of each process is made as Huo makes it, and the others are copies of it. While a test goes on its connections are
+    # used again, as they are while Huo serves (HX-136), and all are closed when it ends. Not where that is what is tried, nor where
+    # the folder has something of an older Huo to bring in.
+    from baton import db
+
+    module = request.module.__name__.rpartition(".")[2]
+    if module == "test_db":
+        yield
+        return
+    real, held, lock = db._ensure_initialized, {}, threading.RLock()
+
+    def made(data_dir, path):
+        if db._file_key(path) is None and not any((path.parent / name).exists() for name in ("tasks.json", "ranking.sqlite3")):
+            empty = _mould(tmp_path_factory, "baton", lambda first: real(first.parent, first))
+            with db._init_lock:
+                if db._file_key(path) is None:
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_bytes(empty)
+                    db._schema_init_count += 1
+                    db._initialized[path] = db._file_key(path)
+        real(data_dir, path)
+        if path not in held and module not in _NOT_HELD and request.node.name not in _NOT_HELD:
+            with lock:
+                if path not in held:
+                    held[path] = db.held_open(data_dir)
+                    held[path].__enter__()
+
+    monkeypatch.setattr(db, "_ensure_initialized", made)
+    yield
+    for one in list(held.values()):
+        one.__exit__(None, None, None)
+
+
+@pytest.fixture(autouse=True)
+def _so_are_those_of_the_town_hall(monkeypatch, tmp_path_factory):
+    # The same for its two, which each app opens when it begins.
+    from townhall.store import TownHallStore
+    from townhall.workflow_store import WorkflowJournal
+
+    def copied(kind):
+        real = kind.__init__
+
+        def begin(self, db_path, *args, **kwargs):
+            path = Path(db_path)
+            if not path.exists():
+                empty = _mould(tmp_path_factory, kind.__name__, lambda first: real(kind.__new__(kind), first))
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(empty)
+            real(self, db_path, *args, **kwargs)
+        monkeypatch.setattr(kind, "__init__", begin)
+    copied(TownHallStore)
+    copied(WorkflowJournal)
+
+    opened = WorkflowJournal._connect
+
+    def connect(self):
+        conn = opened(self)                                 # it asks to wait for the disk
+        conn.execute("PRAGMA synchronous = OFF")
+        return conn
+    monkeypatch.setattr(WorkflowJournal, "_connect", connect)
+
+
+@pytest.fixture(autouse=True)
+def _one_loop_for_each_test(monkeypatch):
+    # HX-137: a `TestClient` outside of a `with` made a thread, an event loop and its pool of threads for each request, and took them down
+    # after it: on Windows more than what Huo did with the request, and a page in a browser asks for eighty things. Here the
+    # requests of a test share one, as those of Huo do, and it goes with the test.
+    kept, lock, real = [], threading.Lock(), TestClient._portal_factory
+
+    @contextlib.contextmanager
+    def shared(self):
+        if self.portal is not None:
+            with real(self) as portal:
+                yield portal
+            return
+        with lock:
+            if not kept:
+                opened = anyio.from_thread.start_blocking_portal(**self.async_backend)
+                kept.extend((opened, opened.__enter__()))
+        yield kept[1]
+
+    monkeypatch.setattr(TestClient, "_portal_factory", shared)
+    yield
+    if kept:
+        kept[0].__exit__(None, None, None)
+
+
+@functools.cache
+def _template(folder: str, name: str):
+    return _read_template(FileSystemLoader(folder), None, name)
+
+
+_read_template = FileSystemLoader.get_source
+
+
+@pytest.fixture(autouse=True)
+def _the_templates_are_read_once(monkeypatch):
+    # HX-137: each app reads the sixty templates of Huo when it opens, and they do not change in a run. Those of another folder, as always.
+    def read(self, environment, name):
+        if [Path(place) for place in self.searchpath] != [_TEMPLATES]:
+            return _read_template(self, environment, name)
+        return _template(str(_TEMPLATES), name)
+
+    monkeypatch.setattr(FileSystemLoader, "get_source", read)
+
+
+@pytest.fixture(autouse=True)
+def _the_minute_begins_later(monkeypatch):
+    # HX-137: with each app that a test opened, the round of the minute (thirty steps) began, and closing the app waited for it. The
+    # tests of a step ask for the round themselves (`app.state.quota_tick()`), and would have two at once.
+    from baton import web
+
+    monkeypatch.setattr(web, "TICK_AT_START", False)
+
+
+_HEAD: list[str] = []
+
+
+@pytest.fixture(autouse=True)
+def _the_commit_of_huo_is_asked_once(monkeypatch):
+    # HX-137: each app that a test opens asks git which commit it runs, a program for each. It is the same one in the whole run.
+    from baton import self_update
+
+    here, real = Path(self_update.__file__).resolve().parent.parent, self_update.command
+
+    def command(root, argv, *args, **how):
+        if list(argv) != ["git", "rev-parse", "HEAD"] or Path(root).resolve() != here:
+            return real(root, argv, *args, **how)
+        if not _HEAD:
+            _HEAD.append(real(root, argv, *args, **how))
+        return _HEAD[0]
+
+    monkeypatch.setattr(self_update, "command", command)
 
 
 @pytest.fixture(autouse=True)

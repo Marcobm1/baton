@@ -1847,9 +1847,27 @@ A page went over all the words of Huo about nine times to pick those of its scri
 While Huo serves, `db.connect` gives a connection that is already open ([numbers, and what could go wrong](performance.md#the-same-connection-again-hx-136-2026-12-24)).
 Nothing changes for who calls it: a block, a transaction, and after it the connection and its cursors are not to be used.
 
-- **For whoever writes a query:** take the rows inside the block (`fetchall`, `fetchone`). A cursor carried out of it is closed, as it always was.
+- **For whoever writes a query:** take the rows inside the block (`fetchall`, `fetchone`). A cursor carried out of it is closed, as it always was. The connection
+  itself is not to be used after its block: it may be somebody else's by then, and nothing would say so.
+- `lastrowid` says something only after an `INSERT` that did insert. After an `INSERT OR IGNORE` that did not, it has the number of an earlier one: look at `rowcount`.
 
-**Next:** HX-137 (the tests of an update take less on his PC, [what it is](task-notes.md#hx-137)). HX-132 (a voice message to the bot) needs a package more, so [it is his to decide](task-notes.md#hx-132). LE-22 (Python blocks he edits, with hidden tests) needs [two decisions](task-notes.md#le-22) of his first. What waits for Marco: HX-34, HX-101, HX-129, HX-130 and HX-132.
+## HX-137 | The tests of an update (2026-12-24)
+
+The suite that Huo runs before each update takes a third of what it took ([what each test begins with](testing.md#what-each-test-begins-with-hx-137-2026-12-24)). It is all in
+`tests/conftest.py`; in Huo only `web.TICK_AT_START` is new, and it is on.
+
+- **For whoever writes a test:** the connections to its database stay open until it ends. If it deletes the folder of the database, its name goes in `_NOT_HELD`.
+- If a test needs the round of the minute, it calls it: the app of a test begins without it.
+
+## HX-138 | How a repository stands (2026-12-24)
+
+`git_actions.state` starts 4 to 6 git programs and not 9 to 14 ([numbers](performance.md#how-a-repository-stands-hx-138-2026-12-24)).
+
+- **For whoever asks git something:** `workbench.look(folder)` and `workbench.refs(folder, "refs/heads", ...)` have nearly all of it already; pass `seen` to `status` and `apart`.
+  What they say is of that moment: ask again after a write.
+- Left as it was: a press asks before and after it writes. The second one is what tells him the truth.
+
+**Next:** HX-132 (a voice message to the bot) needs a package more, so [it is his to decide](task-notes.md#hx-132). LE-22 (Python blocks he edits, with hidden tests) needs [two decisions](task-notes.md#le-22) of his first. What waits for Marco: HX-34, HX-101, HX-129, HX-130 and HX-132.
 
 ## Update protocol
 

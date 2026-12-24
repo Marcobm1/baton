@@ -48,7 +48,9 @@ def test_a_question_does_not_open_the_file_again(tmp_path, opened):
 
 def test_outside_of_that_each_one_is_closed(tmp_path, opened):
     db.set_meta_value(tmp_path, "one", "1")
-    assert db.meta_value(tmp_path, "one") == "1" and len(opened) == 3 and all(map(_closed, opened))
+    opened.clear()                                          # the first one may have made the tables
+    db.set_meta_value(tmp_path, "one", "2")
+    assert db.meta_value(tmp_path, "one") == "2" and len(opened) == 2 and all(map(_closed, opened))
 
 
 def test_a_query_left_half_way_does_not_keep_the_old_answer(tmp_path):
@@ -80,6 +82,9 @@ def test_what_ends_badly_is_undone_and_not_used_again(tmp_path, opened):
 @pytest.mark.parametrize("change", [
     lambda conn: conn.create_function("mine", 0, lambda: 1),
     lambda conn: conn.execute("CREATE TEMP TABLE hits AS SELECT 1 AS n"),
+    lambda conn: conn.cursor().execute("create temporary table hits as select 1 as n"),
+    lambda conn: conn.execute("PRAGMA foreign_keys = OFF"),
+    lambda conn: setattr(conn, "row_factory", None),
     lambda conn: (conn.commit(), setattr(conn, "isolation_level", None)),
 ])
 def test_one_that_was_changed_is_not_for_anybody_else(tmp_path, change):

@@ -126,10 +126,10 @@ def test_the_list_says_what_each_one_is_at(chromium, huo, look, theme):  # noqa:
     _task(ctx, waits)
     ctx.chat_history.set_failed(broke, True)
     chat = app.state.agent_chats.get(_start(huo, "claude-code"))
-    client.post(f"/api/agents/{chat.id}/prompt", headers=headers, json={"text": "slow 60"})
-    assert _until(lambda: chat._thread_id and chat.busy)
-    try:
-        with chat_site(app) as base:
+    with chat_site(app) as base:
+        assert client.post(f"/api/agents/{chat.id}/prompt", headers=headers, json={"text": "slow 60"}).status_code == 202
+        try:
+            assert _until(lambda: chat._thread_id and chat.busy)
             for width, height in ((1440, 900), (390, 820)):
                 phone = width < 500
                 marks.save(ctx.settings.data_dir, [("chat:" + done, "unseen", 0)])            # opened on the other one, it is read here too
@@ -166,8 +166,9 @@ def test_the_list_says_what_each_one_is_at(chromium, huo, look, theme):  # noqa:
                     page.goto(f"{base}/chat?agent=codex&thread={old}")
                     expect(row(done).locator(".thread-time")).to_have_text(re.compile("1 ?h"))
                 context.close()
-    finally:
-        client.post(f"/api/agents/{chat.id}/stop", headers=headers, json={})
+        finally:
+            # Wake the stream waiting for the slow turn before the test server joins its workers.
+            assert client.post(f"/api/agents/{chat.id}/cancel", headers=headers, json={}).status_code == 200
 
 
 @browser_only

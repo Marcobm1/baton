@@ -1972,6 +1972,7 @@ and [captures](screenshots/hx-143/) use examples with invented data.
   of available height. The debate actions fit beside a 460 px conversation list at 960 px.
   The shared chat test server bounds shutdown and checks that its thread exits. On Windows,
   a closed test tab could otherwise leave a server pool waiting with zero requests or connections.
+  The list tests cancel their simulated turn before the server closes, waking any pending stream.
   The phone also ignores a late busy check from the list once the conversation has advanced.
   `tests/test_hx82_phone.py` delays that reply and checks that the activity indicator stays off.
   In the terminal, Clear returns focus immediately. The next split shortcut works even when

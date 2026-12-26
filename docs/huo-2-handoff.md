@@ -1935,6 +1935,8 @@ Branch `codex/hx-142-workspace` from `0596e478`. See [the design](design.md#read
 - Dated rows lead with the title. Projects has a local filter that survives live updates. Tasks aligns
   the queue, project and time columns. Inbox counts unread work. Settings, helper templates and the
   agent picker use the same search, selection and touch cues.
+- The task grid leaves visibility to the snooze list. The browser test for Later, Dismiss and Undo
+  covers a phone, a laptop and a wide desktop (390, 1200 and 1440 px).
 - A clone failure under a path containing `4037` exposed a false sign-in message on the base version.
   Match an HTTP error in Git's output. The allowed clone protocols have not changed.
 - Two full runs exposed the same race during test cleanup in different chat tests. The database fixture

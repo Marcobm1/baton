@@ -30,12 +30,12 @@ with a blue accent, one press away. This part wins over the ones below.
 - **Icons.** Lucide's shapes, 1.75 px lines, 16 px in the chat
   ([dependencies](dependencies.md#icons-hx-30-2026-12-22)). The one place with drawings is a helper's
   face ([HX-115](helpers.md#its-picture-hx-115)): they say who it is, and nothing else on a page is a picture.
-- **The chat's frame** (`chat-frame.css`, after `chat.css`): a list of 272 px with a search
-  field and two filters, rows of up to three lines (project and time, title, branch and whose
-  model it is); a header of 52 px with "project / title"; a reading column of 46 rem; his
-  messages in a bubble of at most 80 %, the agent's as plain text; a message box with
-  16 px corners, the model on the right and one round button. A card on the right has the
-  folder, the branch, the changes and the tasks that came out of the chat (`thread-card.js`).
+- **The chat's frame** (`chat-frame.css`, after `chat.css`) has a 272 px list with search,
+  grouping and filters. Dated rows put the title and agent above the project, branch and time.
+  Project groups use one line per chat. The 52 px header identifies the project and title.
+  A 46 rem column holds the owner's messages in a bubble up to 80% wide and the agent's replies
+  as plain text. The message box has 16 px corners, the model on the right and one round send button.
+  A card on the right shows the folder, branch, changes and related work (`thread-card.js`).
 - **Older chats wait behind their count** ("Earlier 7"), from six on. A chat that waits,
   failed, answered or is open stays in sight.
 - **While a turn runs** a line under the last words says for how long and the step. New blocks

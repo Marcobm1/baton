@@ -86,8 +86,10 @@
 .paper-night #tasks-live .task-repo { font-weight: 500; }
 .paper-night #tasks-live .task-card[hidden] { display: none; }
 @media (min-width: 900px) {
+  /* The snooze list owns visibility, including when the owner shows hidden rows. */
+  .paper-night :where(#tasks-live) .task-card { display: grid; }
   .paper-night #tasks-live .task-card {
-    display: grid; grid-template-columns: 1.5rem minmax(0, 1fr); align-items: center; gap: .45rem;
+    grid-template-columns: 1.5rem minmax(0, 1fr); align-items: center; gap: .45rem;
     padding: .65rem 1rem .65rem .45rem;
   }
   .paper-night #tasks-live .queue-moves { grid-area: 1 / 1; justify-self: center; }

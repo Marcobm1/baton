@@ -43,8 +43,8 @@ def served(tmp_path, monkeypatch):
     return serve_from(TestClient(app))
 
 
-def _page(browser, served):
-    context = browser.new_context(viewport={"width": 1200, "height": 800})
+def _page(browser, served, width=1200):
+    context = browser.new_context(viewport={"width": width, "height": 800})
     context.add_init_script(HIDDEN)
     context.route(f"{BASE}/**", served)
     page = context.new_page()
@@ -89,9 +89,10 @@ def test_a_toast_waits_while_hidden_and_three_stack(chromium, served):  # noqa: 
         context.close()
 
 
-def test_undo_after_later_dismiss_and_mark_all_seen(chromium, served):  # noqa: F811
+@pytest.mark.parametrize("width", [390, 1200, 1440])
+def test_undo_after_later_dismiss_and_mark_all_seen(chromium, served, width):  # noqa: F811
     browser, expect = chromium
-    context, page = _page(browser, served)
+    context, page = _page(browser, served, width)
     try:
         assert page.goto(BASE + "/tasks").ok
         menu = page.locator("#snooze-menu")

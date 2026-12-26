@@ -173,26 +173,36 @@ The thirty pages were looked at side by side, wide and on a phone, now that they
 
 The reference was the conversation list and composer in T3 Code, alongside the choices in HX-30, HX-104,
 HX-126 and HX-139. The rail and the phone bar mark the current page with a short line. The selected chat
-uses the raised surface, so it remains distinct when the pointer is over a different conversation. A focus
+uses the selected row colour, so it remains distinct when the pointer is over a different conversation. A focus
 outline follows [keyboard navigation](chat-list.md#keyboard-navigation-hx-142).
 
 - **New chat** shares the header with Huo. At narrow list widths it keeps its icon, accessible name and
-  configured shortcut. Search has its own field next to the project and grouping controls.
+  configured shortcut. The full-width search field sits above the grouping and filter controls.
+  The title leads each dated row. Its second line has the project mark, branch and time or live status.
+  In a project group the title, status and model mark still fit on one line.
 - **Starting a chat.** A chevron identifies the project picker. Where height permits, the branch, prompt ideas
   and editor sit together. A short viewport, attachments, an expanded editor, a plan or queued messages
   take priority over spare space. The permissions stay visible on phones. Below 390 px the model picker
   keeps the effort inside it to leave room for the name. Below 360 px, before the first message,
-  the agent and its model have a row of their own.
+  the agent and its model have a row of their own. A new conversation names the folder in the heading.
+  The desktop composer keeps a folder button with an accessible name. After the first message the
+  header identifies the project.
 - **Reading a chat.** Code actions sit in a distinct header. The details card follows the selected conversation,
   even within one project. It shows the full folder in a tooltip and offers a terminal only when available.
   Follow-up actions wait for the server to confirm that the conversation is independent.
 - **Projects, Tasks and Inbox.** Project marks come from the same local choices as the list. Reordering
   the projects keeps their colours. A dashed ring labels queued work and a solid blue dot labels running work.
-  On phones, unread previews and queue reasons get more room. History search and filters retain their
-  accessible names and touch targets.
+  The local Projects filter matches words across the name, repository and visible work. It ignores case
+  and accents and survives live refreshes. Escape clears it. Enter opens a single match. It only filters
+  the selected status. Tasks reserve a column for the queue grip. Wide layouts align the source and time
+  and keep search beside History. Phones keep the grip at the right and search above the tab bar.
+  Inbox counts unread rows that are currently available to mark as read and gives them a tinted preview.
+- **Forms.** The selected agent in New task has a check mark beside its name. Settings shows the next
+  level with chevrons on a phone. Its navigation scrolls independently on short desktop screens.
+  Helper templates share a touch-friendly list on small screens.
 
 The [before and after captures](screenshots/hx-142/) use invented data. Compare the same conversation
-and project list at 1440 px, and the same new chat and task list at 390 px.
+and project list at 1440 px, and the same new chat, task list and inbox at 390 px.
 
 ## Theme
 

@@ -57,8 +57,46 @@
       painted.set(slot, stamp);
     });
   }
+  // Filter the selected status in place. The query stays on this page and survives live refreshes.
+  var find = document.querySelector("[data-project-find]");
+  if (cards && find) {
+    var count = document.querySelector("[data-project-count]"), none = document.querySelector("[data-project-none]");
+    var plainText = function (value) { return value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase(); };
+    var filter = function () {
+      var words = plainText(find.value).split(/\s+/).filter(Boolean), matches = 0, total = 0;
+      cards.querySelectorAll(".project-list").forEach(function (list) {
+        var any = false, group = list.previousElementSibling;
+        list.querySelectorAll(".project-card").forEach(function (row) {
+          var text = words.length ? plainText(row.dataset.repository + " " + row.querySelector(".project-copy").textContent) : "";
+          row.hidden = !words.every(function (word) { return text.includes(word); });
+          if (!row.hidden) { matches++; any = true; }
+          total++;
+        });
+        list.hidden = !any;
+        if (group?.matches(".group")) group.hidden = !any;
+      });
+      var result = words.length ? matches + " / " + total : "";
+      if (count.textContent !== result) count.textContent = result;
+      none.hidden = !words.length || matches > 0 || !total;
+    };
+    var clear = function () { find.value = ""; filter(); find.focus(); };
+    find.parentElement.hidden = false;
+    find.addEventListener("input", filter);
+    find.addEventListener("keydown", function (event) {
+      if (event.isComposing) return;
+      if (event.key === "Escape" && find.value) { event.preventDefault(); event.stopPropagation(); clear(); }
+      if (event.key === "Enter" && find.value.trim()) {
+        var results = cards.querySelectorAll(".project-card:not([hidden]) .c-name");
+        if (results.length === 1) { event.preventDefault(); results[0].click(); }
+      }
+    });
+    document.querySelector("[data-project-clear]").addEventListener("click", clear);
+    if (find.value) filter();
+  }
   if (cards) document.addEventListener("baton:live", function (event) {
-    if (event.detail.region === cards) dressCards();
+    if (event.detail.region !== cards) return;
+    dressCards();
+    if (find && find.value) filter();
   });
   document.addEventListener("click", function (event) {
     var press = event.target.closest && event.target.closest("[data-project-do]");

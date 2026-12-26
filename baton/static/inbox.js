@@ -74,7 +74,12 @@
     const row = event.button === 1 && event.target instanceof Element && event.target.closest("a[href]") && event.target.closest(".ib-row");
     if (row) window.HuoNeeds.see([row.dataset.ibKey]);
   });
-  function count() { if (all) all.hidden = !box.querySelector(".ib-row.is-new:not(.is-snoozed)"); }
+  const badge = document.querySelector("[data-ib-count]");
+  function count() {
+    const n = box.querySelectorAll(".ib-row.is-new:not(.is-snoozed)").length;
+    if (all) all.hidden = !n;
+    if (badge) { badge.hidden = !n; badge.textContent = String(n); }
+  }
   document.addEventListener("baton:live", () => { count(); goOn(); });
   document.addEventListener("huo:inbox", count);
   count();

@@ -1932,6 +1932,9 @@ Branch `codex/hx-142-workspace` from `0596e478`. See [the design](design.md#read
   find. The composer, code blocks, Projects, Tasks and Inbox share the same spacing and state colours.
 - The list reuses the first response and preserves rows as time passes. Arrow keys move through visible
   results. F6 skips closed drawers. The details card follows the conversation and shares Git counts.
+- Dated rows lead with the title. Projects has a local filter that survives live updates. Tasks aligns
+  the queue, project and time columns. Inbox counts unread work. Settings, helper templates and the
+  agent picker use the same search, selection and touch cues.
 - A clone failure under a path containing `4037` exposed a false sign-in message on the base version.
   Match an HTTP error in Git's output. The allowed clone protocols have not changed.
 - Two full runs exposed the same race during test cleanup in different chat tests. The database fixture

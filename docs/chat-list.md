@@ -7,6 +7,10 @@ a chat starts it with what is open, any other page as plain links), answers two 
 
 ## Keyboard navigation (HX-142)
 
+The current grouping is visible below search. Its native selector offers date, project or archive.
+In a dated list the first line is always the title and agent. The second keeps the project, branch,
+status and age together. Hover and keyboard actions leave the live status visible.
+
 In the search field, Down focuses the first visible result. If recent searches are open they get Down first.
 A key pressed while a new query is pending waits for its results. Typing again or leaving the field cancels
 that move. The arrow keys skip folded groups. Up at the first result returns to search. Enter on a link

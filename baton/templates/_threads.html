@@ -9,17 +9,17 @@
   </div>
   <div class="lk-search">
     <label>{{ icon('search') }}<input type="search" data-thread-search placeholder="{{ t.ls_find }}" aria-label="{{ t.chat_search }}" aria-controls="thread-results"></label>
-    <button type="button" class="lk-icon" data-list-projects aria-haspopup="true" aria-expanded="false" aria-label="{{ t.ls_filter }}" title="{{ t.ls_filter }}">{{ icon('folder') }}</button>
-    <span class="lk-icon lk-group" title="{{ t.chat_group_by }}">{{ icon('filter') }}
+  </div>
+  <div class="lk-tools">
+    <span class="lk-icon lk-group" title="{{ t.chat_group_by }}"><span data-history-label aria-hidden="true">{{ t.ls_by_date }}</span>{{ icon('down') }}
     <select data-history-view aria-label="{{ t.chat_group_by }}"
-            data-unassigned="{{ 'Sin proyecto' if lang == 'es' else 'No project' }}"
-            data-more="{{ 'Ver {n} más' if lang == 'es' else 'Show {n} more' }}"
-            data-less="{{ 'Ver menos' if lang == 'es' else 'Show less' }}">
-      <option value="date">{{ 'Por fecha' if lang == 'es' else 'By date' }}</option>
-      <option value="project">{{ 'Por proyecto' if lang == 'es' else 'By project' }}</option>
-      <option value="archived">{{ 'Archivadas' if lang == 'es' else 'Archived' }}</option>
+            data-unassigned="{{ t.ls_no_project }}" data-more="{{ t.ls_show_more }}" data-less="{{ t.ls_show_less }}">
+      <option value="date">{{ t.ls_by_date }}</option>
+      <option value="project">{{ t.ls_by_project }}</option>
+      <option value="archived">{{ t.ls_archived }}</option>
     </select>
     </span>
+    <button type="button" class="lk-icon lk-filter" data-list-projects aria-haspopup="true" aria-expanded="false" aria-label="{{ t.ls_filter }}" title="{{ t.ls_filter }}">{{ icon('filter') }}<span>{{ t.ls_filter_short }}</span></button>
   </div>
   <div id="thread-results" class="thread-list" data-thread-list>
     {% if standalone_chat and not threads %}

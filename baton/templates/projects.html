@@ -25,12 +25,22 @@
     </div>
   </div>
   {% if count %}
+  <div class="project-browse">
   <nav class="chips" aria-label="{{ t.projects }}">
     <a class="chip" href="/"{% if status_filter == 'all' %} aria-current="true"{% endif %}>{{ t.all_projects }} <span class="count">{{ count }}</span></a>
     {% for key in ('active', 'planned', 'paused', 'done') if status_counts[key] %}
     <a class="chip" href="/?status={{ key }}"{% if status_filter == key %} aria-current="true"{% endif %}>{{ t[key] }} <span class="count">{{ status_counts[key] }}</span></a>
     {% endfor %}
   </nav>
+  <label class="project-find" hidden>{{ icon('search') }}
+    <input type="search" data-project-find aria-label="{{ t.project_find }}" placeholder="{{ t.project_find }}" aria-controls="projects-live" autocomplete="off">
+    <output data-project-count aria-live="polite"></output>
+  </label>
+  </div>
+  <div class="empty-state is-compact" data-project-none hidden>
+    <p class="empty-title">{{ t.project_no_match }}</p>
+    <button type="button" class="btn ghost small" data-project-clear>{{ t.search_clear }}</button>
+  </div>
   {% endif %}
   {# The cached view, never ?refresh=1: that one asks GitHub again. #}
   {% endif %}

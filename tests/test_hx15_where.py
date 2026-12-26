@@ -16,7 +16,7 @@ def test_the_title_names_the_folder_and_changes_it(chromium, server, width):  # 
         assert page.goto(server[0] + "/chat?agent=codex").ok
         where = page.locator("[data-empty-folder]")
         folder = page.locator('[data-cc-chip="folder"]')
-        expect(page.locator(".empty-title")).to_contain_text("Empieza una conversación en ")
+        expect(page.locator(".empty-title")).to_contain_text("Empezar en ")
         assert where.inner_text().strip() == folder.inner_text().strip() != ""
         page.evaluate("""() => {
             const s = document.querySelector('[data-oc-folder]');

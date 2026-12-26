@@ -1838,6 +1838,7 @@
         btn.classList.toggle("is-bad", tone === "bad");
         btn.classList.toggle("is-accent", tone === "accent");
         btn.innerHTML = "";
+        if (cfg.id === "folder") btn.appendChild(icon("folder"));
         if (cfg.prefix) btn.appendChild(mk("span", "cc-chip-prefix", cfg.prefix));
         btn.appendChild(mk("span", "cc-chip-label", text));
         var more = alsoOf(cfg).map(function (one) { return one.label(); }).filter(Boolean).join(" · ");

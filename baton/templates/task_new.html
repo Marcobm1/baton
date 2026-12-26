@@ -85,6 +85,7 @@
         <input type="radio" name="where" value="local:{{ key }}" {% if why %}disabled{% elif pick and not first.done %}checked{% set first.done = true %}{% endif %}>
         {% if key == 'local' %}{{ icon('models') }}{% else %}<span class="agent-mark" data-mark="{{ marks[key] }}" aria-hidden="true"></span>{% endif %}
         <span class="c-title">{{ agents[key] }}{% if key == initial.agent == "local" and initial.model %} · {{ initial.model }}{% endif %}</span>
+        <span class="task-picked" aria-hidden="true">{{ icon('check') }}</span>
         <span class="small muted">{% if why %}{{ why }}{% elif source and source.outside %}{{ t.gh_task_limited }}{% else %}{{ t['agent_help_' ~ key|replace('-', '_')] }}{% endif %}</span>
         {% set q = quota_line.get(key) %}
         {% if q %}<span class="small quota-line quota-{{ q.state }}" data-quota-agent="{{ key }}">{% if q.state != 'ok' %}{{ icon('warn') }} {% endif %}{{ q.text }}</span>

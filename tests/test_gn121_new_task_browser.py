@@ -44,6 +44,9 @@ def test_new_task_remembers_and_reuses(chromium, base_url, size):
         page.goto(f"{base_url}/tasks/new")
         expect(page.locator("select[name=repo]")).to_have_value("x/demo")
         expect(page.locator("select[name=priority]")).to_have_value("high")   # the newest task's
+        chosen = page.locator(".choices .choice:has(input:checked)")
+        expect(chosen.locator(".task-picked")).to_be_visible()
+        expect(page.locator(".task-picked:visible")).to_have_count(1)
 
         reuse = page.locator("#recent-tasks")
         expect(reuse).to_be_visible()

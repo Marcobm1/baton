@@ -232,6 +232,39 @@ def test_details_follow_the_chat_and_offer_only_available_actions(server, page, 
 
 
 @browser_only
+@pytest.mark.parametrize("width", [320, 390, 1440])
+def test_project_search_is_local_and_survives_new_rows(tmp_path, monkeypatch, page, chromium, width):  # noqa: F811
+    _, expect = chromium
+    app = _projects(tmp_path, monkeypatch)
+    page.set_viewport_size({"width": width, "height": 844})
+    with chat_site(app) as base:
+        page.goto(base + "/")
+        query = page.locator("[data-project-find]")
+        visible = page.locator(".project-card:visible .c-name")
+        query.fill("X/sítE renew")
+        expect(visible).to_have_text(["Site"])
+        expect(page.locator("[data-project-count]")).to_have_text("1 / 3")
+        page.evaluate("""() => {
+            const region = document.querySelector('#projects-live');
+            for (const card of region.querySelectorAll('.project-card')) card.hidden = false;
+            document.dispatchEvent(new CustomEvent('baton:live', {detail: {region}}));
+        }""")
+        expect(visible).to_have_text(["Site"])
+        query.press("Escape")
+        expect(visible).to_have_count(3)
+        query.fill("Nothing matches")
+        expect(page.locator("[data-project-none]")).to_be_visible()
+        expect(page.locator(".project-list")).to_be_hidden()
+        page.locator("[data-project-clear]").click()
+        expect(query).to_be_focused()
+        expect(visible).to_have_count(3)
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
+        query.fill("X/notes")
+        query.press("Enter")
+        expect(page).to_have_url(base + "/p/x/notes")
+
+
+@browser_only
 def test_project_marks_survive_live_refresh_and_keep_the_same_picture(tmp_path, monkeypatch, page, chromium):  # noqa: F811
     _, expect = chromium
     app = _projects(tmp_path, monkeypatch)

@@ -370,7 +370,7 @@ SOFTWARE.
       return own || (projectKey(th) !== (th.folder_key || "") ? projectKey(th) : full).split("/").pop();
     }
 
-    // HX-30: three lines, the project and the time, the title, the branch and whose model it is.
+    // The title always leads. Project, branch and age share one quiet line, even in a long list.
     function dressRow(th, link, top, title, meta, inProject, option) {
       var where = document.createElement("span"), project = document.createElement("span");
       var full = th.folder_label || shortAgent(th.agent), copy = projectKey(th) !== (th.folder_key || "");
@@ -401,14 +401,17 @@ SOFTWARE.
         row.append.apply(row, Array.from(where.querySelectorAll(".thread-dot, .thread-pin")).concat([title, pull, at, logo].filter(Boolean)));
         if (left.textContent && copy) { left.replaceChildren(icon("foldergit")); left.title = option.dataset.branch; row.insertBefore(left, at); }
         link.append(row);
-      } else if (left.textContent) {
-        meta.append.apply(meta, [left, pull, logo].filter(Boolean));
-        link.append(where, title, meta);
-      } else {                          // nothing for a third line: the mark goes beside the title
+      } else {
         var line = document.createElement("span");
         line.className = "thread-line";
+        title.title = title.textContent;
         line.append.apply(line, [title, pull, logo].filter(Boolean));
-        link.append(where, line);
+        if (left.textContent) {
+          left.title = left.textContent;
+          meta.append(left);
+          where.insertBefore(meta, project.nextSibling);
+        }
+        link.append(line, where);
       }
     }
     // HX-95: its pull request, in the colour of how it stands. The row opens the conversation; the panel, the request.
@@ -549,7 +552,10 @@ SOFTWARE.
       try {
         if (localStorage.getItem(viewKey) === "project") grouping.value = "project";
       } catch (e) { /* silent: no storage, use the chronological view */ }
+      var label = document.querySelector("[data-history-label]");
+      if (label) label.textContent = grouping.selectedOptions[0].text;
       grouping.addEventListener("change", function () {
+        if (label) label.textContent = grouping.selectedOptions[0].text;
         // The archived ones are a place to visit, not a view to come back to (HX-10).
         if (!showArchived()) {
           try { localStorage.setItem(viewKey, grouping.value); }

@@ -1,6 +1,8 @@
 /* HX-127: the inbox. Rows of one box, as Tasks and Pull requests; colour only on what waits for him, what failed and what is new. */
 .paper-night .ib section { margin: 0 0 1.5rem; } .paper-night main .ib h3 { margin: 0 0 .5rem; color: var(--muted); font-size: var(--fs-md); font-weight: 500; }
-.ib-list { margin: 0; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); list-style: none; }
+.ib-list { margin: 0; padding: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--panel); list-style: none; }
+.page-tabs .ib-count:not([hidden]) { display: inline-block; margin-left: .4rem; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--accent-text); }
+.ib-row.is-new:not(:hover, :focus-within) { background: color-mix(in srgb, var(--accent-tint) 24%, var(--panel)); }
 .ib-list:not(:has(> .ib-row:not(.is-snoozed))):not(.show-snoozed) { border-color: transparent; background: none; }
 .ib-row { position: relative; display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 0 .75rem; padding: .65rem 1rem .65rem 1.5rem; } .ib-row + .ib-row { border-top: 1px solid var(--line); }
 .ib-row:is(:hover, :focus-within) { background: var(--row-hover); }
@@ -9,7 +11,7 @@
 .ib-body { min-width: 0; } .ib-body p { margin: 0; }
 .ib-top { display: flex; align-items: center; gap: .75rem; min-height: 1.5rem; }
 .ib-title { flex: 1; min-width: 0; overflow: hidden; color: var(--muted); font-size: var(--fs-base); font-weight: 400; line-height: 1.5; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
-.ib-row:is(.is-new, .is-asks) .ib-title { color: var(--ink); font-weight: 500; }
+.ib-row:is(.is-new, .is-asks) .ib-title { color: var(--ink); font-weight: 550; }
 .ib-title::after { content: ""; position: absolute; inset: 0; } .ib-title:focus-visible { outline: 0; } .ib-title:focus-visible::after { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--radius-sm); }
 .ib-top time { flex: none; color: var(--muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .ib-line { display: flex; align-items: center; gap: .45rem; overflow: hidden; color: var(--muted); font-size: var(--fs-sm); line-height: 1.6; white-space: nowrap; }
@@ -31,7 +33,8 @@
 @media not all and (hover: hover) and (min-width: 900px) {
   .ib-row { padding: .7rem 3.4rem .7rem 1.35rem; } .ib-row:has(.ib-does > .snooze-btn) { min-height: 88px; } .ib-row.is-new::before { left: .45rem; }
   .ib-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; } .ib-top { align-items: baseline; }
-  .ib-does { top: .05rem; right: .3rem; flex-direction: column-reverse; align-items: flex-end; } .ib-icon { width: 44px; height: 44px; } .ib-does .snooze-btn { min-height: 36px; }
+  .ib-does { top: .05rem; right: .3rem; flex-direction: column-reverse; align-items: flex-end; } .ib-icon { width: 44px; height: 44px; } .ib-does .snooze-btn { min-height: 44px; }
+  .ib-row:has(.ib-does > .snooze-btn:not([hidden])) { min-height: 94px; }
   .paper-night main .ib-answer .btn { min-height: 44px; padding-inline: 1.1rem; }
 }
 @media (max-width: 600px) {

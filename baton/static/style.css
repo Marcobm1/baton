@@ -1358,8 +1358,19 @@ html[data-tab-hidden] :is(.ag-dot, .conn-dot, .thread-dot .icon), html[data-tab-
 #tasks-live h3 { margin-bottom: .6rem; }
 #tasks-live .queue-help { margin-bottom: .65rem; }
 #projects .project-filter { display: none; }
-#projects > .chips { gap: 1.25rem; border-bottom: 1px solid var(--line); margin-bottom: 1.45rem;
+#projects .project-browse { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: .55rem 1rem; margin-bottom: 1.3rem; border-bottom: 1px solid var(--line); }
+#projects .project-browse .chips { flex: 1 1 auto; gap: 1.2rem; min-width: 0; margin: 0;
   flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
+.project-find:not([hidden]) { display: flex; align-items: center; gap: .45rem; width: clamp(13rem, 19vw, 18rem); min-height: 34px;
+  margin-bottom: .35rem; padding: 0 .65rem; border-radius: var(--radius-sm); color: var(--muted); background: var(--row-hover); }
+.project-find > .icon { width: 15px; height: 15px; flex: none; }
+.project-find output { flex: none; font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.paper-night main #projects .project-find input[type="search"] { flex: 1; width: 0; min-width: 0; min-height: 30px; padding: 0; border: 0;
+  font: inherit; font-size: var(--fs-md); background: none; color: var(--ink); outline: none; box-shadow: none; }
+.project-find:focus-within { background: var(--panel); box-shadow: inset 0 0 0 1.5px var(--focus); }
+#projects .project-find input::placeholder { color: var(--muted); opacity: 1; }
+#projects [hidden] { display: none; }
 #projects .chip { background: transparent; border: 0; border-bottom: 2px solid transparent;
   color: var(--muted); border-radius: 0; white-space: nowrap; min-height: 44px; padding: 0 .1rem; }
 #projects .chip:focus-visible { outline-offset: -2px; }
@@ -1369,12 +1380,12 @@ html[data-tab-hidden] :is(.ag-dot, .conn-dot, .thread-dot .icon), html[data-tab-
 #projects .group { font: 650 1.02rem/1.35 var(--sans); color: var(--ink); letter-spacing: -.015em; }
 #projects .group::after { content: none; }
 .project-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0;
-  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
-.project-card + .project-card { border-top: 1px solid var(--line); }
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: none; }
+.project-card:not([hidden]) ~ .project-card { border-top: 1px solid var(--line); }
 .project-live:hover, .project-yours:hover .project-yours-what { text-decoration: underline; }
 .project-card { position: relative; overflow-wrap: anywhere; }
-.project-card:first-child { border-radius: var(--radius) var(--radius) 0 0; }
-.project-card:last-child { border-bottom-left-radius: var(--radius); border-bottom-right-radius: var(--radius); }
+.project-card:not(.project-card:not([hidden]) ~ .project-card) { border-radius: var(--radius-md) var(--radius-md) 0 0; }
+.project-card:not(:has(~ .project-card:not([hidden]))) { border-bottom-left-radius: var(--radius-md); border-bottom-right-radius: var(--radius-md); }
 .project-card:hover, .project-card:focus-within, .project-card:has(details[open]) { background: var(--row-hover); }
 .project-line { display: grid; align-items: center; grid-template-columns: 36px minmax(0, 1fr) 12% 18%;
   padding: .8rem 5rem .8rem 1rem; gap: .85rem; min-height: 72px; }
@@ -1384,6 +1395,8 @@ html[data-tab-hidden] :is(.ag-dot, .conn-dot, .thread-dot .icon), html[data-tab-
 .project-avatar .thread-mono:not(.is-picture) { background: color-mix(in srgb, var(--hue) 11%, var(--panel)); }
 .project-avatar .thread-mono .icon { width: 56%; height: 56%; }
 .project-line .c-head { justify-content: flex-start; }
+.project-line .c-head .c-name { font-size: var(--fs-base); font-weight: 600; letter-spacing: -.01em; }
+.project-line .c-next { color: var(--muted); font-size: var(--fs-md); }
 .project-line .c-name::after { content: ""; position: absolute; inset: 0; }
 .project-line .c-next, .project-live { margin: .12rem 0 0; line-height: 1.45; }
 .project-live { position: relative; display: inline-flex; align-items: baseline; gap: .45rem; text-decoration: none; color: var(--info); }
@@ -1420,17 +1433,20 @@ html[data-tab-hidden] :is(.ag-dot, .conn-dot, .thread-dot .icon), html[data-tab-
   #projects .proj-head-actions .live-status { flex: 1; }
   #projects .project-create { margin-left: auto; }
   #projects .page-head .btn { min-height: 44px; }
-  #projects > .chips { gap: 1rem; margin-bottom: 1.1rem; }
-  #projects:has(.project-filter:not([hidden])) > .chips { display: none; }
+  #projects .project-browse { margin-bottom: .85rem; border: 0; }
+  #projects .project-browse .chips { gap: 1rem; }
+  #projects:has(.project-filter:not([hidden])) .project-browse .chips { display: none; }
+  #projects .project-find { width: 100%; min-height: 44px; margin: 0; }
+  .paper-night main #projects .project-find input[type="search"] { font-size: var(--fs-field); }
   #projects .project-filter:not([hidden]) { display: block; min-width: 0; width: 0; flex: 1;
     min-height: 44px; background-color: var(--panel); font-size: var(--fs-field); }
   #projects .project-filter:not([hidden]) ~ .live-status { order: 2; flex-basis: 100%; }
   #projects .project-filter:not([hidden]) ~ .live-status:not(.is-failed) { display: none; }
-  #projects .page-head { margin-bottom: 1.25rem; }
+  #projects .page-head { margin-bottom: .6rem; }
   #projects .project-create { padding-inline: .65rem; }
   #projects .proj-head-actions .btn.ghost { min-width: 44px; justify-content: center; }
-  .project-line { grid-template-columns: 32px minmax(0, 1fr) min(42%, 7rem); gap: .35rem .7rem;
-    padding: .8rem 3.2rem .8rem .8rem; align-items: start; }
+  .project-line { grid-template-columns: 30px minmax(0, 1fr) min(42%, 7rem); gap: .35rem .65rem;
+    padding: .725rem 3rem .725rem .75rem; align-items: start; }
   .project-copy { grid-column: 2 / -1; }
   .project-priority { grid-column: 2; font-size: var(--fs-sm); }
   .project-line .progress-line { align-self: center; gap: .22rem; }

@@ -2144,12 +2144,15 @@
       if (th && th.title) header.setTitle(th.title);
       // HX-61: it went on by itself (a subagent in the background ended) after its stream was over.
       // The list may have been asked for before that: the conversation itself says how it is now.
-      if (!(th && th.at_work && !busy && th.id === threadId)) return;
+      // The opening stream can say "idle" while a prompt is in flight. Its sender will listen.
+      function needsStream() { return !busy && !root.classList.contains("is-sending"); }
+      if (!(th && th.at_work && th.id === threadId && needsStream())) return;
       if (!chat) { kept.follow(); return; }              // HX-78: its agent was closed, and somebody else's message opened it again
-      var its = chat;
+      var its = chat, seen = after;
       api("/api/agents/" + encodeURIComponent(its.id), null, "GET").then(function (info) {
-        if (info.busy && chat === its && !busy) { setBusy(true); listen(); }
-      }).catch(function () {});
+        // A later stream may already have delivered the answer while this check was on the way.
+        if (info.busy && chat === its && after === seen && needsStream()) { setBusy(true); listen(); }
+      }).catch(function (error) { console.warn("Checking chat activity", error.name); });
     },
     onDeletedActive: function () {
       drafts.drop();

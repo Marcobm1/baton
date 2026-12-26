@@ -1970,6 +1970,12 @@ and [captures](screenshots/hx-143/) use examples with invented data.
   the chosen copy. The full form test covers keyboard access and keeping the moderator after a removal.
   At XL text size, the phone editor keeps the focused question and actions within reach at 285 px
   of available height. The debate actions fit beside a 460 px conversation list at 960 px.
+  The shared chat test server bounds shutdown and checks that its thread exits. On Windows,
+  a closed test tab could otherwise leave a server pool waiting with zero requests or connections.
+  The phone also ignores a late busy check from the list once the conversation has advanced.
+  `tests/test_hx82_phone.py` delays that reply and checks that the activity indicator stays off.
+  In the terminal, Clear returns focus immediately. The next split shortcut works even when
+  the server reply is held back, and the reply leaves the new pane focused (HX-71).
   Use `BATON_VISUAL_SMOKE=1` for Chromium. No live model or user account is needed.
 - Check lint, Ubuntu, browser and Windows before merging this branch. Leave TC-15 and owner checks
   in STATUS.md. The optional live check is to try a short question with two installed models.

@@ -116,8 +116,9 @@
     if (full.length > 190000) { setStatus(T.doc_too_much); return null; }
     return { id: "q" + (++queueSeq), text: content, full: full, images: imgs, docs: docs };
   }
-  function enqueue() {
+  function enqueue(plain) {
     if (window.HuoMore && window.HuoMore.holds()) return;
+    if (!plain && header.requestDebate(false)) return;
     if (queue.length + steering.length >= QUEUE_MAX) { setStatus(T.queue_full); return; }
     var item = draftItem();
     if (!item) return;
@@ -197,6 +198,15 @@
   var header = BC.initHeader({
     root: root,
     csrf: csrf,
+    attachments: attachments,
+    sendOriginal: function () { if (busy) enqueue(true); else ask(true); },
+    adoptDebate: function (origin) {
+      threadId = origin.id;
+      drafts.rekey(draftKey(threadId));
+      header.setThread(threadId, origin.title);
+      history.replaceState(null, "", "/chat?agent=local&thread=" + encodeURIComponent(threadId));
+      sidebar.refresh(threadId);
+    },
     labels: {
       newChat: T.new_chat,
       untitled: T.untitled,
@@ -377,7 +387,7 @@
     threadId = th.id || "";
     drafts.switchTo(draftKey(threadId));
     lastUsedTokens = 0;
-    header.setThread(threadId, th.title || "");
+    header.setThread(threadId, th.title || "", th.debates);
     if (th.model && modelSel.querySelector('option[value="' + CSS.escape(th.model) + '"]')) {
       modelSel.value = th.model;
     }
@@ -950,8 +960,9 @@
     }
   }
 
-  async function ask() {
+  async function ask(plain) {
     if (window.HuoMore && window.HuoMore.holds()) return;
+    if (!plain && header.requestDebate(false)) return;
     var content = attachments.words(text.value.trim());
     var imgs = attachments.list();
     var docs = attachments.docs();

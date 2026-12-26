@@ -18,9 +18,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-26: HX-143 starts a [model debate in chat](docs/townhall.md#start-a-debate-in-chat-hx-143), asks for missing choices and keeps the result in the conversation
 - 2026-12-26: HX-142 improves the [workspace](docs/design.md#reading-and-navigating-the-workspace-hx-142-2026-12-26) and keeps conversation rows in place when only the time changes
 - 2026-12-24: LE-31, LE-17: the first five exercises with code in his course (NumPy), and the image that runs them, built and checked ([what was tried](docs/learning.md#where-python-run-code-executes-le-06-decided-2026-12-13))
-- 2026-12-24: HX-141: an update runs again one by one the tests that failed, so a busy PC does not refuse a good version
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -139,9 +139,9 @@ links:
 - 2026-12-20 (Marco): shift left (check > skill > repo > global > nota); Huo writes a global rule only on his click ([docs](docs/shift-left.md)).
 
 ## Log
+- 2026-12-26 (codex): HX-143 adds the chat editor, an inline debate card and a shared [debate workspace](docs/townhall.md#start-a-debate-in-chat-hx-143)
 - 2026-12-26 (codex): HX-142 shares the initial list and Git counts, adds arrow-key search and updates chat details and daily pages ([checks](docs/performance.md#conversation-list-hx-142-2026-12-26))
 - 2026-12-24 (claude-code): HX-141: `ONE_BY_ONE` in self_update.py. LE-31, LE-17: blocks in Marcobm1/aprendizaje (pull request 37, his to review), image built; Map: LE-17 and LE-31 closed
 - 2026-12-24 (claude-code): HX-140: project_secrets.py, table `project_secrets`, `_keys` and `_check_keys` in runner.py, `SECRET_NAMES` in ping.py, `also` in secret_scrub.py
 - 2026-12-24 (claude-code): LE-22: learn_code.py, learn_judge.py, `python_check` in learning.py and learn_render.py, static/learn-code.js, table `learn_code`
 - 2026-12-24 (claude-code): LE-30: `get`, `all`, `asks` and `_settled` in learn_log.py, routes/learn_log.py; tests/test_le30_just_ended.py
-- 2026-12-24 (claude-code): HX-139: projects.html, routes/projects.py, theme.js, needs-you.js, daily.css; daily.js and _daily.html are gone; tests/test_hx139_projects.py

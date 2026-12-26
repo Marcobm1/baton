@@ -274,8 +274,8 @@ workers, its Town Hall debates and its objectives, and each of them knows the wa
   stay in the same conversation (the quota retry already did). A debate or an objective has a row
   in `chat_links`; deleting the conversation deletes that row and nothing else.
 - **Three ways on**, in the card and in the chat's menu: a task, a debate between models, a team
-  with a plan. Each opens its own form, filled from the conversation, with a note of what would be
-  sent, to whom, and that nothing starts until it is sent. Plan mode stays in the message box.
+  with a plan. HX-143 brings the debate form into the chat, with an explicit choice to add context.
+  Tasks and objectives keep their own forms. Plan mode stays in the message box.
 - **`GET /api/chat-threads/{id}/work`** reads the three stores and writes none. Follow-ups say
   which run they go on from (`continues`); the earlier run keeps its own report and log.
 - **The way back** opens the conversation at the card of that work (`#work-<id>`).
@@ -1945,6 +1945,26 @@ Branch `codex/hx-142-workspace` from `0596e478`. See [the design](design.md#read
   navigation, empty and active conversations, snoozed work and late responses. No new dependency.
 - Before merging, check lint, Ubuntu, browser and Windows on the PR head. No change to owner-only
   decisions or live checks. The independent queue still starts at TC-15.
+
+## HX-143 | Start a debate from the composer (2026-12-26)
+
+Branch `codex/hx-143-chat-debates` builds on HX-142. [Behaviour and limits](townhall.md#start-a-debate-in-chat-hx-143)
+and [captures](screenshots/hx-143/) use examples with invented data.
+
+- A chat can start a debate with `/debate` or a direct request in Spanish or English.
+  The local parser can fill the question, participants, moderator, mode and count. It can also open
+  two to four empty slots. Context, a read-only project and outside-plan OpenCode models need a choice.
+- A new chat can hold the link before its first message. It keeps its helper and pending copy.
+  The card shows live progress and the conclusion. Work opens the summary, Town Hall the transcript.
+  A saved chat without its agent can still read the result.
+- The same Town Hall admission gate protects updates. The chat uses GN-238 receipts and HX-04 links.
+  No new provider, credentials, writable workspace, schema change or automatic guest.
+- `tests/test_hx143_chat_debate.py` covers both chat types, retries after a lost response, consent,
+  cancelled drafts and the return trip. `tests/test_hx39_copies.py` checks the next message reaches
+  the chosen copy. The full form test covers keyboard access and keeping the moderator after a removal.
+  Use `BATON_VISUAL_SMOKE=1` for Chromium. No live model or user account is needed.
+- Check lint, Ubuntu, browser and Windows before merging this branch. Leave TC-15 and owner checks
+  in STATUS.md. The optional live check is to try a short question with two installed models.
 
 ## Update protocol
 

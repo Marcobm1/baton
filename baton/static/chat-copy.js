@@ -83,6 +83,16 @@
 
   window.HuoCopy = {
     known,
+    // HX-143: a debate can save a conversation before the first message makes its copy.
+    pending: () => option()?.hasAttribute("data-repo") && wanted()
+      ? {start: base?.ref || "", branch: base?.name || "", name: called.value} : null,
+    restore(plan) {
+      choice.querySelector('[value="copy"]').checked = byHand = !!plan;
+      if (!plan) choice.querySelector('[value="folder"]').checked = true;
+      base = plan?.start ? {ref: plan.start, name: plan.branch} : null;
+      called.value = plan?.name || "";
+      show();
+    },
     // Before the first message goes: the folder he chose, or a copy of it made now, with its card in the
     // conversation (HX-90, `chat-setup.js`). `still` says whether that conversation is the one on the screen: a copy can
     // take minutes. Whether it is ready; false when he cancelled it.

@@ -1370,7 +1370,9 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-26 (baton status compact)
 
 ### Done recently
+- 2026-12-24: HX-141: an update runs again one by one the tests that failed, so a busy PC does not refuse a good version
 - 2026-12-24: HX-140: the keys of a project, encrypted by Windows, given to its tasks and never in a log or a push ([how](project-keys.md))
 
 ### Log
+- 2026-12-24 (claude-code): HX-139: projects.html, routes/projects.py, theme.js, needs-you.js, daily.css; daily.js and _daily.html are gone; tests/test_hx139_projects.py
 - 2026-12-24 (claude-code): HX-132: `from_ogg` in voice.py, `_listen` and `_heard` in telegram_write.py, `fetch` in telegram_approvals.py; the package `av`

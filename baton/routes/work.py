@@ -19,6 +19,7 @@ from ..agents import is_folder_task
 from ..github import parse_pr_url
 from ..orchestration import PROVIDER_LABELS, OrchestrationError
 from ..pr_patch import valid_sha
+from ..task_models import readable_model_name
 from ..task_store import Task
 from ..worktree import task_worktree_path
 from .compare import _catalog, _close_side, _open, _side
@@ -86,7 +87,8 @@ def _debate_view(ctx: AppContext, ref: str) -> dict[str, Any]:
         "kind": "debate", "id": ref, "title": rec.topic, "status": rec.status, "url": f"/townhall/{ref}",
         "status_label": ctx.t.get(f"th_st_{rec.status}", rec.status), "finished": rec.status != "running",
         "created_at": rec.started_at, "finished_at": rec.finished_at, "turns": len(rec.turns),
-        "people": [{"name": p.name, "model": p.model} for p in rec.participants],
+        "people": [{"name": p.name, "model": p.model, "label": readable_model_name(p.model), "provider": p.provider}
+                   for p in rec.participants],
         "partial": bool(rec.partial or rec.synthesis_failed),
         "result": end.conclusion if end else "",
         "agreements": list(end.agreements) if end else [], "disagreements": list(end.disagreements) if end else [],

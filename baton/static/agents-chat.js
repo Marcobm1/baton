@@ -52,6 +52,7 @@
   }
   var opening = 0;                                        // which of the conversations he asked for is on its way
   var chat = null, threadId = "", after = 0, source = null, busy = false, current = null;
+  var debateCopy = false;
   var refused = false;
   var lastOwnText = "", limitCard = null;
   BC.setWords(T);
@@ -734,6 +735,19 @@
   var header = window.BatonChat.initHeader({
     root: root,
     csrf: csrf,
+    attachments: attachments,
+    sendOriginal: function () { ask({ plain: true }); },
+    debateAide: function () { return aide ? aide.id : ""; },
+    adoptDebate: function (origin) {
+      debateCopy = !!window.HuoCopy?.pending();
+      root.classList.toggle("awaits-copy", debateCopy);
+      threadId = origin.id;
+      drafts.rekey(draftKey(threadId));
+      header.setThread(threadId, origin.title);
+      workers.setThread(threadId);
+      history.replaceState(null, "", "/chat?agent=" + encodeURIComponent(agent) + "&thread=" + encodeURIComponent(threadId));
+      sidebar.refresh(threadId);
+    },
     labels: {
       newChat: T.new_chat,
       untitled: T.untitled,
@@ -1825,6 +1839,9 @@
   function left() { return Object.assign(new Error("left"), { left: true }); }
   function clearView(stays) {
     view++;
+    if (debateCopy) window.HuoCopy.restore(null);
+    debateCopy = false;
+    root.classList.remove("awaits-copy");
     if (stays !== true) sayAide(null);                  // HX-108: sent, and going on with another: of the same helper
     kept.stop();
     more = false;
@@ -1912,7 +1929,7 @@
     later = [];
     threadId = th.id || "";
     drafts.switchTo(draftKey(threadId));
-    header.setThread(threadId, th.title || "");
+    header.setThread(threadId, th.title || "", th.debates);
     sayAide(window.HuoAides.of(th.aide_id));
     sidebar.setActive(threadId);
     if (th.model) restoreModel(th.model);
@@ -1936,6 +1953,11 @@
     }
     folderMoved();
     updateFullMode();
+    if (th.pending_copy) {
+      debateCopy = true;
+      root.classList.add("awaits-copy");
+      window.HuoCopy.restore(th.pending_copy);
+    }
     asks.start(th.asks);
     syncHeaderContext();
     syncComposer();
@@ -2469,7 +2491,7 @@
     if (chat) return chat;
     var mode = root.querySelector("[data-mode]:checked"), mine = view;
     note("muted small ag-starting", T.starting);
-    if (!threadId && window.HuoCopy) {         // HX-39: in a copy of its own, made now
+    if ((!threadId || debateCopy) && window.HuoCopy) {         // HX-39: in a copy of its own, made now
       var starting = log.querySelector(".ag-starting");
       starting.hidden = true;
       var ready = await window.HuoCopy.ready(text.value, agent, function (card) { card.classList.add("is-first"); add(card); }, function () { return mine === view; });
@@ -2478,6 +2500,7 @@
       starting.hidden = false;
     }
     var made = await api("/api/agents", {
+      chose_original: debateCopy && !!folderSel.selectedOptions[0]?.hasAttribute("data-repo") && !window.HuoCopy.pending(),
       agent: agent, model: modelSel.value, effort: effortSel.value,
       folder: folderSel.value, mode: mode ? mode.value : "confirm",
       open_web: !!(mode && (mode.value === "confirm" || mode.value === "full") && webOn()),
@@ -2490,6 +2513,8 @@
       throw left();
     }
     boot.proposal = "";         // the next conversation of this helper is not that one (HX-110)
+    debateCopy = false;
+    root.classList.remove("awaits-copy");
     chat = made;
     after = 0;                   // HX-76: also when it opens again on this page: its events begin anew
     var s = log.querySelector(".ag-starting"); if (s) s.remove();
@@ -2535,6 +2560,7 @@
   async function ask(how) {
     var other = !!(how && how.other), next = !!(how && how.next);
     if (window.HuoMore && window.HuoMore.holds()) return;
+    if (!(how && how.plain) && header.requestDebate(false)) return;
     var content = attachments.words(text.value.trim());
     var imgs = attachments.list();
     var docs = attachments.docs(), files = attachments.files();

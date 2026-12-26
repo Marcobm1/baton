@@ -19,7 +19,7 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 /* Use spare height below the dock only on a fresh chat. Keep short screens
    and expanded editors free to use the whole viewport. */
 @media (min-height: 640px) and (min-width: 720px), (min-height: 720px) {
-  .chat.is-blank .chat-dock:not(:has(.attach-bar:not([hidden]), .cc-plan:not([hidden]), .cc-queue:not([hidden]), .options-open)) {
+  .chat.is-blank:not(.has-debate) .chat-dock:not(:has(.attach-bar:not([hidden]), .cc-plan:not([hidden]), .cc-queue:not([hidden]), .options-open)) {
     padding-bottom: clamp(1rem, 50dvh - 12rem, 28rem);
   }
   .chat.is-blank .chat-scroll, .chat.is-blank .chat-column { padding-bottom: .5rem; }

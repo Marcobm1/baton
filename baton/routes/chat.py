@@ -33,6 +33,7 @@ from .. import agent_prefs, aide_looks, aides, next_step, prompt_links, chat_app
 from .. import chat_goal, marks, step_output
 from ..chat_goal import GoalError, turns as goal_turns, with_rules as goal_rules
 from ..agents import AGENTS, repo_key
+from .. import chat_work
 from ..chat_history import BY, HOOK, MAX_LISTED, TIMER, VALID_AGENTS, sent_meta
 from ..chat_kept import AFTER_RESTART, CUT, WENT_ON, Said, unsaved, waiting as kept_waiting, writing
 from ..chat_limit import LimitError
@@ -274,7 +275,7 @@ def _load_thread(ctx: AppContext, thread_id: str) -> dict | None:
     chat = ctx.agent_chats.for_thread(thread_id)
     if chat is not None:
         _sync_agent_thread(ctx, chat)
-    thread = ctx.chat_history.get_thread(thread_id)
+    thread = ctx.chat_history.get_thread(thread_id, debate_limit=chat_work.MAX_ITEMS)
     if thread is not None and chat is not None:
         thread["live"] = {**_chat_payload(chat), "after": int(getattr(chat, "_persisted_seq", 0))}
     elif thread is not None:
@@ -287,6 +288,8 @@ def _load_thread(ctx: AppContext, thread_id: str) -> dict | None:
         copy = next((c for c in ctx.chat_folders() if c["key"] == thread["folder_key"]), None)
         thread["copy"] = {k: copy[k] for k in ("key", "label", "branch", "fork")} if copy else False
     if thread is not None:
+        if plan := chat_work.pending_copy(thread):
+            thread["pending_copy"] = json.loads(plan)
         # TL-20: the cold-cache figures, from the live agent when it knows them, else from
         # the last answer saved with the thread (its agent is closed after 30 idle minutes).
         live = thread.get("live", {}).get("cache") or {}
@@ -524,7 +527,7 @@ async def chat_page(
         chat_js["kbd_hint"] = ctx.t["chat_kbd_hint_line"]
     chat_js |= {"steers": own["chat_busy"] == "steer", "sent_on": ctx.t["more_sent_on"], "sent_open": ctx.t["more_sent_open"]}
     chat_js["vis"] = under(ctx.t, "vis_") | {"off": not own["chat_visuals"]}      # HX-63
-    for part in ("read", "save", "fresh", "outbox"):                                        # HX-83, HX-82
+    for part in ("read", "save", "fresh", "outbox", "cd"):
         chat_js[part] = under(ctx.t, part + "_")
     chat_js["ls"] = _ls_words(ctx.t)
     more = under(ctx.t, "more_") | {"steers": chat_js["steers"], "suggests": own["chat_suggest"]}
@@ -1459,6 +1462,13 @@ async def open_chat(ctx: AppContext, body: dict, *, title: str = "") -> Any:
     folder = folders.get(was) if put or repo_key(was) != was and not moved else folders.get(str(body.get("folder") or ""))
     if folder is None or moved and folder["key"] != repo_key(was):
         raise HTTPException(400, ctx.t["ag_err_folder"])
+    awaiting_copy = chat_work.pending_copy(existing)
+    if awaiting_copy:
+        # A stale tab must not silently fall back to another folder or the original checkout.
+        original = folder["key"] == was and body.get("chose_original") is True
+        copied = folder.get("kind") == "copy" and repo_key(folder["key"]) == was
+        if not (copied or original):
+            raise HTTPException(409, ctx.t["cd_wait_copy"])
     came_from = chat_handover.moved_from(existing.get("messages") or []) if put and existing else ""
     if moved or came_from:
         resume = fork_from = ""
@@ -1512,7 +1522,7 @@ async def open_chat(ctx: AppContext, body: dict, *, title: str = "") -> Any:
         # A conversation that is taken up again keeps the plan it had.
         if resume and hasattr(chat, "restore_plan"):
             chat.restore_plan(existing.get("plan"))
-        if moved:
+        if moved or awaiting_copy and folder["key"] != was:
             await asyncio.to_thread(ctx.chat_history.update_folder, tid, folder["key"], folder["label"])
     else:
         created = await asyncio.to_thread(
@@ -1528,8 +1538,9 @@ async def open_chat(ctx: AppContext, body: dict, *, title: str = "") -> Any:
             aide_id=aide_id,
         )
         tid = created["id"]
-        if aide_id and body.get("proposal"):            # HX-110: it is started now that something is said, not when he only looks
-            await asyncio.to_thread(aide_looks.decide, ctx.settings.data_dir, aide_id, str(body["proposal"]), aide_looks.STARTED)
+    if aide_id and body.get("proposal") and (not existing or not existing["messages"] or awaiting_copy):
+        # HX-110: it is started now that something is said, not when he only looks.
+        await asyncio.to_thread(aide_looks.decide, ctx.settings.data_dir, aide_id, str(body["proposal"]), aide_looks.STARTED)
     _attach_thread(chat, tid)
     if existing and not resume and not over:
         size, whole = await asyncio.to_thread(_handover_room, ctx), _whole_for(chat)

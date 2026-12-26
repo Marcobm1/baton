@@ -104,6 +104,7 @@
   // The header changes before the folder and URL do. A single observation sees the final selection.
   new MutationObserver(look).observe(card, {attributes: true, attributeFilter: ["data-card-thread"]});
   folder.addEventListener("change", look);
+  document.addEventListener("huo:debate", look);
   document.addEventListener("huo:panel-count", () => { if (!card.hidden) showCounts(); });
   document.addEventListener("huo:branch", () => { if (!card.hidden) draw(); });
   document.addEventListener("huo:editor", () => { if (!card.hidden) draw(); });

@@ -53,6 +53,8 @@ def test_a_task_goes_back_to_where_the_chat_started_it(chromium, server, width):
             side.locator('a[href*="#council"]').click()
         else:
             ways.nth(1).click()
+        # HX-143: the chat now offers a quick start and keeps the original full form.
+        page.locator("[data-debate-advanced]").click()
         topic = page.locator("#th-topic")
         expect(topic).to_be_visible()
         assert topic.input_value().startswith("Avisos duplicados") and "Pregunta 11" in topic.input_value()

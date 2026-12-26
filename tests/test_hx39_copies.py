@@ -279,6 +279,30 @@ def test_a_page_from_before_the_copy_goes_on_in_it(site):
     assert site["app"].state.ctx.chat_history.get_thread(chat["thread_id"])["folder_key"] == made["key"]
 
 
+def test_a_debate_can_save_a_copy_choice_before_the_first_message(site):
+    """HX-143: the model debate itself never creates a worktree or consumes the choice."""
+    from baton import chat_debate
+    from baton.routes.townhall import _debate_origin
+
+    ctx = site["app"].state.ctx
+    start = chat_debate.Start(once="test_debate_123456", agent="opencode", chat_folder=NAME, topic="Choose",
+                              chat_copy=chat_debate.CopyPlan(name="later"),
+                              people=[{"provider": "codex", "model": "one"}, {"provider": "gemini", "model": "two"}])
+    _debate_origin(ctx, start, "session", NAME)
+    thread = ctx.chat_history.list_threads()[0]["id"]
+    assert not list(chat_copies.every(ctx.store.dir))
+    for folder in (NAME, "scratch", "folder:desk"):
+        stale = {"agent": "opencode", "model": "local-inkling/inkling-2-mini", "effort": "low",
+                 "folder": folder, "mode": "host", "thread_id": thread}
+        assert site["client"].post("/api/agents", json=stale, headers=site["headers"]).status_code == 409
+    key = site["post"]("", folder=NAME, hint="Later").json()["key"]
+    chat = _start(site, folder=key, thread_id=thread)
+    assert chat["thread_id"] == thread and _say(site, chat["id"], "hello")
+    saved = site["client"].get("/api/chat-threads/" + thread).json()
+    assert saved["folder_key"] == key and saved["copy"]["key"] == key and "pending_copy" not in saved
+    assert saved["debates"] == ["session"]
+
+
 def test_a_handoff_waits_for_its_first_message(site):
     """A conversation that carries another on, and has said nothing, keeps what it brings when the copy goes."""
     made = site["post"]("", folder=NAME).json()

@@ -3,6 +3,22 @@
 // are the same page; townhall.js hands the new turns over (window.HuoDebate).
 (function () {
   "use strict";
+  var downloads = document.querySelector(".th-download");
+  if (downloads) {
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape" && downloads.open) {
+        event.preventDefault();
+        downloads.open = false;
+        downloads.querySelector("summary").focus();
+      }
+    });
+    document.addEventListener("click", function (event) {
+      if (!downloads.contains(event.target) || event.target.closest("a")) downloads.open = false;
+    });
+    downloads.addEventListener("focusout", function (event) {
+      if (event.relatedTarget && !downloads.contains(event.relatedTarget)) downloads.open = false;
+    });
+  }
   var root = document.getElementById("th-transcript");
   if (!root) return;
   var S = {};

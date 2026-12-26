@@ -70,7 +70,7 @@
                 {% if is_agent %}<a class="chat-menu-item" role="menuitem" data-repeat hidden href="/tasks/recurring">{{ icon('recurring') }}<span>{{ t.chat_repeat_menu }}</span></a>{% endif %}
                 <a class="chat-menu-item" role="menuitem" data-to-task="/tasks/new" hidden href="/tasks/new">{{ icon('compose') }}<span>{{ t.cw_task }}</span></a>
                 {% if is_agent %}{{ item('models', t.worker_form_title, 'data-new-worker', 'worker-menu') }}{% endif %}
-                <a class="chat-menu-item" role="menuitem" data-to-task="/townhall#council" hidden href="/townhall#council">{{ icon('townhall') }}<span>{{ t.cw_debate }}</span></a>
+                <a class="chat-menu-item" role="menuitem" data-to-task="/townhall#council" data-debate-open href="/townhall#council">{{ icon('townhall') }}<span>{{ t.cw_debate }}</span></a>
                 <a class="chat-menu-item" role="menuitem" data-to-task="/townhall#orchestrator" hidden href="/townhall#orchestrator">{{ icon('tasks') }}<span>{{ t.cw_objective }}</span></a>
               </div>
               <div class="chat-menu-group" role="group" aria-label="{{ t.aside_title }}">
@@ -179,7 +179,7 @@
       <div class="chat-scroll" data-chat-scroll>
         <div class="chat-column">
           {% if approval %}<p class="warn small" role="status" data-approval-notice="{{ approval }}">{{ t['ag_approval_' ~ approval] }}</p>{% endif %}
-          {% if not can_chat and active_thread and active_thread.messages %}
+          {% if not can_chat and active_thread and (active_thread.messages or active_thread.debates) %}
           {# HX-08: the agent cannot be used now, and what was said with it can still be read. #}
           <div class="saved-only" data-saved-thread data-steps="{{ t.saved_steps }}">
             <div class="saved-why">
@@ -285,8 +285,9 @@
               {% else %}
               <h3 class="empty-title">{{ t.empty_chat_title }}</h3>
               {% endif %}
+              {% if can_chat %}<button type="button" class="empty-debate" data-debate-quick title="{{ t.cd_name }} · /debate">{{ icon('townhall') }}{{ t.cd_unnamed }}</button>{% endif %}
               <details class="chat-ideas">
-                <summary>{{ t.empty_chat_ideas }}</summary>
+                <summary><span class="ideas-long">{{ t.empty_chat_ideas }}</span><span class="ideas-short">{{ t.cd_ideas }}</span></summary>
                 <p class="empty-body">{{ empty_text }}</p>
                 <div class="chat-suggests">
                   {% for sug in suggestions %}
@@ -298,6 +299,7 @@
           </div>
           <p class="turn-now" data-turn-now hidden><span class="turn-now-ring" aria-hidden="true"></span><span data-turn-time></span><span class="turn-now-step" data-turn-step></span></p>
           {% endif %}
+          <section class="cd-cards" data-debate-cards aria-label="{{ t.cd_name }}" hidden></section>
         </div>
       </div>
 
@@ -388,6 +390,7 @@
       {% endif %}
     </section>
     {% if is_agent and can_chat and terminal_ready %}<section class="wb-drawer" data-terminal-drawer aria-label="{{ t.wb_terminal }}" hidden></section>{% endif %}
+    {% if can_chat %}{% include "_chat_debate.html" %}{% endif %}
     <script id="chat-strings" type="application/json">{{ chat_js|tojson }}</script>
     {{ m.viewer() }}
     <script src="/static/review-loader.js?v={{ css_v }}" defer></script>

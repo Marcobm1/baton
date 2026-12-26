@@ -266,6 +266,9 @@
   }
 
   window.HuoMore = { ended, forget, linked, keep, kept: toggle, ways,
+    broughtText: () => !!came,
+    hasKey: value => found(value).length > 0,
+    scrub: value => KEYS.reduce((text, shape) => text.replace(shape, t("key_mark")), value),
     // True while something has to be said before this message goes.
     holds() { if (!warn()) return false; warning.querySelector("button").focus(); return true; } };
 })();

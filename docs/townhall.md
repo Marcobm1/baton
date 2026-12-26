@@ -4,7 +4,7 @@ Huo mounts the standalone open-source [`ai-townhall`](https://github.com/Marcobm
 
 ## How it works
 
-1. **Dynamic 2–4 participants + live quota visibility + optional consensus guest:** Both the **New session** form and the **Schedule a recurring review** form open with **2 empty participant slots** (minimum 2, up to 4 via **+ Add model**) and no pre-selected models. For each slot you pick a **family** (`Claude Code`, `Codex`, `Gemini`, `OpenCode`) — labeled with its current remaining quota windows from `baton/quotas.py` (e.g. `5h 82% · 7d 65%`) so you can skip a provider that is out of quota — and then pick a **model** from that family. The **Moderator** selector updates dynamically to the chosen participants. The **Consensus guest** (`OpenCode Go`, `All OpenCode`, or `None`) stays independently optional (even alongside 4 chosen models).
+1. **Dynamic 2–4 participants + live quota visibility + optional consensus guest:** Both the **New debate** form and the **Schedule a recurring review** form open with **2 empty participant slots** (minimum 2, up to 4 via **+ Add model**) and no pre-selected models. For each slot you pick a **family** (`Claude Code`, `Codex`, `Gemini`, `OpenCode`) — labeled with its current remaining quota windows from `baton/quotas.py` (e.g. `5h 82% · 7d 65%`) so you can skip a provider that is out of quota — and then pick a **model** from that family. The **Moderator** selector updates dynamically to the chosen participants. The **Consensus guest** (`OpenCode Go`, `All OpenCode`, or `None`) stays independently optional (even alongside 4 chosen models).
 2. **Two modes:**
    - **Council (debate → conclusion):** optional consensus-guest vote → parallel opening positions → configurable critique rounds → structured **Conclusion**, **Summary**, **Agreements**, **Disagreements**, and **Action Plan** by the chosen moderator.
    - **Open floor (free chat):** round-robin dialogue bounded by max turns and wall-clock time budget.
@@ -18,6 +18,64 @@ Huo mounts the standalone open-source [`ai-townhall`](https://github.com/Marcobm
    - **Download .md** (`/townhall/{id}.md`) exports a portable Markdown report.
    - **Telegram / Webhook notices:** `Notifier.notify_townhall()` sends a summary when a council finishes or fails (including scheduled runs).
 6. **Recurring schedules:** Weekly or interval-based debates (with custom 2–4 participant lineup, moderator, optional consensus guest, and `HH:MM-HH:MM` active window) are stored in `townhall.sqlite3` and checked every minute by Huo's background loop (`_quota_tick`). A due schedule starts the same way as **Run now** (see "Sessions in memory and scheduled runs" below).
+
+## Start a debate in chat (HX-143)
+
+Choose **Debate** in an empty chat or use the conversation menu. Type `/debate` to open the
+same editor. A question already in the composer is a starting point. Escape keeps the draft.
+The command works in agent chats and in local chats. The examples below use illustrative
+model labels. Each installation supplies its own catalogue.
+
+| Message | Effect |
+|---|---|
+| `/debate How should we store a route?` | Fill the question and ask for participants. |
+| `Quiero un debate entre tres modelos sobre recuperar una ruta` | Ask for three models and keep the topic. |
+| `¿Puedes crear un debate entre Codex y Claude Sonnet sobre SQLite?` | Show the proposal for review, even if both names have a single match. |
+| `Prepare a debate with Codex and Claude about offline maps` | Open the choices before starting. A provider with several models still needs a selection. |
+| `/debate GPT-6.2 Sol, Claude Sonnet 4.6: How should we store a route?` | Start when both labels have a single available match and no warning needs attention. |
+| `Create a debate for 5 turns with GPT-6.2 Sol and Claude Sonnet 4.6 about offline maps` | Use open floor and its turn count. |
+| `Crea un debate de 2 rondas entre GPT-6.2 Sol y Claude Sonnet 4.6, modera Claude Sonnet 4.6 sobre rutas` | Use council with two rounds and the second participant as moderator. |
+
+**Choices and scope**
+
+- Huo matches explicit opening phrases in English and Spanish locally. It checks the owner's
+  composer, never assistant output. A question about how debates work stays a normal message.
+  Use **Send as a message** in the editor when a phrase matched unintentionally.
+- Give a leading list of two to four distinct models, then a colon and space or a topic introduced
+  by “about” or “sobre”. A provider name alone works if it offers one model. Missing or ambiguous
+  choices, a trailing list, polite questions, requests to prepare, linked prompts and references to this conversation
+  open the editor for review. The parser recognises a limited set of phrases. Check free-form
+  instructions in the editable question and choose any other settings yourself.
+- **Suggest team** can fill empty slots from distinct providers with recent readings above 5%
+  remaining. It respects an explicitly named provider. The chat needs confirmation for an OpenCode
+  model outside the Go plan. The default is one council round, the first model moderating, the
+  usual time limits and no guest. Advanced options allow zero to three rounds or two to thirty
+  open-floor turns. The full form also offers a guest, custom time limits and the demo.
+- Only the edited question goes to the participants by default. **Add chat context** puts a draft
+  into the question for inspection. Files stay attached to the chat. A project for read-only access
+  must be selected separately. Work folders and chat copies are excluded. The debate uses the
+  existing isolated workspace. Starting one leaves the chat's own pending copy for its first message.
+
+**Progress and recovery**
+
+The chat shows the last linked debate with its models, turn count, state and conclusion. Its card
+folds when the next user message arrives. Earlier links expand on request. **View summary** opens
+the Work panel when available. **Open debate** goes to the transcript and **Back to chat** returns
+to the conversation. The conclusion stays outside the agent's prompt.
+
+The browser loads the debate code on demand. Opening an empty editor reads
+`GET /api/chat-debates/choices`. Typed text goes to `POST /api/chat-debates/prepare`, away from the
+URL. Both that request and `POST /api/chat-debates` require the standard POST token. The server
+checks the chat, catalogue, cost confirmation, workspace and update gate. An existing chat uses its
+own identity. The first debate can create the chat without launching a chat agent. A tab keeps a
+random receipt for retries, and the server reuses GN-238 to recognise an unchanged request after a
+lost reply. An interrupted update can be retried. A vanished chat leaves a link to the created debate.
+
+The page gets the IDs with the saved thread and reads the latest result through
+`GET /api/work/debate/{id}`. It checks a running result every four seconds while visible and
+stops on completion or a change of conversation. A failed read offers a retry. The full page
+still uses its live event stream. See [the layout](design.md#debates-in-chat-hx-143-2026-12-26)
+and [examples](screenshots/hx-143/).
 
 ## A debate reads as a conversation (TC-13, 2026-12-22)
 
@@ -137,7 +195,7 @@ and `ScheduleSpec` in `ai-townhall` already had `turn_timeout_seconds`, but the
 Huo forms never exposed it, so every session fell back to the fixed 120 s
 default — too short for slower OpenCode models reading large repositories.
 
-Both the **New session** form (under **Advanced options**) and the **Schedule a
+Both the **New debate** form (under **Advanced options**) and the **Schedule a
 recurring review** form now include `turn_timeout_seconds` (**Turn limit (s)** /
 **Límite por turno (seg.)**), defaulting to `120` s and clamped server-side to
 `10–600` s (`clamp_turn_timeout()` in `baton/townhall_bridge.py`). Inside

@@ -204,6 +204,23 @@ outline follows [keyboard navigation](chat-list.md#keyboard-navigation-hx-142).
 The [before and after captures](screenshots/hx-142/) use invented data. Compare the same conversation
 and project list at 1440 px, and the same new chat, task list and inbox at 390 px.
 
+### Debates in chat (HX-143, 2026-12-26)
+
+The start screen places **Debate** beside the branch and prompt ideas. In an existing chat the
+same action lives in the menu, the details card and the command list. A native dialog groups the
+models by provider, puts the quota under each choice and sends focus to the first missing field.
+On a phone its question and choices scroll between a fixed title and actions.
+
+The [result](townhall.md#start-a-debate-in-chat-hx-143) shares the chat's reading column. It folds
+to one line on the next message. The full view places the conclusion before the rounds, with a
+sticky participant list and section links when there is room. At a narrow width, the participants
+move above the answer and a star with an accessible label identifies the moderator. The full form
+uses the same spacing and focus colours. Its progress bar marks the current step, with history
+beside it on wide screens and below it on phones. Each participant row keeps the role and
+quota visible. **Details** expands the reason for the choice, effort and timing. Deleting a
+row preserves the moderator when possible and moves focus to an adjacent selector.
+[Examples in Paper and Night](screenshots/hx-143/).
+
 ## Theme
 
 - Three choices: **Auto** (follow the system), **Paper**, **Night** (DS-02; they

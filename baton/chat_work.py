@@ -8,8 +8,7 @@ of those lives in its own store. This only remembers which conversation each one
 - a debate or an objective has a row in `chat_links`, because their records are not Huo's to
   extend. Deleting the conversation deletes its rows and nothing else.
 
-Nothing here starts anything. The owner opens the form of a task, a debate or an objective from
-the chat, sees what would be sent, and sends it (or not).
+Links never start work. A separate, explicit chat command can now start a debate (HX-143).
 """
 
 from __future__ import annotations
@@ -27,6 +26,20 @@ from .task_store import INTERRUPTED_PREFIX, Task, TaskStore
 DEBATE, OBJECTIVE = "debate", "objective"
 MAX_ITEMS = 60
 GOAL_CHARS = 1500       # what a goal starts with; the form takes 2000
+COPY_PLAN = "debate-copy"
+
+
+def pending_copy(thread: dict | None) -> str:
+    """A chat first saved for a debate still needs the copy chosen for its first message."""
+    if not thread or thread.get("agent") == "local" or thread.get("session_id"):
+        return ""
+    folder = str(thread.get("folder_key") or "")
+    if not folder or repo_key(folder) != folder:
+        return ""
+    messages = thread.get("messages") or []
+    if not messages or messages[0].get("meta") != COPY_PLAN or messages[0].get("role") != "system":
+        return ""
+    return "" if any(m["role"] == "user" for m in messages) else messages[0]["content"]
 
 
 def link(data_dir: Path, thread_id: str, kind: str, ref: str) -> bool:
@@ -44,7 +57,7 @@ def link(data_dir: Path, thread_id: str, kind: str, ref: str) -> bool:
 
 def linked(data_dir: Path, thread_id: str) -> dict[str, list[str]]:
     with db.connect(data_dir) as conn:
-        rows = conn.execute("SELECT kind, ref FROM chat_links WHERE thread_id = ? ORDER BY created_at DESC LIMIT ?",
+        rows = conn.execute("SELECT kind, ref FROM chat_links WHERE thread_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?",
                             (thread_id, MAX_ITEMS)).fetchall()
     out: dict[str, list[str]] = {DEBATE: [], OBJECTIVE: []}
     for row in rows:

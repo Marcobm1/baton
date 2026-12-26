@@ -589,3 +589,4 @@ to these IDs; agents do not need to read it.
 - [x] [HX-140] 2026-12-24 Secrets of a project, kept by Windows and given to its tasks
 - [x] [HX-141] 2026-12-24 An update runs again one by one the tests that failed
 - [x] [HX-142] 2026-12-26 Refine the shared conversation list, composer, project marks and mobile controls
+- [x] [HX-143] 2026-12-26 Start model debates in chat and read the conclusion there

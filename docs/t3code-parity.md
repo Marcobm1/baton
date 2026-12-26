@@ -75,6 +75,7 @@ Huo keeps its own name, logo, colours and words. What is copied is what it does.
 | HX-128 | Write to a conversation or a helper from Telegram, and its answer comes back there ([how](telegram-write.md)) | done |
 | HX-139 | Projects has only the projects, each with what waits for him; the rest is in the inbox ([what went where](inbox.md#projects-has-only-the-projects-hx-139-2026-12-24)) | done |
 | HX-142 | [Workspace](design.md#reading-and-navigating-the-workspace-hx-142-2026-12-26) with title-first conversations, keyboard search, persistent rows, quick project filtering, aligned task columns and details that follow the chat | done |
+| HX-143 | [Model debates in chat](townhall.md#start-a-debate-in-chat-hx-143) use the composer, a compact result and an optional side panel. The debate engine belongs to Huo. | done |
 | HX-140 | Keys of a project, encrypted by Windows and given to its tasks ([how](project-keys.md)) | done |
 | HX-132 | A voice message to the bot is written down on this computer, and goes when he presses ([how](telegram-write.md#with-his-voice-hx-132-2026-12-24)) | done |
 | HX-138 | How a repository stands is asked with 4 to 6 git programs and not 9 to 14, in about half the time ([numbers](performance.md#how-a-repository-stands-hx-138-2026-12-24)) | done |

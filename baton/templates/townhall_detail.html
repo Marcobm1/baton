@@ -1,17 +1,22 @@
 {% extends "base.html" %}
-{% block title %}{{ session.topic[:48] }} · {{ t.th_title }} · {{ title }}{% endblock %}
+{% set subject = session.topic.splitlines()[0] if session.topic else t.cd_name %}
+{% block title %}{{ subject[:48] }} · {{ t.th_title }} · {{ title }}{% endblock %}
 {% block mobile_loc -%}
   <a class="mobile-loc-parent" href="/townhall">{{ t.townhall_nav }}</a>
   <span class="mobile-loc-sep" aria-hidden="true">›</span>
-  <span class="mobile-loc-cur" title="{{ session.topic }}">{{ session.topic }}</span>
+  <span class="mobile-loc-cur" title="{{ subject }}">{{ subject }}</span>
 {%- endblock %}
 {% block refresh %}{% endblock %}
 {% block styles %}<link rel="stylesheet" href="/static/answer.css?v={{ css_v }}"><link rel="stylesheet" href="/static/townhall.css?v={{ css_v }}">{% endblock %}
 
 {% block main %}
 {% import "_macros.html" as m with context %}
-<div class="page-head page-head-back">{{ m.back('/townhall', t.townhall_nav, session.topic) }}
+<div class="page-head page-head-back th-debate-bar">{{ m.back('/townhall#council', t.townhall_nav, t.cd_name) }}
   <div class="th-head-actions">
+    {% if chat_origin %}<a class="btn ghost small" data-chat-origin href="{{ m.chat_origin_href(chat_origin) }}" title="{{ chat_origin.title or t.chat_untitled }}">{{ icon('chat') }}{{ t.cd_back }}</a>
+    {% elif folder_key %}
+    <a class="btn ghost small" href="/chat?folder={{ folder_key|urlencode }}">{{ icon('chat') }}{{ t.th_to_chat }}</a>
+    {% endif %}
     {% if session.status == 'running' %}
     <form method="post" action="/townhall/{{ session.id }}/cancel">
       <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -21,28 +26,51 @@
     {% if session.status == 'completed' %}
     <a class="btn primary small" href="/tasks/new?from_townhall={{ session.id }}{% if repo_key %}&repo={{ repo_key|urlencode }}{% endif %}">{{ t.th_to_task }}</a>
     {% endif %}
-    {% if chat_origin %}<a class="btn ghost small" data-chat-origin href="{{ m.chat_origin_href(chat_origin) }}" title="{{ t.cw_back }}">{{ t.cw_from }}: {{ chat_origin.title or t.chat_untitled }}</a>
-    {% elif folder_key %}
-    <a class="btn ghost small" href="/chat?folder={{ folder_key|urlencode }}">{{ t.th_to_chat }}</a>
-    {% endif %}
-    <a class="btn ghost small" href="/townhall/{{ session.id }}.md">Markdown</a>
-    <a class="btn ghost small" href="/api/townhall/{{ session.id }}">JSON</a>
+    <details class="th-download">
+      <summary aria-label="{{ t.cd_export }}" title="{{ t.cd_export }}">{{ icon('download') }}</summary>
+      <div>
+        <a href="/townhall/{{ session.id }}.md">Markdown</a>
+        <a href="/api/townhall/{{ session.id }}">JSON</a>
+      </div>
+    </details>
   </div>
 </div>
+<div class="th-debate"><div class="th-layout">
 <div class="th-head">
   <div>
-    <h1 class="page-name">{{ session.topic }}</h1>
-    <div class="muted small">
+    <h1 class="page-name">{{ subject|truncate(160) }}</h1>
+    {% if session.topic != subject or subject|length > 160 %}
+    <details class="th-question"><summary>{{ t.cd_question_full }}</summary><p dir="auto">{{ session.topic }}</p></details>
+    {% endif %}
+    <div class="th-facts muted small">
       <span class="th-pill is-{{ session.status }}">{{ t.get('th_st_' ~ session.status, session.status) }}</span>
       {% if session.budget_reached %}<span class="th-pill is-running">{{ t.th_budget_hit }}</span>{% endif %}
       · {{ t.get('th_mode_name_' ~ session.mode, session.mode) }} · {{ session.started_at|when }}{% if ends %} · <span data-ends>{{ ends }}</span>{% endif %}
 
-      · {% for p in session.participants %}{{ p.name }}{% if p.model %} (<code>{{ p.model }}</code>){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}
     </div>
   </div>
   {% if came_out %}<p class="small thh-tasks" data-came-out>{{ t.thh_tasks }}: {% for one in came_out %}<a href="/tasks/{{ one.id|urlencode }}">{{ one.title }}</a> <span class="muted">{{ t.get('st_' ~ one.status, one.status) }}</span>{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
 </div>
 
+<aside class="th-roster" aria-label="{{ t.cd_who }}">
+  <h2>{{ t.cd_who }} <span>{{ session.participants|length }}</span></h2>
+  <ul>
+    {% for p in session.participants %}
+    <li>
+      <span class="th-face{% if marks.get(p.id) %} is-mark{% endif %}" data-tone="{{ people.get(p.id, 0) }}" aria-hidden="true">{% if marks.get(p.id) %}<i class="agent-mark" data-mark="{{ marks[p.id] }}"></i>{% else %}{{ p.name[:1]|upper }}{% endif %}</span>
+      <div><strong>{{ p.name }}</strong>
+        {% if p.model %}<span title="{{ p.model }}">{{ model_names[p.id] }}</span>{% endif %}
+        {% if session.conclusion and session.conclusion.moderator_id == p.id %}<small title="{{ t.th_moderator }}">{{ icon('star') }}<span>{{ t.th_moderator }}</span></small>{% endif %}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  <nav>
+    {% if session.conclusion %}<a href="#th-result">{{ icon('circle-check') }}{{ t.th_conclusion }}</a>{% endif %}
+    <a href="#th-transcript">{{ icon('chat') }}{{ t.th_transcript }}</a>
+  </nav>
+</aside>
+<div class="th-reading">
 {% if session.status == 'interrupted' %}
 <section class="th-card th-read">
   <p class="warn" role="status">{{ t.th_interrupted_note }}</p>
@@ -88,29 +116,21 @@
 
 {% if session.conclusion %}
 {% set c = session.conclusion %}
-<section class="th-card th-read">
-  <h2>{{ t.th_conclusion }}</h2>
+<section class="th-card th-read th-result" id="th-result">
+  <h2>{{ icon('circle-check') }}{{ t.th_conclusion }}</h2>
   {% if session.synthesis_failed %}<pre class="th-turn-body">{{ c.conclusion }}</pre>{% else %}<div class="th-said" data-md>{{ c.conclusion }}</div>{% endif %}
-
-  <h3>{{ t.th_summary }}</h3>
-  <div class="th-said" data-md>{{ c.summary }}</div>
-
-  {% if c.agreements %}
-  <h3>{{ t.th_agreements }}</h3>
-  <ul class="th-bullets">{% for item in c.agreements %}<li data-md>{{ item }}</li>{% endfor %}</ul>
+  {% if c.summary and c.summary != c.conclusion %}
+  <details><summary>{{ t.th_summary }}</summary><div class="th-said" data-md>{{ c.summary }}</div></details>
   {% endif %}
-
-  {% if c.disagreements %}
-  <h3>{{ t.th_disagreements }}</h3>
-  <ul class="th-bullets">{% for item in c.disagreements %}<li data-md>{{ item }}</li>{% endfor %}</ul>
-  {% endif %}
-
-  {% if c.action_items %}
-  <h3>{{ t.th_actions }}</h3>
-  <ol class="th-bullets">{% for item in c.action_items %}<li data-md>{{ item }}</li>{% endfor %}</ol>
-  {% endif %}
-
-  <p class="muted small">{{ t.th_moderator }}: {{ c.moderator_name }}</p>
+  {% for title, items, tag in [(t.th_agreements, c.agreements, 'ul'), (t.th_disagreements, c.disagreements, 'ul'), (t.th_actions, c.action_items, 'ol')] %}
+    {% if items %}
+    <details>
+      <summary>{{ title }}<span>{{ items|length }}</span></summary>
+      <{{ tag }} class="th-bullets">{% for item in items %}<li data-md>{{ item }}</li>{% endfor %}</{{ tag }}>
+    </details>
+    {% endif %}
+  {% endfor %}
+  {% if c.moderator_id not in people %}<p class="muted small">{{ t.th_moderator }}: {{ c.moderator_name }}</p>{% endif %}
 </section>
 {% endif %}
 
@@ -168,6 +188,8 @@
        data-status-url="/api/townhall/{{ session.id }}">{{ t.th_live_connecting }}</div>
 </details>
 {% endif %}
+</div>
+</div></div>
 <script id="chat-strings" type="application/json">{{ {'copy': t.chat_copy, 'code_wrap': t.chat_code_wrap, 'code_show_all': t.chat_code_show_all}|tojson }}</script>
 <script id="th-talk-i18n" type="application/json">{{ talk_i18n | tojson }}</script>
 <script src="/static/code-colour.js?v={{ css_v }}" defer></script>

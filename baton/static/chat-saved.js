@@ -31,13 +31,14 @@
   }
   const scroller = document.querySelector("[data-chat-scroll]");
   if (thread.debates?.length) {
+    const reading = BC.createScroller(null, scroller);
+    reading.follow(true);
     const url = document.currentScript.src.replace("chat-saved.js", "chat-debate.js");
-    import(url).then(ui => ui.cards(root, () => thread.id).show(thread.debates)).catch(error => {
+    import(url).then(ui => ui.cards(root, () => thread.id, reading).show(thread.debates)).catch(error => {
       window.BatonNotify.toast(T.cd.failed, {kind: "bad"});
       console.warn("Saved debate", error.name);
     });
-  }
-  if (scroller) scroller.scrollTop = scroller.scrollHeight;
+  } else if (scroller) scroller.scrollTop = scroller.scrollHeight;
   box.addEventListener("click", async event => {
     const button = event.target.closest("[data-saved-continue]");
     if (!button) return;

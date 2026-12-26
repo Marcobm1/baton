@@ -66,6 +66,7 @@ def test_prepare_asks_only_for_missing_choices_and_never_starts(api):
     assert all(set(f) == {"label", "key"} for f in plan["folders"])
     fam = plan["families"]
     for words in ("con Codex y Claude Sonnet sobre el mapa", "with Codex and Claude Sonnet about el mapa",
+                  "entre los modelos Codex y Claude Sonnet sobre el mapa", "with the models Codex and Claude Sonnet about el mapa",
                   "gpt-5.6-astra, claude-sonnet: el mapa"):
         parsed = chat_debate.unpack(words, fam)
         assert parsed["complete"] and parsed["topic"] == "el mapa" and parsed["people"] == [CODEX, CLAUDE]
@@ -77,10 +78,13 @@ def test_prepare_asks_only_for_missing_choices_and_never_starts(api):
         assert not chat_debate.unpack(words, fam)["complete"]
     comparison = "las diferencias entre Codex y Claude Sonnet"
     assert chat_debate.unpack("sobre " + comparison, fam)["topic"] == comparison
-    for words in ("con Codex y Claude Sonnet sobre este proyecto", "Codex, Claude Sonnet: this chat"):
+    for words in ("con Codex y Claude Sonnet sobre este proyecto", "Codex, Claude Sonnet: this chat",
+                  "con Codex y Claude Sonnet sobre tu última respuesta", "Codex, Claude Sonnet: the previous reply"):
         plan = chat_debate.unpack(words, fam)
         assert plan["context_needed"] and not plan["complete"]
     assert chat_debate.unpack("Codex", fam)["people"] == [CODEX]
+    triple = chat_debate.unpack("with Codex, Claude Sonnet, and Gemini 4 Neon about SQLite", fam)
+    assert triple["complete"] and len(triple["people"]) == 3 and triple["topic"] == "SQLite"
     assert chat_debate.unpack("sobre el mapa con Codex y Claude Sonnet", fam)["topic"] == "el mapa"
     for words, topic, slots in (
         ("entre modelos sobre el mapa", "el mapa", 0), ("con modelos", "", 0),
@@ -104,6 +108,22 @@ def test_prepare_asks_only_for_missing_choices_and_never_starts(api):
     assert not chat_debate.unpack("," * 11_999, fam)["complete"]
     next(f for f in fam if f["id"] == "codex")["quota"]["exhausted"] = True
     assert not chat_debate.unpack("Codex, Claude Sonnet: X", fam)["complete"]
+    assert not starts
+
+
+def test_scheduling_and_consent_phrases_never_authorize_an_immediate_debate(api):
+    client, _, _, starts = api
+    fam = client.get("/api/chat-debates/choices").json()["families"]
+    for tail in ("a las 21:00", "esta tarde", "dentro de dos horas", "el martes", "en 15 minutos",
+                 "el 25 de enero", "2027-01-03", "el 03/01/2027", "a  las  nueve", "manana",
+                 "at 4pm", "at 7", "in two hours", "next week", "every Friday"):
+        plan = chat_debate.unpack("Codex, Claude Sonnet: SQLite " + tail, fam)
+        assert plan["timing"] and not plan["complete"], tail
+    for tail in ("pídeme permiso", "preguntame", "con mi aprobación", "hasta que diga algo",
+                 "ask me for permission", "on approval", "hold off", "once I confirm"):
+        plan = chat_debate.unpack("Codex, Claude Sonnet: SQLite, " + tail, fam)
+        assert not plan["complete"], tail
+    assert chat_debate.unpack("Codex, Claude Sonnet: SQLite version 3.5", fam)["complete"]
     assert not starts
 
 
@@ -366,9 +386,25 @@ def test_debate_command_explicit_review_context_cost_and_scrubbing(debates, chro
             dialog.locator("[data-cd-context]").click()
             expect(topic).to_have_value(re.compile("Remember my zoom"))
             page.keyboard.press("Escape")
+            text.fill("Quiero que debatan Codex y Claude Sonnet sobre el mapa a las 21:00")
+            text.press("Control+Enter")
+            expect(dialog.locator("[data-cd-timing]")).to_be_visible()
+            expect(dialog.locator("[data-cd-start]")).to_contain_text("Iniciar ahora")
+            expect(topic).to_be_focused()
+            assert not starts
+            page.keyboard.press("Escape")
+            text.fill("Inicia un debate entre los modelos Codex y Claude Sonnet sobre SQLite, pídeme permiso")
+            text.press("Control+Enter")
+            expect(topic).to_be_focused()
+            topic.press("Enter")
+            expect(dialog).to_be_visible()
+            assert not starts
+            page.keyboard.press("Escape")
             text.fill("Quiero un debate entre tres modelos sobre recuperar una ruta")
             text.press("Control+Enter")
             expect(topic).to_have_value("recuperar una ruta")
+            expect(dialog.locator("[data-cd-timing]")).to_be_hidden()
+            expect(dialog.locator("[data-cd-start]")).to_contain_text("Iniciar debate")
             expect(dialog.locator("[data-cd-model]")).to_have_count(3)
             expect(dialog.locator("[data-cd-model]").first).to_be_focused()
             page.keyboard.press("Escape")
@@ -513,6 +549,59 @@ def test_lost_reply_and_live_card_without_stealing_focus(debates, chromium):  # 
             expect(card.locator(".cd-answer")).to_be_hidden()
             expect(card.locator("summary")).to_contain_text("SQLite")
             assert not faults
+        finally:
+            page.close()
+
+
+@browser_only
+@pytest.mark.parametrize("width,reading", [(390, False), (1440, False), (390, True)])
+def test_a_long_chat_follows_the_conclusion_unless_he_scrolled_up(debates, chromium, width, reading):  # noqa: F811
+    app, ctx, _ = debates
+    tid = ctx.chat_history.create_thread(agent="codex", title="Map options")["id"]
+    for i in range(6):
+        ctx.chat_history.append_message(tid, "user", f"Map question {i}")
+        ctx.chat_history.append_message(tid, "assistant", "Save the last view and zoom. " * 16)
+    browser, expect = chromium
+    with chat_site(app) as base:
+        page = browser.new_page(viewport={"width": width, "height": 844}, service_workers="block")
+        page.clock.install()
+        reads = []
+
+        def finish(route):
+            reads.append(route.request.url)
+            data = route.fetch().json()
+            if len(reads) == 1:
+                data.update(status="running", finished=False, turns=1, result="")
+            else:
+                data.update(result="Preserve the previous zoom on desktop and the initial view on mobile. " * 14)
+            route.fulfill(json=data)
+
+        page.route("**/api/work/debate/debate1", finish)
+        try:
+            page.goto(f"{base}/chat?agent=codex&thread={tid}")
+            text = page.locator("[data-text]")
+            first = page.locator(".msg-user").first
+            expect(page.locator(".msg-user")).to_have_count(6)
+            text.fill("/debate Codex, Claude Sonnet: Should we save the map zoom?")
+            text.press("Control+Enter")
+            card = page.locator(".cd-card")
+            expect(card).to_have_attribute("data-state", "running")
+            expect(card).to_be_in_viewport(ratio=0.95)
+            text.fill("Continue working")
+            if reading:
+                page.locator("[data-chat-scroll]").evaluate("s => s.scrollTop = 0")
+                expect(first).to_be_in_viewport()
+            page.clock.fast_forward(6000)
+            expect(card).to_have_attribute("data-state", "completed")
+            expect(text).to_be_focused()
+            expect(text).to_have_value("Continue working")
+            if reading:
+                expect(first).to_be_in_viewport()
+                expect(card).not_to_be_in_viewport()
+            else:
+                expect(card.locator(".cd-answer")).to_be_in_viewport(ratio=0.95)
+                page.reload()
+                expect(card.locator(".cd-answer")).to_be_in_viewport(ratio=0.95)
         finally:
             page.close()
 

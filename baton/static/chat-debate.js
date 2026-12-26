@@ -138,7 +138,7 @@ function picker(form, validate) {
 
 // A card belongs to a chat link, not a message. Replacing local messages cannot erase it or
 // silently include a model's conclusion in the next prompt. Only the current debate is polled.
-export function cards(root, current) {
+export function cards(root, current, scroller) {
   const slot = root.querySelector("[data-debate-cards]");
   let ids = [], sequence = 0, timer, request, visible, messages;
   function clear() {
@@ -226,6 +226,7 @@ export function cards(root, current) {
         if (!response.ok) throw new Error(String(response.status));
         const info = await response.json();
         if (mine !== sequence) return;
+        const grew = first || failed || info.finished;
         if (failed) { result.replaceChildren(); failed = false; }
         running = !info.finished;
         card.dataset.state = running ? "running" : info.status;
@@ -268,13 +269,15 @@ export function cards(root, current) {
           }
           if (reveal && !first) document.dispatchEvent(new Event("huo:debate"));
         }
-        if (first && reveal) card.scrollIntoView({block: "nearest"});
+        // Let the chat decide whether to follow. Reading an earlier message takes precedence.
+        if (grew) scroller.follow(false);
         first = false;
       } catch (error) {
         if (mine !== sequence || error.name === "AbortError") return;
         failed = true;
         status.textContent = "";
         result.replaceChildren(el("span", "warn", T.failed), button("refresh", T.retry, read));
+        scroller.follow(false);
       } finally {
         if (mine === sequence) {
           request = null;
@@ -287,8 +290,8 @@ export function cards(root, current) {
       if (!document.hidden) read();
     };
     document.addEventListener("visibilitychange", visible);
+    scroller.follow(reveal);
     read();
-    if (reveal) card.scrollIntoView({block: "nearest"});
   }
   return {clear, show, add: id => show([id, ...ids.filter(ref => ref !== id)], true)};
 }
@@ -312,7 +315,7 @@ function receipt(key, done = false) {
 }
 
 export function create(opts, current) {
-  const threadCards = cards(opts.root, current);
+  const threadCards = cards(opts.root, current, opts.scroller);
   let editor;
   return {
     open(...args) {
@@ -461,6 +464,8 @@ function createEditor(opts, current, threadCards) {
       loading.hidden = true;
       topic.value = sensitive ? words : data.topic;
       context.hidden = !data.context;
+      find("timing").hidden = !data.timing;
+      start.replaceChildren(icon("play"), data.timing ? T.now : T.start);
       find("reference").hidden = !data.context_needed;
       mine.context = data.context;
       const folder = field("folder");
@@ -484,7 +489,9 @@ function createEditor(opts, current, threadCards) {
       }
       fields.hidden = false;
       say(notices.join(" "));
-      const needsTopic = !topic.value.trim() || !keyWarning.hidden || data.context_needed;
+      // When a complete lineup still needs review, Enter belongs in the question, not on Start.
+      const needsTopic = !topic.value.trim() || !keyWarning.hidden || data.context_needed || data.timing ||
+        (!data.complete && validPeople() && pay.hidden);
       (needsTopic ? topic : rows.first() || (pay.hidden ? start : field("pay"))).focus();
     } catch (reason) {
       if (mine !== attempt) return;

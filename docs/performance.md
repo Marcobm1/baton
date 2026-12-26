@@ -327,8 +327,8 @@ browser. They check requests, row identity, keyboard focus, a midnight rollover 
 ## On-demand debates (HX-143, 2026-12-26)
 
 A regular chat makes no debate request. With the same 73 invented conversations as HX-142, the
-empty page added 12 active elements and about 2.2 kB of gzipped HTML. Keeping the dialog in a
-`template` left 87 additional elements out of the active tree until the first request. The browser
+empty page added 12 active elements and about 2.3 kB of gzipped HTML. Keeping the dialog in a
+`template` left its fields out of the active tree until the first request. The browser
 still receives the template, so the first edit needs no extra trip for markup.
 
 Opening the editor twice loaded its module and stylesheet once each and read the model choices

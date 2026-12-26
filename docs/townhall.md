@@ -31,6 +31,7 @@ model labels. Each installation supplies its own catalogue.
 | `/debate How should we store a route?` | Fill the question and ask for participants. |
 | `Quiero un debate entre tres modelos sobre recuperar una ruta` | Ask for three models and keep the topic. |
 | `¿Puedes crear un debate entre Codex y Claude Sonnet sobre SQLite?` | Show the proposal for review, even if both names have a single match. |
+| `Start a debate with Codex and Claude about the map at 21:00` | Flag the time and offer **Start now**. No scheduled job is created. |
 | `Prepare a debate with Codex and Claude about offline maps` | Open the choices before starting. A provider with several models still needs a selection. |
 | `/debate GPT-6.2 Sol, Claude Sonnet 4.6: How should we store a route?` | Start when both labels have a single available match and no warning needs attention. |
 | `Create a debate for 5 turns with GPT-6.2 Sol and Claude Sonnet 4.6 about offline maps` | Use open floor and its turn count. |
@@ -46,6 +47,9 @@ model labels. Each installation supplies its own catalogue.
   choices, a trailing list, polite questions, requests to prepare, linked prompts and references to this conversation
   open the editor for review. The parser recognises a limited set of phrases. Check free-form
   instructions in the editable question and choose any other settings yourself.
+- Chat starts debates immediately. When Huo recognises a time, delay or request for approval,
+  it leaves the question in focus for review. The [time notice](screenshots/hx-143/time-390-dark.png)
+  makes the effect of **Start now** explicit. Use the full form for recurring reviews.
 - **Suggest team** can fill empty slots from distinct providers with recent readings above 5%
   remaining. It respects an explicitly named provider. The chat needs confirmation for an OpenCode
   model outside the Go plan. The default is one council round, the first model moderating, the
@@ -58,8 +62,10 @@ model labels. Each installation supplies its own catalogue.
 
 **Progress and recovery**
 
-The chat shows the last linked debate with its models, turn count, state and conclusion. Its card
-folds when the next user message arrives. The tab remembers a folded card on reload, including
+The chat shows the last linked debate with its models, turn count, state and conclusion. When
+the answer arrives the chat follows the card if the reader is at the end. Scrolling up keeps
+their place and typing keeps focus. The card folds when the next user message arrives.
+The tab remembers a folded card on reload, including
 when rejoining the last live agent. Replayed messages leave the card alone. Earlier links
 expand on request. **View summary** opens
 the Work panel when available. **Open debate** goes to the transcript and **Back to chat** returns

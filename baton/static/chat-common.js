@@ -566,14 +566,14 @@
     /^\/debate(?=$|\s|:)/iu,
     /^(?:haz(?:me)?|crea|créame|inicia|lanza|monta|organiza|quiero(?:\s+(?:hacer|crear|iniciar|lanzar|organizar))?)\s+(?:(?:un|el)\s+)?debate(?=$|\s|:)/iu,
     /^quiero que (?:me )?(?:inicies|hagas|crees|organices|lances)\s+(?:(?:un|el)\s+)?debate(?=$|\s|:)/iu,
-    /^(?:pon a debatir a|haz que debatan)\s+/iu,
+    /^(?:pon a debatir a|haz que debatan|quiero que debatan)\s+/iu,
     /^(?:start|create|run|launch|set up)\s+(?:(?:a|the)\s+)?(?:model\s+)?debate(?=$|\s|:)/iu
   ];
   var debateDrafts = [
     /^(?:prepara|prepárame|abre|quiero abrir|quiero preparar|quiero que (?:me )?(?:prepares|abras))\s+(?:(?:un|el)\s+)?debate(?=$|\s|:)/iu,
     /^(?:open|prepare)\s+(?:(?:a|the)\s+)?(?:model\s+)?debate(?=$|\s|:)/iu,
     /^debate(?=$|\s+(?:entre|con|between|with)\s)/iu,
-    /^(?:¿?(?:me\s+)?(?:puedes|podrías)\s+(?:crear|hacer|abrir|iniciar|organizar)(?:me)?|me gustaría)\s+(?:(?:un|el)\s+)?debate(?=$|\s|:|\?)/iu,
+    /^(?:¿?(?:me\s+)?(?:puedes|podr[ií]as)\s+(?:crear|hacer|abrir|iniciar|organizar)(?:me)?|me gustar[ií]a(?:\s+(?:hacer|crear|abrir|iniciar|organizar))?)\s+(?:(?:un|el)\s+)?debate(?=$|\s|:|\?)/iu,
     /^(?:can|could|would) you (?:start|create|run|open|prepare)\s+(?:(?:a|the)\s+)?(?:model\s+)?debate(?=$|\s|:|\?)/iu
   ];
   function debateRequest(text) {

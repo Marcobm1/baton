@@ -198,6 +198,7 @@
   var header = BC.initHeader({
     root: root,
     csrf: csrf,
+    scroller: scroller,
     attachments: attachments,
     sendOriginal: function () { if (busy) enqueue(true); else ask(true); },
     adoptDebate: function (origin) {

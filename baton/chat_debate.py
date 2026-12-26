@@ -78,9 +78,9 @@ def _choice(name: str, families: list[dict]) -> dict | None:
     return hits[0] if len(hits) == 1 else None
 
 
-_WITH = re.compile(r"^(?:entre|con|between|with)\s+", re.I)
+_WITH = re.compile(r"^(?:entre|con|between|with)\s+(?:(?:(?:los|the)\s+)?(?:modelos(?: de ia)?|(?:ai )?models)\s+)?", re.I)
 _MODELS = re.compile(
-    r"^(?:entre|con|de|between|with)\s+(?:(?:los|the)\s+)?(?:(dos|tres|cuatro|two|three|four|[234])\s+)?"
+    r"^(?:(?:entre|con|de|between|with)\s+)?(?:(?:los|the)\s+)?(?:(dos|tres|cuatro|two|three|four|[234])\s+)?"
     r"(?:modelos(?: de ia)?|(?:ai )?models)(?=$|[:,]|\s+(?:sobre|para|acerca de|about|on|entre|with)\b)[:,]?\s*",
     re.I,
 )
@@ -88,17 +88,31 @@ _SLOTS = {"dos": 2, "two": 2, "2": 2, "tres": 3, "three": 3, "3": 3, "cuatro": 4
 _ABOUT = re.compile(r"^(?:sobre|acerca de|para|about|on)\s+", re.I)
 _DIVIDER = re.compile(r"(?<!\S)(?:sobre|acerca de|para|about|on)\s+|:\s+|\n", re.I)
 _TRAILING = re.compile(r"(?<=\s)(?:con|with)\s+", re.I)
-_SEPARATOR = re.compile(r"[,;+]|(?<=\s)(?:y|e|and|vs\.?)(?=\s)", re.I)
+_SEPARATOR = re.compile(r"[,;+](?:\s+(?:y|e|and)(?=\s))?|(?<=\s)(?:y|e|and|vs\.?)(?=\s)", re.I)
 _FORMAT = re.compile(r"^(?:(?:de|en|con|for)\s+)?(\d{1,2})\s+(rondas?|rounds?|turnos?|turns?)\b[,:]?\s*", re.I)
 _CHAIR = re.compile(r",?\s(?:moderad[oa] por|modera|moderated by|moderator)\s+(.+)$", re.I)
 _CONTEXT = re.compile(
     r"\b(?:esto|lo anterior|lo que hablamos|lo que acabamos de|(?:este|mi|el) (?:chat|proyecto|repo|código)|"
-    r"esta (?:conversación|carpeta)|the above|our discussion|(?:this|my|our) (?:chat|project|repo|code|folder))\b"
+    r"esta (?:conversación|carpeta)|(?:la |tu )?(?:[úu]ltima|anterior) respuesta|lo que (?:dijiste|has dicho)|"
+    r"the above|our discussion|(?:last|previous) (?:message|answer|reply)|(?:this|my|our) (?:chat|project|repo|code|folder))\b"
     r"|^this[.? !]*$", re.I,
 )
+# The chat can only start work now. Review common clock times, dates and delays.
+_TIMING = re.compile(
+    r"\b(?:\d{1,2}:\d{2}|\d{1,2}\s?(?:am|pm|h)|\d{1,4}[-/]\d{1,2}[-/]\d{1,4}|"
+    r"a las? (?:\d{1,2}|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce)|"
+    r"dentro de|en (?:\d+|una?|dos|tres|media) (?:minutos?|horas?|d[ií]as?)|m[aá]s tarde|esta (?:tarde|noche)|"
+    r"hoy|ma[ñn]ana|lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo|cada (?:hora|d[ií]a|semana)|"
+    r"(?:el|para el) \d{1,2} de|la semana que viene|el mes que viene|at \d{1,2}|"
+    r"in (?:\d+|an?|one|two|three) (?:minutes?|hours?|days?)|later|tonight|today|tomorrow|this (?:morning|evening|afternoon)|"
+    r"monday|tuesday|wednesday|thursday|friday|saturday|sunday|next (?:week|month)|every (?:hour|day|week))\b",
+    re.I,
+)
 _REVIEW = re.compile(
-    r"\b(?:no|nunca|sin|antes|luego|después|cuando|mañana|espera|solo|sólo|si|pero|todavía|primero|"
-    r"don['’]t|not|never|unless|without|before|after|when|later|tomorrow|wait|only|if|but|yet|first|"
+    r"\b(?:no|nunca|sin|antes|luego|despu[eé]s|cuando|espera|solo|sólo|si|pero|todav[ií]a|primero|"
+    r"permiso|confirmaci[oó]n|aprobaci[oó]n|preg[uú]ntame|conf[ií]rmame|p[ií]deme|hasta que|salvo que|"
+    r"don['’]t|not|never|unless|without|before|after|when|wait|only|if|but|yet|first|"
+    r"ask me|confirm(?:ation)?|permission|approval|until|once|provided|hold off|pause|"
     r"rondas?|turnos?|modera(?:dor)?|rounds?|turns?|moderator|open floor|turno libre)\b", re.I,
 )
 
@@ -169,11 +183,13 @@ def unpack(words: str, families: list[dict]) -> dict:
     exact = {(p["provider"], p["model"]) for p in people
              if p["model"] and p["provider"] in usable and not metered(p["provider"], p["model"])}
     # "Compare A with B" can describe the subject. Only a leading lineup can start on its own.
-    context_needed = bool(_CONTEXT.search(topic.strip()))
-    complete = (not uncertain and not trailing and not context_needed and (not slots or slots == len(people))
-                and not _REVIEW.search(lineup + " " + topic)
+    intent = " ".join(original.split())
+    context_needed = bool(_CONTEXT.search(" ".join(topic.split())))
+    timing = bool(_TIMING.search(intent))
+    complete = (not uncertain and not trailing and not context_needed and not timing and (not slots or slots == len(people))
+                and not _REVIEW.search(" ".join((lineup + " " + topic).split()))
                 and MIN_PARTICIPANTS <= len(people) == len(exact) and bool(topic.strip()))
     if trailing and len(people) < MIN_PARTICIPANTS and not uncertain:
         topic = _ABOUT.sub("", text)
     return {"topic": topic.strip(), "people": people[:MAX_PARTICIPANTS], "slots": slots, "complete": complete,
-            "settings": settings, "context_needed": context_needed, "unmatched": bool(people and uncertain)}
+            "settings": settings, "context_needed": context_needed, "timing": timing, "unmatched": bool(people and uncertain)}

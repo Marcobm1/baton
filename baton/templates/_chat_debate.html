@@ -13,6 +13,7 @@
           <button type="button" class="cd-link" data-cd-context hidden>{{ icon('plus') }}{{ t.cd_add_context }}</button>
         </div>
         <textarea id="cd-topic" name="topic" rows="3" maxlength="12000" required dir="auto" placeholder="{{ t.cd_question }}"></textarea>
+        <p class="warn" role="status" data-cd-timing hidden>{{ t.cd_timing }}</p>
         <p class="muted" data-cd-reference hidden>{{ t.cd_reference }}</p>
         <div class="cd-key warn" role="alert" data-cd-key hidden>
           {{ icon('key') }}{{ t.more_key }}

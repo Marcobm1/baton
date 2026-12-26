@@ -735,6 +735,7 @@
   var header = window.BatonChat.initHeader({
     root: root,
     csrf: csrf,
+    scroller: scroller,
     attachments: attachments,
     sendOriginal: function () { ask({ plain: true }); },
     debateAide: function () { return aide ? aide.id : ""; },

@@ -1954,10 +1954,12 @@ and [captures](screenshots/hx-143/) use examples with invented data.
 - A chat can start a debate with `/debate` or a direct request in Spanish or English.
   The local parser can fill the question, participants, moderator, mode and count. It can also open
   two to four empty slots. Context, a read-only project and outside-plan OpenCode models need a choice.
+  Common timing and permission phrases stop at review. This command never schedules work.
 - A new chat can hold the link before its first message. It keeps its helper and pending copy.
   The card shows live progress and the conclusion. Work opens the summary, Town Hall the transcript.
   A saved chat without its agent can still read the result. Rejoining a live agent restores the
-  same card and respects the tab's choice to keep it folded.
+  same card and respects the tab's choice to keep it folded. When a result arrives in a long
+  conversation, the card follows the chat's scroll rules and leaves earlier messages in place.
 - The same Town Hall admission gate protects updates. The chat uses GN-238 receipts and HX-04 links.
   No new provider, credentials, writable workspace, schema change or automatic guest.
 - `tests/test_hx143_chat_debate.py` covers both chat types, retries after a lost response, consent,

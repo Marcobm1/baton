@@ -445,7 +445,8 @@ SOFTWARE.
     }
     var clocks = [], clockTimer = 0;
     function tick() {
-      if (!document.hidden && !sidebarEl.inert) clocks.forEach(function (el) {
+      // The phone drawer should already show the current second when it opens.
+      if (!document.hidden) clocks.forEach(function (el) {
         var text = spent(Number(el.dataset.since));
         if (el.textContent !== text) el.textContent = text;
       });

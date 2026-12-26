@@ -1,6 +1,7 @@
 """HX-142: the shared conversation list, from the first paint to the next minute."""
 
 import json
+from contextlib import closing
 from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -11,6 +12,7 @@ from fastapi.testclient import TestClient
 from baton import db, projects, web
 from baton.config import Settings
 from baton.routes import chat
+from baton.task_store import Task
 from test_chat_layout_browser import chat_site, chromium, pytestmark as browser_only, server  # noqa: F401
 from test_hx10_pin_archive import _make
 from test_hx20_workbench import _git
@@ -74,7 +76,8 @@ def page(chromium):  # noqa: F811
     faults = []
     tab.on("pageerror", lambda error: faults.append(str(error)))
     yield tab
-    tab.close()
+    if not tab.is_closed():
+        tab.close()
     assert not faults
 
 
@@ -237,7 +240,8 @@ def test_project_search_is_local_and_survives_new_rows(tmp_path, monkeypatch, pa
     _, expect = chromium
     app = _projects(tmp_path, monkeypatch)
     page.set_viewport_size({"width": width, "height": 844})
-    with chat_site(app) as base:
+    # Close the page's event stream before the local server waits for its connections to drain.
+    with chat_site(app) as base, closing(page):
         page.goto(base + "/")
         query = page.locator("[data-project-find]")
         visible = page.locator(".project-card:visible .c-name")
@@ -261,7 +265,54 @@ def test_project_search_is_local_and_survives_new_rows(tmp_path, monkeypatch, pa
         assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
         query.fill("X/notes")
         query.press("Enter")
-        expect(page).to_have_url(base + "/p/x/notes")
+        page.wait_for_url(base + "/p/x/notes")
+
+
+@browser_only
+def test_priorities_and_search_fit_beside_the_widest_list(tmp_path, monkeypatch, page, chromium):  # noqa: F811
+    _, expect = chromium
+    app = _projects(tmp_path, monkeypatch)
+    app.state.ctx.store.save_many([Task("map", "x/app", "Map details", "x", "codex", "local", 100, status="done", finished_at=120)])
+    page.set_viewport_size({"width": 960, "height": 844})
+    with chat_site(app) as base, closing(page):
+        page.goto(base + "/")
+        priority = page.locator(".prio-medium .project-priority")
+        expect(priority).to_have_text("Medium")
+        page.evaluate("document.fonts.ready")
+        for width, size in [(232, ""), (460, ""), (460, "xl")]:
+            page.evaluate("""([width, size]) => {
+                document.documentElement.style.setProperty("--side-width", width + "px");
+                document.documentElement.dataset.typeUi = size;
+            }""", [width, size])
+            assert priority.evaluate("""el => {
+                const text = document.createRange();
+                text.selectNodeContents(el);
+                return text.getClientRects().length === 1 && el.scrollWidth <= el.clientWidth;
+            }"""), (width, size)
+            assert page.locator(".prio-medium .bar").evaluate("el => el.clientWidth >= 16")
+        expect(page.locator(".project-filter")).to_be_visible()
+        expect(page.locator("[data-project-find]")).to_be_visible()
+        page.evaluate("""() => {
+            localStorage.setItem("huo-side-width", "460");
+            localStorage.setItem("baton-type", JSON.stringify({ui:"xl"}));
+        }""")
+        page.goto(base + "/tasks")
+        page.evaluate("document.fonts.ready")
+        expect(page.locator(".page-head-actions .live-status")).to_be_visible()
+        assert page.locator(".page-head-actions .btn").evaluate_all(
+            "buttons => buttons.length === 2 && buttons[0].offsetTop === buttons[1].offsetTop")
+        field = page.locator(".task-search-input")
+        for width in (960, 320):
+            page.set_viewport_size({"width": width, "height": 844})
+            assert field.evaluate("""el => {
+                const font = getComputedStyle(el, "::placeholder"), box = getComputedStyle(el);
+                const pen = document.createElement("canvas").getContext("2d");
+                pen.font = [font.fontWeight, font.fontSize, font.fontFamily].join(" ");
+                return pen.measureText(el.placeholder).width <= el.clientWidth - parseFloat(box.paddingLeft) - parseFloat(box.paddingRight);
+            }"""), width
+            expect(page.locator(".task-search-go")).to_have_accessible_name("Search")
+        expect(field).to_have_accessible_name("Search tasks")
+        expect(field).to_have_accessible_description("Title, repo, branch or summary")
 
 
 @browser_only
@@ -269,7 +320,7 @@ def test_project_marks_survive_live_refresh_and_keep_the_same_picture(tmp_path, 
     _, expect = chromium
     app = _projects(tmp_path, monkeypatch)
     projects.change(app.state.ctx.settings.data_dir, "X/App", icon={"kind": "letters", "text": "AP", "hue": 4})
-    with chat_site(app) as base:
+    with chat_site(app) as base, closing(page):
         page.goto(base + "/")
         mark = page.locator('[data-repository="x/app"] .project-avatar .thread-mono')
         expect(mark).to_have_attribute("data-hue", "4")

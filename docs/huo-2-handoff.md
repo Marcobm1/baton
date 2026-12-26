@@ -1934,7 +1934,10 @@ Branch `codex/hx-142-workspace` from `0596e478`. See [the design](design.md#read
   results. F6 skips closed drawers. The details card follows the conversation and shares Git counts.
 - Dated rows lead with the title. Projects has a local filter that survives live updates. Tasks aligns
   the queue, project and time columns. Inbox counts unread work. Settings, helper templates and the
-  agent picker use the same search, selection and touch cues.
+  agent picker use the same search, selection and touch cues. At 960 px with the list widened to
+  460 px, priorities, progress and task search still fit, including at the largest UI text size.
+  At 320 px task search keeps a short prompt and an accessible description of the fields.
+  The project tests stub the destination's open PRs and close the tab before the local server.
 - The task grid leaves visibility to the snooze list. The browser test for Later, Dismiss and Undo
   covers a phone, a laptop and a wide desktop (390, 1200 and 1440 px).
 - A clone failure under a path containing `4037` exposed a false sign-in message on the base version.

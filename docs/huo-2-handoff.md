@@ -1934,6 +1934,8 @@ Branch `codex/hx-142-workspace` from `0596e478`. See [the design](design.md#read
   results. F6 skips closed drawers. The details card follows the conversation and shares Git counts.
 - A clone failure under a path containing `4037` exposed a false sign-in message on the base version.
   Match an HTTP error in Git's output. The allowed clone protocols have not changed.
+- Two full runs exposed the same race during test cleanup in different chat tests. The database fixture
+  now lets an opening connection finish before closing the test's connections. Production storage is unchanged.
 - Checked with invented data and a local Chromium, Paper and Night, including 390 and 1440 px, keyboard
   navigation, empty and active conversations, snoozed work and late responses. No new dependency.
 - Before merging, check lint, Ubuntu, browser and Windows on the PR head. No change to owner-only

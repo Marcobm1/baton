@@ -536,7 +536,15 @@
 .th-question { margin-block: .4rem; }
 .th-question p { white-space: pre-wrap; font-size: var(--fs-base); }
 .th-question summary { font-size: var(--fs-md); color: var(--muted); }
-.th-debate-bar .th-head-actions { margin-left: auto; justify-content: end; }
+/* The back link and the resizable list both take space away from the session actions. */
+.paper-night .page-head.th-debate-bar { column-gap: .45rem; }
+.page-head.th-debate-bar .th-head-actions { flex: 1 1 24rem; min-width: 0; container: debate-actions / inline-size; }
+.th-debate-bar .th-head-actions { gap: .35rem; justify-content: end; }
+@container debate-actions (max-width: 21rem) {
+  .th-head-actions > .btn.ghost span { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .paper-night main .th-debate-bar .th-head-actions > .btn.ghost { padding-inline: 0; min-width: 32px; justify-content: center; }
+  .paper-night main .th-debate-bar .th-head-actions .btn { padding-inline: .5rem; font-size: var(--fs-md); }
+}
 .th-download button {
   display: grid; place-items: center; width: 32px; height: 32px; border: 0; padding: 0;
   background: none; color: var(--muted); cursor: pointer; border-radius: var(--radius-sm);
@@ -589,7 +597,8 @@
 }
 @media (max-width: 899px) {
   .th-debate-bar .th-head-actions { gap: .25rem; justify-content: flex-start; }
-  .th-debate-bar .th-head-actions .btn { padding-inline: .5rem; font-size: var(--fs-md); min-height: 44px; }
+  .paper-night main .th-debate-bar .th-head-actions .btn { padding-inline: .5rem; font-size: var(--fs-md); min-height: 44px; }
+  .paper-night main .th-debate-bar .th-head-actions > .btn.ghost { min-width: 44px; }
   .th-download { margin-left: auto; --export-top: 7.5rem; }
   .th-download button { width: 44px; height: 44px; }
   .th-download a, .th-result summary, .th-layout .th-tools button { min-height: 44px; }
@@ -602,8 +611,6 @@
   .th-layout .th-talk-head { gap: .2rem; }
 }
 @media (max-width: 359px) {
-  .th-debate-bar .th-head-actions .btn { padding-inline: .35rem; font-size: var(--fs-sm); }
-  .th-debate-bar .th-head-actions .btn .icon { display: none; }
   .th-roster li { flex-basis: 100%; }
   .th-roster li > div { display: flex; flex-wrap: wrap; column-gap: .5rem; }
 }

@@ -734,6 +734,53 @@ def test_resuming_a_live_chat_keeps_the_debate_and_its_folded_state(env, chromiu
 
 
 @browser_only
+def test_debate_actions_fit_beside_the_list_and_above_a_phone_keyboard(debates, chromium):  # noqa: F811
+    app, _, _ = debates
+    browser, expect = chromium
+    with chat_site(app) as base:
+        page = browser.new_page(viewport={"width": 320, "height": 570}, service_workers="block")
+        page.add_init_script("""localStorage.setItem("baton-type", JSON.stringify({ui:"xl"}));
+                                localStorage.setItem("huo-side-width", "460");""")
+        try:
+            page.goto(base + "/chat?agent=codex")
+            text = page.locator("[data-text]")
+            text.fill("Prepara un debate con Codex y Claude Sonnet sobre SQLite")
+            text.press("Control+Enter")
+            start = page.locator("[data-cd-start]")
+            expect(start).to_be_enabled()
+            page.evaluate("document.fonts.ready")
+            assert start.evaluate("el => el.offsetTop === document.querySelector('[data-cd-plain]').offsetTop")
+            # With a keyboard open the whole sheet can scroll, leaving the full question in view.
+            page.set_viewport_size({"width": 320, "height": 285})
+            topic = page.locator("#cd-topic")
+            topic.focus()
+            expect(topic).to_be_in_viewport(ratio=1)
+            page.locator("[data-cd-plain]").focus()
+            page.keyboard.press("Tab")
+            expect(start).to_be_focused()
+            expect(start).to_be_in_viewport(ratio=1)
+            page.keyboard.press("Enter")
+            page.set_viewport_size({"width": 320, "height": 700})
+            page.locator(".cd-card a").click()
+            expect(page.locator(".th-result")).to_be_visible()
+            page.evaluate("document.fonts.ready")
+            for width in (320, 390, 960, 1440):
+                page.set_viewport_size({"width": width, "height": 700})
+                expect(page.locator("[data-chat-origin]")).to_have_accessible_name("Volver al chat")
+                controls = page.locator(".th-head-actions > a, .th-download button")
+                assert controls.evaluate_all("""buttons => {
+                    const boxes = buttons.map(b => b.getBoundingClientRect());
+                    return boxes.length === 3 && boxes.every((r, i) =>
+                        r.left >= 0 && r.right <= innerWidth && r.width >= 28 &&
+                        (!i || r.left >= boxes[i-1].right) &&
+                        Math.abs(r.top + r.height / 2 - boxes[0].top - boxes[0].height / 2) < 1);
+                }"""), width
+                assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), width
+        finally:
+            page.close()
+
+
+@browser_only
 def test_download_menu_works_while_the_transcript_script_is_pending(debates, chromium):  # noqa: F811
     app, ctx, _ = debates
     client = TestClient(app)

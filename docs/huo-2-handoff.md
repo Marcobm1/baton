@@ -1968,6 +1968,8 @@ and [captures](screenshots/hx-143/) use examples with invented data.
 - `tests/test_hx143_chat_debate.py` covers both chat types, retries after a lost response, consent,
   cancelled drafts and the return trip. `tests/test_hx39_copies.py` checks the next message reaches
   the chosen copy. The full form test covers keyboard access and keeping the moderator after a removal.
+  At XL text size, the phone editor keeps the focused question and actions within reach at 285 px
+  of available height. The debate actions fit beside a 460 px conversation list at 960 px.
   Use `BATON_VISUAL_SMOKE=1` for Chromium. No live model or user account is needed.
 - Check lint, Ubuntu, browser and Windows before merging this branch. Leave TC-15 and owner checks
   in STATUS.md. The optional live check is to try a short question with two installed models.

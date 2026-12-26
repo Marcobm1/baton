@@ -216,7 +216,9 @@ and Tasks ([before](screenshots/hx-142/before-wide-list-960-light.png) and [afte
 The start screen places **Debate** beside the branch and prompt ideas. In an existing chat the
 same action lives in the menu, the details card and the command list. A native dialog groups the
 models by provider, puts the quota under each choice and sends focus to the first missing field.
-On a phone its question and choices scroll between a fixed title and actions.
+On a phone its question and choices scroll between a fixed title and actions. With at most
+420 px of height left, the whole form scrolls so the keyboard can bring each field into view.
+The message and debate buttons share a row even at the largest text size on a 320 px phone.
 
 The [result](townhall.md#start-a-debate-in-chat-hx-143) shares the chat's reading column. It folds
 to one line on the next message. The full view places the conclusion before the rounds, with a
@@ -227,7 +229,11 @@ beside it on wide screens and below it on phones. Each participant row keeps the
 quota visible. **Details** expands the reason for the choice, effort and timing. Deleting a
 row preserves the moderator when possible and moves focus to an adjacent selector. The native
 export popover supports Tab and Escape even while the transcript script is still downloading.
-[Examples in Paper and Night](screenshots/hx-143/).
+The action bar measures the space left by the sidebar and the back link. When space runs low,
+the chat button keeps its accessible name and shows its icon beside the task or cancel action and export.
+See the [short editor](screenshots/hx-143/after-typing-320-light.png), the
+[wide sidebar](screenshots/hx-143/after-detail-960-dark.png) and the other
+[examples in Paper and Night](screenshots/hx-143/).
 
 ## Theme
 

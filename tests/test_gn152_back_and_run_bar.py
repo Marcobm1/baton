@@ -114,8 +114,11 @@ def test_back_closes_overlays(phone):
     more = page.locator("[data-tab-more]")
     more.locator("summary").click()
     expect(more).to_have_attribute("open", "")
+    # Native details opens before its toggle event. Huo syncs the label and Back in that event.
+    expect(more.locator("summary")).to_have_attribute("aria-expanded", "true")
     assert page.evaluate("__back()") == 1
     expect(more).not_to_have_attribute("open", "")
+    expect(more.locator("summary")).to_have_attribute("aria-expanded", "false")
     # Closed another way: the watcher is released, so Back would leave the page again.
     more.locator("summary").click()
     page.mouse.click(180, 200)                            # a row of the list is there: it does not open

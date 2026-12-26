@@ -109,15 +109,24 @@
   .cd-dialog .cd-pay { min-height: 44px; }
   .cd-person small { grid-column: 2 / -1; }
   .cd-line { gap: .1rem .45rem; }
-  .cd-actions { gap: .2rem .45rem; }
-  .cd-actions .btn { font-size: var(--fs-md); padding-inline: .65rem; }
-  .cd-actions:has([data-cd-plain]:not([hidden])) > a { flex-basis: 100%; justify-content: start; }
+  .cd-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: .2rem .45rem; }
+  .cd-actions > a { min-width: 0; }
+  .cd-actions:has([data-cd-plain]:not([hidden])) > a { grid-column: 1 / -1; justify-content: start; }
+  .cd-actions .btn { min-width: 0; justify-content: center; white-space: normal; text-align: center;
+    text-wrap: balance; padding-inline: .35rem; font-size: var(--fs-md); line-height: 1.25; }
+  .cd-actions .primary { grid-column: 2; }
   .cd-older summary { min-height: 44px; padding-block: .7rem; }
-  .cd-card-actions { gap: .15rem; }
+  .cd-card-actions { padding-inline: .65rem; gap: .25rem; }
+  .cd-card-actions .cd-link { padding-inline: 0; }
   .cd-card .cd-card-head { min-height: 44px; padding: .65rem .8rem; gap: .4rem; }
   .cd-stat, .cd-state { font-size: var(--fs-sm); }
   .cd-pair { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 360px) {
   .cd-card .cd-stat { display: none; }
+}
+/* With the on-screen keyboard up, fixed actions can leave too little room to read the question. */
+@media (max-height: 420px) {
+  .cd-dialog form { overflow-y: auto; overscroll-behavior: contain; }
+  .cd-dialog .cd-body { flex: none; overflow-y: visible; }
 }

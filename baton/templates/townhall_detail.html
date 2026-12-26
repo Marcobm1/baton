@@ -13,9 +13,9 @@
 {% import "_macros.html" as m with context %}
 <div class="page-head page-head-back th-debate-bar">{{ m.back('/townhall#council', t.townhall_nav, t.cd_name) }}
   <div class="th-head-actions">
-    {% if chat_origin %}<a class="btn ghost small" data-chat-origin href="{{ m.chat_origin_href(chat_origin) }}" title="{{ chat_origin.title or t.chat_untitled }}">{{ icon('chat') }}{{ t.cd_back }}</a>
+    {% if chat_origin %}<a class="btn ghost small" data-chat-origin href="{{ m.chat_origin_href(chat_origin) }}" title="{{ t.cd_back }} · {{ chat_origin.title or t.chat_untitled }}">{{ icon('chat') }}<span>{{ t.cd_back }}</span></a>
     {% elif folder_key %}
-    <a class="btn ghost small" href="/chat?folder={{ folder_key|urlencode }}">{{ icon('chat') }}{{ t.th_to_chat }}</a>
+    <a class="btn ghost small" href="/chat?folder={{ folder_key|urlencode }}" title="{{ t.th_to_chat }}">{{ icon('chat') }}<span>{{ t.th_to_chat }}</span></a>
     {% endif %}
     {% if session.status == 'running' %}
     <form method="post" action="/townhall/{{ session.id }}/cancel">

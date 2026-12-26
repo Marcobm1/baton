@@ -33,12 +33,17 @@ where the previous one left it:
 Baton runs on your own computer. It only talks to the GitHub API with your
 configured token for project data and task actions, and reads quota data from local files.
 
-The page has a light and a dark theme: **Auto** follows your system, or pick
-**Light** or **Dark** in the sidebar (on a phone, the button at the top right).
-The choice is remembered by that browser. On a phone the sections are in a tab
-bar at the bottom. See [`docs/design.md`](docs/design.md).
+Choose **Paper** or **Night** in the sidebar or let **Auto** follow your system.
+Each browser remembers your choice. On a phone the theme button is at the top
+right and the section tabs are at the bottom. See [`docs/design.md`](docs/design.md).
 
-![An example conversation in the light theme. The list at the left says which ones need you, which are working and for how long.](docs/screenshots/chat.png)
+In **Chat**, type `/debate What should we improve first?` to pick two to four models.
+You can read the conclusion in the conversation or [open the full debate](docs/townhall.md#start-a-debate-in-chat-hx-143).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/hx-143/card-1440-dark.png">
+  <img src="docs/screenshots/hx-143/card-1440-light.png" alt="A chat with the model debate, its conclusion and a link to the discussion.">
+</picture>
 
 ## Quick start (Docker)
 

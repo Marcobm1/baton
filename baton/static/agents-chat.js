@@ -4,10 +4,7 @@
 (function () {
   var root = document.querySelector("[data-agents]");
   if (!root || !root.querySelector("[data-form]")) return;
-  var T = JSON.parse(document.getElementById("chat-strings").textContent);
-  var bootEl = document.getElementById("chat-bootstrap");
-  var boot = bootEl ? JSON.parse(bootEl.textContent) : {};
-  var BC = window.BatonChat;
+  var BC = window.BatonChat, T = BC.strings, boot = BC.boot;
   var el = BC.el, selectedLabel = BC.selectedLabel, shortFolder = BC.shortFolder;
   var createAssistantBubble = BC.createAssistantBubble;
   var csrf = root.dataset.csrf;
@@ -2105,7 +2102,7 @@
     csrf: csrf,
     agent: agent,
     activeId: (boot.active_thread && boot.active_thread.id) || "",
-    initialThreads: boot.threads || [],
+    initial: boot,
     T: T,
     labels: BC.listLabels(T),
     onNew: function () {

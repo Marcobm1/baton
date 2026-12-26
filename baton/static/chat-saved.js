@@ -3,22 +3,19 @@
 // nothing starts.
 (() => {
   // The page with the message box starts its list itself; without one, the list is started here.
-  const root = document.querySelector("[data-chat-root]"), boot = JSON.parse(document.getElementById("chat-bootstrap")?.textContent || "{}");
+  const root = document.querySelector("[data-chat-root]");
   if (!root) return;
-  const T = JSON.parse(document.getElementById("chat-strings").textContent), BC = window.BatonChat, agent = root.dataset.agent || "local";
+  const BC = window.BatonChat, T = BC.strings, boot = BC.boot, agent = root.dataset.agent || "local";
   const go = thread => { location.href = "/chat?agent=" + encodeURIComponent(agent) + (thread ? "&thread=" + encodeURIComponent(thread.id) : ""); };
-  BC.initSidebar({csrf: root.dataset.csrf, agent, activeId: boot.active_thread?.id || "", initialThreads: boot.threads || [], T, labels: BC.listLabels(T),
+  BC.initSidebar({csrf: root.dataset.csrf, agent, activeId: boot.active_thread?.id || "", initial: boot, T, labels: BC.listLabels(T),
     onNew: () => go(), onSelect: go, onDeletedActive: () => go()});
-})();
-(() => {
-  const box = document.querySelector("[data-saved-thread]"), root = document.querySelector("[data-chat-root]");
-  const thread = JSON.parse(document.getElementById("chat-bootstrap")?.textContent || "{}").active_thread;
+  const box = document.querySelector("[data-saved-thread]"), thread = boot.active_thread;
   if (!box || !thread) return;
-  const T = JSON.parse(document.getElementById("chat-strings").textContent), BC = window.BatonChat, el = BC.el;
+  const el = BC.el;
   const log = box.querySelector("[data-saved-log]");
   for (const m of thread.messages || []) {
     if (m.role === "system" && m.meta === "fresh") { window.HuoFresh?.mark(); continue; }
-    if (m.role === "system" && m.meta === "moved") { window.HuoFresh?.mark(window.HuoList.movedLine(m.content, JSON.parse(document.getElementById("chat-strings").textContent))); continue; }
+    if (m.role === "system" && m.meta === "moved") { window.HuoFresh?.mark(window.HuoList.movedLine(m.content, T)); continue; }
     const said = String(m.content || "").trim();
     if (!["user", "assistant"].includes(m.role) || (!said && !(m.tools || []).length)) continue;
     const mine = m.role === "user", row = el("article", "msg msg-" + m.role), body = el("div", "msg-body");

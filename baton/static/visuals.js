@@ -4,8 +4,7 @@
 //   HuoVisual.tab(key)     workbench.js, for a tab of the side panel
 (() => {
   "use strict";
-  let T = {};
-  try { T = JSON.parse(document.getElementById("chat-strings").textContent).vis || {}; } catch { /* silent: a page without them does not draw */ }
+  const T = window.BatonChat.strings.vis || {};
   const t = (key, words = {}) => Object.entries(words).reduce((text, [k, v]) => text.replace("{" + k + "}", v), T[key] || key);
   const MOST = 200000, TALL = 4000, OPEN = 8, FIRST = 280, BUSY = "huo-visual-busy";
   const kept = new Map();                   // key -> {key, html, svg, title, tall}

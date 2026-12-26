@@ -292,9 +292,10 @@ SOFTWARE.
     }
     tellViewing();
     var timer = null;
-    var boot = document.getElementById("chat-bootstrap"), first = boot ? JSON.parse(boot.textContent) : {};
+    var first = opts.initial || {};
+    if (opts.T) STR = opts.T;
     window.HuoProjects.take(first.projects);              // HX-68: before the first row is drawn
-    var lastThreads = [], away = [], pinnedProjects = first.pinned_projects || [];      // `away`: the ones he put off (HX-58)
+    var lastThreads = [], away = first.snoozed || [], pinnedProjects = first.pinned_projects || [];
     var opener = null;
 
     // Where there is room the list is a column, there or folded on every page (HX-126: base.html says so before the
@@ -302,6 +303,7 @@ SOFTWARE.
     var wide = window.matchMedia("(min-width: 960px)");
     function syncHistory() {
       var visible = wide.matches ? page.dataset.list !== "folded" : shell.classList.contains("sidebar-open");
+      if (sidebarEl) sidebarEl.inert = !visible;    // The drawer remains visible during its closing animation.
       toggleBtns.forEach(function (b) { b.setAttribute("aria-expanded", String(visible)); });
     }
 
@@ -369,7 +371,7 @@ SOFTWARE.
     }
 
     // HX-30: three lines, the project and the time, the title, the branch and whose model it is.
-    function dressRow(th, link, top, title, meta, inProject) {
+    function dressRow(th, link, top, title, meta, inProject, option) {
       var where = document.createElement("span"), project = document.createElement("span");
       var full = th.folder_label || shortAgent(th.agent), copy = projectKey(th) !== (th.folder_key || "");
       var name = projectName(th);
@@ -380,7 +382,6 @@ SOFTWARE.
       where.append(window.HuoProjects.mark(name, th.folder_key), project);
       Array.from(top.children).forEach(function (el) { if (el !== title) where.appendChild(el); });
       meta.replaceChildren();
-      var option = folderOption(th.folder_key);
       var left = document.createElement("span");
       left.className = "thread-branch";
       var tag = th.archived && !showArchived() ? (T.archived_tag || "Archived") : "";
@@ -442,18 +443,26 @@ SOFTWARE.
       var secs = Math.max(0, Math.floor(Date.now() / 1000 - since));
       return secs < 60 ? secs + "s" : secs < 3600 ? Math.floor(secs / 60) + "m" : Math.floor(secs / 3600) + "h " + Math.floor(secs % 3600 / 60) + "m";
     }
-    setInterval(function () {
-      if (!document.hidden) listEl.querySelectorAll("[data-since]").forEach(function (el) {
+    var clocks = [], clockTimer = 0;
+    function tick() {
+      if (!document.hidden && !sidebarEl.inert) clocks.forEach(function (el) {
         var text = spent(Number(el.dataset.since));
         if (el.textContent !== text) el.textContent = text;
       });
-    }, 1000);
-    // Today / Yesterday / Earlier by the browser's calendar day, not by 24-hour windows.
+    }
+    // A passing minute changes the clock, not the row, its focus or the open preview.
+    var relativeTimes = [];
+    function updateTimes() {
+      relativeTimes.forEach(function (one) {
+        var text = relTime(one.at);
+        if (one.el.textContent !== text) one.el.textContent = text;
+      });
+    }
+    // Local midnights can be 23 or 25 hours apart.
     function dayGroup(ts) {
-      var d = new Date(Number(ts || 0) * 1000), now = new Date();
-      var start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-      if (d.getTime() >= start) return "today";
-      if (d.getTime() >= start - 86400000) return "yesterday";
+      var at = Number(ts || 0) * 1000, start = new Date();
+      if (at >= start.setHours(0, 0, 0, 0)) return "today";
+      if (at >= start.setDate(start.getDate() - 1)) return "yesterday";
       return "earlier";
     }
     var GROUP_LABEL = { today: ["groupToday", "Today"], yesterday: ["groupYesterday", "Yesterday"], earlier: ["groupEarlier", "Earlier"] };
@@ -551,7 +560,7 @@ SOFTWARE.
     }
     function showArchived() { return !!grouping && grouping.value === "archived"; }
     var awayOpen = false;                       // HX-58: the ones he put off
-    var PAGE = 60, shown = PAGE, total = 0;     // HX-11: how many are asked for, how many there are
+    var PAGE = 60, shown = PAGE, total = Number(first.total) || 0;
 
     // Pin or archive; the row moves at once when the server has saved it.
     function place(th, change, quiet) {
@@ -707,12 +716,15 @@ SOFTWARE.
     // ---- The last ones he had open, for the switcher (chat-recent.js) ----
     var RECENT_KEY = "huo-recent-chats";
     function remember() {
+      if (!activeId) return;
       var th = all().find(function (t) { return t.id === activeId; });
       if (!th) return;
       try {
-        var list = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]").filter(function (t) { return t && t.id !== th.id; });
+        var old = localStorage.getItem(RECENT_KEY) || "[]";
+        var list = JSON.parse(old).filter(function (t) { return t && t.id !== th.id; });
         list.unshift({ id: th.id, agent: th.agent, title: th.title || "", where: projectName(th) });
-        localStorage.setItem(RECENT_KEY, JSON.stringify(list.slice(0, 12)));
+        var next = JSON.stringify(list.slice(0, 12));
+        if (next !== old) localStorage.setItem(RECENT_KEY, next);
       } catch (e) { /* silent: no storage, no switcher */ }
     }
     function all() { return lastThreads.concat(away, L.done()); }
@@ -858,9 +870,10 @@ SOFTWARE.
       var scroll = listEl.scrollTop;
       var now = JSON.stringify([threads, activeId, total, grouping && grouping.value, searchEl && searchEl.value.trim(),
         localState, mine, here(), Object.keys(hiddenThreads), away, awayOpen, pinnedProjects, dressedAs, L.looks(), (threads || []).map(hasDraft), Array.from(folded), Array.from(expanded),
-        (threads || []).map(function (th) { return relTime(th.updated_at) + dayGroup(th.updated_at); })]);
+        new Date().toDateString()]);
       if (now === drawnAs && !listEl.querySelector(".rename-input, .thread-more:disabled")) {
         lastThreads = threads || [];
+        updateTimes();
         return;
       }
       // Not under his finger: the list waits for the menu of one of its rows to close, or for the row he
@@ -870,6 +883,8 @@ SOFTWARE.
       // The row he is on with the keyboard is made again too: without this his next key would go to the page.
       var on = document.activeElement, row = listEl.contains(on) && on.closest(".thread-item");
       draw(threads);
+      if (clocks.length && !clockTimer) clockTimer = setInterval(tick, 1000);
+      if (!clocks.length && clockTimer) { clearInterval(clockTimer); clockTimer = 0; }
       var same = row && on.classList[0] && listEl.querySelector('.thread-item[data-thread-id="' + CSS.escape(row.dataset.threadId) + '"][data-zone="' + CSS.escape(row.dataset.zone) + '"] .' + CSS.escape(on.classList[0]));
       if (same) same.focus({ preventScroll: true });
       drawnAs = now;
@@ -884,6 +899,7 @@ SOFTWARE.
     });
     function draw(threads) {
       listEl.innerHTML = "";
+      relativeTimes = []; clocks = [];
       window.HuoRow = null;
       lastThreads = threads || [];
       threads = lastThreads.filter(function (th) { return !hiddenThreads[th.id] && L.has(th); });
@@ -920,6 +936,9 @@ SOFTWARE.
         if (!L.filtered() && away.length) box.remove();                     // all of them put off: their group below says so
       }
       var byProject = grouping && grouping.value === "project";
+      // One pass over the folder choices for the entire list. Menus still read the live selection.
+      var folder = document.querySelector("[data-oc-folder]"), options = new Map();
+      if (folder) Array.from(folder.options).forEach(function (option) { options.set(option.value, option); });
       function appendThread(th, target, lifted) {
         if (th.id === activeId) markSeen(th, false);
         var state = stateOf(th);
@@ -948,11 +967,13 @@ SOFTWARE.
         when.textContent = WORD[state] ? T[WORD[state]] || STATE_LABEL[state][1] : draft ? T.word_draft || "Draft" : relTime(th.updated_at);
         if (WORD[state]) when.dataset.state = state;
         else if (draft) when.dataset.state = "draft";
+        else if (lifted !== "away") relativeTimes.push({ el: when, at: th.updated_at });
         if (th.goal && state === "running") when.textContent += " " + th.goal;
         else if (th.since && (state === "running" || state === "waiting")) {
           var clock = document.createElement("span");
           clock.dataset.since = th.since;
           clock.textContent = spent(th.since);
+          clocks.push(clock);
           when.append(" ", clock);
         }
         if (th.updated_at) when.dateTime = new Date(th.updated_at * 1000).toISOString();
@@ -976,7 +997,7 @@ SOFTWARE.
           by.append(icon("bot"));
           top.insertBefore(by, when);
         }
-        dressRow(th, link, top, title, meta, (byProject && !lifted || lifted === "aide") && !th.found);      // HX-108: a helper has one project
+        dressRow(th, link, top, title, meta, (byProject && !lifted || lifted === "aide") && !th.found, options.get(th.folder_key));
         if (th.found) {                                     // HX-36: what was said in it, not its title
           var said = document.createElement("span"), hit = document.createElement("mark"), text = th.found.text || "";
           said.className = "thread-found";
@@ -1243,17 +1264,19 @@ SOFTWARE.
       });
     }
 
-    var asked = 0, drawn = 0;
+    var asked = 0, drawn = 0, drawnUrl = "", focusFirst = false;
+    function listUrl() {
+      var q = searchEl ? searchEl.value.trim() : "";
+      return "/api/chat-threads?limit=" + shown + (q ? "&q=" + encodeURIComponent(q) : showArchived() ? "&archived=true" : "") + L.asks();
+    }
     function refresh(nextActiveId) {
       if (typeof nextActiveId === "string") { activeId = nextActiveId; tellViewing(); L.born(activeId); }
-      var q = searchEl ? searchEl.value.trim() : "";
-      var url = "/api/chat-threads?limit=" + shown + (q ? "&q=" + encodeURIComponent(q) : showArchived() ? "&archived=true" : "") + L.asks();
-      var mine = ++asked;
+      var url = listUrl(), mine = ++asked;
       return fetch(url, { cache: "no-store" })
-        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
         .then(function (d) {
-          // Two at once can come back the other way round: an older list never covers a newer one.
-          if (!d || !Array.isArray(d.threads) || mine < drawn) return;
+          // Ignore an earlier search even during the pause before the next request.
+          if (!d || !Array.isArray(d.threads) || mine < drawn || url !== listUrl()) return;
           drawn = mine;
           total = Number(d.total) || 0;
           away = d.snoozed || [];
@@ -1262,7 +1285,10 @@ SOFTWARE.
           L.take(d);
           dressedAs = JSON.stringify(d.projects || {});
           render(d.threads);
-          sayOld();
+          if (!drawnUrl) sayOld();
+          drawnUrl = url;
+          if (focusFirst && document.activeElement === searchEl) moveFocus(searchEl, 1);
+          focusFirst = false;
           remember();
           seenBack();
           if (activeId && opts.onActiveMeta) {
@@ -1270,14 +1296,44 @@ SOFTWARE.
             if (match) opts.onActiveMeta(match);
           }
         })
-        .catch(function (error) { console.warn("The list of conversations was not drawn:", error && error.message); });
+        .catch(function (error) {
+          if (mine === asked) focusFirst = false;
+          console.warn("The list of conversations was not drawn:", error && error.message);
+        });
     }
 
+    // Keep these as ordinary links. Enter, opening another tab and selecting several still go through their own actions.
+    function moveFocus(from, step) {
+      var links = Array.from(listEl.querySelectorAll(".thread-link:not(details:not([open]) .thread-link)"));
+      for (var i = links.indexOf(from) + step; i >= 0 && i < links.length; i += step) {
+        if (links[i].getClientRects().length) { links[i].focus(); return; }   // skip folded groups and hidden older rows
+      }
+      if (step < 0) searchEl.focus();
+    }
     if (searchEl) {
       searchEl.addEventListener("input", function () {
+        focusFirst = false;
         clearTimeout(timer);
         timer = setTimeout(function () { refresh(); }, 200);
       });
+      searchEl.addEventListener("blur", function () { focusFirst = false; });
+      function navigate(ev) {
+        if (ev.defaultPrevented || ev.isComposing || ev.altKey || ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
+        var field = ev.target === searchEl;
+        if (!field && !ev.target.matches(".thread-link")) return;
+        if (ev.key === "Escape") {
+          if (field && !searchEl.value) return;
+          ev.preventDefault();
+          if (!field) searchEl.focus();
+          else { searchEl.value = ""; searchEl.dispatchEvent(new Event("input")); }
+        } else if (ev.key === "ArrowDown" || (!field && ev.key === "ArrowUp")) {
+          ev.preventDefault();
+          if (field && drawnUrl !== listUrl()) focusFirst = true;
+          else moveFocus(ev.target, ev.key === "ArrowDown" ? 1 : -1);
+        }
+      }
+      searchEl.addEventListener("keydown", navigate);
+      listEl.addEventListener("keydown", navigate);
     }
 
     // Wire prompt suggestion chips if present.
@@ -1294,8 +1350,9 @@ SOFTWARE.
     });
 
     L.take(first);
-    if (Array.isArray(opts.initialThreads)) render(opts.initialThreads);
-    if (!opts.initialThreads || lastThreads.length >= PAGE || L.asks()) refresh();     // how many older ones there are, and what the page was not told
+    if (Array.isArray(first.threads)) render(first.threads);
+    if (!first.threads || L.asks() || searchEl && searchEl.value.trim()) refresh(); // another page or a saved filter
+    else { drawnUrl = listUrl(); sayOld(); remember(); seenBack(); }
     // A delete started, was undone or went through (here or from the header menu).
     document.addEventListener("baton-threads-changed", function () { refresh(); });
 
@@ -1336,7 +1393,10 @@ SOFTWARE.
 
     // HX-126: what the next page shows until its own list is drawn (_threads.html): the same rows, none of them open.
     window.addEventListener("pagehide", function () {
-      if (!drawnAs || searchEl && searchEl.value || showArchived()) return;
+      if (!wide.matches || page.dataset.list === "folded" || !drawnAs || searchEl && searchEl.value || showArchived()) {
+        try { sessionStorage.removeItem("huo-list-was"); } catch (e) { /* silent: no preview in private mode */ }
+        return;
+      }
       var rows = listEl.cloneNode(true), build = document.querySelector('meta[name="huo-build"]');
       rows.querySelectorAll(".is-active, [aria-current], .rename-input").forEach(function (el) { el.classList.remove("is-active"); el.removeAttribute("aria-current"); });
       rows.querySelectorAll("button").forEach(function (el) { el.disabled = true; });       // a picture of them: nothing would answer the press

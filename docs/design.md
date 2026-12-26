@@ -31,7 +31,7 @@ with a blue accent, one press away. This part wins over the ones below.
   ([dependencies](dependencies.md#icons-hx-30-2026-12-22)). The one place with drawings is a helper's
   face ([HX-115](helpers.md#its-picture-hx-115)): they say who it is, and nothing else on a page is a picture.
 - **The chat's frame** (`chat-frame.css`, after `chat.css`): a list of 272 px with a search
-  row and icons, no boxes; rows of three lines (project and time, title, branch and whose
+  field and two filters, rows of up to three lines (project and time, title, branch and whose
   model it is); a header of 52 px with "project / title"; a reading column of 46 rem; his
   messages in a bubble of at most 80 %, the agent's as plain text; a message box with
   16 px corners, the model on the right and one round button. A card on the right has the
@@ -148,8 +148,9 @@ of his conversations (`templates/_threads.html`), and the page.
 - **Folded or not is one choice for every page** (`<html data-list="folded">`, `localStorage["huo-list"]`), written by a
   small script in the head before the first paint, or the page would jump. `Ctrl+B` does it anywhere.
 - **It does not blink between pages.** Each page is a new document and the list would be empty until it asked the server.
-  On leaving, `thread-list.js` keeps the rows in `sessionStorage` (this tab only, this version only) and the next page
-  shows them until its own are drawn. The page to sign in removes them.
+  On leaving a visible desktop list, `thread-list.js` keeps the rows in `sessionStorage` (this tab only, this version only)
+  and the next page shows them until its own are drawn. A folded list, a drawer, a search or the archive clears this
+  preview. The page to sign in removes it too.
 - **Below 960 px** the list is a drawer over the page, on any page; below 900 the strip gives way to the phone's bar.
 - **Learn keeps its own**: it is for reading, and its side holds the course.
 
@@ -167,6 +168,31 @@ The thirty pages were looked at side by side, wide and on a phone, now that they
 - **On a phone** the page's own bar is folded, so its name has to be in the bar of the phone (`mobile_loc`). Three pages did not give it ("Machines" for the
   inspection, "Ranking" for two more), and `tests/test_hx133_where.py` asks it of those under another. Also there: the filters of the team's history are behind
   "Filters", with how many are on; a tab of the Town Hall opened by its address has the tabs in sight; "New task" of a project is beside its name.
+
+### Reading and navigating the workspace (HX-142, 2026-12-26)
+
+The reference was the conversation list and composer in T3 Code, alongside the choices in HX-30, HX-104,
+HX-126 and HX-139. The rail and the phone bar mark the current page with a short line. The selected chat
+uses the raised surface, so it remains distinct when the pointer is over a different conversation. A focus
+outline follows [keyboard navigation](chat-list.md#keyboard-navigation-hx-142).
+
+- **New chat** shares the header with Huo. At narrow list widths it keeps its icon, accessible name and
+  configured shortcut. Search has its own field next to the project and grouping controls.
+- **Starting a chat.** A chevron identifies the project picker. Where height permits, the branch, prompt ideas
+  and editor sit together. A short viewport, attachments, an expanded editor, a plan or queued messages
+  take priority over spare space. The permissions stay visible on phones. Below 390 px the model picker
+  keeps the effort inside it to leave room for the name. Below 360 px, before the first message,
+  the agent and its model have a row of their own.
+- **Reading a chat.** Code actions sit in a distinct header. The details card follows the selected conversation,
+  even within one project. It shows the full folder in a tooltip and offers a terminal only when available.
+  Follow-up actions wait for the server to confirm that the conversation is independent.
+- **Projects, Tasks and Inbox.** Project marks come from the same local choices as the list. Reordering
+  the projects keeps their colours. A dashed ring labels queued work and a solid blue dot labels running work.
+  On phones, unread previews and queue reasons get more room. History search and filters retain their
+  accessible names and touch targets.
+
+The [before and after captures](screenshots/hx-142/) use invented data. Compare the same conversation
+and project list at 1440 px, and the same new chat and task list at 390 px.
 
 ## Theme
 

@@ -146,9 +146,10 @@
       <input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
       <input class="task-search-input" type="search" name="q" value="{{ query }}" maxlength="100" autocomplete="off"
              enterkeyhint="search" aria-label="{{ t.search_tasks }}" placeholder="{{ t.search_tasks_ph }}">
-      <button class="btn small task-search-go" type="submit">{{ t.search_go }}</button>
-      <button class="btn ghost small filters-btn" type="button" data-filters-toggle aria-expanded="false"
-              aria-controls="task-filter-panel">{{ t.filters_btn }}{% if filters_on %} · {{ filters_on }}{% endif %}</button>
+      <button class="btn small task-search-go" type="submit" title="{{ t.search_go }}">{{ icon('search') }}<span>{{ t.search_go }}</span></button>
+      {% set filters_label = t.filters_btn ~ (' · ' ~ filters_on if filters_on else '') %}
+      <button class="btn ghost small filters-btn" type="button" data-filters-toggle aria-expanded="false" title="{{ filters_label }}"
+              aria-controls="task-filter-panel" aria-label="{{ filters_label }}"{% if filters_on %} data-count="{{ filters_on }}"{% endif %}>{{ icon('filter') }}<span>{{ filters_label }}</span></button>
     </form>
     <div class="task-filter-panel" id="task-filter-panel">
       <nav class="chips status-chips" aria-label="{{ t.filter_status }}">

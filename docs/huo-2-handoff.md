@@ -1,17 +1,17 @@
 # Huo 2.0 | Resume work here
 
-Last edited 2026-12-21 by Claude Code (Codex wrote it first). Read AGENTS.md and STATUS.md first.
+Last edited 2026-12-26 by Codex. Read AGENTS.md and STATUS.md first.
 STATUS.md owns priorities. This file records the state of the UI work at
 the last edit. Check the actual branch heads, reviews and CI before acting.
 
 ## First five minutes
 
-1. Read main and the open pull requests. HX-01 to HX-03, HX-09 to HX-16 and HX-20 to
-   HX-25 ([the workbench](workbench.md)) are done; do not reopen their old branches.
-   Next are HX-04 to HX-08, one slice each.
+1. Compare main and the open pull requests with the latest entry below. HX-04 to HX-08 and the
+   [workbench](workbench.md) have shipped. Keep the historical delivery record for context.
 2. Compare STATUS.md with current main and keep the independent AO queue intact.
    Preserve other agents' changes, including archived task IDs.
-3. Take the first unfinished line of [What is left, in order](huo-2.md#what-is-left-in-order-2026-12-21).
+3. Use the current request and the first independent task in STATUS.md. The [roadmap](huo-2.md)
+   and [parity table](t3code-parity.md) explain earlier choices. Leave live checks and owner decisions to Marco.
 4. Capture the page before and after, in Paper and Night, at 390 and 1440 px, with
    invented data. Put what changed on screen in the pull request.
 
@@ -1922,6 +1922,22 @@ Two updates in a row did not go in on his PC: one ran out of its hour, and in th
 - The second run of the updater used every core again, so it met the same crowd. Now it runs one test at a time (`-n 0`) when up to `ONE_BY_ONE` (60) failed; with more it stays as it was, for that is no accident and one by one would take too long.
 - A test that fails for a real reason fails alone too, so nothing bad gets in by this.
 - **Open:** the updater keeps only the names of what failed, never the output (it can hold private data), so why each one failed is not known afterwards.
+
+## HX-142 | The conversation list and everyday pages (2026-12-26)
+
+Branch `codex/hx-142-workspace` from `0596e478`. See [the design](design.md#reading-and-navigating-the-workspace-hx-142-2026-12-26),
+[captures](screenshots/hx-142/) and [measurements](performance.md#conversation-list-hx-142-2026-12-26).
+
+- The rail and selected chat use separate cues. Search, New chat and the project picker are easier to
+  find. The composer, code blocks, Projects, Tasks and Inbox share the same spacing and state colours.
+- The list reuses the first response and preserves rows as time passes. Arrow keys move through visible
+  results. F6 skips closed drawers. The details card follows the conversation and shares Git counts.
+- A clone failure under a path containing `4037` exposed a false sign-in message on the base version.
+  Match an HTTP error in Git's output. The allowed clone protocols have not changed.
+- Checked with invented data and a local Chromium, Paper and Night, including 390 and 1440 px, keyboard
+  navigation, empty and active conversations, snoozed work and late responses. No new dependency.
+- Before merging, check lint, Ubuntu, browser and Windows on the PR head. No change to owner-only
+  decisions or live checks. The independent queue still starts at TC-15.
 
 ## Update protocol
 

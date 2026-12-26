@@ -8,7 +8,7 @@
   "use strict";
   const root = document.querySelector("[data-chat-root]"), form = root?.querySelector("[data-form]"), log = root?.querySelector("[data-log], [data-saved-log]");
   if (!log) return;
-  const t = key => (JSON.parse(document.getElementById("chat-strings").textContent).fresh || {})[key] || key;
+  const T = window.BatonChat.strings.fresh || {}, t = key => T[key] || key;
   let bar = null;
   const make = (tag, cls, text) => { const node = document.createElement(tag); node.className = cls; if (text) node.textContent = text; return node; };
   function drop() { bar?.remove(); bar = null; }

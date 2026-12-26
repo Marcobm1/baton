@@ -42,12 +42,30 @@
     });
   }
   function open(view, options) { return run(function (m) { return m.open(view, options || {}); }); }
+  // Projects and the chat share the same marks. A live refresh replaces the cards, while most list
+  // refreshes leave the marks alone. Keep the existing images in that case.
+  var cards = document.getElementById("projects-live"), painted = new WeakMap();
+  function dressCards() {
+    if (!cards) return;
+    var labels = new Map(Object.keys(own).map(function (key) { return [key.toLowerCase(), key]; }));
+    cards.querySelectorAll(".project-avatar").forEach(function (slot) {
+      var row = slot.closest("[data-repository]"), repo = row.dataset.repository;
+      var key = labels.get(repo.toLowerCase()) || repo, name = row.querySelector(".c-name").textContent;
+      var stamp = JSON.stringify([key, name, of(key).icon]);
+      if (painted.get(slot) === stamp) return;
+      slot.replaceChildren(mark(name, key));
+      painted.set(slot, stamp);
+    });
+  }
+  if (cards) document.addEventListener("baton:live", function (event) {
+    if (event.detail.region === cards) dressCards();
+  });
   document.addEventListener("click", function (event) {
     var press = event.target.closest && event.target.closest("[data-project-do]");
     if (press) open(press.dataset.projectDo, { key: press.dataset.projectKey || "", from: press });
   });
   window.HuoProjects = { of: of, is: is, mark: mark, chat: chat, open: open,
     mount: function (node) { return run(function (m) { return m.mount(node); }); },
-    take: function (all) { own = all || {}; known = true; },
-    put: function (key, one) { if (one) own[key] = one; else delete own[key]; } };
+    take: function (all) { own = all || {}; known = true; if (all) dressCards(); },
+    put: function (key, one) { if (one) own[key] = one; else delete own[key]; dressCards(); } };
 })();

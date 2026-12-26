@@ -10,7 +10,7 @@
   "use strict";
   const root = document.querySelector("[data-chat-root]"), form = root?.querySelector("[data-form]"), box = form?.querySelector("[data-text]");
   if (!box) return;
-  const T = JSON.parse(document.getElementById("chat-strings").textContent).outbox || {}, t = key => T[key] || key;
+  const T = window.BatonChat.strings.outbox || {}, t = key => T[key] || key;
   const KEEP = "huo-outbox", HOUR = 3600e3, GATEWAY = [502, 503, 504];
   const read = () => { try { return JSON.parse(localStorage.getItem(KEEP)) || {}; } catch { return {}; /* silent: nothing was kept */ } };
   function write(change) {

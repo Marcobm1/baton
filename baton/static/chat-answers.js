@@ -4,7 +4,7 @@
   "use strict";
   const root = document.querySelector("[data-chat-root]"), log = root?.querySelector("[data-log]");
   if (!root || !log) return;
-  const T = JSON.parse(document.getElementById("chat-strings").textContent).ans || {};
+  const T = window.BatonChat.strings.ans || {};
   const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // ---------------------------------------------------------------- links

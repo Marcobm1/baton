@@ -3,8 +3,7 @@
 (function () {
   "use strict";
   var folder = document.querySelector("[data-oc-folder]");
-  var T = {};
-  try { T = JSON.parse(document.getElementById("chat-strings").textContent) || {}; } catch (_e) { T = {}; } // silent: English words stay
+  var T = window.BatonChat.strings;
 
   // ------------------------------------------------------------------ files
   // Like a path: a folder in it, or a name with an extension; its line may follow.

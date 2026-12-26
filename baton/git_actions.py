@@ -185,7 +185,9 @@ def _said(exc: WorkbenchError) -> WorkbenchError:
             ("guard", r"agent-guard"),
             ("moved_on", r"non-fast-forward|fetch first|\[rejected\]|stale info"),
             ("protected", r"GH006|GH013|protected branch|push declined"),
-            ("login", r"Authentication failed|could not read Username|Permission denied|403|Invalid username"),
+            # A clone's progress includes its folder. A number in that path is not an HTTP response.
+            ("login", r"Authentication failed|could not read Username|Permission denied|Invalid username|"
+                      r"\b(?:HTTP(?:/[\d.]+)?|returned error:|status(?: code)?:?)\s+403\b|\b403 Forbidden\b"),
             ("offline", r"Could not resolve host|Failed to connect|timed out|Connection (refused|reset)"),
             ("identity", r"Please tell me who you are|empty ident|user\.(name|email)"),
             ("overwrites", r"would be overwritten"),

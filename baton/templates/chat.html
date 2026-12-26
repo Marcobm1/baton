@@ -175,7 +175,7 @@
       </div>
       {% endif %}
 
-      {% if is_agent and can_chat %}<aside class="thread-card" id="thread-card" data-thread-card data-t="{{ card_strings|tojson|forceescape }}" hidden></aside><script src="/static/thread-card.js?v={{ css_v }}" defer></script>{% endif %}
+      {% if is_agent and can_chat %}<aside class="thread-card" id="thread-card" data-thread-card data-t="{{ card_strings|tojson|forceescape }}" hidden></aside>{% endif %}
       <div class="chat-scroll" data-chat-scroll>
         <div class="chat-column">
           {% if approval %}<p class="warn small" role="status" data-approval-notice="{{ approval }}">{{ t['ag_approval_' ~ approval] }}</p>{% endif %}
@@ -286,7 +286,7 @@
               <h3 class="empty-title">{{ t.empty_chat_title }}</h3>
               {% endif %}
               <details class="chat-ideas">
-                <summary>{{ 'Ideas para empezar' if lang == 'es' else 'Prompt ideas' }}</summary>
+                <summary>{{ t.empty_chat_ideas }}</summary>
                 <p class="empty-body">{{ empty_text }}</p>
                 <div class="chat-suggests">
                   {% for sug in suggestions %}
@@ -391,7 +391,7 @@
     <script id="chat-strings" type="application/json">{{ chat_js|tojson }}</script>
     {{ m.viewer() }}
     <script src="/static/review-loader.js?v={{ css_v }}" defer></script>
-    <script id="chat-bootstrap" type="application/json">{{ dict(list_first, **{'threads': threads, 'active_thread': active_thread, 'selected_folder': selected_folder, 'aide': aide, 'proposal': proposal, 'linked_prompt': linked_prompt, 'linked_hidden': linked_hidden, 'linked_model': linked_model, 'shared': 'shared' in request.query_params, 'starts': starts, 'chosen_here': chosen_here, 'projects': dressed, 'pinned_projects': pinned_projects, 'favourites': oc.fav or [], 'fast': oc.fast or [], 'new_models': oc.new or [], 'linked_docs': linked_docs or [], 'goal_checks': goal_checks or {}})|tojson }}</script>
+    <script id="chat-bootstrap" type="application/json">{{ dict(list_first, **{'active_thread': active_thread, 'selected_folder': selected_folder, 'aide': aide, 'proposal': proposal, 'linked_prompt': linked_prompt, 'linked_hidden': linked_hidden, 'linked_model': linked_model, 'shared': 'shared' in request.query_params, 'starts': starts, 'chosen_here': chosen_here, 'favourites': oc.fav or [], 'fast': oc.fast or [], 'new_models': oc.new or [], 'linked_docs': linked_docs or [], 'goal_checks': goal_checks or {}})|tojson }}</script>
     <script src="/static/code-colour.js?v={{ css_v }}" defer></script>
     <script src="/static/chat-common.js?v={{ css_v }}" defer></script>
     <script src="/static/diagram.js?v={{ css_v }}" defer></script>
@@ -434,6 +434,7 @@
     <script src="/static/agent-health.js?v={{ css_v }}" defer></script>{% endif %}
     {% if is_agent %}<script src="/static/chat-asks.js?v={{ css_v }}" defer></script><script src="/static/chat-kept.js?v={{ css_v }}" defer></script>{% endif %}
     <script src="/static/{{ 'agents-chat.js' if is_agent else 'chat.js' }}?v={{ css_v }}" defer></script>
+    {% if is_agent and can_chat %}<script src="/static/thread-card.js?v={{ css_v }}" defer></script>{% endif %}
     {% if can_chat %}{% include "_voice.html" %}{% endif %}
     {% if 'shared' in request.query_params %}<script src="/static/chat-shared.js?v={{ css_v }}" defer></script>{% endif %}
   </div>

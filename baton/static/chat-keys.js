@@ -175,6 +175,4 @@
       });
     }
   };
-  var fresh = document.querySelector("[data-sidebar-new]"), press0 = window.HuoKey.text("new");
-  if (fresh && press0) fresh.title += " (" + press0 + ")";
 })();

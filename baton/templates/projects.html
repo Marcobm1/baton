@@ -71,14 +71,14 @@
     {% set d = s.sections.upcoming|first %}
     <article class="project-card prio-{{ s.priority }}{% if p.blocked %} blocked{% endif %}" data-live-key="project:{{ p.id }}" data-repository="{{ p.repo }}">
       <div class="project-line">
-        <span class="project-avatar" aria-hidden="true">{{ s.name[:1]|upper }}</span>
+        <span class="project-avatar" aria-hidden="true" data-live-ignore>{{ s.name[:2]|upper }}</span>
         <div class="project-copy">
           <div class="c-head">
             <a class="c-name" href="/p/{{ p.id }}" title="{{ t.open_project }}">{{ s.name }}</a>
             {% if p.stale %}<span class="stale" title="{{ t.stale }}">{{ icon('warn') }}</span>{% endif %}
           </div>
           {% if live %}
-          <a class="project-live small" href="/tasks/{{ live.id|urlencode }}">
+          <a class="project-live small" data-state="{{ live.status }}" href="/tasks/{{ live.id|urlencode }}">
             <span class="act-dot" aria-hidden="true"></span>
             {{ t['st_' ~ live.status]|capitalize }} · {{ live.title }}
           </a>
@@ -91,7 +91,7 @@
         <span class="project-priority" title="{{ t.priority }}">{{ t[s.priority]|capitalize }}</span>
         {% if s.progress is not none %}
         <div class="progress-line">
-          <div class="bar thin" title="{{ s.tasks_done }}/{{ s.tasks_total }} {{ t.tasks }}"><span class="fill" style="width: {{ s.progress }}%"></span></div>
+          <div class="bar thin" role="progressbar" aria-label="{{ s.name }} · {{ t.tasks }}" aria-valuenow="{{ s.progress|round|int }}" aria-valuetext="{{ s.tasks_done }}/{{ s.tasks_total }} {{ t.tasks }}" title="{{ s.tasks_done }}/{{ s.tasks_total }} {{ t.tasks }}"><span class="fill" style="width: {{ s.progress }}%"></span></div>
           <span class="small muted progress-nums">{{ s.progress|round|int }}%</span>
         </div>
         {% endif %}

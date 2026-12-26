@@ -4,9 +4,7 @@
 (function () {
   var root = document.querySelector("[data-chat]");
   if (!root || !root.querySelector("[data-form]")) return;
-  var T = JSON.parse(document.getElementById("chat-strings").textContent);
-  var bootEl = document.getElementById("chat-bootstrap");
-  var boot = bootEl ? JSON.parse(bootEl.textContent) : {};
+  var BC = window.BatonChat, T = BC.strings, boot = BC.boot;
   var csrf = root.dataset.csrf;
   var log = root.querySelector("[data-log]"), empty = root.querySelector("[data-empty]");
   var form = root.querySelector("[data-form]"), text = root.querySelector("[data-text]");
@@ -28,7 +26,6 @@
   var harnessWarn = root.querySelector("[data-harness-warn]");
   var messages = [], threadId = "", busy = null, activeRunId = "", starting = false, lastUsedTokens = 0;
 
-  var BC = window.BatonChat;
   var mkEl = BC.el, selectedLabel = BC.selectedLabel, shortFolder = BC.shortFolder;
   var attachCopyButton = BC.attachCopyButton, createAssistantBubble = BC.createAssistantBubble;
   var scroller = BC.createScroller(scrollBtn, scrollEl);
@@ -429,7 +426,7 @@
     csrf: csrf,
     agent: "local",
     activeId: (boot.active_thread && boot.active_thread.id) || "",
-    initialThreads: boot.threads || [],
+    initial: boot,
     T: T,
     labels: BC.listLabels(T),
     onNew: startNew,

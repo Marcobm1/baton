@@ -154,6 +154,15 @@ def test_a_push_never_forces_and_a_pull_only_goes_forward(repo, tmp_path):
     assert _run(repo, "pull")["done"] == ["pull"] and (repo / "x").exists()
 
 
+def test_a_number_in_the_clone_path_is_not_a_login_failure():
+    for folder in ("project-4037", "403"):
+        detail = f"Cloning into 'work/{folder}/atlas'...\nfatal: transport 'file' not allowed"
+        message = git_actions.refused(WorkbenchError("git", 502, detail))
+        assert message.key == "git" and "'file' not allowed" in message.detail
+    for detail in ("The requested URL returned error: 403", "HTTP/2 403", "403 Forbidden", "Authentication failed"):
+        assert git_actions.refused(WorkbenchError("git", 502, detail)).key == "login"
+
+
 def test_what_stops_an_action(repo, tmp_path):
     _edit(repo)
     assert _why(repo, "commit") == "no_files"

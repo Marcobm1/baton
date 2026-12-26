@@ -17,7 +17,7 @@ from urllib.parse import quote
 
 import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 
 from ..agent_chat import (
     CHAT_AGENTS, CONTAINER_CONFIRM_AGENTS, EFFORTS, MAX_PROMPT_CHARS, MODES, WEB_SWITCH_MODES, ChatError,
@@ -299,7 +299,10 @@ def _load_thread(ctx: AppContext, thread_id: str) -> dict | None:
 def _live_state(ctx: AppContext, thread_id: str) -> str:
     """What the conversation's agent is at: "approval" or "question" (it waits for him), "running" (a
     turn), "waiting" (its turn is over and a subagent of its goes on: HX-104), else ""."""
-    chat = ctx.agent_chats.for_thread(thread_id)
+    return _agent_state(ctx.agent_chats.for_thread(thread_id))
+
+
+def _agent_state(chat: Any) -> str:
     if chat is None:
         return ""
     if chat.pending:            # HX-58: a question with its options is not an approval
@@ -324,28 +327,35 @@ def _going_on(ctx: AppContext) -> dict[str, str]:
     return {**dict.fromkeys(pull_watch.checking(ctx.settings.data_dir), "checks"), **dict.fromkeys(ctx.store.chats_with_work(), "tasks")}
 
 
-def _list_threads(ctx: AppContext, *, limit: int = 60, query: str = "", archived: bool = False,
-                  snoozed: bool | None = False, done: bool | None = False, folders: tuple[str, ...] = (), aided: bool = False) -> list[dict]:
-    """The saved conversations, each with what it is doing now (GN-114).
+def _list_threads(ctx: AppContext, *, limit: int = 60, snoozed: bool | None = False,
+                  done: bool | None = False, aided: bool = False) -> list[dict]:
+    """A single list for the inbox or a helper."""
+    threads = ctx.chat_history.list_threads(limit=limit, snoozed=snoozed, done=done, aided=aided)
+    _add_states(ctx, threads)
+    return threads
+
+
+def _add_states(ctx: AppContext, threads: list[dict]) -> None:
+    """Read marks and ongoing work once for all sections of this response (GN-114, HX-142).
 
     `state` is what its live agent is at (`_live_state`), "limit" or "failed" (its last turn
     ended so and nobody wrote since), "waiting" (nobody is asked anything, and something it
     started goes on: `waits` says what) or "".
     Only agent threads can be live on the server; a local model's turn lives in the page.
     """
-    threads = ctx.chat_history.list_threads(limit=limit, query=query, archived=archived, snoozed=None if archived or done else snoozed,
-                                            done=None if archived or snoozed else done, folders=folders, aided=aided)
-    starters, going = outside.starters(ctx.settings.data_dir), _going_on(ctx) if threads else {}
+    if not threads:
+        return
+    starters, going = outside.starters(ctx.settings.data_dir), _going_on(ctx)
     seen = marks.seen(ctx.settings.data_dir)
     for thread in threads:
         thread["seen"] = round(seen.at("chat:" + thread["id"]), 3)      # HX-127: on any of his devices
         if thread["id"] in starters:
             thread["by"] = starters[thread["id"]]         # HX-78: another agent asked for it
-        at = _live_state(ctx, thread["id"])
+        live = ctx.agent_chats.for_thread(thread["id"])
+        at = _agent_state(live)
         if waits := "helpers" if at == "waiting" else "" if at else going.get(thread["id"], ""):
             thread["waits"] = waits
         thread["state"] = at or ("limit" if thread["limited"] else "failed" if thread.get("failed") else "waiting" if waits else "")
-        live = ctx.agent_chats.for_thread(thread["id"])
         thread["at_work"] = bool(live is not None and getattr(live, "alive", True) and getattr(live, "busy", False))      # a turn of its own, not only a subagent
         if thread["at_work"] and (since := turn_since(live)):
             thread["since"] = since                         # HX-95: the row counts it
@@ -354,7 +364,6 @@ def _list_threads(ctx: AppContext, *, limit: int = 60, query: str = "", archived
         goal = getattr(live, "goal", None) or {}
         if goal.get("state") == "active":
             thread["goal"] = f"{goal.get('used', 0)}/{goal.get('max', 0)}"
-    return threads
 
 
 async def _json_body(request: Request) -> dict:
@@ -437,9 +446,11 @@ async def chat_page(
     selected = ""
     local_folders: list = []
     oc: dict = {"available": False, "groups": [], "folders": [], "sandbox_ready": False, "sessions": [], "model_labels": {}}
+    # The first page needs the same totals and put-off conversations as a live refresh.
+    initial = asyncio.to_thread(_whole_list, ctx, kept=kept)
     if not is_agent:
-        threads, view, local_folders = await asyncio.gather(
-            asyncio.to_thread(_list_threads, ctx, limit=60),
+        list_first, view, local_folders = await asyncio.gather(
+            initial,
             asyncio.to_thread(ctx.models.overview, ctx.lang),
             asyncio.to_thread(ctx.folder_choices),
         )
@@ -448,10 +459,10 @@ async def chat_page(
         selected = model if model in ids else (running[0] if running else (ids[0] if ids else ""))
     elif agent in prefs["off"] and not (active_thread and active_thread["agent"] == agent):
         # HX-74: he turned it off. A conversation it already has goes on.
-        threads, oc["off"] = await asyncio.to_thread(_list_threads, ctx, limit=60), True
+        list_first, oc["off"] = await initial, True
     elif agent == "opencode" and ctx.find_opencode_fn():
-        threads, _, folders, setup, confirm_setup, active_families = await asyncio.gather(
-            asyncio.to_thread(_list_threads, ctx, limit=60),
+        list_first, _, folders, setup, confirm_setup, active_families = await asyncio.gather(
+            initial,
             asyncio.to_thread(ctx.opencode_models_fn),
             asyncio.to_thread(ctx.folder_choices),
             asyncio.to_thread(ctx.agent_chats.sandbox_setup),
@@ -466,8 +477,8 @@ async def chat_page(
     elif agent in ("gemini", "claude-code", "codex"):
         finder = {"gemini": ctx.find_agy_fn, "claude-code": ctx.find_claude_fn, "codex": ctx.find_codex_fn}[agent]
         if finder():
-            threads, listed, folders, sessions, setup = await asyncio.gather(
-                asyncio.to_thread(_list_threads, ctx, limit=60),
+            list_first, listed, folders, sessions, setup = await asyncio.gather(
+                initial,
                 asyncio.to_thread(groups, ctx, agent, *in_use),
                 asyncio.to_thread(ctx.folder_choices),
                 asyncio.to_thread(ctx.agent_chats.sessions, agent),
@@ -482,10 +493,9 @@ async def chat_page(
                 "sessions": sessions,
             }
         else:
-            threads = await asyncio.to_thread(_list_threads, ctx, limit=60)
+            list_first = await initial
     else:
-        threads = await asyncio.to_thread(_list_threads, ctx, limit=60)
-    list_first = await asyncio.to_thread(_list_facts, ctx)                    # HX-91
+        list_first = await initial
     container_confirm = agent in CONTAINER_CONFIRM_AGENTS   # GN-180: "On this computer" is a third mode
     can_chat = bool(
         oc["available"] and oc["folders"] and (agent == "opencode" or oc["groups"])
@@ -524,18 +534,19 @@ async def chat_page(
     ) if is_agent and oc["available"] else {}
     return ctx.page(
         request, "chat.html", "chat", view=view, selected=selected, error=error[:300],
-        agent=agent, oc=oc, efforts=EFFORTS, threads=threads, active_thread=active_thread, list_first=list_first,
+        agent=agent, oc=oc, efforts=EFFORTS, threads=list_first["threads"], active_thread=active_thread, list_first=list_first,
         starts=({"model": start["model"], "effort": start["effort"], "note": ctx.t["agp_instead"].format(
             agent=AGENTS[instead], other=" · ".join(filter(None, (AGENTS[agent], readable_model_name(start["model"]))))) if instead else ""}
                 if start else None),
         aide=of_aide.short() if of_aide and is_agent else None, proposal=proposed.id if proposed else "",
-        selected_folder=folder, dressed=projects.dressed(kept), pinned_projects=await asyncio.to_thread(projects.pinned, ctx.settings.data_dir),
+        selected_folder=folder,
         chosen_here=bool(start or of_aide) and not request.query_params.get("agent") and not active_thread, linked_prompt=linked_prompt, linked_hidden=linked_hidden, linked_model=model[:200] if is_agent else "", linked_docs=linked_docs, local_folders=local_folders, alt_agents=alt_agents, chat_js=chat_js, find_strings=under(ctx.t, "find_"),
         voice=await asyncio.to_thread(voice_button, ctx), own_enter=own["chat_enter"], own_compact=own["chat_compact"], own_changes=own["chat_changes"], more_strings=more, shared_strings=under(ctx.t, "shr_"), keys_strings=under(ctx.t, "keys_"),
         wb_strings=under(ctx.t, "wb_", 0), pull_strings=under(ctx.t, "pw_"),
         approval=approval, container_confirm=container_confirm, goal_checks=goal_checks,
         disk=os.name, terminal_ready=ctx.terminal_ready, editor_ready=is_agent and await asyncio.to_thread(here, request),
-        card_strings={key: text for key, text in under(ctx.t, "cw_", 0).items() if not key.startswith("cw_scope")},
+        card_strings={key: text for key, text in under(ctx.t, "cw_", 0).items() if not key.startswith("cw_scope")}
+        | {key: ctx.t[key] for key in ("wb_cmd_terminal", "wb_editor_pick", "wb_git_commit", "wb_changes")},
     )
 
 
@@ -788,7 +799,10 @@ async def chat_threads_list(q: str = "", limit: int = Query(60, ge=1, le=MAX_LIS
     """The saved conversations. `total` counts all of this view, `archived` the put-away ones,
     so the page can say how many it is not showing (HX-10, HX-11). `done` is how many of those that are done it wants,
     and `in` the projects it shows, all of them without it (HX-91)."""
-    return JSONResponse(await asyncio.to_thread(_whole_list, ctx, q, limit, archived, done, tuple(within or ())))
+    data = await asyncio.to_thread(_whole_list, ctx, q, limit, archived, done, tuple(within or ()))
+    # Match the order of Jinja's tojson. The browser compares the two lists before replacing any rows.
+    return Response(json.dumps(data, sort_keys=True, ensure_ascii=False, allow_nan=False, separators=(",", ":")),
+                    media_type="application/json")
 
 
 def _strain(ctx: AppContext) -> list[dict]:
@@ -800,25 +814,30 @@ def _list_facts(ctx: AppContext) -> dict:
     """HX-91: what the list is drawn with besides its conversations."""
     data = ctx.settings.data_dir
     waits = aide_looks.counts(data)
-    return {"groups": chat_list.groups(data), "aides": [a.short() | {"proposed": waits.get(a.id, 0), "looking": a.id in ctx.looks.now} for a in aides.every(data)], "project_order": chat_list.projects(data), "done_n": ctx.chat_history.count_threads()["done"],
+    return {"groups": chat_list.groups(data), "aides": [a.short() | {"proposed": waits.get(a.id, 0), "looking": a.id in ctx.looks.now} for a in aides.every(data)], "project_order": chat_list.projects(data),
             "moments": snooze.chosen(own_settings.get(data, "chat_snooze")), "strain": _strain(ctx)}
 
 
-def _whole_list(ctx: AppContext, q: str, limit: int, archived: bool, done: int, folders: tuple[str, ...]) -> dict:
+def _whole_list(ctx: AppContext, q: str = "", limit: int = 60, archived: bool = False, done: int = 0,
+                folders: tuple[str, ...] = (), *, kept: dict | None = None) -> dict:
     data, plain = ctx.settings.data_dir, not q.strip() and not archived
-    threads = _list_threads(ctx, limit=limit, query=q, archived=archived, folders=folders)
-    away = _list_threads(ctx, limit=MAX_LISTED, snoozed=True, folders=folders) if plain else []
+    listed = ctx.chat_history.list_threads
+    threads = listed(limit=limit, query=q, archived=archived, snoozed=None if archived else False,
+                     done=None if archived else False, folders=folders)
+    away = listed(limit=MAX_LISTED, snoozed=True, folders=folders) if plain else []
     counts = ctx.chat_history.count_threads(folders)
-    over = _list_threads(ctx, limit=max(done, chat_list.LIVE), done=True, folders=folders) if plain and counts["done"] else []
+    over = listed(limit=max(done, chat_list.LIVE), done=True, folders=folders) if plain and counts["done"] else []
+    _add_states(ctx, [*threads, *away, *over])
     # One that works or asks is not away, nor done, whatever he said before.
     at_work = [t for t in (*away, *over) if t["state"] in ("approval", "question", "running") or t.get("waits") == "helpers"]
     away = [t for t in away if t not in at_work]
     over = [t for t in over if t not in at_work]
+    back_from_done = sum(t["done"] for t in at_work)
     return {"threads": [*at_work, *threads], "snoozed": away, "archived": counts["archived"],
             **_list_facts(ctx),
-            "done": over[:done], "done_n": max(0, counts["done"] - sum(t["done"] for t in at_work)), "pinned_projects": projects.pinned(data),
-            "projects": projects.dressed(projects.rows(data)),      # HX-68
-            "total": counts["archived"] if archived else counts["kept"] - len(away)}
+            "done": over[:done], "done_n": max(0, counts["done"] - back_from_done), "pinned_projects": projects.pinned(data),
+            "projects": projects.dressed(kept if kept is not None else projects.rows(data)),      # HX-68
+            "total": counts["archived"] if archived else counts["kept"] - len(away) + back_from_done}
 
 
 @router.get("/api/chat-threads/{thread_id}/card")

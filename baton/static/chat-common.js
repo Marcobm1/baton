@@ -3,12 +3,14 @@
 //  - Sticky auto-scroll with floating jump-to-bottom button
 //  - Agent switcher
 (function () {
-  // Page strings (i18n) from <script id="chat-strings">, read once.
-  var STR = null;
+  // The list, transcript and composer share one copy, even with a long saved conversation.
+  // Other pages use the Markdown renderer without a chat.
+  function pageData(id) {
+    var node = document.getElementById(id);
+    return node ? JSON.parse(node.textContent) : {};
+  }
+  var STR = pageData("chat-strings"), boot = pageData("chat-bootstrap");
   function str(key, fallback) {
-    if (STR === null) {
-      try { STR = JSON.parse(document.getElementById("chat-strings").textContent) || {}; } catch (e) { STR = {}; }
-    }
     return STR[key] || fallback;
   }
 
@@ -596,6 +598,7 @@
     var csrf = opts.csrf || "";
     var labels = opts.labels || {};
     var state = { threadId: "", title: "" };
+    var card = root.querySelector("[data-thread-card]");
     var menuOpenedByKey = false;
 
     function syncMenuExpanded() {
@@ -682,6 +685,7 @@
 
     function setThread(id, title) {
       state.threadId = id || "";
+      if (card && card.dataset.cardThread !== state.threadId) card.dataset.cardThread = state.threadId;
       root.classList.toggle("has-thread", !!state.threadId);   // HX-13: a started chat needs a shorter composer
       if (title !== undefined) state.title = title || "";
       else if (!state.threadId) state.title = "";
@@ -3562,6 +3566,7 @@
   }
 
   window.BatonChat = {
+    strings: STR, boot: boot,
     soonItems: its.soonItems, ruleText: ruleText, esc: esc, el: el, md: md, drawMd: drawMd, fmtDuration: fmtDuration, createScroller: createScroller, formatTokens: formatTokens,
     splitSteps: splitSteps, createStepCard: createStepCard, renderStepCards: renderStepCards, settleStep: settleStep, createLimitCard: createLimitCard,
     createContinueCard: createContinueCard, askCancelWorkers: askCancelWorkers, splitWorkerRequests: splitWorkerRequests, splitHelpers: splitHelpers,
@@ -3599,7 +3604,7 @@
   var params = new URLSearchParams(location.search);
   var wanted = params.get("agent") || (params.get("model") ? "local" : "") || (params.get("thread") ? sw.value : "");
   try {
-    var last = localStorage.getItem("baton-chat-agent"), boot = JSON.parse((document.getElementById("chat-bootstrap") || {}).textContent || "{}");
+    var last = localStorage.getItem("baton-chat-agent");
     // What he said a new chat starts with (HX-74), or a chat in that project (HX-68), goes before the last one.
     // The rest of the address goes along: a message that a link brings was lost here. What another app shares is
     // given once, so that page stays (HX-85).

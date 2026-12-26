@@ -537,12 +537,23 @@
 .th-question p { white-space: pre-wrap; font-size: var(--fs-base); }
 .th-question summary { font-size: var(--fs-md); color: var(--muted); }
 .th-debate-bar .th-head-actions { margin-left: auto; justify-content: end; }
-.th-download { position: relative; }
-.th-download summary { list-style: none; display: grid; place-items: center; width: 32px; height: 32px; color: var(--muted); cursor: pointer; border-radius: var(--radius-sm); }
-.th-download summary::-webkit-details-marker { display: none; }
-.th-debate-bar details.th-download > summary::before { content: none; }
-.th-download summary:hover, .th-download[open] summary, .th-download a:hover, .th-roster nav a:hover { background: var(--row-hover); color: var(--ink); }
-.th-download > div { position: absolute; top: calc(100% + .35rem); right: 0; width: 10rem; background: var(--panel); z-index: 3; border: 1px solid var(--line); padding: .3rem; border-radius: var(--radius-md); box-shadow: 0 6px 24px color-mix(in srgb, var(--scrim) 28%, transparent); }
+.th-download button {
+  display: grid; place-items: center; width: 32px; height: 32px; border: 0; padding: 0;
+  background: none; color: var(--muted); cursor: pointer; border-radius: var(--radius-sm);
+  anchor-name: --th-export;
+}
+.th-download button:hover, .th-download:has(:popover-open) button, .th-download a:hover, .th-roster nav a:hover { background: var(--row-hover); color: var(--ink); }
+.th-download [popover] {
+  position: fixed; inset: var(--export-top, 3.25rem) 1rem auto auto; margin: 0; width: 10rem;
+  background: var(--panel); border: 1px solid var(--line); padding: .3rem; border-radius: var(--radius-md);
+  box-shadow: 0 6px 24px color-mix(in srgb, var(--scrim) 28%, transparent);
+}
+@supports (top: anchor(bottom)) {
+  .th-download [popover] {
+    position-anchor: --th-export; top: calc(anchor(bottom) + .35rem); right: anchor(right);
+    position-try-fallbacks: flip-block;
+  }
+}
 .th-download a, .th-roster nav a { display: flex; gap: .55rem; align-items: center; padding: .45rem .6rem; color: var(--ink); text-decoration: none; border-radius: var(--radius-xs); }
 .th-roster h2, .th-roster nav { display: none; }
 .th-roster ul { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; margin: 0; padding: 0; }
@@ -579,8 +590,8 @@
 @media (max-width: 899px) {
   .th-debate-bar .th-head-actions { gap: .25rem; justify-content: flex-start; }
   .th-debate-bar .th-head-actions .btn { padding-inline: .5rem; font-size: var(--fs-md); min-height: 44px; }
-  .th-download { margin-left: auto; }
-  .th-download summary { width: 44px; height: 44px; }
+  .th-download { margin-left: auto; --export-top: 7.5rem; }
+  .th-download button { width: 44px; height: 44px; }
   .th-download a, .th-result summary, .th-layout .th-tools button { min-height: 44px; }
   .th-roster li { flex: 1 1 9rem; }
   .th-roster li > div { grid-template-columns: minmax(0, auto) auto; gap: 0 .25rem; }

@@ -218,7 +218,8 @@ move above the answer and a star with an accessible label identifies the moderat
 uses the same spacing and focus colours. Its progress bar marks the current step, with history
 beside it on wide screens and below it on phones. Each participant row keeps the role and
 quota visible. **Details** expands the reason for the choice, effort and timing. Deleting a
-row preserves the moderator when possible and moves focus to an adjacent selector.
+row preserves the moderator when possible and moves focus to an adjacent selector. The native
+export popover supports Tab and Escape even while the transcript script is still downloading.
 [Examples in Paper and Night](screenshots/hx-143/).
 
 ## Theme

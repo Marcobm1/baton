@@ -59,11 +59,15 @@ model labels. Each installation supplies its own catalogue.
 **Progress and recovery**
 
 The chat shows the last linked debate with its models, turn count, state and conclusion. Its card
-folds when the next user message arrives. Earlier links expand on request. **View summary** opens
+folds when the next user message arrives. The tab remembers a folded card on reload, including
+when rejoining the last live agent. Replayed messages leave the card alone. Earlier links
+expand on request. **View summary** opens
 the Work panel when available. **Open debate** goes to the transcript and **Back to chat** returns
 to the conversation. The conclusion stays outside the agent's prompt.
 
-The browser loads the debate code on demand. Opening an empty editor reads
+The browser loads the debate script and stylesheet on demand. The form stays in an inert
+template until the editor is first opened. Viewing a card alone leaves the template untouched.
+Opening an empty editor reads
 `GET /api/chat-debates/choices`. Typed text goes to `POST /api/chat-debates/prepare`, away from the
 URL. Both that request and `POST /api/chat-debates` require the standard POST token. The server
 checks the chat, catalogue, cost confirmation, workspace and update gate. An existing chat uses its

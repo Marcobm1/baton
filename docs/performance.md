@@ -323,3 +323,20 @@ The count belongs to one folder and updates when a step changes it.
 Run `BATON_VISUAL_SMOKE=1 pytest -q tests/test_hx142_workspace.py` in a POSIX shell, or set
 `$env:BATON_VISUAL_SMOKE='1'` first in PowerShell. These tests use a throwaway database and a local
 browser. They check requests, row identity, keyboard focus, a midnight rollover and stale responses.
+
+## On-demand debates (HX-143, 2026-12-26)
+
+A regular chat makes no debate request. With the same 73 invented conversations as HX-142, the
+empty page added 12 active elements and about 2.2 kB of gzipped HTML. Keeping the dialog in a
+`template` left 87 additional elements out of the active tree until the first request. The browser
+still receives the template, so the first edit needs no extra trip for markup.
+
+Opening the editor twice loaded its module and stylesheet once each and read the model choices
+twice. Fresh quota readings matter when choosing a model. Reading an existing debate loads
+the card without activating the form. Rejoining a live agent reads the linked IDs with its first
+status request. Other liveness checks skip this lookup. The card checks progress every four
+seconds while visible and stops on completion. Older links request titles only when expanded.
+
+With `BATON_VISUAL_SMOKE=1`, run `pytest -q tests/test_hx143_chat_debate.py`. The assertions
+cover lazy loading and stopping the progress timer. The element and byte counts above describe
+one fixture, not a budget for future changes.

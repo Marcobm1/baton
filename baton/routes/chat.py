@@ -1669,8 +1669,11 @@ async def chat_context_view(agent: Literal["claude-code", "codex", "gemini", "op
 
 
 @router.get("/api/agents/{chat_id}")
-async def agents_info(chat_id: str, ctx: AppContext = CTX):
-    return JSONResponse(_chat_payload(_get_chat(ctx, chat_id)))
+async def agents_info(chat_id: str, ctx: AppContext = CTX, *, resume: bool = False):
+    info = _chat_payload(_get_chat(ctx, chat_id))
+    if resume and (tid := info.get("thread_id")):
+        info["debates"] = await asyncio.to_thread(ctx.chat_history.debate_ids, tid, chat_work.MAX_ITEMS)
+    return JSONResponse(info, headers={"Cache-Control": "private, no-store"})
 
 
 def _save_chat_images(data_dir: Path, chat_id: str, images: list) -> list[Path]:

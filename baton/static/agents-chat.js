@@ -2270,6 +2270,7 @@
       // A queued message shows what was typed (`note`); `text` may add attachment paths.
       if (ev.step) BC.settleStep(log, ev.step_id, ev.step, T);   // answered, here or on another device
       var sentBox = userMessage(ev.note || ev.text, ev.goal, ev.n, ev.max, ev.step, ev.files, ev.by, ev.sched);
+      if (ev.seq < (chat?.replayTo || 0)) sentBox.dataset.replayed = "1";
       var setup = setupUnder(sentBox); if (setup) setup.classList.remove("is-first");
       if (ev.unread) sentBox.insertBefore(el("span", "msg-state msg-unread", T.ans.unread), sentBox.querySelector(".msg-meta"));
       // TL-11: his message at the top, the answer read from its first line.
@@ -2765,15 +2766,22 @@
     // The draft belongs to the resumed conversation if there is one, else to a new chat.
     if (!(saved && saved.id)) drafts.switchTo(draftKey(""));
     if (saved && saved.id) {
-      fetch("/api/agents/" + encodeURIComponent(saved.id), { cache: "no-store" })
-        .then(function (r) { return r.ok ? r.json() : null; })
+      var resuming = view, beforeSelection = opening;
+      fetch("/api/agents/" + encodeURIComponent(saved.id) + "?resume=1", { cache: "no-store" })
+        .then(function (r) {
+          if (r.status === 404) return null;
+          if (!r.ok) throw new Error(String(r.status));
+          return r.json();
+        })
         .then(function (info) {
+          if (resuming !== view || beforeSelection !== opening || threadId || chat) return;
           if (!info) { forget(); drafts.switchTo(draftKey("")); return; }
           chat = info;
+          chat.replayTo = info.events;
           drafts.switchTo(draftKey(info.thread_id || ""));
           if (info.thread_id) {
             threadId = info.thread_id;
-            header.setThread(threadId, undefined);
+            header.setThread(threadId, undefined, info.debates);
             sayAide(window.HuoAides.thread(threadId));
             sidebar.refresh(threadId);
             workers.setThread(threadId);
@@ -2782,7 +2790,10 @@
           setBusy(info.busy);
           renderQueue(info.queue);
           listen();
-        }).catch(function () { if (!threadId) drafts.switchTo(draftKey("")); });
+        }).catch(function (error) {
+          console.warn("Rejoining the chat", error.name);
+          if (resuming === view && beforeSelection === opening && !threadId && !chat) drafts.switchTo(draftKey(""));
+        });
     }
   }
   refreshQuota();

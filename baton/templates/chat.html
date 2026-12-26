@@ -390,7 +390,7 @@
       {% endif %}
     </section>
     {% if is_agent and can_chat and terminal_ready %}<section class="wb-drawer" data-terminal-drawer aria-label="{{ t.wb_terminal }}" hidden></section>{% endif %}
-    {% if can_chat %}{% include "_chat_debate.html" %}{% endif %}
+    {% if can_chat %}<template data-debate-editor>{% include "_chat_debate.html" %}</template>{% endif %}
     <script id="chat-strings" type="application/json">{{ chat_js|tojson }}</script>
     {{ m.viewer() }}
     <script src="/static/review-loader.js?v={{ css_v }}" defer></script>

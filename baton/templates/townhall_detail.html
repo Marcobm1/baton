@@ -26,13 +26,13 @@
     {% if session.status == 'completed' %}
     <a class="btn primary small" href="/tasks/new?from_townhall={{ session.id }}{% if repo_key %}&repo={{ repo_key|urlencode }}{% endif %}">{{ t.th_to_task }}</a>
     {% endif %}
-    <details class="th-download">
-      <summary aria-label="{{ t.cd_export }}" title="{{ t.cd_export }}">{{ icon('download') }}</summary>
-      <div>
+    <div class="th-download">
+      <button type="button" popovertarget="th-export" aria-label="{{ t.cd_export }}" title="{{ t.cd_export }}">{{ icon('download') }}</button>
+      <div id="th-export" popover="auto" role="group" aria-label="{{ t.cd_export }}">
         <a href="/townhall/{{ session.id }}.md">Markdown</a>
         <a href="/api/townhall/{{ session.id }}">JSON</a>
       </div>
-    </details>
+    </div>
   </div>
 </div>
 <div class="th-debate"><div class="th-layout">

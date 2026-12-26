@@ -740,7 +740,7 @@
         .finally(function () { requesting = false; });
       return true;
     }
-    if (composer && document.querySelector("[data-debate-dialog]")) document.addEventListener("click", function (event) {
+    if (composer && document.querySelector("[data-debate-editor]")) document.addEventListener("click", function (event) {
       var link = event.target.closest('[data-debate-open], [data-debate-quick], [data-thread-card] a[href$="#council"]');
       if (!link || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button) return;
       event.preventDefault();

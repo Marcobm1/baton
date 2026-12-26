@@ -13,6 +13,7 @@ from baton import aides, chat_debate, chat_work, quotas, web
 from baton.routes import townhall
 from baton.task_store import UpdateInProgress
 from test_chat_layout_browser import chat_site, chromium, pytestmark as browser_only  # noqa: F401
+from test_chat_mode_switch import _say, _start, env  # noqa: F401
 from test_townhall import _make_app
 
 PREPARE = "/api/chat-debates/prepare"
@@ -250,6 +251,8 @@ def test_choose_in_chat_start_once_and_reopen(debates, chromium, width):  # noqa
         try:
             page.goto(base + "/chat?agent=codex")
             text = page.locator("[data-text]")
+            expect(page.locator("[data-debate-dialog]")).to_have_count(0)
+            assert not page.evaluate("performance.getEntriesByType('resource').some(r => r.name.includes('chat-debate'))")
             words = "Crea un debate entre Codex y Claude sobre el mapa"
             text.fill(words)
             text.press("Control+Enter")
@@ -283,6 +286,7 @@ def test_choose_in_chat_start_once_and_reopen(debates, chromium, width):  # noqa
             page.reload()
             expect(card).to_contain_text("el mapa")
             expect(page.locator("[data-empty]")).to_be_hidden()
+            expect(page.locator("[data-debate-dialog]")).to_have_count(0)
             text.fill("/debate de 2 rondas entre Codex y Claude Sonnet, modera Claude Sonnet sobre ¿Se entiende el menú?")
             text.press("Control+Enter")
             expect(card).to_contain_text("¿Se entiende el menú?")
@@ -296,12 +300,12 @@ def test_choose_in_chat_start_once_and_reopen(debates, chromium, width):  # noqa
             expect(page.locator(".th-roster small")).to_be_visible()
             assert page.locator(".th-roster strong").evaluate_all(
                 "names => names.every(n => n.clientHeight < 2 * parseFloat(getComputedStyle(n).lineHeight))")
-            downloads = page.locator(".th-download summary")
+            downloads = page.locator(".th-download button")
             downloads.press("Enter")
             expect(page.locator('a[href="/townhall/debate2.md"]')).to_be_visible()
             page.keyboard.press("Escape")
             expect(downloads).to_be_focused()
-            expect(page.locator(".th-download[open]")).to_have_count(0)
+            expect(page.locator("#th-export")).to_be_hidden()
             assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
             page.locator("[data-chat-origin]").click()
             expect(card).to_contain_text("¿Se entiende el menú?")
@@ -580,5 +584,98 @@ def test_suggest_preserves_explicit_choices_and_only_uses_recent_quota(debates, 
             assert not starts
             page.keyboard.press("Escape")
             expect(text).to_be_focused()
+        finally:
+            page.close()
+
+
+@browser_only
+@pytest.mark.parametrize("route", ["agent", "thread"])
+def test_resuming_a_live_chat_keeps_the_debate_and_its_folded_state(env, chromium, route):  # noqa: F811
+    app = env["app"]
+    ctx = app.state.ctx
+    chat = _start(env)
+    tid = chat["thread_id"]
+    assert _say(env, chat["id"], "Map options")
+    end = Conclusion("codex", "Codex", "Summary", "Save the last view.")
+    ctx.townhall.store.save(SessionRecord("route", "Routing", "council", "completed", "", "en", [], 100,
+                                          finished_at=120, conclusion=end))
+    assert chat_work.link(ctx.store.dir, tid, chat_work.DEBATE, "route")
+    # Ordinary liveness checks do not read linked work.
+    info = "/api/agents/" + chat["id"]
+    assert "debates" not in env["client"].get(info).json()
+    assert env["client"].get(info + "?resume=1").json()["debates"] == ["route"]
+    browser, expect = chromium
+    with chat_site(app) as base:
+        page = browser.new_page(service_workers="block")
+        try:
+            url = base + "/chat?agent=opencode"
+            page.goto(url + "&thread=" + tid)
+            card = page.locator(".cd-card")
+            expect(card.locator(".cd-answer")).to_be_visible()
+            assert page.evaluate("JSON.parse(localStorage.getItem('baton-agents-chat')).thread_id") == tid
+            card.locator("summary").press("Enter")
+            expect(card.locator("summary")).to_contain_text("Routing")
+            if route == "agent":
+                page.goto(url)
+            else:
+                page.reload()
+            expect(page.locator(".msg-user").first).to_contain_text("Map options")
+            expect(card).to_be_visible()
+            expect(card.locator("summary")).to_contain_text("Routing")
+            expect(card.locator(".cd-answer")).to_be_hidden()
+            card.locator("summary").press("Enter")
+            expect(card.locator(".cd-answer")).to_have_text("Save the last view.")
+            if route == "agent":
+                expect(card.locator("summary")).to_contain_text("Debate")
+                # A transient failure must leave the id in place for the next visit.
+                page.route("**/api/agents/*?resume=1", lambda one: one.fulfill(status=503, json={}), times=1)
+                with page.expect_console_message(predicate=lambda msg: "Rejoining the chat" in msg.text):
+                    page.goto(url)
+                assert page.evaluate("JSON.parse(localStorage.getItem('baton-agents-chat')).thread_id") == tid
+                page.goto(url)
+                expect(page.locator(".msg-user").first).to_contain_text("Map options")
+                expect(card.locator(".cd-answer")).to_be_visible()
+                page.locator("[data-text]").fill("Back to the map")
+                page.locator("[data-text]").press("Control+Enter")
+                expect(page.locator(".msg-user").last).to_contain_text("Back to the map")
+                expect(card.locator("summary")).to_contain_text("Routing")
+                expect(card.locator(".cd-answer")).to_be_hidden()
+        finally:
+            page.close()
+
+
+@browser_only
+def test_download_menu_works_while_the_transcript_script_is_pending(debates, chromium):  # noqa: F811
+    app, ctx, _ = debates
+    client = TestClient(app)
+    headers = {"X-Baton-CSRF": ctx.csrf_token}
+    response = client.post(START, headers=headers, json=BODY)
+    assert response.status_code == 200
+    browser, expect = chromium
+    with chat_site(app) as base:
+        page = browser.new_page(viewport={"width": 320, "height": 700}, service_workers="block")
+        pending = []
+        page.route("**/static/debate.js*", lambda route: pending.append(route))
+        try:
+            with page.expect_request("**/static/debate.js*"):
+                page.goto(base + response.json()["url"], wait_until="commit")
+            menu = page.locator(".th-download button")
+            file = page.locator('.th-download a[href$=".md"]')
+            menu.press("Enter")
+            expect(file).to_be_visible()
+            assert pending and page.locator("#th-export").evaluate(
+                "el => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }"
+            )
+            page.keyboard.press("Tab")
+            expect(file).to_be_focused()
+            page.keyboard.press("Escape")
+            expect(file).to_be_hidden()
+            expect(menu).to_be_focused()
+            pending.pop().continue_()
+            page.wait_for_load_state("domcontentloaded")
+            menu.press("Enter")
+            expect(file).to_be_visible()
+            page.locator("#th-result summary").first.click()
+            expect(file).to_be_hidden()
         finally:
             page.close()

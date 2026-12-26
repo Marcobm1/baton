@@ -164,13 +164,22 @@ export function cards(root, current) {
     const actions = el("div", "cd-card-actions"), count = el("span", "cd-stat"), name = el("strong", "", T.unnamed);
     status.setAttribute("role", "status");
     head.append(icon("townhall"), name, status, count, icon("down"));
-    card.open = true;
-    card.addEventListener("toggle", () => { name.textContent = card.open ? T.unnamed : title.textContent || T.unnamed; });
+    const foldKey = "huo-debate-folded:" + id;
+    try { card.open = !sessionStorage.getItem(foldKey); }
+    catch { card.open = true; } // A tab with storage disabled can still use the card.
+    card.addEventListener("toggle", () => {
+      if (mine !== sequence) return;
+      name.textContent = card.open ? T.unnamed : title.textContent || T.unnamed;
+      try {
+        if (card.open) sessionStorage.removeItem(foldKey);
+        else sessionStorage.setItem(foldKey, "1");
+      } catch { /* silent: folding still works until the page is reloaded */ }
+    });
     const log = root.querySelector("[data-log]");
     if (log) {
       // The next chat message takes precedence. Keep a single line of live progress.
       messages = new MutationObserver(changes => {
-        if (changes.some(change => [...change.addedNodes].some(node => node.matches?.(".msg-user")))) card.open = false;
+        if (changes.some(change => [...change.addedNodes].some(node => node.matches?.(".msg-user:not([data-replayed])")))) card.open = false;
       });
       messages.observe(log, {childList: true});
     }
@@ -303,7 +312,25 @@ function receipt(key, done = false) {
 }
 
 export function create(opts, current) {
-  const {root, attachments} = opts, threadCards = cards(root, current), composer = root.querySelector("[data-text]");
+  const threadCards = cards(opts.root, current);
+  let editor;
+  return {
+    open(...args) {
+      // Reading a previous debate needs the card alone. Move the inert form into this page once.
+      if (!editor) {
+        const template = document.querySelector("[data-debate-editor]");
+        template.after(template.content);
+        editor = createEditor(opts, current, threadCards);
+      }
+      return editor.open(...args);
+    },
+    restore: ids => threadCards.show(ids),
+    leave() { editor?.finish(); threadCards.clear(); }
+  };
+}
+
+function createEditor(opts, current, threadCards) {
+  const {root, attachments} = opts, composer = root.querySelector("[data-text]");
   const dialog = document.querySelector("[data-debate-dialog]"), form = dialog.querySelector("form");
   const field = name => form.elements.namedItem(name), find = name => form.querySelector("[data-cd-" + name + "]");
   const topic = field("topic"), start = find("start"), loading = find("loading"), error = find("error");
@@ -487,5 +514,5 @@ export function create(opts, current) {
   dialog.addEventListener("cancel", event => { event.preventDefault(); cancel(); });
   close.addEventListener("click", cancel);
   plain.addEventListener("click", () => { if (!posting) { finish(); opts.sendOriginal(); } });
-  return {open, restore: ids => threadCards.show(ids), leave: () => { finish(); threadCards.clear(); }};
+  return {open, finish};
 }

@@ -77,6 +77,62 @@
 .paper-night #tasks-live .task-line2 .task-line2-text:not(a, .stale-text) { color: var(--muted); } .paper-night #tasks-live .task-card .pill { vertical-align: 1px; }
 .paper-night #tasks-live section > h3:has(+ .queue-help) { display: inline-block; margin-right: .6rem; } .paper-night #tasks-live h3 + .queue-help { display: inline; }
 @media (min-width: 900px) { .paper-night #tasks-live :is(.task-search input.task-search-input, .task-search .btn) { min-height: 36px; font-size: var(--fs-base); } }
+/* HX-142: align the status, title, source and time even when only one task can move.
+   The content width also accounts for the resizable conversation list beside the page. */
+.paper-night #tasks-live { container: task-board / inline-size; }
+.paper-night #tasks-live .task-list { border-radius: var(--radius-md); box-shadow: none; }
+.paper-night #tasks-live .task-title { font-weight: 550; }
+.paper-night #tasks-live .task-when { font-variant-numeric: tabular-nums; }
+.paper-night #tasks-live .task-repo { font-weight: 500; }
+.paper-night #tasks-live .task-card[hidden] { display: none; }
+@media (min-width: 900px) {
+  .paper-night .page-head:has(+ #tasks-live) { container: task-heading / inline-size; }
+  @container task-heading (max-width: 29rem) {
+    .page-head-actions { display: contents; }
+    .page-head-actions .live-status { flex: 1 1 70%; text-align: right; }
+    .page-head-actions .btn.ghost { margin-left: auto; }
+  }
+  /* The snooze list owns visibility, including when the owner shows hidden rows. */
+  .paper-night :where(#tasks-live) .task-card { display: grid; }
+  .paper-night #tasks-live .task-card {
+    grid-template-columns: 1.5rem minmax(0, 1fr); align-items: center; gap: .45rem;
+    padding: .65rem 1rem .65rem .45rem;
+  }
+  .paper-night #tasks-live .queue-moves { grid-area: 1 / 1; justify-self: center; }
+  .paper-night #tasks-live .task-body { grid-area: 1 / 2; }
+  .paper-night #tasks-live .task-title::after { left: -2.35rem; right: -1rem; }
+  .paper-night #tasks-live .task-search input.task-search-input { height: 36px; padding-block: .35rem; }
+  @container task-board (max-width: 29rem) {
+    .paper-night #tasks-live .task-search .btn { min-width: 36px; padding-inline: .5rem; justify-content: center; }
+    .task-search .btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .paper-night #tasks-live .task-search-input::placeholder { font-size: var(--fs-md); }
+  }
+  @container task-board (min-width: 40rem) {
+    .paper-night #tasks-live #history { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 1.25rem; align-items: center; }
+    .paper-night #tasks-live #history > * { grid-column: 1 / -1; min-width: 0; }
+    .paper-night #tasks-live #history .jobs-head { grid-area: 1 / 1; }
+    .paper-night #tasks-live .jobs-head h3 { margin: 0; }
+    .paper-night #tasks-live #history .task-search-bar { display: contents; }
+    .paper-night #tasks-live .task-search { grid-area: 1 / 2; justify-self: end; width: min(100%, 32rem); }
+    .paper-night #tasks-live .task-filter-panel { grid-column: 1 / -1; }
+  }
+  @container task-board (min-width: 49rem) {
+    .paper-night #tasks-live .task-body {
+      display: grid; grid-template-columns: minmax(0, 1fr) 28% 8.5rem;
+      align-items: center; column-gap: 1rem;
+    }
+    .paper-night #tasks-live .task-line1 { display: contents; }
+    .paper-night #tasks-live .task-title { grid-area: 1 / 1; line-height: 1.5rem; }
+    .paper-night #tasks-live .task-line1 :is(time, .task-now) { grid-area: 1 / 3; justify-self: end; }
+    .paper-night #tasks-live .snooze-btn { grid-area: 2 / 3; justify-self: end; min-height: 24px; }
+    .paper-night #tasks-live .task-line2 { grid-area: 2 / 1; }
+    .paper-night #tasks-live .task-line3 { grid-area: 1 / 2 / 3 / 3; align-self: center; gap: .1rem .35rem; }
+    .paper-night #tasks-live .task-origin { flex-basis: 100%; }
+    .paper-night #tasks-live .task-took > span { display: none; }
+    .paper-night #tasks-live .task-line1:has(.needs-new:not([hidden])) > .task-title { padding-right: 1rem; }
+    .paper-night #tasks-live .needs-new { grid-area: 1 / 1; justify-self: end; }
+  }
+}
 @media (max-width: 899px) { .paper-night #tasks-live .task-card { padding: .7rem .8rem; } .paper-night #tasks-live .task-line1 { align-items: flex-start; gap: .35rem; } .paper-night #tasks-live .task-line1 > :not(.task-title, .st-glyph) { flex: none; align-self: flex-start; min-width: 0; margin-top: .1rem; } .paper-night #tasks-live .needs-new { margin-top: .5rem; } .paper-night #tasks-live .task-line1 > .snooze-btn { min-height: 44px; margin: -10px 0; padding-inline: .3rem; } }
 /* HX-49: a task's page is the page, not a box in it: its title, what to do, what happened, and the long parts as rows of one box. */
 .paper-night article.detail[data-task-id] { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
@@ -98,8 +154,10 @@
 /* HX-50: a new task is written as a message in the chat: what to do in one box, and who does it in a line under it. */
 .paper-night .task-form:has(> .task-compose) { grid-template-columns: minmax(0, 1fr) auto; gap: 1rem 1.5rem; max-width: 52rem; padding: 0; border: 0; background: none; box-shadow: none; }
 .task-form > label.wide:has(> select[name="repo"]) { grid-column: 1; max-width: 22rem; } .task-form > .recent-tasks:not([open]) { grid-column: 2; align-self: end; }
-.task-compose { overflow: hidden; border: 1px solid var(--outline); border-radius: var(--radius); background: var(--raised); } .task-compose:focus-within { border-color: var(--muted); }
+.task-compose { overflow: hidden; border: 1px solid color-mix(in srgb, var(--line-strong) 72%, var(--outline)); border-radius: var(--radius); background: var(--raised); }
+.task-compose:focus-within { border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 9%, transparent); }
 .paper-night main .task-compose :is(input, textarea) { border: 0; border-radius: 0; background: none; box-shadow: none; outline: 0; resize: vertical; }
+.paper-night main .task-compose :is(input, textarea)::placeholder { color: var(--faint); opacity: 1; }
 .paper-night main .task-compose input { padding: .85rem 1.1rem .3rem; font: 500 var(--fs-lg)/1.4 var(--sans); } .paper-night main .task-compose textarea { padding: .35rem 1.1rem .9rem; font: 400 var(--fs-base)/1.6 var(--sans); }
 .task-compose .similar-tasks { margin: .2rem 1.1rem .4rem; }
 .task-compose-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -107,10 +165,18 @@
 .paper-night .task-form .where { display: flex; flex-wrap: wrap; gap: 0 1rem; margin: .5rem 0 0; padding: 0; border: 0; } .paper-night .task-form .where > * { flex: 1 1 100%; min-width: 0; } .paper-night .task-form .where > legend { padding: 0; font: 600 var(--fs-base)/1.5 var(--sans); }
 .paper-night .task-form .where > :is(.task-settings, #oc-settings) { flex: 1 1 24rem; } @media (min-width: 560px) { .paper-night .task-form .task-settings { grid-template-columns: 1fr 1fr; } } .paper-night .task-form .where > #priority-settings { flex: 0 1 10rem; max-width: none; margin: .9rem 0; }
 .paper-night .task-form .choices { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
-.paper-night .task-form .choices .choice { grid-template-columns: 16px 1fr; align-content: start; gap: 0 .6rem; padding: .65rem .85rem; border-radius: var(--radius-md); }
+.paper-night .task-form .choices .choice { grid-template-columns: 16px minmax(0, 1fr) 16px; align-content: start; gap: .12rem .6rem; padding: .7rem .8rem; border-radius: var(--radius-md); }
+.paper-night .task-form .choices .c-title { grid-area: 1 / 2; font-size: var(--fs-base); font-weight: 550; line-height: 1.5; overflow-wrap: anywhere; }
+.paper-night .task-form .choices .choice .small { grid-column: 2 / -1; line-height: 1.45; overflow-wrap: anywhere; }
+.task-picked { grid-area: 1 / 3; visibility: hidden; display: grid; align-self: center; color: var(--accent-text); }
+.task-picked .icon { width: 16px; height: 16px; stroke-width: 2.5; }
+.choice:has(input:checked) .task-picked { visibility: visible; }
+.paper-night .task-form .choices .choice:not(.off, :has(input:checked)) { background: var(--panel); }
+.paper-night .task-form .choices .choice:not(.off, :has(input:checked)):hover { background: var(--row-hover); border-color: var(--outline); }
+.paper-night .task-form .choices .choice:has(input:checked) { background: var(--accent-tint); border-color: var(--accent-text); }
 .paper-night .task-form .choices .choice > input { position: absolute; width: 1px; height: 1px; min-height: 0; margin: 0; opacity: 0; } .paper-night .task-form .choice:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 1px; }
 .paper-night .task-form .choices :is(.agent-mark, .choice > .icon) { width: 16px; height: 16px; margin-top: .2rem; color: var(--muted); } .paper-night .task-form .choice.off .agent-mark { opacity: .5; }
-.paper-night .task-form .choices :is(.quota-line, .quota-switch) { grid-column: 2; justify-self: start; }
+.paper-night .task-form .choices :is(.quota-line, .quota-switch) { justify-self: start; }
 @media (max-width: 899px) { .paper-night .task-form:has(> .task-compose) { grid-template-columns: minmax(0, 1fr); } .task-form > :is(label.wide:has(> select[name="repo"]), .recent-tasks:not([open])) { grid-column: 1; max-width: none; } .paper-night main .task-compose :is(input, textarea) { font-size: 16px; } .paper-night .task-form .where > #priority-settings { flex-basis: 100%; } }
 /* HX-51: a project's page is the page too: its head, what waits for him and what runs as rows of one box, and the map with all the width. */
 .paper-night .project-detail { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
@@ -145,10 +211,24 @@
 .paper-night main :is(input, select, textarea):focus { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
 .paper-night .task-form .choice { background: none; } .paper-night .task-form .choice:has(input:checked) { background: var(--row-on); border-color: var(--muted); }
 .paper-night .task-search button[type="submit"] { border-color: var(--line); background: none; color: var(--ink) !important; } .paper-night .task-search button[type="submit"]:hover { background: var(--row-hover); }
+.paper-night .task-search .btn .icon { width: 16px; height: 16px; }
+.paper-night main .task-search .filters-btn[aria-expanded="true"], .paper-night main .has-filters .filters-btn { background: var(--row-on); color: var(--ink); }
+@media (max-width: 899px) {
+  .paper-night main .task-search .btn { min-width: 44px; min-height: 44px; padding-inline: .5rem; justify-content: center; }
+  .task-search .btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .task-search .filters-btn[data-count]::after { content: attr(data-count); }
+  .task-search .task-search-input::placeholder { font-size: var(--fs-base); color: var(--muted); }
+  .paper-night #tasks-live .queue-info { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .paper-night #tasks-live .task-line2 .queue-info:has(a) { display: flex; gap: .25rem; white-space: nowrap; }
+  .paper-night #tasks-live .queue-info > a { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .paper-night #tasks-live .jobs-head h3 { margin-bottom: .4rem; }
+}
 
 /* --- switches, tabs and the team's pages ------------------------------------------------ */
 .paper-night main :is(.tm-view button, .review-tabs .btn)[aria-pressed="true"] { background: var(--row-on); color: var(--ink); }
-.paper-night main #projects .chip[aria-current], .paper-night main #projects .chip:hover { border-color: transparent; color: var(--ink); }
+.paper-night main #projects .chip:hover { color: var(--ink); border-bottom-color: var(--line-strong); }
+.paper-night main #projects .chip[aria-current] { border-bottom-color: var(--accent); color: var(--ink); }
+.paper-night main #projects .chip[aria-current] .count { color: var(--accent-text); }
 .paper-night main #projects .group { font: 600 var(--fs-base)/1.5 var(--sans); letter-spacing: -.01em; } .paper-night main #projects .chip .count { background: none; color: var(--muted); font-weight: 400; }
 .paper-night main .th-item { padding: .6rem .7rem; border: 0; background: none; } .paper-night main .th-item:hover { background: var(--row-hover); }
 .paper-night main .th-item a:first-child { color: var(--ink); text-decoration: none; } .paper-night main .th-item a:first-child:hover { text-decoration: underline; } .paper-night main .th-item strong { font-weight: 500; }
@@ -165,12 +245,22 @@
   .page-up-sep, .paper-night .page-head .back-link:not(.back-to-map) { display: none; } .page-head > :last-child:not(:first-child, h2) { margin-left: 0; } .page-head-back > :last-child:not(:first-child, .back-link) { margin-left: auto; } .page-tasks .page-links > .chip { display: none; }
   .paper-night main .page-head-actions { flex: 1; flex-wrap: nowrap; gap: .5rem; } .paper-night main .page-head-actions .live-status { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .paper-night main .page-head-actions .live-status.is-failed { overflow: visible; white-space: normal; }     /* its Retry button */
-  .paper-night .tab-bar a[aria-current="page"]::after { content: none; } .paper-night .tab-bar :is(a, summary)[aria-current="page"] { color: var(--ink); font-weight: 500; }
+  .paper-night .tab-bar :is(a, summary)[aria-current="page"] { color: var(--ink); font-weight: 500; }
+  .paper-night .tab-bar > a[aria-current="page"]::after, .paper-night .tab-more > summary[aria-current="page"]::after { content: ""; position: absolute; top: 0; left: 32%; right: 32%; height: 3px; border-radius: var(--radius-xs); background: var(--accent); }
+  .paper-night .page-tasks main .page-head-actions .live-status { overflow: visible; white-space: normal; font-size: var(--fs-sm); }
+  .paper-night .page-tasks main .page-head-actions .btn { min-height: 44px; padding-inline: .65rem; }
   .paper-night main .btn { font-weight: 500; }
 }
 
 /* HX-103: at 320 px the two buttons of Tasks and its "Updated now" do not fit in one line. */
-@media (max-width: 359px) { .paper-night main .page-head-actions { flex-wrap: wrap; } .paper-night main .page-head-actions .live-status { flex: 1 0 100%; } }
+@media (max-width: 359px) {
+  .paper-night #tasks-live .queue-info { -webkit-line-clamp: 3; }
+  .paper-night main .task-search { gap: .2rem; }
+  .paper-night main .task-search input.task-search-input { padding-inline: .4rem; }
+  .task-search .task-search-input::placeholder { font-size: var(--fs-md); }
+  .paper-night main .page-head-actions { flex-wrap: wrap; }
+  .paper-night main .page-head-actions .live-status { flex: 1 0 100%; }
+}
 
 /* A page without a head of its own does not start against the edge. */
 @media (min-width: 900px) { .paper-night main > :is(.th-head, .stale, .notice, .next-for-you):first-child { margin-top: 1rem; } }

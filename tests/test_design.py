@@ -453,7 +453,10 @@ def test_ui5_unified_chat_template_and_shared_renderer(tmp_path, monkeypatch):
         assert "function autosize" not in js_src, js_name
         assert "createAssistantBubble" in js_src, js_name
         assert "createToolsView" in js_src, js_name
-    assert 'getElementById("chat-strings")' in agents_js
+        assert "BC.strings" in js_src and "BC.boot" in js_src, js_name
+        assert 'getElementById("chat-strings")' not in js_src, js_name
+    assert common_js.count('pageData("chat-strings")') == 1
+    assert common_js.count('pageData("chat-bootstrap")') == 1
     assert "agents-strings" not in agents_js
 
     async def no_projects(self, force=False):

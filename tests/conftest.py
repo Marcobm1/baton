@@ -465,6 +465,7 @@ def _a_new_database_is_a_copy(request, monkeypatch, tmp_path_factory):
         yield
         return
     real, held, lock = db._ensure_initialized, {}, threading.RLock()
+    finished = False
 
     def made(data_dir, path):
         if db._file_key(path) is None and not any((path.parent / name).exists() for name in ("tasks.json", "ranking.sqlite3")):
@@ -478,13 +479,17 @@ def _a_new_database_is_a_copy(request, monkeypatch, tmp_path_factory):
         real(data_dir, path)
         if path not in held and module not in _NOT_HELD and request.node.name not in _NOT_HELD:
             with lock:
-                if path not in held:
+                if not finished and path not in held:
                     held[path] = db.held_open(data_dir)
                     held[path].__enter__()
 
     monkeypatch.setattr(db, "_ensure_initialized", made)
     yield
-    for one in list(held.values()):
+    # A background chat can still be entering held_open. Wait for its __enter__ and stop
+    # admitting new holders before calling __exit__ on any of the generators.
+    with lock:
+        finished = True
+    for one in held.values():
         one.__exit__(None, None, None)
 
 

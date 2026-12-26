@@ -48,7 +48,7 @@
 <section class="st" data-settings{% if open_section %} data-open="{{ open_section }}"{% endif %}>
   <nav class="st-nav" aria-label="{{ t.st_title }}">
     <label class="st-search" hidden>{{ icon('search') }}<input type="search" maxlength="80" autocomplete="off" placeholder="{{ t.st_search }}" aria-label="{{ t.st_search }}" data-st-search></label>
-    <ul data-st-sections>{% for id, name, mark in st_sections %}<li><a href="#s-{{ id }}" data-st-to="{{ id }}">{{ icon(mark) }}<span>{{ name }}</span></a></li>{% endfor %}</ul>
+    <ul data-st-sections>{% for id, name, mark in st_sections %}<li><a href="#s-{{ id }}" data-st-to="{{ id }}">{{ icon(mark) }}<span>{{ name }}</span>{{ icon('right') }}</a></li>{% endfor %}</ul>
     <ul class="st-found" data-st-found hidden></ul>
     <p class="muted small" data-st-none role="status" hidden>{{ t.st_none }}</p>
   </nav>

@@ -4,9 +4,7 @@
 (function () {
   var root = document.querySelector("[data-chat]");
   if (!root || !root.querySelector("[data-form]")) return;
-  var T = JSON.parse(document.getElementById("chat-strings").textContent);
-  var bootEl = document.getElementById("chat-bootstrap");
-  var boot = bootEl ? JSON.parse(bootEl.textContent) : {};
+  var BC = window.BatonChat, T = BC.strings, boot = BC.boot;
   var csrf = root.dataset.csrf;
   var log = root.querySelector("[data-log]"), empty = root.querySelector("[data-empty]");
   var form = root.querySelector("[data-form]"), text = root.querySelector("[data-text]");
@@ -28,7 +26,6 @@
   var harnessWarn = root.querySelector("[data-harness-warn]");
   var messages = [], threadId = "", busy = null, activeRunId = "", starting = false, lastUsedTokens = 0;
 
-  var BC = window.BatonChat;
   var mkEl = BC.el, selectedLabel = BC.selectedLabel, shortFolder = BC.shortFolder;
   var attachCopyButton = BC.attachCopyButton, createAssistantBubble = BC.createAssistantBubble;
   var scroller = BC.createScroller(scrollBtn, scrollEl);
@@ -119,8 +116,9 @@
     if (full.length > 190000) { setStatus(T.doc_too_much); return null; }
     return { id: "q" + (++queueSeq), text: content, full: full, images: imgs, docs: docs };
   }
-  function enqueue() {
+  function enqueue(plain) {
     if (window.HuoMore && window.HuoMore.holds()) return;
+    if (!plain && header.requestDebate(false)) return;
     if (queue.length + steering.length >= QUEUE_MAX) { setStatus(T.queue_full); return; }
     var item = draftItem();
     if (!item) return;
@@ -200,6 +198,16 @@
   var header = BC.initHeader({
     root: root,
     csrf: csrf,
+    scroller: scroller,
+    attachments: attachments,
+    sendOriginal: function () { if (busy) enqueue(true); else ask(true); },
+    adoptDebate: function (origin) {
+      threadId = origin.id;
+      drafts.rekey(draftKey(threadId));
+      header.setThread(threadId, origin.title);
+      history.replaceState(null, "", "/chat?agent=local&thread=" + encodeURIComponent(threadId));
+      sidebar.refresh(threadId);
+    },
     labels: {
       newChat: T.new_chat,
       untitled: T.untitled,
@@ -380,7 +388,7 @@
     threadId = th.id || "";
     drafts.switchTo(draftKey(threadId));
     lastUsedTokens = 0;
-    header.setThread(threadId, th.title || "");
+    header.setThread(threadId, th.title || "", th.debates);
     if (th.model && modelSel.querySelector('option[value="' + CSS.escape(th.model) + '"]')) {
       modelSel.value = th.model;
     }
@@ -429,7 +437,7 @@
     csrf: csrf,
     agent: "local",
     activeId: (boot.active_thread && boot.active_thread.id) || "",
-    initialThreads: boot.threads || [],
+    initial: boot,
     T: T,
     labels: BC.listLabels(T),
     onNew: startNew,
@@ -953,8 +961,9 @@
     }
   }
 
-  async function ask() {
+  async function ask(plain) {
     if (window.HuoMore && window.HuoMore.holds()) return;
+    if (!plain && header.requestDebate(false)) return;
     var content = attachments.words(text.value.trim());
     var imgs = attachments.list();
     var docs = attachments.docs();

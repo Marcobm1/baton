@@ -1366,3 +1366,13 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-23 (claude-code): LE-29: `picked` in learn_log_asks, `/asked` in routes/learn_log.py, `RULES` and `ASK_RULES` in learn_log.py, _learn_log_asks.html, learn-help.js; tests/test_learn_log.py, tests/test_learn_log_browser.py
 - 2026-12-23 (claude-code): LE-28: learn_readings.html, learn-log.css, `_group` in routes/learn_log.py, `plain_address` in learn_log.py; tests/test_learn_log.py, tests/test_learn_log_browser.py
 - 2026-12-23 (claude-code): HX-122: `WAKES` in recurring.py, `_look` in routes/flow_steps.py, `Pulls.main`, `TaskStore.ended_in`; tests/test_hx122_wakes.py, tests/test_hx122_pages.py
+
+## Archived from STATUS.md on 2026-12-26 (baton status compact)
+
+### Done recently
+- 2026-12-24: HX-141: an update runs again one by one the tests that failed, so a busy PC does not refuse a good version
+- 2026-12-24: HX-140: the keys of a project, encrypted by Windows, given to its tasks and never in a log or a push ([how](project-keys.md))
+
+### Log
+- 2026-12-24 (claude-code): HX-139: projects.html, routes/projects.py, theme.js, needs-you.js, daily.css; daily.js and _daily.html are gone; tests/test_hx139_projects.py
+- 2026-12-24 (claude-code): HX-132: `from_ogg` in voice.py, `_listen` and `_heard` in telegram_write.py, `fetch` in telegram_approvals.py; the package `av`

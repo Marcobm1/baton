@@ -5,12 +5,26 @@ a chat starts it with what is open, any other page as plain links), answers two 
 *when did it last move?* and *does it need me?* Idea from T3 Code (`Sidebar.logic.ts`), see the
 [review](orca-t3code-review-2.md#accepted-gn-107-to-gn-121). It builds on [GN-115](chat-polish.md).
 
+## Keyboard navigation (HX-142)
+
+The current grouping is visible below search. Its native selector offers date, project or archive.
+In a dated list the first line is always the title and agent. The second keeps the project, branch,
+status and age together. Hover and keyboard actions leave the live status visible.
+
+In the search field, Down focuses the first visible result. If recent searches are open they get Down first.
+A key pressed while a new query is pending waits for its results. Typing again or leaving the field cancels
+that move. The arrow keys skip folded groups. Up at the first result returns to search. Enter on a link
+uses the same action as a click.
+
+Escape returns from a result to the field, clears a query there and finally closes a phone drawer. F6 and
+Shift+F6 skip a closed drawer even while it slides off screen. See the [request and redraw checks](performance.md#conversation-list-hx-142-2026-12-26).
+
 ## What a row shows
 
 - **Group header:** Today / Yesterday / Earlier, by the browser's calendar day (not 24-hour
   windows). The list is already newest first, so each group is contiguous.
 - **Relative time** (`<time>`, right of the title): `now`, `5m`, `3h`, `2d` from `updated_at`.
-  Redrawn once a minute so it does not go stale on an open page.
+  The clock updates in place once a minute. A new local day moves the rows into their new groups.
 - **State** (HX-104, what Marco likes most of T3 Code's list): a drawing, a word and, while something goes on, for how long. It takes the place
   of the time. The colour is never the only cue: each state has its own drawing, with a name.
 

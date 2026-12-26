@@ -30,12 +30,12 @@ with a blue accent, one press away. This part wins over the ones below.
 - **Icons.** Lucide's shapes, 1.75 px lines, 16 px in the chat
   ([dependencies](dependencies.md#icons-hx-30-2026-12-22)). The one place with drawings is a helper's
   face ([HX-115](helpers.md#its-picture-hx-115)): they say who it is, and nothing else on a page is a picture.
-- **The chat's frame** (`chat-frame.css`, after `chat.css`): a list of 272 px with a search
-  row and icons, no boxes; rows of three lines (project and time, title, branch and whose
-  model it is); a header of 52 px with "project / title"; a reading column of 46 rem; his
-  messages in a bubble of at most 80 %, the agent's as plain text; a message box with
-  16 px corners, the model on the right and one round button. A card on the right has the
-  folder, the branch, the changes and the tasks that came out of the chat (`thread-card.js`).
+- **The chat's frame** (`chat-frame.css`, after `chat.css`) has a 272 px list with search,
+  grouping and filters. Dated rows put the title and agent above the project, branch and time.
+  Project groups use one line per chat. The 52 px header identifies the project and title.
+  A 46 rem column holds the owner's messages in a bubble up to 80% wide and the agent's replies
+  as plain text. The message box has 16 px corners, the model on the right and one round send button.
+  A card on the right shows the folder, branch, changes and related work (`thread-card.js`).
 - **Older chats wait behind their count** ("Earlier 7"), from six on. A chat that waits,
   failed, answered or is open stays in sight.
 - **While a turn runs** a line under the last words says for how long and the step. New blocks
@@ -148,8 +148,9 @@ of his conversations (`templates/_threads.html`), and the page.
 - **Folded or not is one choice for every page** (`<html data-list="folded">`, `localStorage["huo-list"]`), written by a
   small script in the head before the first paint, or the page would jump. `Ctrl+B` does it anywhere.
 - **It does not blink between pages.** Each page is a new document and the list would be empty until it asked the server.
-  On leaving, `thread-list.js` keeps the rows in `sessionStorage` (this tab only, this version only) and the next page
-  shows them until its own are drawn. The page to sign in removes them.
+  On leaving a visible desktop list, `thread-list.js` keeps the rows in `sessionStorage` (this tab only, this version only)
+  and the next page shows them until its own are drawn. A folded list, a drawer, a search or the archive clears this
+  preview. The page to sign in removes it too.
 - **Below 960 px** the list is a drawer over the page, on any page; below 900 the strip gives way to the phone's bar.
 - **Learn keeps its own**: it is for reading, and its side holds the course.
 
@@ -167,6 +168,72 @@ The thirty pages were looked at side by side, wide and on a phone, now that they
 - **On a phone** the page's own bar is folded, so its name has to be in the bar of the phone (`mobile_loc`). Three pages did not give it ("Machines" for the
   inspection, "Ranking" for two more), and `tests/test_hx133_where.py` asks it of those under another. Also there: the filters of the team's history are behind
   "Filters", with how many are on; a tab of the Town Hall opened by its address has the tabs in sight; "New task" of a project is beside its name.
+
+### Reading and navigating the workspace (HX-142, 2026-12-26)
+
+The reference was the conversation list and composer in T3 Code, alongside the choices in HX-30, HX-104,
+HX-126 and HX-139. The rail and the phone bar mark the current page with a short line. The selected chat
+uses the selected row colour, so it remains distinct when the pointer is over a different conversation. A focus
+outline follows [keyboard navigation](chat-list.md#keyboard-navigation-hx-142).
+
+- **New chat** shares the header with Huo. At narrow list widths it keeps its icon, accessible name and
+  configured shortcut. The full-width search field sits above the grouping and filter controls.
+  The title leads each dated row. Its second line has the project mark, branch and time or live status.
+  In a project group the title, status and model mark still fit on one line.
+- **Starting a chat.** A chevron identifies the project picker. Where height permits, the branch, prompt ideas
+  and editor sit together. A short viewport, attachments, an expanded editor, a plan or queued messages
+  take priority over spare space. The permissions stay visible on phones. Below 390 px the model picker
+  keeps the effort inside it to leave room for the name. Below 360 px, before the first message,
+  the agent and its model have a row of their own. A new conversation names the folder in the heading.
+  The desktop composer keeps a folder button with an accessible name. After the first message the
+  header identifies the project.
+- **Reading a chat.** Code actions sit in a distinct header. The details card follows the selected conversation,
+  even within one project. It shows the full folder in a tooltip and offers a terminal only when available.
+  Follow-up actions wait for the server to confirm that the conversation is independent.
+- **Projects, Tasks and Inbox.** Project marks come from the same local choices as the list. Reordering
+  the projects keeps their colours. A dashed ring labels queued work and a solid blue dot labels running work.
+  The local Projects filter matches words across the name, repository and visible work. It ignores case
+  and accents and survives live refreshes. Escape clears it. Enter opens a single match. It only filters
+  the selected status. The available width accounts for the resizable sidebar. A narrow project list
+  moves priority and progress below the next step. Task search keeps a short prompt at 320 px. The
+  field description lists what it searches and the icon buttons keep their accessible names.
+  Tasks reserve a column for the queue grip. Wide layouts align the source and time
+  and keep search beside History. Phones keep the grip at the right and search above the tab bar.
+  Inbox counts unread rows that are currently available to mark as read and gives them a tinted preview.
+- **Forms.** The selected agent in New task has a check mark beside its name. Settings shows the next
+  level with chevrons on a phone. Its navigation scrolls independently on short desktop screens.
+  Helper templates share a touch-friendly list on small screens.
+
+The [before and after captures](screenshots/hx-142/) use invented data. Compare the same conversation
+and project list at 1440 px, and the same new chat, task list and inbox at 390 px.
+The 960 px examples use the largest UI text and a 460 px sidebar. Compare the first HX-142 layout
+(`629ec38a`) with the final container rules for Projects
+([before](screenshots/hx-142/before-wide-list-960-dark.png) and [after](screenshots/hx-142/after-wide-list-960-dark.png))
+and Tasks ([before](screenshots/hx-142/before-wide-list-960-light.png) and [after](screenshots/hx-142/after-wide-list-960-light.png)).
+
+### Debates in chat (HX-143, 2026-12-26)
+
+The start screen places **Debate** beside the branch and prompt ideas. In an existing chat the
+same action lives in the menu, the details card and the command list. A native dialog groups the
+models by provider, puts the quota under each choice and sends focus to the first missing field.
+On a phone its question and choices scroll between a fixed title and actions. With at most
+420 px of height left, the whole form scrolls so the keyboard can bring each field into view.
+The message and debate buttons share a row even at the largest text size on a 320 px phone.
+
+The [result](townhall.md#start-a-debate-in-chat-hx-143) shares the chat's reading column. It folds
+to one line on the next message. The full view places the conclusion before the rounds, with a
+sticky participant list and section links when there is room. At a narrow width, the participants
+move above the answer and a star with an accessible label identifies the moderator. The full form
+uses the same spacing and focus colours. Its progress bar marks the current step, with history
+beside it on wide screens and below it on phones. Each participant row keeps the role and
+quota visible. **Details** expands the reason for the choice, effort and timing. Deleting a
+row preserves the moderator when possible and moves focus to an adjacent selector. The native
+export popover supports Tab and Escape even while the transcript script is still downloading.
+The action bar measures the space left by the sidebar and the back link. When space runs low,
+the chat button keeps its accessible name and shows its icon beside the task or cancel action and export.
+See the [short editor](screenshots/hx-143/after-typing-320-light.png), the
+[wide sidebar](screenshots/hx-143/after-detail-960-dark.png) and the other
+[examples in Paper and Night](screenshots/hx-143/).
 
 ## Theme
 

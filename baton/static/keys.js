@@ -46,18 +46,22 @@
   function writing(at) { return at.closest && at.closest("input, textarea, select, [contenteditable]"); }
   // F6: from one part of the page to the next: the places, the list, the conversation, the message, the panel, the terminal.
   var AREAS = [".rail", ".chat-sidebar", document.querySelector("[data-log]") ? "[data-log]" : "main", ".composer", "[data-workbench]", "[data-terminal-drawer]"], last = new Map();
+  function visible(el) {
+    return !el.disabled && !el.closest("[inert]") && !el.matches("details:not([open]) .thread-link")
+      && el.getClientRects().length > 0 && getComputedStyle(el).visibility === "visible";
+  }
   function area(by) {
-    var here = AREAS.map(function (what) { return Array.from(document.querySelectorAll(what)).find(function (el) { return el.getClientRects().length > 0; }); })
+    var here = AREAS.map(function (what) { return Array.from(document.querySelectorAll(what)).find(visible); })
       .filter(function (el, i, all) { return el && all.indexOf(el) === i; });
     if (!here.length) return false;
     var on = document.activeElement, at = -1;
     here.forEach(function (el, i) { if (el.contains(on)) at = i; });        // the innermost one
     if (at >= 0) last.set(here[at], on);
     var to = here[at < 0 ? (by > 0 ? 0 : here.length - 1) : (at + by + here.length) % here.length], was = last.get(to);
-    var first = was && to.contains(was) && was.getClientRects().length ? was
-      : to.querySelector("[data-text]") || to.querySelector('[aria-current="page"], [aria-selected="true"], .xterm-helper-textarea')
-        || Array.from(to.querySelectorAll("a[href], button:not(:disabled), input:not(:disabled)")).find(function (el) { return el.getClientRects().length > 0; });
-    if (to.matches("[data-log], main") && !was) { to.tabIndex = -1; first = to; }        // read it with the arrows
+    var first = was && to.contains(was) && visible(was) ? was : null;
+    if (!first && to.matches("[data-log], main")) { to.tabIndex = -1; first = to; }        // read it with the arrows
+    if (!first) first = Array.from(to.querySelectorAll('[data-text], [aria-current="page"], [aria-selected="true"], .xterm-helper-textarea')).find(visible)
+      || Array.from(to.querySelectorAll("a[href], button, input")).find(visible);
     if (first) first.focus();
     return true;
   }

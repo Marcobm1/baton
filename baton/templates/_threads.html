@@ -5,23 +5,23 @@
     <button type="button" class="lk-icon lk-close" data-sidebar-toggle aria-controls="chat-sidebar" aria-expanded="false" aria-label="{{ t.chat_history }}" title="{{ t.chat_history }}">{{ icon('sidebar') }}</button>
     <a class="lk-brand" href="/" title="{{ t.projects }}"><img src="/static/huo-icon.svg?v={{ css_v }}" width="20" height="20" alt="">{{ title }}</a>
     {{ steps() }}
+    <button type="button" class="lk-icon lk-new" data-sidebar-new aria-label="{{ t.chat_new_short }}" title="{{ t.chat_new }}" data-key-title="new">{{ icon('compose') }}<span>{{ t.chat_new_short }}</span></button>
   </div>
   <div class="lk-search">
-    <label>{{ icon('search') }}<input type="search" data-thread-search placeholder="{{ 'Buscar' if lang == 'es' else 'Search' }}" aria-label="{{ t.chat_search }}"></label>
-    <button type="button" class="lk-icon" data-list-projects aria-haspopup="true" aria-expanded="false" aria-label="{{ t.ls_filter }}" title="{{ t.ls_filter }}">{{ icon('folder') }}</button>
-    <span class="lk-icon lk-group" title="{{ 'Agrupar historial' if lang == 'es' else 'Group history' }}">{{ icon('filter') }}
-    <select data-history-view aria-label="{{ 'Agrupar historial' if lang == 'es' else 'Group history' }}"
-            data-unassigned="{{ 'Sin proyecto' if lang == 'es' else 'No project' }}"
-            data-more="{{ 'Ver {n} más' if lang == 'es' else 'Show {n} more' }}"
-            data-less="{{ 'Ver menos' if lang == 'es' else 'Show less' }}">
-      <option value="date">{{ 'Por fecha' if lang == 'es' else 'By date' }}</option>
-      <option value="project">{{ 'Por proyecto' if lang == 'es' else 'By project' }}</option>
-      <option value="archived">{{ 'Archivadas' if lang == 'es' else 'Archived' }}</option>
+    <label>{{ icon('search') }}<input type="search" data-thread-search placeholder="{{ t.ls_find }}" aria-label="{{ t.chat_search }}" aria-controls="thread-results"></label>
+  </div>
+  <div class="lk-tools">
+    <span class="lk-icon lk-group" title="{{ t.chat_group_by }}"><span data-history-label aria-hidden="true">{{ t.ls_by_date }}</span>{{ icon('down') }}
+    <select data-history-view aria-label="{{ t.chat_group_by }}"
+            data-unassigned="{{ t.ls_no_project }}" data-more="{{ t.ls_show_more }}" data-less="{{ t.ls_show_less }}">
+      <option value="date">{{ t.ls_by_date }}</option>
+      <option value="project">{{ t.ls_by_project }}</option>
+      <option value="archived">{{ t.ls_archived }}</option>
     </select>
     </span>
-    <button type="button" class="lk-icon" data-sidebar-new aria-label="{{ t.chat_new }}" title="{{ t.chat_new }}">{{ icon('compose') }}</button>
+    <button type="button" class="lk-icon lk-filter" data-list-projects aria-haspopup="true" aria-expanded="false" aria-label="{{ t.ls_filter }}" title="{{ t.ls_filter }}">{{ icon('filter') }}<span>{{ t.ls_filter_short }}</span></button>
   </div>
-  <div class="thread-list" data-thread-list>
+  <div id="thread-results" class="thread-list" data-thread-list>
     {% if standalone_chat and not threads %}
     <div class="thread-empty">
       <p class="muted small">{{ t.chat_history_empty }}</p>
@@ -32,6 +32,7 @@
   {# The rows of the page before, until the list is drawn: nothing jumps when he goes from one page to another. #}
   <script>
     (function () {
+      if (!matchMedia("(min-width: 960px)").matches || document.documentElement.dataset.list === "folded") return;
       var list = document.querySelector("[data-thread-list]");
       try {
         var was = JSON.parse(sessionStorage.getItem("huo-list-was") || "null");

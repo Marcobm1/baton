@@ -57,8 +57,8 @@
 .paper-night .msg-body blockquote { padding: 0 0 0 .8rem; border-left: 2px solid color-mix(in srgb, var(--ink) 30%, transparent); border-radius: 0; background: none; color: inherit; }
 .paper-night .msg-body :not(pre) > code { padding: .1em .35em; border-radius: var(--radius-2xs); background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--ink); font-size: .87em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .paper-night .code-block { border: 1px solid color-mix(in srgb, var(--line) 75%, transparent); border-radius: var(--radius-sm); background: var(--code-block); }
-.paper-night .code-head { min-height: 32px; padding: .3rem .4rem 0 .75rem; border: 0; background: none; }
-.paper-night .code-lang { font: 400 var(--fs-sm)/1 var(--sans); color: var(--muted); }
+.paper-night .code-head { min-height: 32px; padding: .2rem .4rem .2rem .75rem; border-bottom: 1px solid var(--line); background: var(--row-hover); }
+.paper-night .code-lang { font: 500 var(--fs-sm)/1 var(--mono); color: var(--muted); }
 .paper-night :is(.code-copy, .code-wrap, .code-run) { padding: .2rem .5rem; border: 0; border-radius: var(--radius-xs); background: none; color: var(--muted); font: 450 var(--fs-sm)/1.4 var(--sans); }
 .paper-night :is(.code-copy, .code-wrap, .code-run):hover { background: var(--row-hover); color: var(--ink); }
 .paper-night .code-wrap[aria-pressed="true"] { color: var(--ink); background: var(--row-on); }

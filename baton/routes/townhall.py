@@ -16,7 +16,9 @@ from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, StreamingResponse
 from townhall import Participant, SessionConfig, render_markdown
 
-from .. import chat_work, quotas, team_history
+from .. import aides, chat_debate, chat_work, quotas, secret_scrub, team_history
+from ..chat_history import VALID_AGENTS
+from ..db import managed_thread_objective
 from ..workflow_bridge import DEFAULT_QUOTA_MAX_AGE
 from ..task_store import UpdateInProgress
 from ..task_card import AGENT_MARKS
@@ -330,6 +332,7 @@ async def render_townhall(
     )
     picker_i18n = {
         "team": under(ctx.t, "team_"),
+        "details": ctx.t["details"],
         "moderator": ctx.t["th_moderator"],
         "timings": timings,
         "choose_family": ctx.t["th_choose_family"],
@@ -447,13 +450,128 @@ async def townhall_create(
         language=ctx.lang,
         isolate_workspace=not use_demo,
     )
+    sid = _start_debate(ctx, cfg, demo=use_demo)
+    await asyncio.to_thread(chat_work.link, ctx.store.dir, from_thread, chat_work.DEBATE, sid)
+    return RedirectResponse(f"/townhall/{sid}", status_code=303)
+
+
+def _start_debate(ctx: AppContext, cfg: SessionConfig, *, demo: bool = False) -> str:
     try:
-        sid = ctx.townhall.start_session(cfg, demo=use_demo)
+        return ctx.townhall.start_session(cfg, demo=demo)
     except UpdateInProgress as exc:
         # GN-91: no session starts while a self-update holds the queue.
         raise HTTPException(503, ctx.t["update_moving"]) from exc
-    await asyncio.to_thread(chat_work.link, ctx.store.dir, from_thread, chat_work.DEBATE, sid)
-    return RedirectResponse(f"/townhall/{sid}", status_code=303)
+
+
+def _source(ctx: AppContext, thread_id: str) -> dict | None:
+    if not thread_id:
+        return None
+    thread = ctx.chat_history.get_thread(thread_id)
+    if thread is None:
+        raise HTTPException(404, ctx.t["cd_gone"])
+    if managed_thread_objective(ctx.store.dir, thread_id):
+        raise HTTPException(409, ctx.t["cd_managed"])
+    return thread
+
+
+@router.post("/api/chat-debates/prepare")
+async def prepare_debate(request: Request, body: chat_debate.Prepare, ctx: AppContext = CTX):
+    """Keep the text out of URLs and request logs. No model is asked to parse it."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    if secret_scrub.known(body.words):
+        raise HTTPException(400, ctx.t["more_key"])
+    return await _debate_choices(ctx, body.thread, body.words)
+
+
+@router.get("/api/chat-debates/choices")
+async def debate_choices(thread: str = "", ctx: AppContext = CTX):
+    """Opening the menu with no question is read-only, just like opening the full form."""
+    return await _debate_choices(ctx, thread, "")
+
+
+async def _debate_choices(ctx: AppContext, source: str, words: str):
+    thread = await asyncio.to_thread(_source, ctx, source)
+    choices, places = await asyncio.gather(_load_model_choices(ctx, cached=True), asyncio.to_thread(_debate_folders, ctx))
+    families = [{"id": f["id"], "label": f["label"], "available": f["available"],
+                 "quota": {k: f["quota"].get(k) for k in ("summary", "exhausted", "min_left", "stale")},
+                 "models": [{"id": m["id"], "label": m["label"], "metered": chat_debate.metered(f["id"], m["id"])}
+                            for m in f["models"]]} for f in choices["families"]]
+    folders = [{"key": f["key"], "label": f["label"]} for f in places]
+    draft = chat_debate.unpack(words, families)
+    return JSONResponse({**draft, "families": families, "folders": folders, "errors": choices["errors"],
+                         "context": chat_work.draft(thread, ctx.lang)["topic"] if thread and any(
+                             m["role"] in ("user", "assistant") for m in thread["messages"]) else ""},
+                        headers={"Cache-Control": "private, no-store"})
+
+
+def _debate_origin(ctx: AppContext, body: chat_debate.Start, sid: str, folder_label: str) -> None:
+    # A debate can be the first thing in the conversation. Do not start a chat agent or give
+    # the participants its workspace, permissions, history, credentials or pending attachments.
+    thread = body.thread
+    if not thread:
+        saved = ctx.chat_history.create_thread(agent=body.agent, model=body.chat_model, effort=body.chat_effort,
+                                               folder_key=body.chat_folder, folder_label=folder_label, aide_id=body.aide,
+                                               title=body.topic.strip().splitlines()[0][:90])
+        thread = saved["id"]
+        if body.chat_copy:
+            ctx.chat_history.append_message(thread, "system", body.chat_copy.model_dump_json(), meta=chat_work.COPY_PLAN)
+    if not chat_work.link(ctx.store.dir, thread, chat_work.DEBATE, sid):
+        _log.warning("The chat was deleted while linking its debate")
+
+
+@router.post("/api/chat-debates")
+async def start_chat_debate(request: Request, body: chat_debate.Start, ctx: AppContext = CTX):
+    """The same admission gate and durable link as the full form, with a JSON receipt for the chat."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    if secret_scrub.known(body.topic):
+        raise HTTPException(400, ctx.t["more_key"])
+    data = ctx.store.dir
+    ignore = {"once", "confirm_cost"}
+    if body.thread:
+        ignore.update({"chat_folder", "chat_model", "chat_effort", "aide", "chat_copy"})
+    key = once.message_key("chat-debate:" + body.model_dump_json(exclude=ignore), body.once)
+    async with once.alone(key):
+        prior = await asyncio.to_thread(once.kept, data, key)
+        if prior:
+            sid = prior.rsplit("/", 1)[-1]
+        else:
+            source = await asyncio.to_thread(_source, ctx, body.thread)
+            if body.agent not in VALID_AGENTS or source and source["agent"] != body.agent:
+                raise HTTPException(400, ctx.t["cd_gone"])
+            if not source and body.aide and not await asyncio.to_thread(aides.get, ctx.settings.data_dir, body.aide):
+                raise HTTPException(409, ctx.t["hp_err_gone"])
+            if body.chat_copy and (source or not body.chat_folder or body.agent == "local"):
+                raise HTTPException(400, ctx.t["cd_folder"])
+            label = ""
+            if not source and body.chat_folder:
+                folders = await asyncio.to_thread(ctx.chat_folders)
+                place = next((f for f in folders if f["key"] == body.chat_folder), None)
+                if not place or body.chat_copy and (place.get("kind") or body.chat_folder == "scratch"):
+                    raise HTTPException(400, ctx.t["cd_folder"])
+                label = place["label"]
+            _, workspace = await asyncio.to_thread(_resolve_folder, ctx, body.folder)
+            if body.folder and not workspace:
+                raise HTTPException(400, ctx.t["cd_folder"])
+            if not body.topic.strip() or body.moderator >= len(body.people):
+                raise HTTPException(400, ctx.t["cd_missing"])
+            choices = await _load_model_choices(ctx, cached=True)
+            available = {(f["id"], m["id"]) for f in choices["families"] if f["available"] for m in f["models"]}
+            pairs = [(person.provider, person.model) for person in body.people]
+            if len(set(pairs)) != len(pairs) or not set(pairs) <= available:
+                raise HTTPException(409, ctx.t["cd_changed"])
+            if not body.confirm_cost and any(chat_debate.metered(*pair) for pair in pairs):
+                raise HTTPException(409, ctx.t["cd_metered"])
+            people = build_participants(pairs)
+            cfg = SessionConfig(topic=body.topic.strip(), participants=people, mode=body.mode, workspace=workspace,
+                                guest_pool=[], debate_rounds=body.rounds, max_turns=body.turns,
+                                max_duration_seconds=DEBATE_SECONDS, turn_timeout_seconds=DEFAULT_TURN_TIMEOUT_SECONDS,
+                                moderator_id=people[body.moderator].id, language=ctx.lang, isolate_workspace=True)
+            sid = _start_debate(ctx, cfg)
+            # Keep the receipt before linking. A lost response must never pay for the same debate twice.
+            await asyncio.to_thread(once.keep, data, key, f"/townhall/{sid}")
+            await asyncio.to_thread(_debate_origin, ctx, body, sid, label)
+        origin = await asyncio.to_thread(chat_work.origin, data, chat_work.DEBATE, sid)
+    return JSONResponse({"id": sid, "origin": origin, "url": f"/townhall/{sid}"}, headers={"Cache-Control": "private, no-store"})
 
 
 @router.get("/townhall/history", response_class=HTMLResponse)
@@ -534,6 +652,7 @@ async def townhall_detail(request: Request, session_id: str, ctx: AppContext = C
         live_i18n=live_i18n,
         people=people,
         marks=marks,
+        model_names={p.id: readable_model_name(p.model) for p in rec.participants},
         talk_i18n=talk_i18n,
         chat_origin=await asyncio.to_thread(chat_work.origin, ctx.store.dir, chat_work.DEBATE, session_id),
     )

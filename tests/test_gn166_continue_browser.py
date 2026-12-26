@@ -2,17 +2,14 @@
 85 %, Send offers "Compact first, then send", which compacts and then delivers the
 message; then ⋯ → "Continue in…" lists Codex and opens a linked Codex chat."""
 import os
-import socket
 import sys
 from pathlib import Path
-from threading import Thread
 
 import pytest
-import uvicorn
 
 from baton import web
 from baton.config import Settings
-import test_chat_browser as visual
+import test_chat_layout_browser as visual
 
 chromium = visual.chromium
 
@@ -39,17 +36,11 @@ def two_agents(tmp_path, monkeypatch):
     ctx = app.state.ctx
     monkeypatch.setattr(ctx.models, "overview", lambda lang: {"models": []})
     ctx.agent_chats.claude_command = lambda model, effort, resume: [sys.executable, str(FAKE_CLAUDE), "--model", model]
-    server = uvicorn.Server(uvicorn.Config(app, lifespan="off", log_config=None, access_log=False))
-    with socket.create_server(("127.0.0.1", 0)) as listener:
-        port = listener.getsockname()[1]
-        worker = Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
-        worker.start()
+    with visual.chat_site(app) as base:
         try:
-            yield f"http://127.0.0.1:{port}"
+            yield base
         finally:
             ctx.agent_chats.close_all()
-            server.should_exit = True
-            worker.join(timeout=10)
 
 
 @pytest.mark.parametrize("layout,width,height", [("desktop", 1280, 900), ("mobile", 390, 844)])

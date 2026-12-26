@@ -24,7 +24,7 @@ NAME = re.compile(r"^[A-Za-z0-9][\w:./-]{0,79}$")
 MAX = 200
 ABOUT = 160
 # Huo has its own for these, and the agent's would leave the page out of step with the session.
-OWN = {"clear", "compact", "exit", "login", "logout", "model", "quit", "resume"}
+OWN = {"clear", "compact", "debate", "exit", "login", "logout", "model", "quit", "resume"}
 
 
 def clean(items: Any) -> list[dict[str, str]]:

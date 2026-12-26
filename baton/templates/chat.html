@@ -70,7 +70,7 @@
                 {% if is_agent %}<a class="chat-menu-item" role="menuitem" data-repeat hidden href="/tasks/recurring">{{ icon('recurring') }}<span>{{ t.chat_repeat_menu }}</span></a>{% endif %}
                 <a class="chat-menu-item" role="menuitem" data-to-task="/tasks/new" hidden href="/tasks/new">{{ icon('compose') }}<span>{{ t.cw_task }}</span></a>
                 {% if is_agent %}{{ item('models', t.worker_form_title, 'data-new-worker', 'worker-menu') }}{% endif %}
-                <a class="chat-menu-item" role="menuitem" data-to-task="/townhall#council" hidden href="/townhall#council">{{ icon('townhall') }}<span>{{ t.cw_debate }}</span></a>
+                <a class="chat-menu-item" role="menuitem" data-to-task="/townhall#council" data-debate-open href="/townhall#council">{{ icon('townhall') }}<span>{{ t.cw_debate }}</span></a>
                 <a class="chat-menu-item" role="menuitem" data-to-task="/townhall#orchestrator" hidden href="/townhall#orchestrator">{{ icon('tasks') }}<span>{{ t.cw_objective }}</span></a>
               </div>
               <div class="chat-menu-group" role="group" aria-label="{{ t.aside_title }}">
@@ -175,11 +175,11 @@
       </div>
       {% endif %}
 
-      {% if is_agent and can_chat %}<aside class="thread-card" id="thread-card" data-thread-card data-t="{{ card_strings|tojson|forceescape }}" hidden></aside><script src="/static/thread-card.js?v={{ css_v }}" defer></script>{% endif %}
+      {% if is_agent and can_chat %}<aside class="thread-card" id="thread-card" data-thread-card data-t="{{ card_strings|tojson|forceescape }}" hidden></aside>{% endif %}
       <div class="chat-scroll" data-chat-scroll>
         <div class="chat-column">
           {% if approval %}<p class="warn small" role="status" data-approval-notice="{{ approval }}">{{ t['ag_approval_' ~ approval] }}</p>{% endif %}
-          {% if not can_chat and active_thread and active_thread.messages %}
+          {% if not can_chat and active_thread and (active_thread.messages or active_thread.debates) %}
           {# HX-08: the agent cannot be used now, and what was said with it can still be read. #}
           <div class="saved-only" data-saved-thread data-steps="{{ t.saved_steps }}">
             <div class="saved-why">
@@ -285,8 +285,9 @@
               {% else %}
               <h3 class="empty-title">{{ t.empty_chat_title }}</h3>
               {% endif %}
+              {% if can_chat %}<button type="button" class="empty-debate" data-debate-quick title="{{ t.cd_name }} · /debate">{{ icon('townhall') }}{{ t.cd_unnamed }}</button>{% endif %}
               <details class="chat-ideas">
-                <summary>{{ 'Ideas para empezar' if lang == 'es' else 'Prompt ideas' }}</summary>
+                <summary><span class="ideas-long">{{ t.empty_chat_ideas }}</span><span class="ideas-short">{{ t.cd_ideas }}</span></summary>
                 <p class="empty-body">{{ empty_text }}</p>
                 <div class="chat-suggests">
                   {% for sug in suggestions %}
@@ -298,6 +299,7 @@
           </div>
           <p class="turn-now" data-turn-now hidden><span class="turn-now-ring" aria-hidden="true"></span><span data-turn-time></span><span class="turn-now-step" data-turn-step></span></p>
           {% endif %}
+          <section class="cd-cards" data-debate-cards aria-label="{{ t.cd_name }}" hidden></section>
         </div>
       </div>
 
@@ -388,10 +390,11 @@
       {% endif %}
     </section>
     {% if is_agent and can_chat and terminal_ready %}<section class="wb-drawer" data-terminal-drawer aria-label="{{ t.wb_terminal }}" hidden></section>{% endif %}
+    {% if can_chat %}<template data-debate-editor>{% include "_chat_debate.html" %}</template>{% endif %}
     <script id="chat-strings" type="application/json">{{ chat_js|tojson }}</script>
     {{ m.viewer() }}
     <script src="/static/review-loader.js?v={{ css_v }}" defer></script>
-    <script id="chat-bootstrap" type="application/json">{{ dict(list_first, **{'threads': threads, 'active_thread': active_thread, 'selected_folder': selected_folder, 'aide': aide, 'proposal': proposal, 'linked_prompt': linked_prompt, 'linked_hidden': linked_hidden, 'linked_model': linked_model, 'shared': 'shared' in request.query_params, 'starts': starts, 'chosen_here': chosen_here, 'projects': dressed, 'pinned_projects': pinned_projects, 'favourites': oc.fav or [], 'fast': oc.fast or [], 'new_models': oc.new or [], 'linked_docs': linked_docs or [], 'goal_checks': goal_checks or {}})|tojson }}</script>
+    <script id="chat-bootstrap" type="application/json">{{ dict(list_first, **{'active_thread': active_thread, 'selected_folder': selected_folder, 'aide': aide, 'proposal': proposal, 'linked_prompt': linked_prompt, 'linked_hidden': linked_hidden, 'linked_model': linked_model, 'shared': 'shared' in request.query_params, 'starts': starts, 'chosen_here': chosen_here, 'favourites': oc.fav or [], 'fast': oc.fast or [], 'new_models': oc.new or [], 'linked_docs': linked_docs or [], 'goal_checks': goal_checks or {}})|tojson }}</script>
     <script src="/static/code-colour.js?v={{ css_v }}" defer></script>
     <script src="/static/chat-common.js?v={{ css_v }}" defer></script>
     <script src="/static/diagram.js?v={{ css_v }}" defer></script>
@@ -434,6 +437,7 @@
     <script src="/static/agent-health.js?v={{ css_v }}" defer></script>{% endif %}
     {% if is_agent %}<script src="/static/chat-asks.js?v={{ css_v }}" defer></script><script src="/static/chat-kept.js?v={{ css_v }}" defer></script>{% endif %}
     <script src="/static/{{ 'agents-chat.js' if is_agent else 'chat.js' }}?v={{ css_v }}" defer></script>
+    {% if is_agent and can_chat %}<script src="/static/thread-card.js?v={{ css_v }}" defer></script>{% endif %}
     {% if can_chat %}{% include "_voice.html" %}{% endif %}
     {% if 'shared' in request.query_params %}<script src="/static/chat-shared.js?v={{ css_v }}" defer></script>{% endif %}
   </div>

@@ -3,12 +3,14 @@
 //  - Sticky auto-scroll with floating jump-to-bottom button
 //  - Agent switcher
 (function () {
-  // Page strings (i18n) from <script id="chat-strings">, read once.
-  var STR = null;
+  // The list, transcript and composer share one copy, even with a long saved conversation.
+  // Other pages use the Markdown renderer without a chat.
+  function pageData(id) {
+    var node = document.getElementById(id);
+    return node ? JSON.parse(node.textContent) : {};
+  }
+  var STR = pageData("chat-strings"), boot = pageData("chat-bootstrap");
   function str(key, fallback) {
-    if (STR === null) {
-      try { STR = JSON.parse(document.getElementById("chat-strings").textContent) || {}; } catch (e) { STR = {}; }
-    }
     return STR[key] || fallback;
   }
 
@@ -558,8 +560,36 @@
     return sync;
   }
 
-  // Slim header controller: conversation title, folder & git branch badges,
-  // and the "⋯" overflow menu (Convert to task, Rename, Delete).
+  // HX-143. Only the owner's composer can ask for a debate. Never inspect replies or attachments.
+  var debateUrl = document.currentScript?.src.replace("chat-common.js", "chat-debate.js");
+  var debateStarts = [
+    /^\/debate(?=$|\s|:)/iu,
+    /^(?:haz(?:me)?|crea|créame|inicia|lanza|monta|organiza|quiero(?:\s+(?:hacer|crear|iniciar|lanzar|organizar))?)\s+(?:(?:un|el)\s+)?debate(?=$|\s|:)/iu,
+    /^quiero que (?:me )?(?:inicies|hagas|crees|organices|lances)\s+(?:(?:un|el)\s+)?debate(?=$|\s|:)/iu,
+    /^(?:pon a debatir a|haz que debatan|quiero que debatan)\s+/iu,
+    /^(?:start|create|run|launch|set up)\s+(?:(?:a|the)\s+)?(?:model\s+)?debate(?=$|\s|:)/iu
+  ];
+  var debateDrafts = [
+    /^(?:prepara|prepárame|abre|quiero abrir|quiero preparar|quiero que (?:me )?(?:prepares|abras))\s+(?:(?:un|el)\s+)?debate(?=$|\s|:)/iu,
+    /^(?:open|prepare)\s+(?:(?:a|the)\s+)?(?:model\s+)?debate(?=$|\s|:)/iu,
+    /^debate(?=$|\s+(?:entre|con|between|with)\s)/iu,
+    /^(?:¿?(?:me\s+)?(?:puedes|podr[ií]as)\s+(?:crear|hacer|abrir|iniciar|organizar)(?:me)?|me gustar[ií]a(?:\s+(?:hacer|crear|abrir|iniciar|organizar))?)\s+(?:(?:un|el)\s+)?debate(?=$|\s|:|\?)/iu,
+    /^(?:can|could|would) you (?:start|create|run|open|prepare)\s+(?:(?:a|the)\s+)?(?:model\s+)?debate(?=$|\s|:|\?)/iu
+  ];
+  function debateRequest(text) {
+    var words = text.trim().replace(/^(?:por favor|please),?\s+/iu, "");
+    for (var pattern of debateStarts.concat(debateDrafts)) {
+      var match = words.match(pattern);
+      if (match) {
+        var rest = words.slice(match[0].length).trim();
+        if (words.startsWith("¿") && !rest.includes("¿")) rest = rest.replace(/\?$/, "").trim();
+        return {words: rest === "?" ? "" : rest, run: debateStarts.includes(pattern)};
+      }
+    }
+    return null;
+  }
+
+  // Slim header controller: conversation title, folder & git branch badges, and the overflow menu.
   function initHeader(opts) {
     var root = opts.root || document;
     // HX-107: `is-blank` while the greeting is there. A class, because with `.chat:has(.chat-empty)` the browser
@@ -596,6 +626,7 @@
     var csrf = opts.csrf || "";
     var labels = opts.labels || {};
     var state = { threadId: "", title: "" };
+    var card = root.querySelector("[data-thread-card]");
     var menuOpenedByKey = false;
 
     function syncMenuExpanded() {
@@ -680,8 +711,51 @@
       });
     }
 
-    function setThread(id, title) {
+    var editor = null, loading = null, selection = 0, requesting = false;
+    function withDebate(action) {
+      var mine = selection;
+      if (!loading) loading = import(debateUrl).then(function (module) {
+        editor = module.create(opts, function () { return state.threadId; });
+        return editor;
+      });
+      return loading.then(function (ui) {
+        if (mine === selection) return action(ui);
+      }).catch(function (error) {
+        if (!editor) loading = null;
+        if (mine === selection) window.BatonNotify.toast(STR.cd.failed, { kind: "bad" });
+        console.warn("Debate UI", error.name);
+      });
+    }
+    var composer = root.querySelector("[data-text]");
+    function requestDebate(explicit) {
+      var command = debateRequest(composer.value);
+      if (!explicit && !command) return false;
+      if (explicit && window.HuoMore && window.HuoMore.holds()) return true;
+      if (requesting) return true;
+      requesting = true;
+      var original = composer.value;
+      // The dialog owns the request once open. Cancelling must release the composer immediately,
+      // even while a previous catalogue request is still in flight.
+      withDebate(function (ui) { ui.open(original, command ? command.words : original, !explicit, !explicit && command.run); })
+        .finally(function () { requesting = false; });
+      return true;
+    }
+    if (composer && document.querySelector("[data-debate-editor]")) document.addEventListener("click", function (event) {
+      var link = event.target.closest('[data-debate-open], [data-debate-quick], [data-thread-card] a[href$="#council"]');
+      if (!link || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button) return;
+      event.preventDefault();
+      closeMenu(false);
+      requestDebate(true);
+    });
+
+    function setThread(id, title, debates) {
+      if ((id || "") !== state.threadId) {
+        selection++;
+        if (editor) editor.leave();
+      }
       state.threadId = id || "";
+      if (debates && debates.length && composer) withDebate(function (ui) { ui.restore(debates); });
+      if (card && card.dataset.cardThread !== state.threadId) card.dataset.cardThread = state.threadId;
       root.classList.toggle("has-thread", !!state.threadId);   // HX-13: a started chat needs a shorter composer
       if (title !== undefined) state.title = title || "";
       else if (!state.threadId) state.title = "";
@@ -689,9 +763,9 @@
         titleEl.textContent = state.title || (state.threadId ? (labels.untitled || "Untitled") : (labels.newChat || "New chat"));
       }
       toTaskLinks.forEach(function (a) {
-        a.hidden = !state.threadId;
+        a.hidden = !state.threadId && !a.hasAttribute("data-debate-open");
         var to = a.dataset.toTask.split("#");        // HX-04: a task, a debate or a team, each on its own form
-        if (state.threadId) a.href = to[0] + "?from_thread=" + encodeURIComponent(state.threadId) + (to[1] ? "#" + to[1] : "");
+        a.href = to[0] + (state.threadId ? "?from_thread=" + encodeURIComponent(state.threadId) : "") + (to[1] ? "#" + to[1] : "");
       });
       continueBtns.forEach(function (b) { b.hidden = !state.threadId; });
       if (repeatLink) { repeatLink.hidden = !state.threadId; if (state.threadId) repeatLink.href = repeatOf(state.threadId); }
@@ -797,6 +871,7 @@
 
     return {
       setThread: setThread,
+      requestDebate: requestDebate,
       setTitle: setTitle,
       setContext: setContext,
       closeMenu: closeMenu
@@ -1834,6 +1909,7 @@
         btn.classList.toggle("is-bad", tone === "bad");
         btn.classList.toggle("is-accent", tone === "accent");
         btn.innerHTML = "";
+        if (cfg.id === "folder") btn.appendChild(icon("folder"));
         if (cfg.prefix) btn.appendChild(mk("span", "cc-chip-prefix", cfg.prefix));
         btn.appendChild(mk("span", "cc-chip-label", text));
         var more = alsoOf(cfg).map(function (one) { return one.label(); }).filter(Boolean).join(" · ");
@@ -3562,6 +3638,7 @@
   }
 
   window.BatonChat = {
+    strings: STR, boot: boot,
     soonItems: its.soonItems, ruleText: ruleText, esc: esc, el: el, md: md, drawMd: drawMd, fmtDuration: fmtDuration, createScroller: createScroller, formatTokens: formatTokens,
     splitSteps: splitSteps, createStepCard: createStepCard, renderStepCards: renderStepCards, settleStep: settleStep, createLimitCard: createLimitCard,
     createContinueCard: createContinueCard, askCancelWorkers: askCancelWorkers, splitWorkerRequests: splitWorkerRequests, splitHelpers: splitHelpers,
@@ -3599,7 +3676,7 @@
   var params = new URLSearchParams(location.search);
   var wanted = params.get("agent") || (params.get("model") ? "local" : "") || (params.get("thread") ? sw.value : "");
   try {
-    var last = localStorage.getItem("baton-chat-agent"), boot = JSON.parse((document.getElementById("chat-bootstrap") || {}).textContent || "{}");
+    var last = localStorage.getItem("baton-chat-agent");
     // What he said a new chat starts with (HX-74), or a chat in that project (HX-68), goes before the last one.
     // The rest of the address goes along: a message that a link brings was lost here. What another app shares is
     // given once, so that page stays (HX-85).

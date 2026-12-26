@@ -40,7 +40,10 @@ def server(tmp_path, monkeypatch):
 
 @contextmanager
 def chat_site(app):
-    server = uvicorn.Server(uvicorn.Config(app, lifespan="off", log_config=None, access_log=False))
+    # Windows can leave asyncio.Server.wait_closed pending even with no connections or tasks.
+    # Bound shutdown as Huo does, so a closed tab cannot leave the server and its pools in the next test.
+    server = uvicorn.Server(uvicorn.Config(app, lifespan="off", log_config=None, access_log=False,
+                                            timeout_graceful_shutdown=1))
     with socket.create_server(("127.0.0.1", 0)) as listener:
         port = listener.getsockname()[1]
         worker = Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
@@ -50,6 +53,7 @@ def chat_site(app):
         finally:
             server.should_exit = True
             worker.join(timeout=10)
+            assert not worker.is_alive(), "The chat test server did not shut down"
 
 
 def _layout(page):

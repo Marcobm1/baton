@@ -10,7 +10,7 @@ from test_townhall import _make_app
 from baton import quotas
 
 
-@pytest.mark.parametrize("language,width", [("en", 1280), ("es", 390)])
+@pytest.mark.parametrize("language,width", [("en", 1280), ("es", 390), ("es", 320)])
 def test_team_navigation_steps_and_recommendations(chromium, tmp_path, monkeypatch, language, width):
     app = _make_app(tmp_path, monkeypatch, lang=language)
     ctx = app.state.ctx
@@ -52,9 +52,25 @@ def test_team_navigation_steps_and_recommendations(chromium, tmp_path, monkeypat
         choices = page.locator("#council [data-th-family]")
         expect(choices.first).to_have_value("gemini")
         expect(choices.last).to_have_value("codex")
-        expect(page.locator(".team-info").first).to_contain_text(ctx.t["team_reason"])
+        expect(page.locator("#council .th-slot-num .agent-logo")).to_have_count(2)
+        info = page.locator("#council .team-info").first
+        reason = info.get_by_text(ctx.t["team_reason"])
+        expect(reason).to_be_hidden()
+        info.locator("summary").press("Enter")
+        expect(reason).to_be_visible()
+        expect(choices.first).to_have_value("gemini")
         page.locator("#council [data-th-model]").first.select_option(index=2)
-        expect(page.locator(".team-info").first).to_contain_text(ctx.t["team_manual"])
+        expect(info.get_by_text(ctx.t["team_manual"])).to_be_visible()
+        page.locator("#council [data-th-add]").press("Enter")
+        expect(choices.last).to_be_focused()
+        choices.last.select_option("gemini")
+        page.locator("#council [data-th-model]").last.select_option(index=1)
+        page.locator("#council .th-advanced summary").press("Enter")
+        page.locator("#th-moderator").select_option("2")
+        page.locator("#council [data-th-remove]").first.press("Enter")
+        expect(choices.first).to_be_focused()
+        expect(page.locator("#th-moderator")).to_have_value("1")
+        expect(page.locator("#council [data-th-num]").last).to_contain_text(ctx.t["th_moderator"])
         page.locator("#council [data-th-demo]").check()
         expect(page.locator("[data-th-suggest]")).to_be_hidden()
         expect(page.locator(".team-info").first).to_contain_text(ctx.t["team_demo"])

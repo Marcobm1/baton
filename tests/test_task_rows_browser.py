@@ -67,7 +67,13 @@ def test_task_rows_fit_and_tick(chromium, tmp_path, monkeypatch, width, theme, l
         rows, column = page.evaluate("""[[...document.querySelectorAll('.task-card')].map(e => e.getBoundingClientRect().height),
           [...new Set([...document.querySelectorAll('.task-card .task-title')].map(e => Math.round(e.getBoundingClientRect().x)))]]""")
         if not mobile:
-            assert min(rows) < 72 and max(rows) < 96 and len(column) == 2, (rows, column)         # the queue's has a handle
+            assert min(rows) < 72 and max(rows) < 96 and len(column) == 1, (rows, column)  # all titles align past the grip
+            assert page.evaluate("""() => {
+                const heading = document.querySelector('#history h3').getBoundingClientRect();
+                const query = document.querySelector('#history .task-search-input').getBoundingClientRect();
+                const origins = Array.from(document.querySelectorAll('.task-origin'), el => Math.round(el.getBoundingClientRect().x));
+                return query.left > heading.right && query.top <= heading.top && new Set(origins).size === 1;
+            }""")
         # The queue keeps only the drag handle (GN-143) and it works.
         rows = page.locator("[data-queue-id]")
         expect(rows).to_have_count(2)

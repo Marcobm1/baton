@@ -363,7 +363,18 @@ class ChatHistory:
             self.away({row["folder_key"]})
         return row is not None
 
-    def get_thread(self, thread_id: str) -> dict[str, Any] | None:
+    @staticmethod
+    def _debate_ids(conn, thread_id: str, limit: int) -> list[str]:
+        return [link["ref"] for link in conn.execute(
+            "SELECT ref FROM chat_links WHERE thread_id = ? AND kind = 'debate'"
+            " ORDER BY created_at DESC, rowid DESC LIMIT ?", (thread_id, limit))]
+
+    def debate_ids(self, thread_id: str, limit: int) -> list[str]:
+        """A rejoining agent already has the messages. Read just the links."""
+        with db.connect(self.data_dir) as conn:
+            return self._debate_ids(conn, thread_id, limit)
+
+    def get_thread(self, thread_id: str, *, debate_limit: int = 0) -> dict[str, Any] | None:
         tid = (thread_id or "").strip()
         if not tid:
             return None
@@ -378,7 +389,11 @@ class ChatHistory:
                    ORDER BY id ASC""",
                 (tid,),
             ).fetchall()
-        out = dict(row)
+            out = dict(row)
+            if debate_limit > 0:
+                # HX-143: the chat page needs only the ids. Reuse this connection and leave
+                # the individual debates in their own store until the page asks for one.
+                out["debates"] = self._debate_ids(conn, tid, debate_limit)
         out["messages"] = [{**dict(m), "tools": _tools_from_db(m["tools"]), "files": chat_files.from_db(m["files"])} for m in msgs]
         out["plan"] = _plan_from_db(out.get("plan") or "")
         out["cache"] = _cache_from_db(out.get("cache") or "")

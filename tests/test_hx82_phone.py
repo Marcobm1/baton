@@ -216,6 +216,44 @@ def test_a_message_sent_while_the_page_is_still_opening_gets_its_answer(phone, e
 
 
 @browser_only
+@pytest.mark.parametrize("reply_first", [False, True])
+def test_a_list_activity_check_only_wakes_the_phone_if_still_current(phone, reply_first):
+    page, _context, expect, app, tid = phone
+    # The conversation list saw a busy agent. Hold its status check and let the next reply overtake it.
+    page.evaluate("""tid => {
+        window.turns = [];
+        document.addEventListener('huo:busy', e => turns.push(e.detail));
+        const request = window.fetch;
+        let reported = false;
+        window.fetch = async (url, opts) => {
+            if (!reported && String(url).startsWith('/api/chat-threads?')) {
+                const state = await (await request(url, opts)).json();
+                state.threads.find(t => t.id === tid).at_work = true;
+                reported = true;
+                return Response.json(state);
+            }
+            if (reported && /^\\/api\\/agents\\/[^/?]+$/.test(url) && !window.releaseBusy) {
+                return new Promise(resolve => {
+                    window.releaseBusy = () => resolve({ok: true, json: async () => ({busy: true})});
+                });
+            }
+            return request(url, opts);
+        };
+        document.dispatchEvent(new Event('baton-threads-changed'));
+    }""", tid)
+    page.wait_for_function("typeof window.releaseBusy === 'function'")
+    if reply_first:
+        page.locator("[data-text]").fill("uno")
+        page.locator("[data-send]").tap()
+        expect(page.locator(".msg-assistant")).to_have_count(2)
+        page.wait_for_function("turns.at(-1) === false")
+    page.evaluate("() => new Promise(resolve => { releaseBusy(); requestAnimationFrame(() => resolve()); })")
+    page.wait_for_function("turns.at(-1) === false")
+    assert page.evaluate("turns.join()") == "true,false"
+    assert _users(app, tid) == (["hola", "uno"] if reply_first else ["hola"]) and page.faults == []
+
+
+@browser_only
 def test_the_screen_and_the_buzz_are_of_this_device(phone):
     page, context, expect, _app, _tid = phone
     box, send = page.locator("[data-text]"), page.locator("[data-send]")

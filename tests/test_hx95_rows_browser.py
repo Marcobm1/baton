@@ -39,10 +39,10 @@ def test_a_row_counts_its_turn_and_shows_its_pull_request(chromium, huo, look, t
         history.append_message(rows[state], "user", "hello")
         chat_list.saw(data, rows[state], "o/r", number, state)
     chat = app.state.agent_chats.get(_start(huo, "claude-code"))
-    client.post(f"/api/agents/{chat.id}/prompt", headers=headers, json={"text": "slow 60"})
-    assert _until(lambda: chat._thread_id and chat.busy)
-    try:
-        with chat_site(app) as base:
+    with chat_site(app) as base:
+        assert client.post(f"/api/agents/{chat.id}/prompt", headers=headers, json={"text": "slow 60"}).status_code == 202
+        try:
+            assert _until(lambda: chat._thread_id and chat.busy)
             for width, height in ((1440, 900), (390, 820)):
                 context = browser.new_context(viewport={"width": width, "height": height}, color_scheme=theme, has_touch=width < 500, is_mobile=width < 500)
                 page = context.new_page()
@@ -64,5 +64,6 @@ def test_a_row_counts_its_turn_and_shows_its_pull_request(chromium, huo, look, t
                     Path(SHOTS).mkdir(parents=True, exist_ok=True)
                     page.screenshot(path=str(Path(SHOTS) / f"rows-{look or 'huo'}-{theme}-{width}.png"))
                 context.close()
-    finally:
-        client.post(f"/api/agents/{chat.id}/stop", headers=headers, json={})
+        finally:
+            # Wake the stream waiting for the slow turn before the test server joins its workers.
+            assert client.post(f"/api/agents/{chat.id}/cancel", headers=headers, json={}).status_code == 200

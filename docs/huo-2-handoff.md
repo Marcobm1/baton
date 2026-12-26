@@ -1,17 +1,17 @@
 # Huo 2.0 | Resume work here
 
-Last edited 2026-12-21 by Claude Code (Codex wrote it first). Read AGENTS.md and STATUS.md first.
+Last edited 2026-12-26 by Codex. Read AGENTS.md and STATUS.md first.
 STATUS.md owns priorities. This file records the state of the UI work at
 the last edit. Check the actual branch heads, reviews and CI before acting.
 
 ## First five minutes
 
-1. Read main and the open pull requests. HX-01 to HX-03, HX-09 to HX-16 and HX-20 to
-   HX-25 ([the workbench](workbench.md)) are done; do not reopen their old branches.
-   Next are HX-04 to HX-08, one slice each.
+1. Compare main and the open pull requests with the latest entry below. HX-04 to HX-08 and the
+   [workbench](workbench.md) have shipped. Keep the historical delivery record for context.
 2. Compare STATUS.md with current main and keep the independent AO queue intact.
    Preserve other agents' changes, including archived task IDs.
-3. Take the first unfinished line of [What is left, in order](huo-2.md#what-is-left-in-order-2026-12-21).
+3. Use the current request and the first independent task in STATUS.md. The [roadmap](huo-2.md)
+   and [parity table](t3code-parity.md) explain earlier choices. Leave live checks and owner decisions to Marco.
 4. Capture the page before and after, in Paper and Night, at 390 and 1440 px, with
    invented data. Put what changed on screen in the pull request.
 
@@ -274,8 +274,8 @@ workers, its Town Hall debates and its objectives, and each of them knows the wa
   stay in the same conversation (the quota retry already did). A debate or an objective has a row
   in `chat_links`; deleting the conversation deletes that row and nothing else.
 - **Three ways on**, in the card and in the chat's menu: a task, a debate between models, a team
-  with a plan. Each opens its own form, filled from the conversation, with a note of what would be
-  sent, to whom, and that nothing starts until it is sent. Plan mode stays in the message box.
+  with a plan. HX-143 brings the debate form into the chat, with an explicit choice to add context.
+  Tasks and objectives keep their own forms. Plan mode stays in the message box.
 - **`GET /api/chat-threads/{id}/work`** reads the three stores and writes none. Follow-ups say
   which run they go on from (`continues`); the earlier run keeps its own report and log.
 - **The way back** opens the conversation at the card of that work (`#work-<id>`).
@@ -1922,6 +1922,64 @@ Two updates in a row did not go in on his PC: one ran out of its hour, and in th
 - The second run of the updater used every core again, so it met the same crowd. Now it runs one test at a time (`-n 0`) when up to `ONE_BY_ONE` (60) failed; with more it stays as it was, for that is no accident and one by one would take too long.
 - A test that fails for a real reason fails alone too, so nothing bad gets in by this.
 - **Open:** the updater keeps only the names of what failed, never the output (it can hold private data), so why each one failed is not known afterwards.
+
+## HX-142 | The conversation list and everyday pages (2026-12-26)
+
+Branch `codex/hx-142-workspace` from `0596e478`. See [the design](design.md#reading-and-navigating-the-workspace-hx-142-2026-12-26),
+[captures](screenshots/hx-142/) and [measurements](performance.md#conversation-list-hx-142-2026-12-26).
+
+- The rail and selected chat use separate cues. Search, New chat and the project picker are easier to
+  find. The composer, code blocks, Projects, Tasks and Inbox share the same spacing and state colours.
+- The list reuses the first response and preserves rows as time passes. Arrow keys move through visible
+  results. F6 skips closed drawers. The details card follows the conversation and shares Git counts.
+- Dated rows lead with the title. Projects has a local filter that survives live updates. Tasks aligns
+  the queue, project and time columns. Inbox counts unread work. Settings, helper templates and the
+  agent picker use the same search, selection and touch cues. At 960 px with the list widened to
+  460 px, priorities, progress and task search still fit, including at the largest UI text size.
+  At 320 px task search keeps a short prompt and an accessible description of the fields.
+  The project tests stub the destination's open PRs and close the tab before the local server.
+- The task grid leaves visibility to the snooze list. The browser test for Later, Dismiss and Undo
+  covers a phone, a laptop and a wide desktop (390, 1200 and 1440 px).
+- A clone failure under a path containing `4037` exposed a false sign-in message on the base version.
+  Match an HTTP error in Git's output. The allowed clone protocols have not changed.
+- Two full runs exposed the same race during test cleanup in different chat tests. The database fixture
+  now lets an opening connection finish before closing the test's connections. Production storage is unchanged.
+- Checked with invented data and a local Chromium, Paper and Night, including 390 and 1440 px, keyboard
+  navigation, empty and active conversations, snoozed work and late responses. No new dependency.
+- Before merging, check lint, Ubuntu, browser and Windows on the PR head. No change to owner-only
+  decisions or live checks. The independent queue still starts at TC-15.
+
+## HX-143 | Start a debate from the composer (2026-12-26)
+
+Branch `codex/hx-143-chat-debates` builds on HX-142. [Behaviour and limits](townhall.md#start-a-debate-in-chat-hx-143)
+and [captures](screenshots/hx-143/) use examples with invented data.
+
+- A chat can start a debate with `/debate` or a direct request in Spanish or English.
+  The local parser can fill the question, participants, moderator, mode and count. It can also open
+  two to four empty slots. Context, a read-only project and outside-plan OpenCode models need a choice.
+  Common timing and permission phrases stop at review. This command never schedules work.
+- A new chat can hold the link before its first message. It keeps its helper and pending copy.
+  The card shows live progress and the conclusion. Work opens the summary, Town Hall the transcript.
+  A saved chat without its agent can still read the result. Rejoining a live agent restores the
+  same card and respects the tab's choice to keep it folded. When a result arrives in a long
+  conversation, the card follows the chat's scroll rules and leaves earlier messages in place.
+- The same Town Hall admission gate protects updates. The chat uses GN-238 receipts and HX-04 links.
+  No new provider, credentials, writable workspace, schema change or automatic guest.
+- `tests/test_hx143_chat_debate.py` covers both chat types, retries after a lost response, consent,
+  cancelled drafts and the return trip. `tests/test_hx39_copies.py` checks the next message reaches
+  the chosen copy. The full form test covers keyboard access and keeping the moderator after a removal.
+  At XL text size, the phone editor keeps the focused question and actions within reach at 285 px
+  of available height. The debate actions fit beside a 460 px conversation list at 960 px.
+  The shared chat test server bounds shutdown and checks that its thread exits. On Windows,
+  a closed test tab could otherwise leave a server pool waiting with zero requests or connections.
+  The list tests cancel their simulated turn before the server closes, waking any pending stream.
+  The phone also ignores a late busy check from the list once the conversation has advanced.
+  `tests/test_hx82_phone.py` delays that reply and checks that the activity indicator stays off.
+  In the terminal, Clear returns focus immediately. The next split shortcut works even when
+  the server reply is held back, and the reply leaves the new pane focused (HX-71).
+  Use `BATON_VISUAL_SMOKE=1` for Chromium. No live model or user account is needed.
+- Check lint, Ubuntu, browser and Windows before merging this branch. Leave TC-15 and owner checks
+  in STATUS.md. The optional live check is to try a short question with two installed models.
 
 ## Update protocol
 

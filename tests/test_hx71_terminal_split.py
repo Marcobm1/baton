@@ -155,6 +155,51 @@ def _here(page):
 FOCUSED = "document.activeElement?.classList.contains('xterm-helper-textarea')"
 
 
+@browser_only
+def test_the_split_shortcut_works_while_clear_is_still_on_the_way(chromium, tmp_path, monkeypatch):  # noqa: F811
+    browser, expect = chromium
+    app = _app(tmp_path, monkeypatch, access_key="k-1")
+    every = app.state.ctx.terminals
+
+    class Quiet(FakePty):
+        def __init__(self, *_):
+            super().__init__()
+            self.out = ["first line\r\nnext line\r\n"]
+
+        def write(self, *_):
+            pass
+
+        resize = write
+
+    monkeypatch.setattr(every, "_open", Quiet)
+    monkeypatch.setattr(terminals, "kill_tree", lambda pid: None)
+    monkeypatch.setattr(terminals, "shells", lambda: [terminals.Shell("bash", "bash", ("/x/bash",))])
+    monkeypatch.setattr("baton.routes.terminals.shells", terminals.shells)
+    with chat_site(app) as base:
+        context, page = _open(browser, base, 1440)
+        pending = []
+        page.route("**/api/terminals/*/clear", lambda route: pending.append(route))
+        panes = page.locator(".wb-drawer .wb-pane:not([hidden])")
+        try:
+            _here(page)
+            page.keyboard.press("Control+j")
+            expect(panes.first).to_contain_text("first line")
+            page.get_by_role("button", name="More of the terminal").click()
+            with page.expect_request("**/api/terminals/*/clear"):
+                page.get_by_role("menuitem", name="Clear").click()
+            assert page.evaluate(FOCUSED)
+            page.keyboard.press("Control+Shift+E")
+            expect(panes).to_have_count(2)
+            second = panes.nth(1).locator(".xterm-helper-textarea")
+            expect(second).to_be_focused()
+            pending[0].continue_()
+            expect(panes.first).not_to_contain_text("first line")
+            expect(second).to_be_focused()
+        finally:
+            context.close()
+            every.close_all()
+
+
 @pytest.mark.skipif(os.name == "nt", reason="types in bash")
 @browser_only
 def test_several_together_search_and_paste(chromium, tmp_path, monkeypatch):  # noqa: F811

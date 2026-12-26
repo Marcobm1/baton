@@ -4,7 +4,7 @@
   "use strict";
   const root = document.querySelector("[data-chat-root]");
   if (!root) return;
-  const T = JSON.parse(document.getElementById("chat-strings").textContent).save || {};
+  const T = window.BatonChat.strings.save || {};
   const t = (key, more = {}) => Object.entries(more).reduce((text, [k, v]) => text.replace(`{${k}}`, v), T[key] || key);
   const make = (tag, cls, text) => { const node = document.createElement(tag); if (cls) node.className = cls; if (text) node.textContent = text; return node; };
   // Named after its first title, or its first words. Windows keeps some names for itself.

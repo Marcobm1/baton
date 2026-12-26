@@ -42,12 +42,68 @@
     });
   }
   function open(view, options) { return run(function (m) { return m.open(view, options || {}); }); }
+  // Projects and the chat share the same marks. A live refresh replaces the cards, while most list
+  // refreshes leave the marks alone. Keep the existing images in that case.
+  var cards = document.getElementById("projects-live"), painted = new WeakMap();
+  function dressCards() {
+    if (!cards) return;
+    var labels = new Map(Object.keys(own).map(function (key) { return [key.toLowerCase(), key]; }));
+    cards.querySelectorAll(".project-avatar").forEach(function (slot) {
+      var row = slot.closest("[data-repository]"), repo = row.dataset.repository;
+      var key = labels.get(repo.toLowerCase()) || repo, name = row.querySelector(".c-name").textContent;
+      var stamp = JSON.stringify([key, name, of(key).icon]);
+      if (painted.get(slot) === stamp) return;
+      slot.replaceChildren(mark(name, key));
+      painted.set(slot, stamp);
+    });
+  }
+  // Filter the selected status in place. The query stays on this page and survives live refreshes.
+  var find = document.querySelector("[data-project-find]");
+  if (cards && find) {
+    var count = document.querySelector("[data-project-count]"), none = document.querySelector("[data-project-none]");
+    var plainText = function (value) { return value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase(); };
+    var filter = function () {
+      var words = plainText(find.value).split(/\s+/).filter(Boolean), matches = 0, total = 0;
+      cards.querySelectorAll(".project-list").forEach(function (list) {
+        var any = false, group = list.previousElementSibling;
+        list.querySelectorAll(".project-card").forEach(function (row) {
+          var text = words.length ? plainText(row.dataset.repository + " " + row.querySelector(".project-copy").textContent) : "";
+          row.hidden = !words.every(function (word) { return text.includes(word); });
+          if (!row.hidden) { matches++; any = true; }
+          total++;
+        });
+        list.hidden = !any;
+        if (group?.matches(".group")) group.hidden = !any;
+      });
+      var result = words.length ? matches + " / " + total : "";
+      if (count.textContent !== result) count.textContent = result;
+      none.hidden = !words.length || matches > 0 || !total;
+    };
+    var clear = function () { find.value = ""; filter(); find.focus(); };
+    find.parentElement.hidden = false;
+    find.addEventListener("input", filter);
+    find.addEventListener("keydown", function (event) {
+      if (event.isComposing) return;
+      if (event.key === "Escape" && find.value) { event.preventDefault(); event.stopPropagation(); clear(); }
+      if (event.key === "Enter" && find.value.trim()) {
+        var results = cards.querySelectorAll(".project-card:not([hidden]) .c-name");
+        if (results.length === 1) { event.preventDefault(); results[0].click(); }
+      }
+    });
+    document.querySelector("[data-project-clear]").addEventListener("click", clear);
+    if (find.value) filter();
+  }
+  if (cards) document.addEventListener("baton:live", function (event) {
+    if (event.detail.region !== cards) return;
+    dressCards();
+    if (find && find.value) filter();
+  });
   document.addEventListener("click", function (event) {
     var press = event.target.closest && event.target.closest("[data-project-do]");
     if (press) open(press.dataset.projectDo, { key: press.dataset.projectKey || "", from: press });
   });
   window.HuoProjects = { of: of, is: is, mark: mark, chat: chat, open: open,
     mount: function (node) { return run(function (m) { return m.mount(node); }); },
-    take: function (all) { own = all || {}; known = true; },
-    put: function (key, one) { if (one) own[key] = one; else delete own[key]; } };
+    take: function (all) { own = all || {}; known = true; if (all) dressCards(); },
+    put: function (key, one) { if (one) own[key] = one; else delete own[key]; dressCards(); } };
 })();

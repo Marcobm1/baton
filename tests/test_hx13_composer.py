@@ -59,14 +59,19 @@ def test_phone_composer_is_one_row_and_says_the_folder_under_the_title(chromium,
         context.close()
 
 
-def test_a_new_chat_on_a_phone_shows_agent_and_folder(chromium, server):  # noqa: F811
+@pytest.mark.parametrize("width", [320, 360, 390])
+def test_a_new_chat_on_a_phone_shows_agent_and_folder(chromium, server, width):  # noqa: F811
     browser, expect = chromium
-    context, page = _open(browser, server[0], "/chat?agent=codex", 360, True)
+    context, page = _open(browser, server[0], "/chat?agent=codex", width, True)
     try:
         for name in ("agent", "model", "mode"):
             expect(page.locator(f'[data-cc-chip="{name}"]')).to_be_in_viewport(ratio=1)
         expect(page.locator("[data-empty-folder]")).to_be_in_viewport(ratio=1)     # the folder is in the question (HX-15)
-        assert _rows(page) == 1
+        assert _rows(page) == (2 if width < 360 else 1)
+        name = page.locator('[data-cc-chip="model"] .cc-chip-label')
+        name.evaluate("el => el.textContent = 'GPT-6.2 Sol'")
+        assert name.evaluate("el => el.clientWidth >= el.scrollWidth")
+        assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth")
     finally:
         context.close()
 

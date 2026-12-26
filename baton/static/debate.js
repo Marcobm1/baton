@@ -3,6 +3,11 @@
 // are the same page; townhall.js hands the new turns over (window.HuoDebate).
 (function () {
   "use strict";
+  // Escape and outside clicks work natively even before the transcript has loaded.
+  var downloads = document.getElementById("th-export");
+  if (downloads) downloads.addEventListener("click", function (event) {
+    if (event.target.closest("a")) downloads.hidePopover?.();
+  });
   var root = document.getElementById("th-transcript");
   if (!root) return;
   var S = {};

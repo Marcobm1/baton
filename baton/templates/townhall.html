@@ -34,8 +34,14 @@
 {% macro participant_picker(prefix, moderator_id) %}
 <div class="th-picker" data-th-picker data-min="{{ min_participants }}" data-max="{{ max_participants }}" data-moderator-target="{{ moderator_id }}">
   <div class="th-picker-head">
-    <span class="th-picker-label">{{ t.th_participants }}</span>
+    <span class="th-picker-label">{{ t.cd_who if prefix == 'th' else t.th_participants }}</span>
     <span class="th-picker-count muted small" data-th-count>{{ min_participants }}/{{ max_participants }}</span>
+    {% if prefix == 'th' %}
+    <div class="team-suggest" hidden>
+      <button type="button" class="btn ghost small" data-th-suggest title="{{ t.team_hint }}" aria-description="{{ t.team_hint }}">{{ icon('spark') }}{{ t.team_suggest }}</button>
+      <span class="muted small" role="status"></span>
+    </div>
+    {% endif %}
   </div>
   <div class="th-slots" data-th-slots>
     {% for idx in range(min_participants) %}
@@ -59,6 +65,7 @@
   </div>
   <div class="th-picker-bar">
     <button type="button" class="btn ghost small" data-th-add>{{ t.th_add_model }}</button>
+    {% if prefix == 'th' and not choice_errors %}<small class="muted">{{ t.th_catalog_age % catalog_age }}</small>{% endif %}
   </div>
 </div>
 {% endmacro %}
@@ -94,8 +101,8 @@
 {# The form you use every time and the latest sessions share the first screen;
    rarely changed options and scheduling are folded. #}
 <div id="council" class="th-grid">
-  <section class="th-card">
-    <h2>{{ t.th_new }}</h2>
+  <section class="th-card th-compose">
+    <h2>{{ icon('townhall') }}{{ t.cd_new }}</h2>
     <div class="team-progress" hidden>
       {% for label in [t.team_question, t.team_format, t.team_members] %}<button type="button"><b>{{ loop.index }}</b>{{ label }}</button>{% endfor %}
     </div>
@@ -123,22 +130,16 @@
         <h3>{{ t.team_choose }}</h3>
         <div class="team-modes" hidden>
           {% for mode, label, desc in [('council',t.team_council,t.team_structured),('open_floor',t.team_floor,t.team_free)] %}
-          <button type="button" data-mode="{{ mode }}"><strong>{{ label }}</strong><span>{{ desc }}</span></button>
+          <button type="button" data-mode="{{ mode }}">{{ icon('layers' if mode == 'council' else 'chat') }}<strong>{{ label }}</strong><span>{{ desc }}</span>{{ icon('circle-check') }}</button>
           {% endfor %}
         </div>
       </div>
       <div data-step="2">
       <p class="team-recap"></p>
-    {% if not choice_errors %}<p class="muted small">{{ t.th_catalog_age % catalog_age }}</p>{% endif %}
-      <p class="muted small">{{ t.team_why }}</p>
-      <div class="team-suggest" hidden>
-        <button type="button" class="btn small" data-th-suggest>{{ t.team_suggest }}</button>
-        <span class="muted small" role="status">{{ t.team_hint }}</span>
-      </div>
-
       {{ participant_picker('th', 'th-moderator') }}
       <details class="th-advanced">
         <summary>{{ t.th_advanced }}</summary>
+        <p class="muted small">{{ t.team_why }}</p>
         <div class="th-row">
           <div>
             <label for="th-mode">{{ t.th_mode }}</label>
@@ -193,16 +194,16 @@
       </div>
       </div>
       <div class="team-buttons">
-        <button type="button" class="btn ghost" data-prev hidden>← {{ t.team_back }}</button>
-        <button type="button" class="btn primary" data-next hidden>{{ t.team_next }} →</button>
-        <button type="submit" class="btn primary">{{ t.th_start }}</button>
+        <button type="button" class="btn ghost" data-prev hidden>{{ icon('left') }}{{ t.team_back }}</button>
+        <button type="button" class="btn primary" data-next hidden>{{ t.team_next }}{{ icon('right') }}</button>
+        <button type="submit" class="btn primary">{{ icon('play') }}{{ t.cd_start }}</button>
       </div>
     </form>
   </section>
 
   <section class="th-card" id="th-history">
     <div class="thh-head"><h2>{{ t.th_history }}</h2>
-      {% if sessions or objectives %}<a class="btn ghost small" href="/townhall/history">{{ icon('search') }} {{ t.thh_open }}</a>{% endif %}</div>
+      {% if sessions or objectives %}<a class="btn ghost small" href="/townhall/history">{{ icon('search') }} {{ t.cd_search }}</a>{% endif %}</div>
     <p id="th-list-sync" class="muted small" role="status" hidden></p>
     {% if sessions %}
     <ul class="th-list">
@@ -274,7 +275,7 @@
 {% endif %}
 
 <section class="th-card" id="team-schedules">
-  <h2>{{ t.th_schedules }}</h2>
+  <h2>{{ icon('recurring') }}{{ t.th_schedules }}</h2>
   {% if schedules %}
   <ul class="th-list">
     {% for sc in schedules %}

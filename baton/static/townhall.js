@@ -138,7 +138,7 @@
           row.dataset.suggested = "1";
         });
         syncModerator();
-        suggest.nextElementSibling.textContent = incomplete ? T.team.unfilled : T.team.hint;
+        suggest.nextElementSibling.textContent = incomplete ? T.team.unfilled : "";
       }
       if (suggest) suggest.onclick = suggestions;
       function describeSlots() {
@@ -149,7 +149,7 @@
           suggest.disabled = Array.from(slotsBox.querySelectorAll("[data-th-family]")).every(function (f) {
             return !!f.value;
           });
-          suggest.nextElementSibling.textContent = copy.hint;
+          suggest.nextElementSibling.textContent = "";
         }
         slotsBox.querySelectorAll("[data-th-slot]").forEach(function (slot, index) {
           var family = famById[slot.querySelector("[data-th-family]").value];
@@ -161,18 +161,39 @@
             info.className = "team-info";
             slot.appendChild(info);
           }
+          var expanded = !!info.querySelector("details[open]");
           info.replaceChildren();
+          var extra = info;
           function line(tag, text) {
             var node = document.createElement(tag);
             node.textContent = text;
-            info.appendChild(node);
+            extra.appendChild(node);
           }
-          line("strong", String(index) === modSel.value ? T.moderator : copy.role);
+          var role = String(index) === modSel.value ? T.moderator : copy.role;
+          if (suggest) {
+            var label = slot.querySelector("[data-th-num]");
+            label.textContent = (index + 1) + " · " + role;
+            if (family) {
+              var mark = document.createElement("i");
+              mark.className = "agent-logo";
+              mark.dataset.agent = family.id;
+              mark.setAttribute("aria-hidden", "true");
+              label.prepend(mark);
+            }
+            slot.querySelector("[data-th-family]").setAttribute("aria-label", role + " " + (index + 1) + " · " + T.choose_family);
+            slot.querySelector("[data-th-model]").setAttribute("aria-label", role + " " + (index + 1) + " · " + T.choose_model);
+          } else line("strong", role);
           if (!family) return;
           line("span", isDemo() ? copy.demo : copy.ready);
-          if (!isDemo()) line("small", slot.dataset.suggested ? copy.reason : copy.manual);
           if (isDemo()) return;
           line("small", (family.quota.summary || copy.unknown) + (family.quota.exhausted ? " · " + T.quota_low : ""));
+          if (suggest) {
+            extra = document.createElement("details");
+            extra.open = expanded;
+            info.appendChild(extra);
+            line("summary", T.details);
+          }
+          line("small", slot.dataset.suggested ? copy.reason : copy.manual);
           if (!model) return;
           var effort = copy.effort + " · " + copy.default;
           if (model.efforts && model.efforts.length) effort += " · " + copy.levels + " · " + model.efforts.join(", ");
@@ -221,7 +242,10 @@
           var num = slot.querySelector("[data-th-num]");
           if (num) num.textContent = String(idx + 1);
           var rm = slot.querySelector("[data-th-remove]");
-          if (rm) rm.disabled = slots.length <= minSlots;
+          if (rm) {
+            rm.disabled = slots.length <= minSlots;
+            rm.setAttribute("aria-label", rm.title + " " + (idx + 1));
+          }
         });
         if (countEl) countEl.textContent = slots.length + "/" + maxSlots;
         if (addBtn) addBtn.disabled = slots.length >= maxSlots;
@@ -247,10 +271,16 @@
         }
         if (rmBtn) {
           rmBtn.addEventListener("click", function () {
-            var count = slotsBox.querySelectorAll("[data-th-slot]").length;
-            if (count <= minSlots) return;
+            var slots = Array.from(slotsBox.querySelectorAll("[data-th-slot]"));
+            if (slots.length <= minSlots) return;
+            var at = slots.indexOf(slot), next = slots[at + 1] || slots[at - 1];
+            // Keep the moderator attached to the same person when an earlier row disappears.
+            if (modSel && modSel.selectedIndex >= at) {
+              modSel.selectedIndex = modSel.selectedIndex === at ? 0 : modSel.selectedIndex - 1;
+            }
             slot.remove();
             syncControls();
+            next.querySelector("[data-th-family]").focus();
           });
         }
       }

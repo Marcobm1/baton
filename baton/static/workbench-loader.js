@@ -39,7 +39,9 @@
 
   // The count follows the folder: when the chat opens, when he picks another folder and when
   // the agent ends a step that may have written.
+  let measured = null;
   function paint(data) {
+    measured = {folder: where(), ins: data?.ins, del: data?.del};
     const strings = [data?.ins ? "+" + data.ins : "", data?.del ? "−" + data.del : ""];
     count.replaceChildren(...["wb-ins", "wb-del"].map((cls, i) => {
       const part = document.createElement("span");
@@ -48,16 +50,17 @@
       return part;
     }));
     count.hidden = !strings.some(Boolean);
+    document.dispatchEvent(new Event("huo:panel-count"));
   }
   document.addEventListener("huo:changes", event => { if (event.detail.scope === "working") paint(event.detail); });
   async function look() {
     if (document.hidden || !where()) return;
-    const mine = ++turn;
+    const mine = ++turn, place = where();
     try {
-      const response = await fetch("/api/workbench/changes?" + new URLSearchParams({folder: where()}),
+      const response = await fetch("/api/workbench/changes?" + new URLSearchParams({folder: place}),
         {credentials: "same-origin", cache: "no-store"});
       const data = response.ok ? await response.json() : null;
-      if (mine === turn) paint(data);
+      if (mine === turn && place === where()) paint(data);
     } catch { /* silent: the count is an extra; the panel says what failed */ }
   }
   function changed(wait) {
@@ -85,7 +88,8 @@
   changed(300);
   try { if (wide() && localStorage.getItem(key) === "1") open(); } catch { /* Closed. */ }
   // HX-81: the tab in front, from the keyboard: close it, bring the last one back, the whole width.
-  window.HuoPanel = {open, attached: file => open(p => p.attached(file)), outside: (path, line) => open(p => p.outside(path, line)), can: what => isOpen() && !!panel && (what === "tab_back" ? panel.closed.length > 0 : what === "tab_close" ? !!panel.active : true),
+  window.HuoPanel = {open, counts: () => measured?.folder === where() ? measured : null,
+    attached: file => open(p => p.attached(file)), outside: (path, line) => open(p => p.outside(path, line)), can: what => isOpen() && !!panel && (what === "tab_back" ? panel.closed.length > 0 : what === "tab_close" ? !!panel.active : true),
     act: what => { if (what === "tab_close") panel.drop(panel.active); else if (what === "tab_back") panel.pick(panel.closed.pop()); else panel.maximize(); }};
 
   // HX-89: the pull request in sight: the one open in the panel, the one the conversation follows, or its branch's.

@@ -220,7 +220,7 @@ export function mount(body, {make, iconButton, failure, ask, stats, fileCard, t,
   }
 
   function drawDebate(one) {
-    const people = one.people.map(p => p.name + (p.model ? " · " + p.model : ""));
+    const people = one.people.map(p => p.name + (p.model ? " · " + (p.label || p.model) : ""));
     const parts = [names(t("w_people"), people, "person")];
     if (one.partial) parts.push(note(t("w_partial")));
     parts.push(one.result ? section(t("w_result"), md(one.result)) : note(t("w_debating", {n: one.turns})));

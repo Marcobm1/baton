@@ -63,9 +63,12 @@ def test_reading_one_takes_it_from_the_new_ones_on_every_device(site, device):
     dot = phone.locator(".tab-bar [data-inbox-dot]")
     expect(dot).to_be_visible()
     one = row(pc, f"chat:{ids['answer']}")
+    counter = pc.locator("[data-ib-count]")
+    before = int(counter.inner_text())
     one.hover()
     one.get_by_role("button", name=ES["ib_read"]).click()
     expect(one).to_have_count(0)
+    expect(counter).to_have_text(str(before - 1))
     expect(pc.get_by_text(ES["ib_read_done"])).to_be_visible()
     pc.locator(".notify-stack").get_by_role("button").first.click()                # Undo
     expect(one).to_be_visible()
@@ -73,6 +76,7 @@ def test_reading_one_takes_it_from_the_new_ones_on_every_device(site, device):
     expect(pc.locator(".ib-row")).to_have_count(1)                                 # what waits for him stays, read
     expect(row(pc, "t-pull:pr")).not_to_have_class("is-new")
     expect(pc.get_by_role("button", name=ES["ib_read_all"])).to_be_hidden()
+    expect(counter).to_be_hidden()
     expect(pc.locator(".rail [data-inbox-dot]")).to_be_hidden()
     expect(dot).to_be_hidden(timeout=9000)                                         # without touching the phone
     expect(phone.locator(".tab-bar a[href='/inbox']")).to_have_attribute("aria-label", ES["ib_title"])

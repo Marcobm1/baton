@@ -10,7 +10,10 @@
 {% import "_macros.html" as m with context %}
 <div class="page-head">
   <h2>{{ t.ib_title }}</h2>
-  <nav class="page-tabs" aria-label="{{ t.ib_title }}"><a href="/inbox"{% if not everything %} aria-current="page"{% endif %}>{{ t.ib_new }}</a><a href="/inbox?show=all"{% if everything %} aria-current="page"{% endif %}>{{ t.ib_all }}</a></nav>
+  <nav class="page-tabs" aria-label="{{ t.ib_title }}">
+    <a href="/inbox"{% if not everything %} aria-current="page"{% endif %}>{{ t.ib_new }}<span class="ib-count" data-ib-count hidden></span></a>
+    <a href="/inbox?show=all"{% if everything %} aria-current="page"{% endif %}>{{ t.ib_all }}</a>
+  </nav>
   <div class="page-head-actions">{{ m.live_status() }}<button type="button" class="btn ghost small" data-ib-all{% if not new %} hidden{% endif %}>{{ icon('check') }}{{ t.ib_read_all }}</button></div>
 </div>
 <div id="inbox-live" class="ib" data-live="60" data-new="{{ new }}" data-csrf="{{ csrf }}" data-read="{{ t.ib_read_done }}" data-unread="{{ t.ib_unread_done }}" data-dismissed="{{ t.hp_dismissed }}" data-allowed="{{ t.ib_allowed }}" data-denied="{{ t.ib_denied }}" data-failed="{{ t.ib_failed }}">

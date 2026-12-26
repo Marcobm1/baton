@@ -1,18 +1,16 @@
 """Opt-in rendered check of GN-46 in /chat (BATON_VISUAL_SMOKE=1): the model and
 effort chips of a running conversation change it between turns."""
 import os
-import socket
 import sys
 from pathlib import Path
-from threading import Thread
 
 import pytest
-import uvicorn
 
 from baton import web
 from baton.config import Settings
 import test_chat_browser as visual
 from test_chat_browser import ARTIFACTS, contrast_failures
+from test_chat_layout_browser import chat_site
 
 chromium = visual.chromium   # the same browser fixture as the chat's visual checks
 
@@ -38,17 +36,11 @@ def codex_server(tmp_path, monkeypatch):
     ctx.agent_chats.codex_command = lambda: [sys.executable, str(FAKE_CODEX)]
     monkeypatch.setattr(ctx.agent_chats, "agent_sandbox_command",
                         lambda agent, folder, cname, inner: [sys.executable, str(FAKE_CODEX)])
-    server = uvicorn.Server(uvicorn.Config(app, lifespan="off", log_config=None, access_log=False))
-    with socket.create_server(("127.0.0.1", 0)) as listener:
-        port = listener.getsockname()[1]
-        worker = Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
-        worker.start()
+    with chat_site(app) as base:
         try:
-            yield f"http://127.0.0.1:{port}", missing
+            yield base, missing
         finally:
             ctx.agent_chats.close_all()
-            server.should_exit = True
-            worker.join(timeout=10)
 
 
 @pytest.mark.parametrize("layout,width,height", [("desktop", 1280, 900), ("mobile", 390, 844)])
@@ -119,17 +111,11 @@ def opencode_server(tmp_path, monkeypatch):
     ctx.agent_chats.command = lambda: [sys.executable, str(FAKE_ACP)]
     # The container: the same fake, behind the sandbox command.
     ctx.agent_chats.sandbox_command = lambda folder, name, cfg: [sys.executable, str(FAKE_ACP), "--allow-edit"]
-    server = uvicorn.Server(uvicorn.Config(app, lifespan="off", log_config=None, access_log=False))
-    with socket.create_server(("127.0.0.1", 0)) as listener:
-        port = listener.getsockname()[1]
-        worker = Thread(target=server.run, kwargs={"sockets": [listener]}, daemon=True)
-        worker.start()
+    with chat_site(app) as base:
         try:
-            yield f"http://127.0.0.1:{port}"
+            yield base
         finally:
             ctx.agent_chats.close_all()
-            server.should_exit = True
-            worker.join(timeout=10)
 
 
 @pytest.mark.parametrize("layout,width,height", [("desktop", 1280, 900), ("mobile", 390, 844)])

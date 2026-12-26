@@ -283,8 +283,9 @@ export function terminals({make, iconButton, addToMessage, t, call, tell, touch,
         if (focus) term.focus();
       },
       async clear() {
-        try { await call(`/${info.id}/clear`, {}); term.clear(); } catch (error) { tell(error); }
+        // The next shortcut belongs to this pane. A slow reply must not take focus back from another one.
         term.focus();
+        try { await call(`/${info.id}/clear`, {}); term.clear(); } catch (error) { tell(error); }
       },
       dispose() { watch.disconnect(); clearTimeout(timer); over = one.over = true; open.delete(one); term.dispose(); pane.remove(); }};
     return one;

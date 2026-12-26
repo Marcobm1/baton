@@ -1,0 +1,66 @@
+{# HX-143. Outside the message form so Enter can only submit one of them. #}
+<dialog class="cd-dialog" data-debate-dialog aria-labelledby="cd-title">
+  <form data-debate-form>
+    <header class="cd-head">
+      {{ icon('townhall') }}<h2 id="cd-title">{{ t.cd_name }}</h2>
+      <button type="button" class="cd-icon" data-cd-close aria-label="{{ t.close_label }}">{{ icon('x') }}</button>
+    </header>
+    <div class="cd-body">
+      <p class="cd-loading" role="status" data-cd-loading>{{ t.cd_prepare }}</p>
+      <div data-cd-fields hidden>
+        <div class="cd-line">
+          <label for="cd-topic">{{ t.team_question }}</label>
+          <button type="button" class="cd-link" data-cd-context hidden>{{ icon('plus') }}{{ t.cd_add_context }}</button>
+        </div>
+        <textarea id="cd-topic" name="topic" rows="3" maxlength="12000" required dir="auto" placeholder="{{ t.cd_question }}"></textarea>
+        <p class="warn" role="status" data-cd-timing hidden>{{ t.cd_timing }}</p>
+        <p class="muted" data-cd-reference hidden>{{ t.cd_reference }}</p>
+        <div class="cd-key warn" role="alert" data-cd-key hidden>
+          {{ icon('key') }}{{ t.more_key }}
+          <button type="button" class="cd-link" data-cd-scrub>{{ t.more_key_out }}</button>
+        </div>
+        <div class="cd-line cd-people-title">
+          <h3>{{ t.cd_who }} <span class="muted" data-cd-count></span></h3>
+          <button type="button" class="cd-link" data-cd-add>{{ t.th_add_model }}</button>
+        </div>
+        <div class="cd-people" data-cd-people></div>
+        <button type="button" class="cd-link" data-cd-suggest title="{{ t.team_hint }}" hidden>{{ icon('spark') }}{{ t.team_suggest }}</button>
+        <template data-cd-row>
+          <div class="cd-person">
+            <span class="cd-num" aria-hidden="true"></span>
+            <select data-cd-model required aria-label="{{ t.th_choose_model }}"></select>
+            <button type="button" class="cd-icon" data-cd-remove aria-label="{{ t.th_remove_model }}" title="{{ t.th_remove_model }}">{{ icon('x') }}</button>
+            <small class="muted" data-cd-quota hidden></small>
+          </div>
+        </template>
+        <p role="status" class="cd-error" data-cd-duplicate hidden>{{ t.cd_changed }}</p>
+        <label class="cd-pay warn" data-cd-pay hidden><input type="checkbox" name="pay">{{ t.cd_metered }}</label>
+        <details data-cd-advanced>
+          <summary>{{ icon('sliders') }}{{ t.th_advanced }}{{ icon('down') }}</summary>
+          <label for="cd-folder">{{ t.th_folder }}</label>
+          <select id="cd-folder" name="folder"><option value="">{{ t.th_no_folder }}</option></select>
+          <div class="cd-pair">
+            <label>{{ t.th_mode }}
+              <select name="mode">
+                <option value="council">{{ t.team_council }}</option>
+                <option value="open_floor">{{ t.team_floor }}</option>
+              </select>
+            </label>
+            <label>{{ t.th_moderator }}<select name="moderator"></select></label>
+            <label data-cd-rounds>{{ t.th_rounds }}
+              <select name="rounds">{% for n in range(4) %}<option{% if n == 1 %} selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+            </label>
+            <label data-cd-turns hidden>{{ t.th_max_turns }}<input type="number" name="turns" value="6" min="2" max="30" disabled></label>
+          </div>
+          <p class="muted">{{ t.cd_scope }}</p>
+        </details>
+      </div>
+      <p role="alert" class="cd-error" data-cd-error hidden></p>
+    </div>
+    <footer class="cd-actions">
+      <a class="cd-link" href="/townhall#council" data-debate-advanced>{{ t.cd_full }}{{ icon('right') }}</a>
+      <button type="button" class="btn ghost" data-cd-plain hidden>{{ t.cd_plain }}</button>
+      <button type="submit" class="btn primary" data-cd-start disabled>{{ icon('play') }}{{ t.cd_start }}</button>
+    </footer>
+  </form>
+</dialog>

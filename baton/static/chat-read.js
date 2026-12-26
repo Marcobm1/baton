@@ -8,7 +8,7 @@
   "use strict";
   const log = document.querySelector("[data-chat-root] [data-log], [data-saved-log]");
   if (!("speechSynthesis" in window) || !log) return;
-  const T = JSON.parse(document.getElementById("chat-strings").textContent).read || {}, t = key => T[key] || key;
+  const T = window.BatonChat.strings.read || {}, t = key => T[key] || key;
   const icon = name => window.HuoIcon.el(name), LANG = document.documentElement.lang === "es" ? "es" : "en";
   const KEEP = "huo-read", SPEEDS = [.75, 1, 1.25, 1.5, 1.75, 2];
   // What a listener does not need: controls, code, drawings. A long formula is said to be one.

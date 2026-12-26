@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -29,12 +30,15 @@ updated: 2026-12-24
 def _projects(tmp_path, monkeypatch, lang="en"):
     app = _web(tmp_path, monkeypatch, tmp_path, tmp_path / "gates", lang=lang).app
     mine = {"App": "- [ ] (Marco) Check the release on the phone and say whether the letters are large enough\n- [ ] (Marco) Choose a name\n", "Site": "- [ ] (Marco) Renew the domain\n", "Notes": ""}
+    priorities = {"App": "high", "Site": "medium", "Notes": "low"}
     found = [github.Project(f"x/{name.lower()}", f"x/{name.lower()}", "STATUS.md", "main", False, f"https://github.com/x/{name.lower()}", None,
-                            parse(STATUS.format(name=name, priority="high" if name == "App" else "low", mine=text), owner_tag="(Marco)")) for name, text in mine.items()]
+                            parse(STATUS.format(name=name, priority=priorities[name], mine=text), owner_tag="(Marco)")) for name, text in mine.items()]
 
     async def load(self, force=False):
         return found, []
     monkeypatch.setattr(github.Hub, "load", load)
+    # Enter on a single match navigates to the project, which also loads its open PRs.
+    monkeypatch.setattr(github.Hub, "open_pulls", AsyncMock(return_value=[]))
     return app
 
 

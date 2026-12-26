@@ -194,7 +194,10 @@ outline follows [keyboard navigation](chat-list.md#keyboard-navigation-hx-142).
   the projects keeps their colours. A dashed ring labels queued work and a solid blue dot labels running work.
   The local Projects filter matches words across the name, repository and visible work. It ignores case
   and accents and survives live refreshes. Escape clears it. Enter opens a single match. It only filters
-  the selected status. Tasks reserve a column for the queue grip. Wide layouts align the source and time
+  the selected status. The available width accounts for the resizable sidebar. A narrow project list
+  moves priority and progress below the next step. Task search keeps a short prompt at 320 px. The
+  field description lists what it searches and the icon buttons keep their accessible names.
+  Tasks reserve a column for the queue grip. Wide layouts align the source and time
   and keep search beside History. Phones keep the grip at the right and search above the tab bar.
   Inbox counts unread rows that are currently available to mark as read and gives them a tinted preview.
 - **Forms.** The selected agent in New task has a check mark beside its name. Settings shows the next
@@ -203,6 +206,10 @@ outline follows [keyboard navigation](chat-list.md#keyboard-navigation-hx-142).
 
 The [before and after captures](screenshots/hx-142/) use invented data. Compare the same conversation
 and project list at 1440 px, and the same new chat, task list and inbox at 390 px.
+The 960 px examples use the largest UI text and a 460 px sidebar. Compare the first HX-142 layout
+(`629ec38a`) with the final container rules for Projects
+([before](screenshots/hx-142/before-wide-list-960-dark.png) and [after](screenshots/hx-142/after-wide-list-960-dark.png))
+and Tasks ([before](screenshots/hx-142/before-wide-list-960-light.png) and [after](screenshots/hx-142/after-wide-list-960-light.png)).
 
 ## Theme
 

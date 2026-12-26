@@ -86,6 +86,12 @@
 .paper-night #tasks-live .task-repo { font-weight: 500; }
 .paper-night #tasks-live .task-card[hidden] { display: none; }
 @media (min-width: 900px) {
+  .paper-night .page-head:has(+ #tasks-live) { container: task-heading / inline-size; }
+  @container task-heading (max-width: 29rem) {
+    .page-head-actions { display: contents; }
+    .page-head-actions .live-status { flex: 1 1 70%; text-align: right; }
+    .page-head-actions .btn.ghost { margin-left: auto; }
+  }
   /* The snooze list owns visibility, including when the owner shows hidden rows. */
   .paper-night :where(#tasks-live) .task-card { display: grid; }
   .paper-night #tasks-live .task-card {
@@ -95,6 +101,12 @@
   .paper-night #tasks-live .queue-moves { grid-area: 1 / 1; justify-self: center; }
   .paper-night #tasks-live .task-body { grid-area: 1 / 2; }
   .paper-night #tasks-live .task-title::after { left: -2.35rem; right: -1rem; }
+  .paper-night #tasks-live .task-search input.task-search-input { height: 36px; padding-block: .35rem; }
+  @container task-board (max-width: 29rem) {
+    .paper-night #tasks-live .task-search .btn { min-width: 36px; padding-inline: .5rem; justify-content: center; }
+    .task-search .btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .paper-night #tasks-live .task-search-input::placeholder { font-size: var(--fs-md); }
+  }
   @container task-board (min-width: 40rem) {
     .paper-night #tasks-live #history { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 1.25rem; align-items: center; }
     .paper-night #tasks-live #history > * { grid-column: 1 / -1; min-width: 0; }
@@ -103,7 +115,6 @@
     .paper-night #tasks-live #history .task-search-bar { display: contents; }
     .paper-night #tasks-live .task-search { grid-area: 1 / 2; justify-self: end; width: min(100%, 32rem); }
     .paper-night #tasks-live .task-filter-panel { grid-column: 1 / -1; }
-    .paper-night #tasks-live .task-search input.task-search-input { height: 36px; padding-block: .35rem; }
   }
   @container task-board (min-width: 49rem) {
     .paper-night #tasks-live .task-body {

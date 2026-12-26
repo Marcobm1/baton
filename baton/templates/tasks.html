@@ -145,7 +145,7 @@
       {%- for key, value in base.items() if value and key != 'q' %}
       <input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
       <input class="task-search-input" type="search" name="q" value="{{ query }}" maxlength="100" autocomplete="off"
-             enterkeyhint="search" aria-label="{{ t.search_tasks }}" placeholder="{{ t.search_tasks_ph }}">
+             enterkeyhint="search" aria-label="{{ t.search_tasks }}" placeholder="{{ t.search_tasks }}" title="{{ t.search_task_fields }}">
       <button class="btn small task-search-go" type="submit" title="{{ t.search_go }}">{{ icon('search') }}<span>{{ t.search_go }}</span></button>
       {% set filters_label = t.filters_btn ~ (' · ' ~ filters_on if filters_on else '') %}
       <button class="btn ghost small filters-btn" type="button" data-filters-toggle aria-expanded="false" title="{{ filters_label }}"

@@ -10,9 +10,10 @@ from typing import Any
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse
 
-from .. import agent_health, agent_prefs, agents
+from .. import agent_accounts, agent_health, agent_prefs, agents
 from ..agent_updates import UPDATE_LIMIT, WORDS, UpdateRefused
 from ..agents import AGENTS, REVIEWED_AGENTS
+from ..sandbox import setup_text
 from ..task_card import AGENT_MARKS, short_duration
 from ..task_models import readable_model_name, renew
 from .chat import _json_body
@@ -130,6 +131,36 @@ def _look(ctx: AppContext, force: bool = False) -> None:
 
 
 # ------------------------------------------------------------ what is wrong with it
+
+@router.post("/api/agent-setup")
+async def sandbox_status(request: Request, agent: str = "", ctx: AppContext = CTX):
+    """The same display hint as /chat. No change of permissions or launch here."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    if agent not in agent_accounts.PROVIDERS or agent in await asyncio.to_thread(lambda: ctx.agent_prefs["off"]):
+        raise HTTPException(404, "Unknown agent")
+    steps = await asyncio.to_thread(ctx.agent_chats.sandbox_setup, agent)
+    return JSONResponse({"ready": not steps, "hint": setup_text(ctx.t, steps)}, headers=_PRIVATE)
+
+
+@router.post("/api/agent-accounts")
+async def accounts(request: Request, ctx: AppContext = CTX):
+    """Only explicit clicks check sessions. Overlapping requests share one scan per app."""
+    ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
+    state = request.app.state
+
+    async def check():
+        try:
+            off = await asyncio.to_thread(lambda: ctx.agent_prefs["off"])
+            return await agent_accounts.discover(ctx.agent_versions, off)
+        finally:
+            state.agent_account_scan = None
+
+    scan = getattr(state, "agent_account_scan", None)
+    if scan is None:
+        scan = state.agent_account_scan = asyncio.create_task(check())
+    # Closing one tab leaves the shared check running for the others.
+    return JSONResponse({"accounts": await asyncio.shield(scan)}, headers=_PRIVATE)
+
 
 @router.get("/api/agent-health")
 async def health(agent: str = "", ctx: AppContext = CTX):

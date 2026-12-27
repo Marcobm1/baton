@@ -117,6 +117,8 @@ def test_sent_message_stays_at_the_top(chromium, claude_app):  # noqa: F811
         assert page.evaluate("localStorage.getItem('baton-chat-keep-top')") == "0"
         page.locator("[data-chat-menu] summary").click()
         _send(page, expect, "long", 3)
+        # A newly inserted bubble is already at the bottom before its streamed text is drawn.
+        expect(page.locator(".msg-assistant").last).to_contain_text("Paragraph 60 of the long answer.")
         page.wait_for_function("() => { const b = document.querySelector('[data-chat-scroll]');"
                                " return b.scrollHeight - b.scrollTop - b.clientHeight < 4; }")
         assert page.evaluate(OWN_TOP)["top"] < 0          # his message went up out of view

@@ -759,9 +759,7 @@
       root.classList.toggle("has-thread", !!state.threadId);   // HX-13: a started chat needs a shorter composer
       if (title !== undefined) state.title = title || "";
       else if (!state.threadId) state.title = "";
-      if (titleEl) {
-        titleEl.textContent = state.title || (state.threadId ? (labels.untitled || "Untitled") : (labels.newChat || "New chat"));
-      }
+      paintTitle();
       toTaskLinks.forEach(function (a) {
         a.hidden = !state.threadId && !a.hasAttribute("data-debate-open");
         var to = a.dataset.toTask.split("#");        // HX-04: a task, a debate or a team, each on its own form
@@ -774,11 +772,27 @@
       if (deleteBtn) deleteBtn.disabled = !state.threadId;
     }
 
+    function paintTitle() {
+      if (!titleEl) return;
+      var name = state.title || (state.threadId ? (labels.untitled || "Untitled") : (labels.newChat || "New chat"));
+      if (!state.threadId || !renameBtn) { titleEl.textContent = name; return; }
+      var button = titleEl.querySelector(".title-edit");
+      if (!button) {
+        button = document.createElement("button");
+        button.className = "title-edit";
+        button.type = "button";
+        button.append(document.createElement("span"), icon("edit"));
+        button.addEventListener("click", function () { renameBtn.click(); });
+        titleEl.replaceChildren(button);
+      }
+      button.firstChild.textContent = name;
+      button.title = (labels.renameLabel || labels.rename) + " · " + name;
+      button.setAttribute("aria-label", button.title);
+    }
+
     function setTitle(title) {
       state.title = title || "";
-      if (titleEl) {
-        titleEl.textContent = state.title || (state.threadId ? (labels.untitled || "Untitled") : (labels.newChat || "New chat"));
-      }
+      paintTitle();
     }
 
     // "/tmp/x/scratch (pruebas)" or "C:\Users\me\scratch (pruebas)" -> "scratch (pruebas)".
@@ -818,6 +832,9 @@
         var id = state.threadId;
         renameInPlace(titleEl, state.title || "", {
           label: labels.renameLabel || labels.rename || "Rename",
+          onClose: function () {
+            if (document.activeElement === document.body && id === state.threadId) titleEl.querySelector(".title-edit")?.focus();
+          },
           onSave: function (cleanTitle) {
             fetch("/api/chat-threads/" + encodeURIComponent(id), {
               method: "PATCH",
@@ -1673,6 +1690,8 @@
 
     function positionPopover(btn) {
       if (!popover || !form || !btn) return;
+      var top = form.getBoundingClientRect().top;
+      popover.style.maxHeight = "min(30rem, " + Math.max(100, top - 18) + "px)";
       if (window.innerWidth < 600) {
         popover.style.left = "";
         return;
@@ -1707,7 +1726,7 @@
       var favourites = Array.from(selectEl.querySelectorAll('optgroup[data-catalog-key="fav"] option')).filter(function (one) { return !one.hidden; });
       var listWrap = mk("div", "cc-pop-list");
       var searchInput = null;
-      if (allOpts.length > 8) {
+      if (allOpts.length > 8 || cfg.id === "model") {
         searchInput = mk("input", "cc-pop-search");
         searchInput.type = "search";
         searchInput.placeholder = labels.filterModels || "Filter…";
@@ -1726,12 +1745,16 @@
           if (opt.hidden) return false;          // HX-68: taken out of the lists
           var text = (opt.textContent || "").trim();
           var val = opt.value || "";
-          if (q && text.toLowerCase().indexOf(q) < 0 && val.toLowerCase().indexOf(q) < 0) return false;
-          var active = opt.value === selectEl.value;
+          if (q && cfg.id !== "model" && text.toLowerCase().indexOf(q) < 0 && val.toLowerCase().indexOf(q) < 0) return false;
+          var active = opt.value === (extra.activeModel || selectEl.value);
           var row = mk("button", "cc-pop-opt" + (active ? " is-active" : ""));
           row.type = "button";
           row.disabled = !!opt.disabled;
           if (active) row.setAttribute("aria-current", "true");
+          if (cfg.id === "model" || cfg.id === "agent") {
+            row.appendChild(window.HuoModelPicker.logo(cfg.id === "agent" ? val : extra.provider || root.dataset.agent));
+          }
+          row.title = text;
           var main = mk("span", "cc-pop-opt-main", text);
           row.appendChild(main);
           var right = mk("span", "cc-pop-opt-right");
@@ -1751,8 +1774,10 @@
           }
           row.appendChild(right);
           row.addEventListener("click", function () {
-            selectEl.value = opt.value;
-            selectEl.dispatchEvent(new Event("change", { bubbles: true }));
+            if (!active || (cfg.id !== "agent" && cfg.id !== "model")) {
+              selectEl.value = opt.value;
+              selectEl.dispatchEvent(new Event("change", { bubbles: true }));
+            }
             close(false);
             sync();
             var box = root.querySelector("[data-text]");
@@ -1783,7 +1808,10 @@
           return true;
         }
 
-        if (hasGroups) {
+        if (q && cfg.id === "model") {
+          window.HuoModelPicker.rank(allOpts, q).forEach(addOpt);
+          if (!listWrap.childElementCount) listWrap.appendChild(mk("p", "cc-provider-note", popover.dataset.noMatch));
+        } else if (hasGroups) {
           children.forEach(function (grp) {
             if (grp.tagName !== "OPTGROUP") return;
             var grpOpts = Array.from(grp.children);
@@ -1834,7 +1862,7 @@
 
     function focusInsidePopover() {
       if (!popover) return;
-      var target = popover.querySelector(".cc-pop-search") ||
+      var target = (!window.matchMedia("(pointer: coarse)").matches && popover.querySelector(".cc-pop-search")) ||
         popover.querySelector(".cc-pop-opt.is-active:not(:disabled), .cc-pop-mode.is-active:not(:disabled)") ||
         popover.querySelector("button:not(:disabled), input:not(:disabled), a[href]");
       if (target && typeof target.focus === "function") target.focus();
@@ -1851,6 +1879,7 @@
       openId = id;
       btn.setAttribute("aria-expanded", "true");
       popover.innerHTML = "";
+      popover.dataset.picker = id;
       var head = mk("div", "cc-pop-head");
       var titleEl = mk("span", "cc-pop-title", cfg.title || id);
       titleEl.id = "cc-pop-title";
@@ -1883,8 +1912,13 @@
           line.appendChild(b);
         });
       }
-      popover.classList.toggle("is-tall", alsoOf(cfg).length > 0);
+      popover.classList.toggle("is-tall", id === "model" || alsoOf(cfg).length > 0);
       if (cfg.opened) cfg.opened(body);
+      if (cfg.browse && cfg.browse.allowed()) {
+        window.HuoModelPicker.providers(popover, root.dataset.agent, cfg.browse.agents, cfg.browse, function (target, select, id) {
+          renderSelectList(target, cfg, select, {provider: id});
+        });
+      }
       popover.hidden = false;
       positionPopover(btn);
       focusInsidePopover();
@@ -1941,7 +1975,7 @@
 
     if (popover) {
       popover.addEventListener("keydown", function (ev) {
-        if (!openId) return;
+        if (!openId || ev.isComposing) return;
         if (ev.key === "Escape") {
           ev.preventDefault();
           ev.stopPropagation();
@@ -1950,18 +1984,25 @@
         }
         // HX-92: a favourite by its number. Where he writes to search it takes Alt: "5" may be a version.
         var nth = !ev.ctrlKey && !ev.metaKey && !ev.shiftKey && (ev.altKey || !ev.target.closest("input, select, textarea")) && /^(?:Digit|Numpad)([1-9])$/.exec(ev.code || "");
-        var fav = nth && popover.querySelector('[data-fav="' + nth[1] + '"]:not(:disabled)');
+        var fav = nth && popover.querySelector('.cc-pop-body:not([hidden]) [data-fav="' + nth[1] + '"]:not(:disabled)');
         if (nth && (fav || ev.altKey)) {
           ev.preventDefault();
           ev.stopPropagation();
           if (fav) fav.click();
           return;
         }
-        var optsList = Array.from(popover.querySelectorAll(".cc-pop-opt:not(:disabled), .cc-pop-mode:not(:disabled)"));
-        if (!optsList.length) return;
+        var optsList = Array.from(popover.querySelectorAll(".cc-pop-opt:not(:disabled), .cc-pop-mode:not(:disabled)"))
+          .filter(function (row) { return !row.closest("[hidden]"); });
+        if (!optsList.length) {
+          if (ev.key === "Enter" && ev.target.matches(".cc-pop-search")) ev.preventDefault();
+          return;
+        }
         var active = document.activeElement;
         if (active && active.classList && active.classList.contains("cc-pop-search")) {
-          if (ev.key === "ArrowDown") {
+          if (ev.key === "Enter") {
+            ev.preventDefault();
+            optsList[0].click();
+          } else if (ev.key === "ArrowDown") {
             ev.preventDefault();
             optsList[0].focus();
           }
@@ -3688,9 +3729,16 @@
     localStorage.setItem("baton-chat-agent", sw.value);
   } catch (e) {}
   sw.addEventListener("change", function () {
+    var current = window.HuoChatAccount;
+    if (current && sw.value !== "local" && current.canBrowse()) {
+      var to = sw.value;
+      sw.value = current.agent;
+      current.pick(to);
+      return;
+    }
     try { localStorage.setItem("baton-chat-agent", sw.value); } catch (e) {}
     // What another app shared goes along while nobody has taken it (HX-85).
     var aide = new URLSearchParams(location.search).get("aide");         // HX-108: still the same helper
-    location.href = "/chat?agent=" + encodeURIComponent(sw.value) + (aide ? "&aide=" + encodeURIComponent(aide) : "") + (params.has("shared") && !document.querySelector("[data-chat-root] [data-text]") ? "&shared=1" : "");
+    location.href = "/chat?agent=" + encodeURIComponent(sw.value) + "&switch=1" + (aide ? "&aide=" + encodeURIComponent(aide) : "") + (params.has("shared") && !document.querySelector("[data-chat-root] [data-text]") ? "&shared=1" : "");
   });
 })();

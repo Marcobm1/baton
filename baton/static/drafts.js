@@ -178,6 +178,23 @@
         put(empty());
         restore();
       },
+      // A provider switch navigates away. Verify the destination before removing
+      // the original. Two different drafts keep their own keys until the user chooses.
+      carryText: function (next, useExisting) {
+        var text = fields.text.value;
+        if (!text.trim() || next === key) return "ok";
+        if (!key) return "blocked";
+        var existing = read(next);
+        if (existing && existing.v.text && existing.v.text !== text) {
+          save();
+          if (read(key)?.v.text !== text) return "blocked";
+          return useExisting ? "ok" : "conflict";
+        }
+        write(next, { text: text });
+        if (read(next)?.v.text !== text) return "blocked";
+        api.rekey(next);
+        return "ok";
+      },
       // The conversation got its id: the text typed so far follows it.
       rekey: function (next) {
         if (next === key) return;

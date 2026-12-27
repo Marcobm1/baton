@@ -550,15 +550,18 @@ SOFTWARE.
     try { earlierFolded = localStorage.getItem("huo-earlier-folded") !== "0"; } catch (e) { /* silent: folded */ }
     if (grouping) {
       try {
-        if (localStorage.getItem(viewKey) === "project") grouping.value = "project";
+        var savedView = localStorage.getItem(viewKey);
+        if (savedView === "project" || savedView === "compact") grouping.value = savedView;
       } catch (e) { /* silent: no storage, use the chronological view */ }
       var label = document.querySelector("[data-history-label]");
       function viewLabel() {
+        listEl.classList.toggle("is-compact", grouping.value === "compact");
         if (!label) return;
         label.textContent = grouping.selectedOptions[0].text;
         grouping.parentElement.title = grouping.getAttribute("aria-label") + " · " + label.textContent;
       }
       viewLabel();
+      var previousLayout = layout();
       grouping.addEventListener("change", function () {
         viewLabel();
         // The archived ones are a place to visit, not a view to come back to (HX-10).
@@ -566,10 +569,14 @@ SOFTWARE.
           try { localStorage.setItem(viewKey, grouping.value); }
           catch (e) { /* silent: keep this choice for the current page */ }
         }
+        // The date and compact views share rows and data. A CSS change is sufficient.
+        if (previousLayout === layout()) return;
+        previousLayout = layout();
         shown = PAGE;
         refresh();
       });
     }
+    function layout() { return grouping && grouping.value === "compact" ? "date" : grouping && grouping.value; }
     function showArchived() { return !!grouping && grouping.value === "archived"; }
     var awayOpen = false;                       // HX-58: the ones he put off
     var PAGE = 60, shown = PAGE, total = Number(first.total) || 0;
@@ -880,7 +887,7 @@ SOFTWARE.
     wide.addEventListener("change", function () { drawnAs = ""; if (!still()) render(lastThreads); });      // what can be dragged
     function render(threads) {
       var scroll = listEl.scrollTop;
-      var now = JSON.stringify([threads, activeId, total, grouping && grouping.value, searchEl && searchEl.value.trim(),
+      var now = JSON.stringify([threads, activeId, total, layout(), searchEl && searchEl.value.trim(),
         localState, mine, here(), Object.keys(hiddenThreads), away, awayOpen, pinnedProjects, dressedAs, L.looks(), (threads || []).map(hasDraft), Array.from(folded), Array.from(expanded),
         new Date().toDateString()]);
       if (now === drawnAs && !listEl.querySelector(".rename-input, .thread-more:disabled")) {
@@ -986,7 +993,10 @@ SOFTWARE.
           clock.dataset.since = th.since;
           clock.textContent = spent(th.since);
           clocks.push(clock);
-          when.append(" ", clock);
+          var progress = document.createElement("span");
+          progress.className = "thread-progress";
+          progress.textContent = when.textContent + " ";
+          when.replaceChildren(progress, clock);
         }
         if (th.updated_at) when.dateTime = new Date(th.updated_at * 1000).toISOString();
         top.appendChild(when);

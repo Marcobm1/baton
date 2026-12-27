@@ -1447,6 +1447,9 @@ html[data-tab-hidden] :is(.ag-dot, .conn-dot, .thread-dot .icon), html[data-tab-
 @container project-board (max-width: 42rem) {
   #projects .project-find { width: 100%; }
 }
+@container project-board (max-width: 26rem) {
+  #projects .project-create span { display: none; }
+}
 @container project-board (max-width: 36rem) {
   #projects .proj-head-actions { width: 100%; gap: .45rem; }
   #projects .proj-head-actions .live-status { flex: 1; }
@@ -1462,7 +1465,7 @@ html[data-tab-hidden] :is(.ag-dot, .conn-dot, .thread-dot .icon), html[data-tab-
   #projects .project-filter:not([hidden]) ~ .live-status { order: 2; flex-basis: 100%; }
   #projects .project-filter:not([hidden]) ~ .live-status:not(.is-failed) { display: none; }
   #projects .page-head { margin-bottom: .6rem; }
-  #projects .project-create { padding-inline: .65rem; }
+  #projects .project-create { padding-inline: .65rem; min-width: 44px; justify-content: center; }
   #projects .proj-head-actions .btn.ghost { min-width: 44px; justify-content: center; }
   .project-line { grid-template-columns: 26px minmax(0, 1fr) min(42%, 7rem); gap: .2rem .55rem;
     padding: .6rem 2.85rem .6rem .15rem; align-items: start; }

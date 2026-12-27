@@ -19,9 +19,10 @@
       </select>
       {% endif %}
       {{ m.live_status() }}
+      {% if with_accounts %}<button type="button" class="btn ghost small" data-accounts-open title="{{ t.ac_open }}" aria-label="{{ t.ac_open }}">{{ icon('plug') }}<span>{{ t.ac_open }}</span></button>{% endif %}
       <a class="btn ghost small" title="{{ t.refresh }}" aria-label="{{ t.refresh }}" href="/?refresh=1{% if status_filter != 'all' %}&amp;status={{ status_filter }}{% endif %}">{{ icon('reload') }}</a>
       <button type="button" class="btn ghost small" data-project-do="sources" title="{{ t.cp_add }}" aria-label="{{ t.cp_add }}">{{ icon('folder-add') }}</button>
-      <a class="btn project-create" href="/tasks/new">{{ icon("plus") }} {{ t.task_button }}</a>
+      <a class="btn project-create" href="/tasks/new" aria-label="{{ t.task_button }}" title="{{ t.task_button }}">{{ icon("plus") }} <span>{{ t.task_button }}</span></a>
     </div>
   </div>
   {% if count %}

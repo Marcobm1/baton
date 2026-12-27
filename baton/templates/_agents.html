@@ -3,6 +3,7 @@
 {% macro effort_name(e) %}{{ t['ag_effort_' ~ e] if e in ('xhigh', 'max') else t['chat_effort_' ~ e] }}{% endmacro %}
 <section class="set-group" id="agents" aria-labelledby="set-agents" data-agents-board>
   <div class="agent-top"><h3 id="set-agents">{{ t.agv_title }}</h3>
+    {% if with_accounts %}<button type="button" class="btn ghost small" data-accounts-open title="{{ t.ac_open }}" aria-label="{{ t.ac_open }}">{{ icon('plug') }}<span>{{ t.ac_open }}</span></button>{% endif %}
     <span class="muted small" data-agents-when role="status"></span>
     <button type="button" class="btn ghost small" data-agents-check hidden>{{ icon('reload') }}{{ t.agv_check }}</button></div>
   <div class="set-card">

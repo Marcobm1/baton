@@ -1,0 +1,32 @@
+<dialog class="accounts" data-accounts aria-labelledby="accounts-title" aria-describedby="accounts-info"
+        data-wait="{{ t.ac_wait }}" data-ready="{{ t.ac_ready }}" data-signed-out="{{ t.ac_signed_out }}"
+        data-off="{{ t.ac_off }}" data-unknown="{{ t.ac_unknown }}" data-missing="{{ t.ac_missing }}">
+  <header>
+    <h2 id="accounts-title">{{ t.ac_open }}</h2>
+    <button class="btn ghost small" type="button" data-accounts-close aria-label="{{ t.close_label }}" autofocus>{{ icon('x') }}</button>
+  </header>
+  <p id="accounts-info">{{ t.ac_note }}</p>
+  <div aria-live="polite">
+    {% for key, name, provider, login in [('codex', t.ag_codex, 'ChatGPT', 'codex login'), ('claude-code', t.ag_claude, 'Anthropic', 'claude auth login'), ('gemini', t.ag_gemini, 'Google', 'agy login')] %}
+    <section data-account="{{ key }}">
+      <span class="agent-logo" aria-hidden="true"></span>
+      <div>
+        <strong>{{ name }}</strong> · {{ provider }}
+        <div data-account-status></div>
+        <code hidden>{{ login }}</code>
+      </div>
+      <a class="btn small ghost" data-manage href="/settings#agent-{{ key }}" hidden>{{ t.ac_manage }}</a>
+      <a class="btn small ghost" data-account-chat href="/chat?agent={{ key }}&amp;switch=1" aria-label="{{ t.chat_nav }} · {{ name }}" hidden>{{ t.chat_nav }} {{ icon('right') }}</a>
+      <div class="account-use" hidden>
+        <p>{{ t.ac_risk }}{% if key == 'gemini' %} {{ t.ac_gemini }}{% endif %}</p>
+        <button type="button" class="btn" data-use-account>{{ t.ac_host.format(agent=name) }}</button>
+      </div>
+    </section>
+    {% endfor %}
+    <p role="alert" hidden>{{ t.ac_error }}</p>
+  </div>
+  <footer>
+    <button class="btn ghost small" type="button" data-accounts-retry>{{ icon('reload') }}{{ t.ac_retry }}</button>
+  </footer>
+</dialog>
+<script src="/static/agent-accounts.js?v={{ css_v }}" defer></script>

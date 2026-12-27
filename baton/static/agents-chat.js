@@ -787,6 +787,47 @@
     header.setContext(label, branch, opt ? opt.value : "");
   }
   var agentSel = $("[data-agent-switch]");
+  // The host is a per-chat decision. Confirm stays the default after a session scan.
+  function canBrowse() {
+    return !!window.HuoAgents && !chat && !threadId && !busy && !aide && !boot.shared &&
+      !attachments.busy() && !attachments.list().length && !attachments.docs().length && !attachments.files().length &&
+      !resumeSel?.value && !window.HuoCopy?.pending();
+  }
+  function pickProvider(id, model, useExisting) {
+    if (!canBrowse() || id === agent || !Array.from(agentSel.options).some(o => o.value === id && !o.disabled)) return;
+    var words = window.HuoAgents.words;
+    var key = "chat:" + id + ":new", mine = view, draft = text.value, folder = folderSel.value;
+    var result = draft.trim() ? drafts.carryText?.(key, useExisting) : "ok";
+    if (result === "conflict") {
+      window.BatonNotify.toast(words.agm_draft_conflict, { ms: 12000, action: {
+        label: words.agm_draft_open, onClick: function () {
+          if (view === mine && text.value === draft && folderSel.value === folder) pickProvider(id, model, true);
+        }
+      } });
+      return;
+    }
+    if (result !== "ok") { window.BatonNotify.toast(words.agm_draft_blocked, { kind: "bad" }); return; }
+    var params = new URLSearchParams({agent: id});
+    if (model) params.set("model", model);
+    params.set("folder", folder);
+    params.set("switch", "1");
+    location.href = "/chat?" + params;
+  }
+  window.HuoChatAccount = {
+    agent: agent, canBrowse: canBrowse, pick: pickProvider,
+    canUse: function (id) {
+      return id === agent && !!hostRadio && !hostRadio.checked && !hostRadio.disabled &&
+        !chat && !threadId && !busy && !changing && !aide && !resumeSel?.value;
+    },
+    use: function (id) {
+      if (!this.canUse(id)) return;
+      byHand.mode = true;
+      hostRadio.checked = true;
+      updateFullMode();
+      syncComposer();
+      text.focus();
+    }
+  };
   // HX-20: the side panel follows this chat's folder; `wait` joins several steps in one look.
   window.HuoThread = function () { return threadId; };
   function folderMoved(wait) { document.dispatchEvent(new CustomEvent("huo:folder", { detail: { wait: wait || 0 } })); }
@@ -912,26 +953,34 @@
   // A new model or effort for a running conversation (GN-46). It is asked between
   // turns; the agent switches and says what is now in force, and the line it adds
   // to the conversation arrives with the next events.
-  var changing = false;
+  var changing = false, picking = false;
   function changeSettings(modelChanged) {
     if (!chat || busy || changing) { lock(chat); return; }
+    if (modelSel.value === chat.model && effortSel.value === chat.effort) return;
+    var mine = view, target = chat;
     var body = modelChanged ? { model: modelSel.value, effort: effortSel.value } : { effort: effortSel.value };
-    changing = true;
+    changing = picking = true;
+    form.setAttribute("aria-busy", "true");
     syncComposer();
     syncSend();
     setStatus(T.settings_changing);
     api("/api/agents/" + encodeURIComponent(chat.id) + "/settings", body)
       .then(function (info) {
-        chat = Object.assign(chat, info);
+        if (mine !== view || chat !== target) return;
+        Object.assign(chat, info);
         listen();
       })
       .catch(function (e) {
+        if (mine !== view || chat !== target) return;
         note("warn", T.settings_failed.replace("{error}", e.message || ""));
         if (e.status === 404) { forget(); lock(null); }
       })
       .then(function () {
-        changing = false;
+        if (mine !== view) return;
+        changing = picking = false;
+        form.removeAttribute("aria-busy");
         if (chat) lock(chat);
+        if (modelChanged) refreshQuota();
         setStatus("");
         syncSend();
       });
@@ -949,6 +998,7 @@
   // `web` (GN-193) turns Confirm's "Open web" on or off: also a new container.
   function changeMode(mode, web) {
     if (!chat || busy || changing) return;
+    var mine = view;
     changing = true;
     syncComposer();
     setStatus(T.mode_changing);
@@ -957,16 +1007,19 @@
     if (web !== undefined) body.open_web = !!web;
     api("/api/agents/" + encodeURIComponent(chat.id) + "/mode", body)
       .then(function (info) {
+        if (mine !== view) return;
         chat = info;
         after = 0;
         try { localStorage.setItem(STORE, JSON.stringify({ id: chat.id, thread_id: threadId })); } catch (e) {}
         listen();
       })
       .catch(function (e) {
+        if (mine !== view) return;
         note("warn", T.mode_failed.replace("{error}", e.message || ""));
         if (e.status === 404) { forget(); lock(null); }
       })
       .then(function () {
+        if (mine !== view) return;
         changing = false;
         if (chat) lock(chat);
         setStatus("");
@@ -1501,18 +1554,27 @@
     var parts = [q.exhausted ? T.quota_exhausted : limitText(q)];
     if (q.resets_at) parts.push(T.qchip_resets.replace("{time}", resetClock(q.resets_at)));
     if (q.age) parts.push(T.qchip_read.replace("{age}", q.age));
-    quotaChip.textContent = parts.join(" · ");
+    quotaChip.replaceChildren(el("strong", "", parts[0]));
+    parts.slice(1).forEach(function (part) { quotaChip.append(" · ", el("span", "", part)); });
     quotaChip.classList.toggle("is-bad", !!q.exhausted);
     quotaChip.classList.toggle("is-warn", !!q.warn && !q.exhausted);
     quotaChip.title = T.qchip_title.replace("{window}", (T.qchip_kinds || {})[q.kind] || q.kind || "");
   }
   function refreshQuota() {
     if (!quotaChip) return;
+    if (picking) return;
     var n = ++quotaAsk, model = chat ? chat.model : (modelSel.value || "");
+    if (quotaChip.dataset.model !== model) {
+      quotaChip.dataset.model = model;
+      renderQuota(null);
+    }
     fetch("/api/chat-quota?agent=" + encodeURIComponent(agent) + "&model=" + encodeURIComponent(model), { cache: "no-store" })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (d) { if (n === quotaAsk) renderQuota(d && d.chip); })
-      .catch(function () {});
+      .catch(function (error) {
+        if (n === quotaAsk) renderQuota(null);
+        console.warn("Could not read chat quota", error.name);
+      });
   }
   modelSel.addEventListener("change", refreshQuota);
 
@@ -1522,6 +1584,7 @@
   function syncSend() {
     BC.setSendState(send, !busy ? "send" : hasDraft() ? "queue" : "stop", T);
     if (charCount) charCount();
+    send.disabled = picking;
   }
 
   // ------------------------------------------------------------- queue
@@ -1659,9 +1722,10 @@
     labels: { locked: T.locked, filterModels: T.filter_models },
     chips: [
       { id: "agent", title: T.lbl_agent, select: agentSel, label: function () { return selectedLabel(agentSel); }, isLocked: function () { return !!chat; } },
-      { id: "model", title: T.lbl_model, select: modelSel, label: function () { return chat ? modelLabel(chat.model) : selectedLabel(modelSel); }, isLocked: function () { return !!chat && (busy || changing); }, selectExtra: function () { return { catalogTabs: catalogTabs(), isNew: function (model) { return newModels.indexOf(model) >= 0; }, star: window.HuoAgents && {
+      { id: "model", title: T.lbl_model, select: modelSel, label: function () { return chat && !picking ? modelLabel(chat.model) : selectedLabel(modelSel); }, isLocked: function () { return !!chat && (busy || changing); }, selectExtra: function () { return { activeModel: chat && chat.model, catalogTabs: catalogTabs(), isNew: function (model) { return newModels.indexOf(model) >= 0; }, star: window.HuoAgents && {
           name: window.HuoAgents.words.agm_fav, has: function (model) { return starred.indexOf(model) >= 0; },
           set: function (model, on) { return window.HuoAgents.mark(agent, model, "fav", on).then(renewModels); } } }; },
+        browse: { agents: agentSel, allowed: canBrowse, pick: pickProvider },
         settings: window.HuoAgents && { href: "/settings#agent-" + agent, name: window.HuoAgents.words.agm_settings },
         opened: function (body) {
           // The line goes over the search and the list, inside what scrolls on a phone.
@@ -1840,6 +1904,8 @@
   function left() { return Object.assign(new Error("left"), { left: true }); }
   function clearView(stays) {
     view++;
+    changing = picking = false;
+    form.removeAttribute("aria-busy");
     if (debateCopy) window.HuoCopy.restore(null);
     debateCopy = false;
     root.classList.remove("awaits-copy");
@@ -2129,15 +2195,19 @@
     T: T,
     labels: BC.listLabels(T),
     onNew: function () {
-      opening++;
       newChat();              // HX-108: as the button of the bar: with what a new one starts with, and of no helper
     },
     onSelect: function (th) {
       var mine = ++opening;                               // the last one he asked for, whichever comes first
       fetch("/api/chat-threads/" + encodeURIComponent(th.id), { cache: "no-store" })
         .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (full) { if (full && mine === opening) renderSavedThread(full); })
-        .catch(function () {});
+        .then(async function (full) {
+          if (!full || mine !== opening) return;
+          // Only a saved Full session needs the deferred readiness result.
+          if (full.mode === "full" && !full.live?.alive && root.dataset.setupPending) await setupCheck;
+          if (mine === opening) renderSavedThread(full);
+        })
+        .catch(function (error) { console.warn("Could not open the conversation", error.name); });
     },
     onRenamedActive: function (title) { header.setTitle(title); },
     onActiveMeta: function (th) {
@@ -2563,6 +2633,7 @@
   }
 
   async function ask(how) {
+    if (changing) return;     // Never send the draft to the previous model while a switch is pending.
     var other = !!(how && how.other), next = !!(how && how.next);
     if (window.HuoMore && window.HuoMore.holds()) return;
     if (!(how && how.plain) && header.requestDebate(false)) return;
@@ -2622,6 +2693,14 @@
       }
       if (waits(e, how)) { setBusy(false); return; }
       note("warn", T.error + " " + e.message);
+      if (e.status === 403 && !chat && confirmRadio?.checked && agent !== "opencode" &&
+          e.message.endsWith(T.confirm_host_hint) && document.querySelector("[data-accounts]")) {
+        var connect = el("button", "btn ghost small", document.getElementById("accounts-title").textContent);
+        connect.type = "button";
+        connect.dataset.accountsOpen = "";
+        connect.prepend(window.HuoIcon.el("plug"));
+        add(connect);
+      }
       if (e.status === 404) { forget(); lock(null); }
       setBusy(false);
     }
@@ -2719,6 +2798,7 @@
     btn.addEventListener("click", function () { newChat(); });
   });
   function newChat(stays) {
+    opening++;
     if (applied && !byHand.model) setModel(usual);      // the next one can be in another project
     clearView(stays);
     startAs();
@@ -2737,6 +2817,24 @@
   setStatus("");
   notes.refresh(folderSel.value);
   if (!boot.active_thread) startIn();
+  if (root.dataset.setupPending) {
+    // An informational probe may complete after a mode change. Never apply
+    // a preference or select a different permission level on its return.
+    var setupCheck = api("/api/agent-setup?agent=" + encodeURIComponent(agent)).then(function (result) {
+      if (typeof result.ready !== "boolean" || typeof result.hint !== "string") throw new Error("Invalid setup status");
+      sandboxReady = result.ready;
+      root.dataset.sandboxReady = sandboxReady ? "1" : "0";
+      root.dataset.sandboxSetup = root.dataset.confirmSetup = result.hint;
+    }).catch(function (error) {
+      console.warn("Could not check the agent container", error.name);
+      root.dataset.sandboxSetup = root.dataset.confirmSetup = root.dataset.setupPending;
+    }).then(function () {
+      delete root.dataset.setupPending;
+      updateFullMode();
+      syncComposer();
+      composer.redraw("mode");
+    });
+  }
   // HX-68: he changed a project in its dialog, or added one.
   document.addEventListener("huo:projects", function (ev) {
     var p = ev.detail.project, option = Array.from(folderSel.options).find(function (o) { return o.value === ev.detail.key; });
@@ -2766,7 +2864,8 @@
     var saved = null;
     try { saved = JSON.parse(localStorage.getItem(STORE) || "null"); } catch (e) {}
     // What a link or another app brings starts a conversation: it does not go into the last one (HX-85).
-    if (boot.linked_prompt || boot.shared || boot.aide) saved = null;
+    if (boot.linked_prompt || boot.linked_model || boot.shared || boot.aide ||
+        new URLSearchParams(location.search).get("switch") === "1") saved = null;
     // The draft belongs to the resumed conversation if there is one, else to a new chat.
     if (!(saved && saved.id)) drafts.switchTo(draftKey(""));
     if (saved && saved.id) {

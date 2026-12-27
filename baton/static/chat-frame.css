@@ -28,6 +28,16 @@
 .chat-meta-aide > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .empty-aide:not([hidden]) { display: inline-flex; flex-direction: column; align-items: center; gap: .5rem; color: var(--muted); font-size: var(--fs-base); text-decoration: none; } .empty-aide:hover { color: var(--ink); } .empty-aide .hp-face { width: 72px; height: 72px; border-radius: 18px; background: var(--row-on); }
 .paper-night .chat-topbar-title { order: 2; font-size: var(--fs-base); font-weight: 500; }
 .paper-night .chat-topbar .ag-full-badge { order: 3; }
+.chat-topbar-title .title-edit { display: flex; align-items: center; gap: .375rem; max-width: 100%; padding: 0;
+  color: inherit; background: transparent; border: 0; border-radius: var(--radius-xs); font: inherit; cursor: pointer; }
+.chat-topbar-title .title-edit span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-topbar-title .title-edit .icon { width: .875rem; height: .875rem; color: var(--muted); opacity: 0; flex: none; }
+.chat-topbar-title .title-edit:is(:hover, :focus-visible) .icon { opacity: 1; }
+.chat-topbar-title .title-edit:focus-visible { outline-offset: -2px; }
+@media (pointer: coarse) {
+  .chat-topbar-title .title-edit .icon { opacity: 1; }
+  .chat-topbar-title .title-edit { min-height: 44px; }
+}
 .paper-night .chat-topbar-actions { gap: .1rem; }
 .paper-night .chat-topbar-actions :is(.btn, .chat-menu-trigger) { min-height: 30px; height: 30px; min-width: 30px; padding: 0 .4rem; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); }
 .paper-night .chat-topbar-actions :is(.btn, .chat-menu-trigger):hover, .paper-night .chat-topbar-actions [aria-expanded="true"] { background: var(--row-on); color: var(--ink); }
@@ -101,6 +111,33 @@
 .paper-night .chat .chat-input.composer:focus-within { border-color: color-mix(in srgb, var(--focus) 64%, var(--line)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 9%, transparent); outline: 0; }
 .paper-night .chat .chat-input.composer textarea { min-height: 2rem; font: 400 var(--fs-base)/1.6 var(--sans); }
 .paper-night .chat .chat-input.composer textarea::placeholder { color: var(--faint); }
+/* HX-145. Give the last part of the transcript space behind the editor.
+   The same inset at the end lets the last message clear the controls. */
+:root:not([data-type-wide]) .chat { --chat-w: clamp(46rem, (100vw - var(--side-w)) * .82, 62rem); }
+.paper-night .chat .chat-input.composer { border-radius: 1rem; border-color: var(--line-strong);
+  box-shadow: inset 0 1px color-mix(in srgb, var(--ink) 3%, transparent), 0 3px 12px color-mix(in srgb, var(--ink) 5%, transparent); }
+.paper-night .chat .chat-input.composer:focus-within { border-color: color-mix(in srgb, var(--focus) 42%, var(--line-strong)); }
+.paper-night .chat .chat-input[aria-busy] .cc-chip-model { color: var(--accent-text); opacity: 1; }
+@supports (backdrop-filter: blur(1px)) {
+  @media (prefers-reduced-transparency: no-preference) and (prefers-contrast: no-preference) and (forced-colors: none) {
+    :root:not([data-type-contrast]) .chat.has-thread:not(.is-blank) { --under-editor: min(6.5rem, 14dvh); }
+    .paper-night .chat.has-thread .chat-scroll { margin-bottom: calc(-1 * var(--under-editor, 0px)); scroll-padding-bottom: var(--under-editor, 0px); }
+    .paper-night .chat.has-thread .chat-column { padding-bottom: calc(.4rem + var(--under-editor, 0px)); }
+    .paper-night .chat.has-thread .chat-dock { position: relative; background: linear-gradient(transparent, var(--bg) 95%); }
+    /* The editor and menu need independent backdrops. A filter directly on
+       the form would leave text behind the open menu sharp. */
+    :root:not([data-type-contrast]) .chat .chat-input.composer { background: transparent; z-index: 1; }
+    :root:not([data-type-contrast]) .chat .chat-input.composer::before {
+      content: ""; position: absolute; inset: 0; border-radius: inherit; z-index: -1; pointer-events: none;
+    }
+    :root:not([data-type-contrast]) .chat .chat-input.composer::before,
+    :root:not([data-type-contrast]) .chat .cc-popover:is([data-picker="model"], [data-picker="agent"]) {
+      background: color-mix(in srgb, var(--raised) 80%, transparent);
+      backdrop-filter: blur(14px) saturate(1.12);
+    }
+  }
+}
+
 .paper-night .composer-bar { margin-top: .15rem; margin-left: -.35rem; border: 0; padding: 0; gap: .35rem; }
 .paper-night .composer-chips { flex-wrap: nowrap; gap: .05rem; }
 .paper-night .composer-chips .cc-chip { height: 28px; min-height: 28px; padding: 0 .5rem; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); font: 400 var(--fs-md)/1 var(--sans); }
@@ -146,7 +183,9 @@
 .empty-debate .icon { width: .95rem; height: .95rem; }
 .chat-ideas .ideas-short { display: none; }
 @media (max-width: 440px) {
-  .paper-night .chat-empty { column-gap: .45rem; }
+  .paper-night .chat-empty { column-gap: .125rem; }
+  .paper-night .chat .empty-accounts { min-width: 44px; justify-content: center; }
+  .empty-accounts span { display: none; }
   .chat-ideas .ideas-long { display: none; }
   .chat-ideas .ideas-short { display: inline; }
 }
@@ -221,7 +260,10 @@
   .paper-night .chat:not(.has-thread).is-blank .chat-topbar-main:not(:has(.chat-topbar-meta > :not([hidden], .chat-meta-branch, [data-chat-folder-badge]))) > .chat-topbar-title { grid-row: 1 / 3; align-self: center; }
   .paper-night .chat-empty:not(.is-copying) .empty-branch:not([hidden]), .paper-night .chat .chat-ideas summary, .paper-night .chat .empty-debate { min-height: 44px; }
   .paper-night .chat .chat-topbar .chat-topbar-main:not(:has(.chat-topbar-meta > :not([hidden], .chat-meta-branch))) > :is(.chat-topbar-title, .rename-input) { grid-row: 1 / 3; align-self: center; }  /* HX-102: nothing under it */
-  .paper-night .chat .chat-topbar .chat-topbar-meta { grid-area: 2 / 3; display: flex; min-width: 0; margin: 0; }
+  /* Keep the tap target inside the two-line header. The next row still owns its links. */
+  .paper-night .chat .chat-topbar .chat-topbar-main > .chat-topbar-title:has(.title-edit) { grid-row: 1 / 3; align-self: center; }
+  .chat-topbar-main:has(.chat-topbar-meta > :not([hidden], .chat-meta-branch)) .title-edit { height: 44px; padding-bottom: 16px; }
+  .paper-night .chat .chat-topbar .chat-topbar-meta { align-self: end; grid-area: 2 / 3; display: flex; min-width: 0; margin: 0; }
   .paper-night .chat .chat-topbar .chat-meta-chip:not(.chat-meta-branch, [hidden]) { display: inline-flex; max-width: 100%; font-size: var(--fs-sm); line-height: 16px; }
   .chat-meta-chip .thread-mono { width: 14px; height: 14px; margin-right: .35rem; }
   .paper-night .chat .chat-topbar .chat-meta-aide:not([hidden]) + .chat-meta-chip:not(.chat-meta-branch) { display: none; }      /* no room for both, and the helper has one project */

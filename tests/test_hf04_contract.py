@@ -52,7 +52,11 @@ def test_history_previews_and_search_stay_read_only(tmp_path):
         assert first["pull"]["number"] == 42
         card = get("/pilot-a/card")
         assert card["said"] == {"role": "assistant", "text": get("/pilot-a")["messages"][-1]["content"]}
-        assert card["pulls"] == [{"title": "Align the workspace", "url": "https://github.com/sample/atlas/pull/42", "merged": True}]
+        assert card["pulls"] == [
+            {"title": "Align the workspace", "url": "https://github.com/sample/atlas/pull/42", "merged": True},
+            {"title": "Restore keyboard focus", "url": "https://github.com/sample/atlas/pull/43", "merged": True},
+            {"title": "Keep related tabs open", "url": "https://github.com/sample/atlas/pull/44", "merged": False},
+        ]
         assert get("/pilot-empty/card") == {"said": None, "pulls": []}
 
         settled = get("?done=1000")
@@ -72,6 +76,45 @@ def test_history_previews_and_search_stay_read_only(tmp_path):
         for path in ("/api/chat-threads/pilot-a/card", "/api/chat-threads/pilot-a/messages", "/api/chat-threads?archived=true"):
             assert _get(base, path, method="POST")[0] in {404, 405}
         assert _get(base, "/api/workspace-search?q=checksum")[0] == 404
+
+
+def test_details_follow_only_workers_of_the_requested_thread(tmp_path):
+    with pilot_server(tmp_path) as base:
+        path = "/api/pilot-details/"
+
+        def get(thread_id):
+            status, body = _get(base, path + thread_id)
+            assert status == 200 and b"https:" not in body
+            return json.loads(body)
+
+        first = get("pilot-a")
+        assert set(first) == {"id", "pulls", "workers", "added", "removed"}
+        assert first["id"] == "pilot-a" and (first["added"], first["removed"]) == (158, 48)
+        assert [(pull["number"], pull["checks"]) for pull in first["pulls"]] == [
+            (42, "passed"), (43, "passed"), (44, "failed"), (45, "pending"),
+        ]
+        preview = json.loads(_get(base, "/api/chat-threads/pilot-a/card")[1])
+        assert [p["title"] for p in preview["pulls"]] == [p["title"] for p in first["pulls"][:3]]
+        workers = first["workers"]
+        assert [worker["pull"] for worker in workers if worker["pull"]] == first["pulls"]
+        for worker in workers:
+            assert set(worker) == {"id", "title", "agent", "model", "request", "summary", "status",
+                                   "decision", "pull", "added", "removed"}
+        assert workers[0]["id"] == "pilot-review" and workers[0]["status"] == "done"
+        assert workers[0]["decision"] == "" and workers[0]["pull"]["merged"]
+        assert workers[1]["id"] == "pilot-access" and workers[1]["status"] == "waiting"
+        assert workers[1]["decision"] == "Approve the updated mobile snapshots?"
+        assert workers[1]["pull"] is None and workers[1]["added"] == workers[1]["removed"] == 0
+        second = get("pilot-b")
+        assert [(worker["id"], worker["status"]) for worker in second["workers"]] == [("pilot-notes", "queued")]
+        assert second["id"] == "pilot-b" and second["pulls"] == []
+        assert get("pilot-b?thread_id=pilot-a") == second
+        for key in ("pilot-empty", "pilot-archive", "pilot-done"):
+            assert get(key) == {"id": key, "pulls": [], "workers": [], "added": 0, "removed": 0}
+        assert _get(base, path + "unknown")[0] == 404
+        assert _get(base, path + "pilot-a/approve", method="POST")[0] == 404
+        for method in ("POST", "PUT", "DELETE"):
+            assert _get(base, path + "pilot-a", method=method)[0] == 405
 
 
 def test_pilot_resources_are_fixed_read_only_projections(tmp_path):

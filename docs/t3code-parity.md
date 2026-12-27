@@ -13,6 +13,7 @@ The [fork plan](huo-fork.md) requires full visual fidelity. The [read-only pilot
 uses [the original neutral roles and optional Huo palettes](huo-fork/appearance.md).
 [Shared controls](huo-fork/controls.md) now support search, filtering, model information and nested dialogs in the pilot.
 The [workspace frame](huo-fork/frame.md) reuses the sidebar, project initials, breadcrumb and chat layout. Projects is the pilot home screen.
+The [history pilot](huo-fork/history.md) reuses the thread layout, intent timing and shared preview. Search reads saved messages. Organisation stays in the tab.
 The installed app and full visual review remain separate. The [inventory](huo-fork/coverage.md) assigns
 the historical sections to future verification without treating them as current results.
 

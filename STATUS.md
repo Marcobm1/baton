@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Port history rows and previews (HF-08)"
+next: "Port workspace commands and routes (HF-09)"
 updated: 2026-12-27
 updated_by: codex
 open_source: true
@@ -27,8 +27,8 @@ links:
 
 ## Next
 ### Client pilot (HF)
-- [ ] [HF-08] Port history rows and previews (after: HF-07)
-  [Plan](docs/huo-fork.md). Add provider marks, status, groups, search and triage. Check single-row updates, compact mode, cancellable previews, keyboard and touch.
+- [ ] [HF-09] Port workspace commands and routes (after: HF-07)
+  [Plan](docs/huo-fork.md). Extend the command palette and focus model to projects, tasks, files and settings. Check F6, URL aliases, Back, deep links, IME and restricted actions.
   Repo: Marcobm1/huo-client
   Recommended: codex, gpt-6.2-sol, high
 ### Huo 2.0 (HX)
@@ -146,9 +146,9 @@ links:
 - 2026-12-22 (Marco): a desktop app and an Android app, told of each change; they are a shell (Electron, Kotlin) around the same pages ([contract](docs/apps.md)).
 
 ## Log
+- 2026-12-27 (codex): [HF-08](docs/huo-fork/history.md) adds history, previews, search and in-tab organisation to the pilot. HX-62 and HX-69 tests now match each permission card to its pending request.
 - 2026-12-27 (codex): [HF-07](docs/huo-fork/frame.md) opens Projects with one adjustable sidebar. [AO-23](docs/agents-plan.md#ao-23) holds stacked notices under the pointer. The terminal search test counts output independently of shell echo.
 - 2026-12-27 (codex): [HF-06](docs/huo-fork/controls.md) brings shared controls to the isolated client. [The chat counter](docs/design.md#reading-and-navigating-the-workspace-hx-142-2026-12-26) waits for folder restoration to avoid a duplicate read.
 - 2026-12-27 (codex): [HF-05](docs/huo-fork/appearance.md) brings original colour, type and glass rules to the pilot and verifies the storage notice while a chat loads.
 - 2026-12-27 (codex): [HF-01 to HF-04](docs/huo-fork/pilot.md) pin the isolated Huo fork, measure the existing UI, test read-only chat and fix stale focus on file links.
 - 2026-12-27 (codex): UX-01 to UX-06 keep drafts on switches, check PC and container, share selectors and navigate diffs. [Browser follow-up](docs/huo-workspace.md#local-verification) keeps streamed updates local and checks all four looks.
-- 2026-12-27 (codex): HX-145 adapts the model picker, defers Docker on switches, checks local sign-ins and aligns the list layouts ([plan](docs/huo-workspace.md))

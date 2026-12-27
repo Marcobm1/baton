@@ -2117,9 +2117,28 @@ with Chromium connected to Linux pseudo-terminals through a temporary WSL test a
 The installed UI keeps its existing client with the notification fix. The terminal
 implementation, update path and provider sessions are unchanged. Check all five jobs again.
 
-HF-08 is next. Build on the reviewed client frame. Port history rows and previews.
-Check stable row updates, compact mode, keyboard and touch, and cancellation of prefetch
-separately from time spent waiting to show a preview. Leave real project identity for HF-29.
+## HF-08 | Conversation history and previews (2026-12-27)
+
+Baton [#601](https://github.com/Marcobm1/baton/pull/601) merged as `418392a2` after
+all five checks passed on `1531a5d`. The two `codex/hf08-history` branches build on this
+and client PR #4. [Client PR #5](https://github.com/Marcobm1/huo-client/pull/5) is open.
+The integration pins [client commit 94a46e251](https://github.com/Marcobm1/huo-client/commit/94a46e25134542d954a183fa93fc12410a19f4ba).
+The fork stack remains open with inherited Actions off. The
+[history record](huo-fork/history.md) covers the pinned source, local provider marks,
+read-only integration, keyboard and touch controls and the simulated latency comparison.
+Ten Node checks and 135 focused Python checks passed locally. The installed client,
+desktop builds, auto-update path and provider sessions are unchanged.
+
+On [Baton #602](https://github.com/Marcobm1/baton/pull/602), Ubuntu caught an HX-62
+test race on `da9366ca`. Holding the fake agent's permission event after registration
+reproduced the previous card's extra program offer. The HX-62 and HX-69 tests now use
+`pending_permission` to match the pending ID. The compound command must match the
+displayed command and its only offer exactly. The delayed event check passed, as did
+49 local tests with Chromium enabled. Windows skipped one unrelated symbolic link case.
+No permission rules changed.
+
+Check all five jobs on the Baton revision before merging. Visual approval and native device
+tests remain open. Next is HF-09, commands and routes. Keep project identity for HF-29.
 
 ## Update protocol
 

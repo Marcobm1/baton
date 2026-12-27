@@ -37,6 +37,9 @@ def palette_css():
             "muted-foreground": "text-muted", "sidebar": "bar", "sidebar-row-hover": "surface-off",
             "sidebar-row-active": "surface-strong", "secondary-label": "text-secondary",
             "border": "line", "input": "line-strong", "primary": "primary", "primary-foreground": "on-primary",
+            "claude": "claude", "gemini": "gemini", "info-foreground": "info",
+            "success-foreground": "ok", "error-foreground": "bad", "warning-foreground": "warn",
+            "link-mark": "merged",
             "accent": "surface-strong", "ring": "focus", "message-surface": "bubble",
         }
         selector = ".dark" if scheme == "dark" else ":not(.dark)"
@@ -59,6 +62,9 @@ if __name__ == "__main__":
     icon = Path(__file__).resolve().parents[1] / "baton/static/huo-icon.svg"
     (target / "src/huo.svg").write_text(icon.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
     (target / "src/looks.css").write_text(palette_css(), encoding="utf-8", newline="\n")
+    for name in ("gemini.svg", "lobe-icons-LICENSE.txt"):
+        source = icon.parent / name
+        (target / "src" / name).write_text(source.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
     fonts = icon.parent / "fonts"
     (target / "fonts").mkdir(exist_ok=True)
     for name in ("inter-latin.woff2", "Inter-OFL.txt"):

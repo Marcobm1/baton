@@ -1,4 +1,4 @@
-"""HF-04: run only Huo's two chat reads against a disposable, synthetic profile."""
+"""Run Huo's history, search and preview reads against a disposable, synthetic profile."""
 
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -16,7 +16,7 @@ from baton import db, marks, projects
 from baton.chat_history import ChatHistory
 from baton.machines import MachineStore
 from baton.routes import chat
-from baton.task_store import TaskStore
+from baton.task_store import Task, TaskStore
 
 _COPY = {"key": "sample/atlas@ab12cd34", "label": "Atlas", "branch": "layout", "fork": ""}
 _REFERENCE = 1_798_344_000
@@ -54,8 +54,19 @@ def _seed(data: Path) -> None:
             "Readers can switch conversations without losing their place or an unsent draft.",
         ]),
         ("pilot-empty", "New conversation", "gemini", "Neon", []),
+        ("pilot-done", "Retired prototype", "codex", "Astra", [
+            "Which prototype was retired?", "The early split view.",
+        ]),
+        ("pilot-archive", "Earlier design", "claude-code", "Opus", [
+            "How did we verify the download?", "Compare the checksum with the release manifest.",
+        ]),
     ]
     projects.change(data, "sample/atlas", name="Atlas")
+    TaskStore(data).save_many([Task(
+        id="pilot-review", repo="sample/atlas", title="Align the workspace", details="", agent="codex",
+        where="local", status="done", created_at=_REFERENCE, finished_at=_REFERENCE + 10, chat_thread_id="pilot-a",
+        pr_url="https://github.com/sample/atlas/pull/42", merged=True,
+    )])
     # A new profile would otherwise initialise its inbox timestamp on the first list GET.
     marks.seen(data, now=_REFERENCE)
     with db.connect(data) as conn:
@@ -72,6 +83,21 @@ def _seed(data: Path) -> None:
                 [(tid, "user" if i % 2 else "assistant", text, start + i)
                  for i, text in enumerate(history, start=1)],
             )
+        conn.execute("INSERT INTO chat_groups (id, name, created_at) VALUES ('review', 'Review', ?)", (_REFERENCE,))
+        conn.execute("UPDATE chat_threads SET group_id = 'review', done_at = ? WHERE id = 'pilot-done'", (_REFERENCE,))
+        conn.execute("UPDATE chat_threads SET archived_at = ? WHERE id = 'pilot-archive'", (_REFERENCE,))
+        conn.execute("UPDATE chat_threads SET pinned_at = ?, pull = 'sample/atlas#42 merged' WHERE id = 'pilot-a'", (_REFERENCE,))
+
+
+class _PilotHistory(ChatHistory):
+    def list_threads(self, **filters):
+        # A regular Huo page gets copy branches from its folder list at startup.
+        # This isolated page knows one synthetic copy and needs no directory access.
+        rows = super().list_threads(**filters)
+        for row in rows:
+            if row["folder_key"] == _COPY["key"]:
+                row["branch"] = _COPY["branch"]
+        return rows
 
 
 def _pilot_app(data: Path, dist: Path | None) -> FastAPI:
@@ -79,11 +105,12 @@ def _pilot_app(data: Path, dist: Path | None) -> FastAPI:
     app = FastAPI(openapi_url=None, redirect_slashes=False)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1"])
     app.state.ctx = SimpleNamespace(
-        settings=SimpleNamespace(data_dir=data), chat_history=ChatHistory(data),
+        settings=SimpleNamespace(data_dir=data), chat_history=_PilotHistory(data),
         store=TaskStore(data), machines=MachineStore(data), looks=SimpleNamespace(now=set()),
         agent_chats=SimpleNamespace(for_thread=lambda _tid: None), chat_keeper=None, chat_folders=lambda: [_COPY],
     )
     app.get("/api/chat-threads")(chat.chat_threads_list)
+    app.get("/api/chat-threads/{thread_id}/card")(chat.chat_thread_card)
     app.get("/api/chat-threads/{thread_id}")(chat.chat_threads_get)
 
     if dist is not None:

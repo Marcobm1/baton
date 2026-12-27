@@ -6,9 +6,12 @@ on:
       - "tests/hf04_*.py"
       - "tests/hf06_browser.py"
       - "tests/hf07_browser.py"
+      - "tests/hf08_browser.py"
       - "tests/test_hf04_contract.py"
       - "baton/i18n.py"
       - "baton/static/huo-icon.svg"
+      - "baton/static/gemini.svg"
+      - "baton/static/lobe-icons-LICENSE.txt"
       - "baton/static/fonts/inter-latin.woff2"
       - "baton/static/fonts/Inter-OFL.txt"
       - "baton/static/paper-night.css"
@@ -29,7 +32,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Marcobm1/huo-client
-          ref: e9b2f934e8270459c9f0c0842aa1a400cc042ffd
+          ref: 94a46e25134542d954a183fa93fc12410a19f4ba
           path: .hf-source
           persist-credentials: false
           sparse-checkout-cone-mode: false
@@ -75,6 +78,17 @@ jobs:
             /apps/web/src/projectIdentity.ts
             /apps/web/src/projectIconColors.ts
             /packages/shared/src/projectMonogram.ts
+            /apps/web/src/components/sidebar/SidebarThreadRow.tsx
+            /apps/web/src/components/sidebar/SidebarThreadHeader.tsx
+            /apps/web/src/components/sidebar/sidebarRowLayout.ts
+            /apps/web/src/components/ThreadHoverCard.tsx
+            /apps/web/src/components/sidebar/useThreadIntentPrefetch.ts
+            /apps/web/src/components/sidebar/SidebarThreadGroup.tsx
+            /apps/web/src/components/ui/shared-tooltip.tsx
+            /apps/web/src/lib/safePolygon.ts
+            /apps/web/src/components/Icons.tsx
+            /apps/web/src/components/logoPaths.ts
+            /packages/provider-opencode/src/client.ts
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24.21.0"
@@ -84,10 +98,10 @@ jobs:
           python-version: "3.13"
       - name: Prepare isolated fixtures and build inputs
         run: |
-          test "$(git -C .hf-source rev-parse HEAD)" = e9b2f934e8270459c9f0c0842aa1a400cc042ffd
+          test "$(git -C .hf-source rev-parse HEAD)" = 94a46e25134542d954a183fa93fc12410a19f4ba
           pip install -e ".[dev]"
           python tests/hf04_export.py .hf-source/huo
-          git -C .hf-source diff --exit-code -- huo/src/catalogue.json huo/src/huo.svg huo/src/looks.css huo/fonts
+          git -C .hf-source diff --exit-code -- huo/src/catalogue.json huo/src/huo.svg huo/src/gemini.svg huo/src/lobe-icons-LICENSE.txt huo/src/looks.css huo/fonts
           python -m playwright install --with-deps chromium
       - name: Verify the inputs and build only the isolated client
         working-directory: .hf-source/huo
@@ -103,7 +117,7 @@ jobs:
           HF04_OUTPUT: .baton-artifacts/pilot
           BATON_REQUIRE_BROWSER: "1"
           BATON_VISUAL_SMOKE: "1"
-        run: python -m pytest -n0 -q tests/test_hf04_contract.py tests/hf04_browser.py tests/hf06_browser.py tests/hf07_browser.py
+        run: python -m pytest -n0 -q tests/test_hf04_contract.py tests/hf04_browser.py tests/hf06_browser.py tests/hf07_browser.py tests/hf08_browser.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: huo-read-only-preview

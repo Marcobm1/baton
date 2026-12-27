@@ -20,12 +20,12 @@ import pytest
 from baton import agent_chat, agent_guard, mcp_read, mcp_servers, mcp_try, plan_mcp, web, web_agent
 from baton.agents import OPENCODE_CONFIG
 from baton.mcp_servers import Given, McpError, McpServers, Server
-from test_agents_chat import FAKE_ACP, MODELS
+from test_agents_chat import FAKE_ACP, MODELS, pending_permission
 from test_agents_phase2 import _wait
 from test_chat_layout_browser import chat_site
 from test_hx25_composer_menu import browser_only, chromium, huo  # noqa: F401
 from test_hx57_chat_names import _no_real_models  # noqa: F401
-from test_hx62_asks import _answer, _card, _opencode, _say, _start  # noqa: F401
+from test_hx62_asks import _answer, _opencode, _say, _start  # noqa: F401
 
 AT = "/api/mcp-servers"
 SECRET = "nk-Written-Here-93f1"
@@ -219,7 +219,7 @@ def test_an_agent_has_them_and_every_tool_asks(huo, agent):  # noqa: F811
     assert not _notices(chat)
     # The tool asks, and "in this conversation" is for that tool alone.
     _say(huo, chat.id, "tool notes add_note")
-    card = _card(chat)
+    card = pending_permission(chat)
     assert chat.pending and card["always"] == [{"id": card["always"][0]["id"], "kind": "tool", "value": "mcp__notes__add_note"}]
     assert agent == "opencode" or card["title"] == "notes: add_note"
     _answer(huo, chat, allow=False)
@@ -265,7 +265,7 @@ def test_gemini_takes_an_address_and_its_tool_is_not_a_command(huo, monkeypatch)
     assert json.loads(_answered(chat))[0]["name"] == "notes"
     chat.prompt("tool notes add_note")                 # its arguments look like a command he allows
     _wait(lambda: chat.pending)
-    assert [o["value"] for o in _card(chat)["always"]] == ["mcp__notes__add_note"]
+    assert [o["value"] for o in pending_permission(chat)["always"]] == ["mcp__notes__add_note"]
     chat.close()
 
 

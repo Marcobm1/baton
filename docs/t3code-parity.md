@@ -10,7 +10,9 @@ except what is below under "Stays out".
 
 Huo keeps its own identity. The delivered work below used functional comparison.
 The [fork plan](huo-fork.md) requires full visual fidelity. The [read-only pilot](huo-fork/pilot.md)
-now has an [appearance branch](huo-fork/appearance.md) with the original neutral roles and optional Huo palettes. The [inventory](huo-fork/coverage.md) assigns
+uses [the original neutral roles and optional Huo palettes](huo-fork/appearance.md).
+[Shared controls](huo-fork/controls.md) now support search, filtering, model information and nested dialogs in the pilot.
+The installed app and full visual review remain separate. The [inventory](huo-fork/coverage.md) assigns
 the historical sections to future verification without treating them as current results.
 
 ## Pieces, in order

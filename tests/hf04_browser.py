@@ -83,7 +83,7 @@ def test_switch_read_only(origin, chromium, width, height, theme):  # noqa: F811
         expect(articles.last).to_be_in_viewport()
         expect(field).to_be_in_viewport(ratio=1)
         expect(page.locator('[data-slot="composer-shell"]')).to_be_visible()
-        expect(page.locator("header [data-slot=button]").first).to_be_visible()
+        expect(page.locator("header").get_by_role("button", name="Detalles", exact=True)).to_be_visible()
         assert page.evaluate("document.documentElement.classList.contains('dark')") == (theme == "dark")
         assert page.locator("form").count() == 0
         # Hidden controls must not leave a blank row below each message.
@@ -93,13 +93,13 @@ def test_switch_read_only(origin, chromium, width, height, theme):  # noqa: F811
             return tool.top < text.bottom && tool.bottom > text.top && tool.left >= text.right;
         }""")
         capture("chat")
-        page.get_by_role("button", name="Detalles").press("Enter")
+        page.get_by_role("button", name="Detalles", exact=True).press("Enter")
         expect(page.locator("aside")).to_contain_text("Atlas")
         capture("details")
         if phone:
             page.keyboard.press("Escape")
         else:
-            page.get_by_role("button", name="Detalles").press("Enter")
+            page.get_by_role("button", name="Detalles", exact=True).press("Enter")
         expect(page.locator("aside")).to_be_hidden()
 
         field.fill("Keep A")
@@ -207,6 +207,9 @@ def test_appearance_without_reflow(origin, chromium, width, height):  # noqa: F8
         trigger.press("Enter")
         settings = page.get_by_role("dialog", name="Apariencia")
         expect(settings).to_be_visible()
+        # Compare settled geometry. The original dialog animates in before the palette changes.
+        expect(settings).not_to_have_attribute("data-starting-style", "")
+        settings.evaluate("async el => Promise.allSettled(el.getAnimations().map(a => a.finished))")
         before = [item.bounding_box() for item in (shell, field, nav, settings)]
         choice = settings.get_by_role("radio", name="Neutra")
         choice.focus()

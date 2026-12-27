@@ -2077,6 +2077,27 @@ Verify all five jobs on the updated revision before merging.
 The next slice is HF-06, shared controls and visual states. Keep the full visual review
 open. Neither this integration nor the client branches enable sending or change the installed UI.
 
+## HF-06 | Shared controls (2026-12-27)
+
+Baton #599 merged as `4b9c1285` after all five checks passed.
+Branch `codex/hf06-controls` pins [client PR #3](https://github.com/Marcobm1/huo-client/pull/3)
+at `d5b2738c2` on top of client PR #2. The fork stack remains open with inherited Actions off.
+[Controls and evidence](huo-fork/controls.md) covers the original primitives, Huo translations,
+read-only switcher, keyboard and touch, pending reads and visual measurements.
+Six Node and 96 focused Python checks passed locally, including 27 browser cases.
+On [Baton #600](https://github.com/Marcobm1/baton/pull/600), four checks passed on
+`d551428a`, including the pilot. The browser job caught a duplicate count in the existing chat.
+Holding the deferred chat script and advancing the browser clock reproduced both requests.
+The [loader](../baton/static/workbench-loader.js) now reads the restored folder once.
+The [regression](../tests/test_hx142_workspace.py) also checks a later refresh in that folder.
+The follow-up passed 55 local checks with one Windows symlink exclusion.
+Verify all five checks again on the updated revision before merging.
+The installed app keeps its current interface, provider connections and update path.
+
+HF-07 is next. Use the existing fork stack for the single adjustable workspace frame.
+Check the sidebar, breadcrumbs, Projects entry, resizing, shortcuts and window hit areas.
+Full visual acceptance needs matched reference captures and remains open.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

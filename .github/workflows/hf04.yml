@@ -4,6 +4,7 @@ on:
     paths:
       - ".github/workflows/hf04.yml"
       - "tests/hf04_*.py"
+      - "tests/hf06_browser.py"
       - "tests/test_hf04_contract.py"
       - "baton/i18n.py"
       - "baton/static/huo-icon.svg"
@@ -27,7 +28,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Marcobm1/huo-client
-          ref: 8463c924971d4d54f85c043401ecb8ba2aff8eeb
+          ref: d5b2738c26c1a05668fd3851b610c94f4ed65417
           path: .hf-source
           persist-credentials: false
           sparse-checkout-cone-mode: false
@@ -37,6 +38,22 @@ jobs:
             /TRADEMARK.md
             /apps/web/src/components/chat/ComposerSurface.tsx
             /apps/web/src/components/ui/button.tsx
+            /apps/web/src/components/ui/autocomplete.tsx
+            /apps/web/src/components/ui/closing-positioner.tsx
+            /apps/web/src/components/ui/command.tsx
+            /apps/web/src/components/ui/dialog-styles.ts
+            /apps/web/src/components/ui/dialog.tsx
+            /apps/web/src/components/ui/input.tsx
+            /apps/web/src/components/ui/kbd.tsx
+            /apps/web/src/components/ui/menu.tsx
+            /apps/web/src/components/ui/open-popups.tsx
+            /apps/web/src/components/ui/popover.tsx
+            /apps/web/src/components/ui/portal-container.ts
+            /apps/web/src/components/ui/scroll-area.tsx
+            /apps/web/src/components/ui/sheet.tsx
+            /apps/web/src/components/ui/spinner.tsx
+            /apps/web/src/components/ui/tooltip.tsx
+            /apps/web/src/lib/visibleAnimation.ts
             /apps/web/src/components/threadSidebarWidth.ts
             /apps/web/src/lib/utils.ts
             /apps/web/src/index.css
@@ -49,7 +66,7 @@ jobs:
           python-version: "3.13"
       - name: Prepare isolated fixtures and build inputs
         run: |
-          test "$(git -C .hf-source rev-parse HEAD)" = 8463c924971d4d54f85c043401ecb8ba2aff8eeb
+          test "$(git -C .hf-source rev-parse HEAD)" = d5b2738c26c1a05668fd3851b610c94f4ed65417
           pip install -e ".[dev]"
           python tests/hf04_export.py .hf-source/huo
           git -C .hf-source diff --exit-code -- huo/src/catalogue.json huo/src/huo.svg huo/src/looks.css huo/fonts
@@ -68,7 +85,7 @@ jobs:
           HF04_OUTPUT: .baton-artifacts/pilot
           BATON_REQUIRE_BROWSER: "1"
           BATON_VISUAL_SMOKE: "1"
-        run: python -m pytest -n0 -q tests/test_hf04_contract.py tests/hf04_browser.py
+        run: python -m pytest -n0 -q tests/test_hf04_contract.py tests/hf04_browser.py tests/hf06_browser.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: huo-read-only-preview

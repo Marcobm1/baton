@@ -5,6 +5,8 @@ from contextlib import closing
 import json
 from threading import Event
 
+import pytest
+
 from baton import agent_accounts, agent_chat, agent_prefs, sandbox
 from test_chat_browser import ARTIFACTS, chromium  # noqa: F401
 from test_chat_layout_browser import pytestmark as browser_only
@@ -85,16 +87,31 @@ def test_retry_detects_a_completed_login_without_clearing_another_agent(huo, mon
     assert calls == ["gemini", "codex", "codex"]
 
 
-def test_concurrent_devices_share_the_slow_probe_and_disabling_wins(huo, monkeypatch):  # noqa: F811
+@pytest.mark.parametrize("stage", ["queued", "running"])
+def test_concurrent_devices_share_the_slow_probe_and_disabling_wins(huo, monkeypatch, stage):  # noqa: F811
     ctx = huo[0].state.ctx
-    release, calls = Event(), []
+    blocked, release = Event(), Event()
+    calls = []
+    status = agent_accounts._status
 
-    def slow(versions, agent):
-        calls.append(agent)
+    def pause():
+        blocked.set()
         assert release.wait(30)
+
+    def probe(ctx, agent, target):
+        # Hold a queued PC check before the first preference read.
+        if target == "pc" and stage == "queued":
+            pause()
+        return status(ctx, agent, target)
+
+    def check(versions, agent):
+        calls.append(agent)
+        if stage == "running":
+            pause()
         return "ready"
 
-    monkeypatch.setattr(agent_accounts, "_check", slow)
+    monkeypatch.setattr(agent_accounts, "_status", probe)
+    monkeypatch.setattr(agent_accounts, "_check", check)
     monkeypatch.setattr(agent_accounts, "_sandbox", lambda *args: "signed-out")
 
     async def devices():
@@ -102,13 +119,19 @@ def test_concurrent_devices_share_the_slow_probe_and_disabling_wins(huo, monkeyp
         first, second = (agent_accounts.stream(ctx, active, ("codex",)) for _ in range(2))
         try:
             assert '"signed-out"' in await anext(first)
+            # A sandbox result alone says nothing about how far the PC worker got.
+            assert await asyncio.to_thread(blocked.wait, 30)
+            shared = active["codex", "pc"]
             assert '"signed-out"' in await anext(second)
+            assert active["codex", "pc"] is shared
             await first.aclose()
             agent_prefs.set_on(ctx.settings.data_dir, "codex", False)
         finally:
             release.set()
-        assert '"off"' in await anext(second)
-        assert not active and calls == ["codex"]
+        result = json.loads((await anext(second)).removeprefix("data: "))
+        assert result == {"agent": "codex", "target": "pc", "state": "off"}
+        assert not active
+        assert calls == (["codex"] if stage == "running" else [])
 
     asyncio.run(devices())
 

@@ -2152,6 +2152,16 @@ The [command record](huo-fork/commands.md) explains the original palette, local 
 F6 focus model, browser history and legacy entry links. Tasks and files are fixtures.
 The live application, updater and account boundaries are unchanged. The local build,
 17 Node tests and 154 focused Python checks passed, including 17 new browser cases.
+
+Ubuntu on [#603](https://github.com/Marcobm1/baton/pull/603) caught a UX-02 test race
+on `dcf60673`. Holding the PC worker until after the preference change reproduced it
+locally. A sandbox answer does not imply the PC check has started. The
+[concurrency test](../tests/test_ux02_accounts.py) now holds the shared worker before
+its first preference read or inside the fake CLI. Both devices share one task.
+Disabling the provider produces zero or one fake CLI call respectively, and the
+remaining client receives `off` in both cases. All 37 targeted checks passed locally
+with Chromium enabled. Production account behaviour is unchanged.
+
 Check the five Baton jobs before merging. Matched visual approval and device checks
 remain open. HF-10 follows with adaptive details, child views and checks for stale PR data.
 

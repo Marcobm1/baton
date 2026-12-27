@@ -8,7 +8,10 @@ That day 169 were whole, 150 half there, 293 missing and 50 do not apply. Some a
 that day: this page says what has been built since. The list of things left out in [the fourth review](t3code-review-4.md) no longer holds,
 except what is below under "Stays out".
 
-Huo keeps its own name, logo, colours and words. What is copied is what it does.
+Huo keeps its own identity. The delivered work below used functional comparison.
+The [fork study](huo-fork.md) proposes using upstream client code with Huo's own palettes
+as an option. It is a proposal for review. The [inventory](huo-fork/coverage.md) assigns
+the historical sections to future verification without treating them as current results.
 
 ## Pieces, in order
 

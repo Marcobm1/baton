@@ -2015,7 +2015,7 @@ Merged in [#596](https://github.com/Marcobm1/baton/pull/596) as `7194df03`. [Wor
 
 ## UX-01 to UX-06 | The same workspace across surfaces (2026-12-27)
 
-[PR #597](https://github.com/Marcobm1/baton/pull/597) from `7194df03`. Check the merge on GitHub before assuming it shipped.
+[PR #597](https://github.com/Marcobm1/baton/pull/597) merged as `75770ae8` after the four checks passed on `244d148d`.
 See the [source comparison, measurements and screenshots](huo-workspace.md#delivery-plan).
 Both initial failures passed on recheck. The [local results](huo-workspace.md#local-verification)
 include 56 workspace and regression checks plus 137 theme and layout checks.
@@ -2039,6 +2039,24 @@ with Chromium alongside the UX tests.
 - Run `tests/test_ux0*.py` and `tests/test_ux_history.py` with `BATON_VISUAL_SMOKE=1` and check all four CI jobs
   on the same head. Local checks use synthetic data. Real sessions, a physical phone and
   the decision on scheduling still belong to Marco. TC-15 remains independent and unstarted.
+
+## Fork study | Proposal only (2026-12-27)
+
+Branch `codex/huo-fork-study`. Compare Huo `75770ae8` with upstream `d43d9ad1`.
+The [proposal](huo-fork.md) describes a real upstream fork for the client and a single
+Huo execution service. The [coverage report](huo-fork/coverage.md) separates path counts,
+the targeted sample and historical rows. The [static audit](huo-fork/audit.md) verifies all
+41,599 upstream paths and parses 33,718 JS and TS files. Isolate the shared style helper
+before bootstrapping the composer. The [source map](huo-fork/sources.md) links the
+implementation points. The register covers the 464 unique methods and paths in Huo's
+46 declared routers. No feature, build, account, rollout or fork creation is authorized
+by this document. Keep the existing queue intact until the owner selects a slice.
+
+The plan links and ordered dependencies, declared operations, Ruff, status validation
+and 87 targeted tests including the browser cases passed locally. No full app build or
+production speed comparison was performed. After review, the reference fixtures can come first. Establish fork provenance before
+building a read-only pilot. Check real dependency reachability, restoration of the
+same thread and zero unintended writes. Retain the current clients and automatic updates.
 
 ## Update protocol
 

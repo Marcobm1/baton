@@ -5,6 +5,8 @@ See the [six completed items](tasks-done.md) and [their checks](#delivery-plan).
 This document keeps the acceptance criteria and comparison with the upstream code in one place. Keep [team collaboration](team-roadmap.md), owner decisions
 and [scope exclusions](t3code-parity.md#stays-out-and-why) separate.
 
+The [fork proposal](huo-fork.md) is a separate study after #597. Its discussion items have not entered the active queue.
+
 ## HX-145
 
 This section covers the original rollout in [#596](https://github.com/Marcobm1/baton/pull/596).

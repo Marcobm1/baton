@@ -1385,6 +1385,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-24: LE-31, LE-17: the first five exercises with code in his course (NumPy), and the image that runs them, built and checked ([what was tried](docs/learning.md#where-python-run-code-executes-le-06-decided-2026-12-13))
 
 ### Log
+- 2026-12-24 (claude-code): HX-141: `ONE_BY_ONE` in self_update.py. LE-31 and LE-17 closed after adding course blocks (pull request 37, awaiting owner review) and building the image.
 - 2026-12-24 (claude-code): HX-140: project_secrets.py, table `project_secrets`, `_keys` and `_check_keys` in runner.py, `SECRET_NAMES` in ping.py, `also` in secret_scrub.py
 - 2026-12-24 (claude-code): LE-22: learn_code.py, learn_judge.py, `python_check` in learning.py and learn_render.py, static/learn-code.js, table `learn_code`
 - 2026-12-24 (claude-code): LE-30: `get`, `all`, `asks` and `_settled` in learn_log.py, routes/learn_log.py; tests/test_le30_just_ended.py

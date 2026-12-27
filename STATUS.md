@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Add execution dashboard (TC-15)"
+next: "Port shared controls and compare visual states (HF-06)"
 updated: 2026-12-27
 updated_by: codex
 open_source: true
@@ -27,10 +27,9 @@ links:
 
 ## Next
 ### Client pilot (HF)
-- [x] [HF-01] 2026-12-27 [Verify the public fork's ancestry and disable inherited workflows](docs/huo-fork/pilot.md)
-- [x] [HF-02] 2026-12-27 [Measure the existing client in six browser configurations](docs/huo-fork/baseline.md)
-- [x] [HF-03] 2026-12-27 [Build the isolated web sample and verify the original controls](docs/huo-fork/pilot.md)
-- [x] [HF-04] 2026-12-27 [Switch saved conversations without losing local drafts or position](docs/huo-fork/pilot.md)
+- [ ] [HF-06] Port shared controls and compare visual states (after: HF-05)
+  [Plan](docs/huo-fork.md). Compare keyboard, touch, focus, loading and nested Escape in light and dark at 390 and 1440px.
+  Recommended: codex, gpt-6.2-sol, high
 ### Huo 2.0 (HX)
 - [ ] [HX-34] (Marco) Live check of the night of 2026-12-22, with the real Claude Code and Codex
   [Checks](docs/task-notes.md#hx-34)
@@ -136,6 +135,7 @@ links:
 - "On this computer" (explicit, and the only mode for work folders) still runs approved commands as the host Windows user, by design ([confirm-on-host.md](docs/confirm-on-host.md)).
 
 ## Decisions
+- 2026-12-27 (Marco): require [100% visual fidelity](docs/huo-fork/appearance.md) for shared client surfaces. Keep Huo identity and optional palettes.
 - 2026-12-24 (Marco): Projects has only the projects ([why](docs/inbox.md#projects-has-only-the-projects-hx-139-2026-12-24)); a voice message to the bot is turned with the package `av` ([why](docs/telegram-write.md#with-his-voice-hx-132-2026-12-24)).
 - 2026-12-24 (Marco): one inbox; what he has seen or put off is one state for all his devices ([why](docs/inbox.md)).
 - 2026-12-24 (Marco): his conversations are beside every page, with his places in a strip; the chat's header no longer says "On this computer" ([why](docs/design.md#one-frame-hx-126-2026-12-24)).
@@ -143,12 +143,11 @@ links:
 - 2026-12-23 (Marco): helpers after Orca's bots: Huo works out how their work stands, and they look around only when he turns it on ([why](docs/helpers.md)).
 - 2026-12-23 (Marco): the logo is the green flame with the tail of a message and two eyes; every size comes from `huo-icon.svg` ([design](docs/design.md)).
 - 2026-12-22 (Marco): a desktop app and an Android app, told of each change; they are a shell (Electron, Kotlin) around the same pages ([contract](docs/apps.md)).
-- 2026-12-20 (Marco): shift left (check > skill > repo > global > nota); Huo writes a global rule only on his click ([docs](docs/shift-left.md)).
 
 ## Log
+- 2026-12-27 (codex): [HF-05](docs/huo-fork/appearance.md) brings original colour, type and glass rules to the pilot and tests device preferences.
 - 2026-12-27 (codex): [HF-01 to HF-04](docs/huo-fork/pilot.md) pin the isolated Huo fork, measure the existing UI, test read-only chat and fix stale focus on file links.
 - 2026-12-27 (codex): UX-01 to UX-06 keep drafts on switches, check PC and container, share selectors and navigate diffs. [Browser follow-up](docs/huo-workspace.md#local-verification) keeps streamed updates local and checks all four looks.
 - 2026-12-27 (codex): HX-145 adapts the model picker, defers Docker on switches, checks local sign-ins and aligns the list layouts ([plan](docs/huo-workspace.md))
 - 2026-12-27 (codex): HX-144 combines the history controls, makes Details optional and compacts everyday lists and debate results ([captures](docs/design.md#what-fits-on-screen))
 - 2026-12-26 (codex): HX-143 adds the chat editor, an inline debate card and a shared [debate workspace](docs/townhall.md#start-a-debate-in-chat-hx-143)
-- 2026-12-26 (codex): HX-142 shares the initial list and Git counts, adds arrow-key search and updates chat details and daily pages ([checks](docs/performance.md#conversation-list-hx-142-2026-12-26))

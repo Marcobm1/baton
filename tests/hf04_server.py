@@ -23,10 +23,11 @@ _REFERENCE = 1_798_344_000
 _ASSETS = {
     "index.html": "text/html",
     "assets/client.js": "text/javascript",
+    "assets/appearance.js": "text/javascript",
     "assets/client.css": "text/css",
     "assets/huo.svg": "image/svg+xml",
 }
-_POLICY = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
+_POLICY = ("default-src 'none'; script-src 'self'; style-src 'self'; font-src data:; img-src 'self'; "
            "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 
 
@@ -110,7 +111,7 @@ def _pilot_app(data: Path, dist: Path | None) -> FastAPI:
 
 @contextmanager
 def pilot_server(tmp_path: Path, dist: Path | None = None) -> Iterator[str]:
-    """Yield the loopback origin, optionally serving the reviewed four-file pilot on that same origin."""
+    """Yield the loopback origin, optionally serving the reviewed web pilot on that same origin."""
     # pytest holds database connections until fixture teardown. It also owns profile cleanup.
     directory = Path(mkdtemp(prefix="hf04-", dir=tmp_path))
     with db.held_open(directory):

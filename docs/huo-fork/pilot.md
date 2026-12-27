@@ -4,6 +4,8 @@
 
 The owner selected the first four slices on 27 December 2026. This is branch work on top of Huo `75770ae8`. Nothing here switches users to the new client. No existing app listens on a new port. The pilot has no installer, update feed, sign-in or send action. A test failure must never fall back to a real profile.
 
+This records the original four slices. The [appearance follow-up](appearance.md) adds one pinned CSS input, a pre-paint script, a local font and optional visual preference storage. Use the latest workflow pin for a replay.
+
 ## HF-01 · Source boundary
 
 This is an unofficial experiment derived from [pingdotgg/t3code](https://github.com/pingdotgg/t3code/tree/d43d9ad183ea79ce10ec74cb86e14270cdf854f7). It is independent of T3 Tools, Inc. and is neither endorsed nor maintained by them. Preserve the [MIT notice](https://github.com/pingdotgg/t3code/blob/d43d9ad183ea79ce10ec74cb86e14270cdf854f7/LICENSE) and review the [branding terms](https://github.com/pingdotgg/t3code/blob/d43d9ad183ea79ce10ec74cb86e14270cdf854f7/TRADEMARK.md) on any source update.

@@ -5,7 +5,7 @@ See the [six completed items](tasks-done.md) and [their checks](#delivery-plan).
 This document keeps the acceptance criteria and comparison with the upstream code in one place. Keep [team collaboration](team-roadmap.md), owner decisions
 and [scope exclusions](t3code-parity.md#stays-out-and-why) separate.
 
-The [fork plan](huo-fork.md) follows #597. HF-01 to HF-04 are in review. Track the [read-only pilot](huo-fork/pilot.md) separately from the installed client.
+The [fork plan](huo-fork.md) follows #597. HF-05 adds [appearance and visual acceptance](huo-fork/appearance.md). Track the [read-only pilot](huo-fork/pilot.md) separately from the installed client.
 
 ## HX-145
 

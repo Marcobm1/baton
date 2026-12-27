@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 
 import pytest
 
-from hf04_export import pilot_strings
+from hf04_export import palette_css, pilot_strings
 from hf04_server import pilot_server
 from test_chat_layout_browser import chromium, pytestmark  # noqa: F401
 
@@ -21,6 +21,7 @@ def origin(tmp_path):
     dist = Path(os.environ["HF04_DIST"]).resolve(strict=True)
     catalogue = json.loads((dist.parent / "src/catalogue.json").read_text(encoding="utf-8"))
     assert catalogue == pilot_strings()
+    assert (dist.parent / "src/looks.css").read_text(encoding="utf-8") == palette_css()
     assert (dist / "assets/huo.svg").read_text(encoding="utf-8") == Path("baton/static/huo-icon.svg").read_text(encoding="utf-8")
     with pilot_server(tmp_path, dist) as base:
         yield base
@@ -33,7 +34,7 @@ def test_switch_read_only(origin, chromium, width, height, theme):  # noqa: F811
     phone = width == 390
     actions, errors = [], []
     missing = False
-    allowed = {"/", "/assets/client.js", "/assets/client.css", "/assets/huo.svg",
+    allowed = {"/", "/assets/appearance.js", "/assets/client.js", "/assets/client.css", "/assets/huo.svg",
                "/api/chat-threads", "/api/chat-threads/pilot-a", "/api/chat-threads/pilot-b",
                "/api/chat-threads/pilot-empty"}
 
@@ -144,7 +145,7 @@ def test_switch_read_only(origin, chromium, width, height, theme):  # noqa: F811
         assert not errors, errors
 
 
-def test_standalone_has_no_network_or_storage(chromium):  # noqa: F811
+def test_standalone_has_no_network_or_saved_drafts(chromium):  # noqa: F811
     browser, expect = chromium
     sample = Path(os.environ["HF04_DIST"]).resolve(strict=True) / "Huo.html"
     with closing(browser.new_context(offline=True, locale="en-US", service_workers="block")) as context:
@@ -163,3 +164,131 @@ def test_standalone_has_no_network_or_storage(chromium):  # noqa: F811
         page.reload()
         expect(page.locator("textarea")).to_have_value("")
         assert not forbidden, forbidden
+
+
+def _glass(page):
+    return page.locator('[data-slot="composer-shell"]').evaluate(
+        "e => getComputedStyle(e, '::before').backdropFilter",
+    )
+
+
+@pytest.mark.parametrize("width,height", [(390, 844), (1440, 900)])
+def test_appearance_without_reflow(origin, chromium, width, height):  # noqa: F811
+    browser, expect = chromium
+    with closing(browser.new_context(viewport={"width": width, "height": height}, color_scheme="dark",
+                                     locale="es-ES", is_mobile=width == 390, has_touch=width == 390)) as context:
+        page = context.new_page()
+        page.goto(origin)
+        field = page.locator("textarea")
+        field.fill("A saved position")
+        page.evaluate("document.fonts.ready")
+        assert page.evaluate("""() => [...document.fonts].some(f =>
+            f.family.includes('Inter Variable') && f.status === 'loaded')""")
+        root = page.locator("html")
+        expect(root).to_have_attribute("data-look", "neutral")
+        expect(page.locator("body")).to_have_css("background-color", "rgb(0, 0, 0)")
+        assert _glass(page) == "blur(16px) saturate(1.08)"
+        if width == 390:
+            page.get_by_role("button", name="Ver conversaciones").tap()
+        nav = page.locator("nav")
+        expect(nav).to_have_css("background-color", "rgb(0, 0, 0)")
+        shell = page.locator('[data-slot="composer-shell"]')
+        if width == 1440:
+            expect(nav).to_have_css("width", "256px")
+            expect(shell).to_have_css("width", "736px")
+            expect(page.locator("header")).to_have_css("height", "40px")
+            expect(shell).to_have_css("height", "112px")
+            expect(page.locator(".rows button").first).to_have_css("height", "78px")
+            bounds = shell.bounding_box()
+            assert bounds["y"] + bounds["height"] == height - 20
+            lane = page.locator(".timeline").evaluate("e => e.clientWidth")
+            assert bounds["x"] == 256 + (lane - 736) / 2
+        trigger = page.get_by_role("button", name="Apariencia")
+        trigger.press("Enter")
+        settings = page.get_by_role("dialog", name="Apariencia")
+        expect(settings).to_be_visible()
+        before = [item.bounding_box() for item in (shell, field, nav, settings)]
+        choice = settings.get_by_role("radio", name="Neutra")
+        choice.focus()
+        page.keyboard.press("ArrowRight")
+        expect(root).to_have_attribute("data-look", "huo")
+        for palette, name in (("huo", "Huo"), ("mono", "Mono"), ("mist", "Niebla"), ("plum", "Ciruela")):
+            button = settings.get_by_role("radio", name=name, exact=True)
+            button.tap() if width == 390 else button.click()
+            expect(root).to_have_attribute("data-look", palette)
+            assert [item.bounding_box() for item in (shell, field, nav, settings)] == before
+        settings.get_by_role("radio", name="Claro").check()
+        assert _glass(page) == "blur(12px) saturate(1.14)"
+        settings.get_by_label("Paleta nocturna").select_option("mist")
+        settings.get_by_role("radio", name="Sistema").check()
+        expect(root).to_have_attribute("data-look", "mist")
+        page.emulate_media(color_scheme="light")
+        expect(root).to_have_attribute("data-look", "plum")
+        settings.get_by_label("Interfaz").select_option("xl")
+        settings.get_by_label("Texto del chat").select_option("xl")
+        settings.get_by_label("Ancho del chat").select_option("l")
+        settings.get_by_label("Fondos opacos").check()
+        assert _glass(page) == "none"
+        settings.get_by_label("Fondos opacos").uncheck()
+        settings.get_by_label("Más contraste").check()
+        assert _glass(page) == "none"
+        assert settings.evaluate("d => d.scrollWidth <= d.clientWidth")
+        page.keyboard.press("Escape")
+        expect(settings).to_be_hidden()
+        expect(trigger).to_be_focused()
+        if width == 390:
+            page.keyboard.press("Escape")
+        expect(field).to_have_value("A saved position")
+        expect(field).to_be_in_viewport(ratio=1)
+        assert page.evaluate("document.documentElement.scrollWidth") <= width
+        page.reload()
+        expect(field).to_have_value("")
+        expect(root).to_have_attribute("data-ui", "xl")
+        expect(root).to_have_attribute("data-look", "plum")
+        assert page.locator("article").first.evaluate("n => parseFloat(getComputedStyle(n).fontSize)") > 20
+        assert _glass(page) == "none"
+        assert page.evaluate("Object.keys(localStorage)") == ["huo-client:appearance:v1"]
+        assert "saved position" not in page.evaluate("JSON.stringify(localStorage)")
+
+
+def test_device_choices_before_react(origin, chromium):  # noqa: F811
+    browser, expect = chromium
+    with closing(browser.new_context(color_scheme="dark", locale="en-US")) as context:
+        page = context.new_page()
+        page.add_init_script("""localStorage.setItem('baton-theme','light');
+            localStorage.setItem('baton-look','');
+            localStorage.setItem('baton-look-dark','mono');
+            localStorage.setItem('baton-type',JSON.stringify({ui:'l',font:'own',still:'yes',recall:'off'}));""")
+        page.route("**/assets/client.js", lambda route: route.abort())
+        page.goto(origin)
+        assert page.locator("textarea").count() == 0
+        root = page.locator("html")
+        expect(root).to_have_attribute("data-look", "huo")
+        expect(root).to_have_attribute("data-ui", "l")
+        expect(root).to_have_attribute("data-still", "yes")
+        expect(page.locator("body")).to_have_css("background-color", "rgb(251, 248, 241)")
+        previous = page.evaluate("JSON.stringify(localStorage)")
+        page.unroute("**/assets/client.js")
+        page.reload()
+        expect(page.locator("textarea")).to_be_visible()
+        assert page.evaluate("JSON.stringify(localStorage)") == previous
+        page.emulate_media(contrast="more")
+        assert _glass(page) == "none"
+        page.emulate_media(contrast="no-preference", forced_colors="active")
+        assert _glass(page) == "none"
+
+
+def test_storage_unavailable(origin, chromium):  # noqa: F811
+    browser, expect = chromium
+    with closing(browser.new_context(locale="en-US")) as context:
+        page = context.new_page()
+        page.add_init_script("""Object.defineProperty(window, 'localStorage', {
+            get() { throw new DOMException('Denied', 'SecurityError') }
+        })""")
+        page.goto(origin)
+        page.get_by_role("button", name="Appearance").click()
+        expect(page.get_by_role("status")).to_have_text("Changes apply to this tab only.")
+        page.get_by_role("radio", name="Mist").check()
+        expect(page.locator("html")).to_have_attribute("data-look", "mist")
+        page.keyboard.press("Escape")
+        expect(page.locator("textarea")).to_be_visible()

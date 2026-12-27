@@ -7,6 +7,10 @@ on:
       - "tests/test_hf04_contract.py"
       - "baton/i18n.py"
       - "baton/static/huo-icon.svg"
+      - "baton/static/fonts/inter-latin.woff2"
+      - "baton/static/fonts/Inter-OFL.txt"
+      - "baton/static/paper-night.css"
+      - "tests/design_tokens.py"
 
 permissions: {}
 
@@ -23,7 +27,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Marcobm1/huo-client
-          ref: c0a77b57a5ed033b4d0b82cab8df164c93aebb8e
+          ref: 8463c924971d4d54f85c043401ecb8ba2aff8eeb
           path: .hf-source
           persist-credentials: false
           sparse-checkout-cone-mode: false
@@ -35,6 +39,7 @@ jobs:
             /apps/web/src/components/ui/button.tsx
             /apps/web/src/components/threadSidebarWidth.ts
             /apps/web/src/lib/utils.ts
+            /apps/web/src/index.css
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24.21.0"
@@ -44,10 +49,10 @@ jobs:
           python-version: "3.13"
       - name: Prepare isolated fixtures and build inputs
         run: |
-          test "$(git -C .hf-source rev-parse HEAD)" = c0a77b57a5ed033b4d0b82cab8df164c93aebb8e
+          test "$(git -C .hf-source rev-parse HEAD)" = 8463c924971d4d54f85c043401ecb8ba2aff8eeb
           pip install -e ".[dev]"
           python tests/hf04_export.py .hf-source/huo
-          git -C .hf-source diff --exit-code -- huo/src/catalogue.json huo/src/huo.svg
+          git -C .hf-source diff --exit-code -- huo/src/catalogue.json huo/src/huo.svg huo/src/looks.css huo/fonts
           python -m playwright install --with-deps chromium
       - name: Verify the inputs and build only the isolated client
         working-directory: .hf-source/huo

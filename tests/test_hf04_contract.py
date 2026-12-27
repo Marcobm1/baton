@@ -2,6 +2,7 @@
 
 from contextlib import closing
 from http.client import HTTPConnection
+from itertools import pairwise
 import json
 from urllib.parse import urlsplit
 
@@ -23,11 +24,12 @@ def test_only_read_saved_chats(tmp_path):
         assert status == 200
         records = json.loads(body)["threads"]
         assert [row["id"] for row in records] == ["pilot-a", "pilot-b", "pilot-empty"]
-        for row, n in zip(records, (48, 2, 0), strict=True):
+        for row, n in zip(records, (1248, 2, 0), strict=True):
             status, body = _get(base, "/api/chat-threads/" + row["id"])
             detail = json.loads(body)
             assert status == 200 and detail["id"] == row["id"]
-            assert len(detail["messages"]) == row["msg_count"] == n
+            assert row["msg_count"] == n
+            assert len(detail["messages"]) == min(48, n)
             assert row["folder_label"] == "Atlas"
         assert _get(base, "/api/chat-threads/missing")[0] == 404
         for path in ("/api/chat-threads", "/api/chat-threads/pilot-a", "/api/workspace/marks", "/api/agents"):
@@ -35,6 +37,37 @@ def test_only_read_saved_chats(tmp_path):
         assert _get(base, "/openapi.json")[0] == 404
         assert _get(base, "/api/chat-threads", headers={"Host": "invalid.example"})[0] == 400
         assert _get(base, "/")[0] == 404
+
+
+def test_older_messages_are_bounded_chronological_and_scoped_to_the_thread(tmp_path):
+    with pilot_server(tmp_path) as base:
+        path = "/api/chat-threads/pilot-a"
+        tail = json.loads(_get(base, path)[1])["messages"]
+        assert [m["id"] for m in tail] == list(range(1201, 1249))
+        assert not any("amber lighthouse" in m["content"] for m in tail)
+        match, = json.loads(_get(base, "/api/chat-threads?q=amber%20lighthouse")[1])["threads"]
+        assert match["id"] == "pilot-a" and "amber lighthouse" in match["found"]["text"]
+        assert "messages" not in match
+
+        endpoint = path + "/messages"
+        for before in range(1201, 0, -100):
+            status, body = _get(base, f"{endpoint}?before={before}")
+            page = json.loads(body)
+            assert status == 200 and page["id"] == "pilot-a" and page["before"] == before
+            assert [m["id"] for m in page["messages"]] == list(range(max(1, before - 100), before))
+            tail = page["messages"] + tail
+        assert tail[0]["content"] == "Where did we put the amber lighthouse?"
+        assert tail[1]["content"] == "The opening illustration is on the first page of the atlas."
+        assert all(set(m) == {"id", "role", "content", "created_at"} for m in tail)
+        assert all(a["created_at"] < b["created_at"] for a, b in pairwise(tail))
+
+        for query in ("", "?before=0", "?before=-1", "?before=invalid", "?before=9007199254740992"):
+            assert _get(base, endpoint + query)[0] == 422
+        for other in ("pilot-b", "pilot-empty", "unknown"):
+            assert _get(base, f"/api/chat-threads/{other}/messages?before=1201")[0] == 404
+        assert _get(base, endpoint + "?before=1201", headers={"Host": "invalid.example"})[0] == 400
+        for method in ("POST", "PUT", "DELETE"):
+            assert _get(base, endpoint + "?before=1201", method=method)[0] == 405
 
 
 def test_history_previews_and_search_stay_read_only(tmp_path):

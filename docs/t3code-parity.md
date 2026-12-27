@@ -16,6 +16,7 @@ The [workspace frame](huo-fork/frame.md) reuses the sidebar, project initials, b
 The [history pilot](huo-fork/history.md) reuses the thread layout, intent timing and shared preview. Search reads saved messages. Organisation stays in the tab.
 The [command pilot](huo-fork/commands.md) reuses the palette, local ranking and focus model. Tasks and files use synthetic data.
 [Adaptive details](huo-fork/details.md) reuse the card, tab strip, child header and sheet. Linked workers, pull requests and checks are read-only fixtures.
+The [timeline pilot](huo-fork/timeline.md) reuses the virtual list, alignment, selection and jump control. Search, copy and local speech cover unmounted messages.
 The installed app and full visual review remain separate. The [inventory](huo-fork/coverage.md) assigns
 the historical sections to future verification without treating them as current results.
 

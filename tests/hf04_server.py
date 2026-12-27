@@ -8,7 +8,7 @@ from tempfile import mkdtemp
 from threading import Thread
 from types import SimpleNamespace
 
-from fastapi import FastAPI, HTTPException, Response
+from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 import uvicorn
@@ -21,6 +21,7 @@ from baton.task_store import Task, TaskStore, pr_number
 
 _COPY = {"key": "sample/atlas@ab12cd34", "label": "Atlas", "branch": "layout", "fork": ""}
 _REFERENCE = 1_798_344_000
+_MAX_MESSAGE_ID = (1 << 53) - 1  # JavaScript's largest safe integer.
 # Fixed CI snapshots. The fixture never contacts a forge.
 _CHECKS = {42: "passed", 43: "passed", 44: "failed", 45: "pending"}
 _PAGES = (
@@ -39,6 +40,22 @@ _POLICY = ("default-src 'none'; script-src 'self'; style-src 'self'; font-src da
            "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 
 
+def _earlier_messages() -> Iterator[str]:
+    """The offline fixture generates the same older rows one page at a time."""
+    yield "Where did we put the amber lighthouse?"
+    yield "The opening illustration is on the first page of the atlas."
+    reviews = (
+        ("How does map {} look at half size?", "The coast remains clear. The smallest labels need more space."),
+        ("Are the rivers on map {} easy to follow?", "Yes. The longest river now runs uninterrupted from the hills to the bay."),
+        ("What changed on map {}?", "The key is closer to the border.\n\nThat leaves more room for the islands."),
+        ("Which route should we highlight on map {}?", "Mark the footpath between the two headlands."),
+    )
+    for number in range(2, 601):
+        prompt, answer = reviews[(number - 2) % len(reviews)]
+        yield prompt.format(number)
+        yield answer
+
+
 def _seed(data: Path) -> None:
     """Fixed keys, chronology and ordering across OSes, independent of the wall clock."""
     checks = [
@@ -51,7 +68,7 @@ def _seed(data: Path) -> None:
         ("empty conversation", "Show the empty state without borrowing content from another thread."),
         ("unavailable thread", "Keep the other conversations reachable when a saved link is missing."),
     ]
-    messages = []
+    messages = list(_earlier_messages())
     for display in ("a desktop", "a narrow window", "a phone"):
         for feature, check in checks:
             messages.extend([f"How should I check the {feature} on {display}?", check])
@@ -112,16 +129,17 @@ def _seed(data: Path) -> None:
     marks.seen(data, now=_REFERENCE)
     with db.connect(data) as conn:
         for index, (tid, title, agent, model, history) in enumerate(threads):
-            start = _REFERENCE - 3600 * index
+            updated = _REFERENCE - 3600 * index
+            start = updated - 30 * len(history)
             conn.execute(
                 """INSERT INTO chat_threads (id, title, agent, model, effort, folder_key, folder_label,
                    mode, session_id, created_at, updated_at) VALUES (?, ?, ?, ?, 'high', ?, ?, 'confirm', '', ?, ?)""",
-                (tid, title, agent, model, _COPY["key"], _COPY["label"], start, start + len(history)),
+                (tid, title, agent, model, _COPY["key"], _COPY["label"], start, updated),
             )
             conn.executemany(
                 """INSERT INTO chat_messages (thread_id, role, content, reasoning, meta, created_at)
                    VALUES (?, ?, ?, '', '', ?)""",
-                [(tid, "user" if i % 2 else "assistant", text, start + i)
+                [(tid, "user" if i % 2 else "assistant", text, start + i * 30)
                  for i, text in enumerate(history, start=1)],
             )
         conn.execute("INSERT INTO chat_groups (id, name, created_at) VALUES ('review', 'Review', ?)", (_REFERENCE,))
@@ -149,7 +167,28 @@ def _worker(task: Task) -> dict:
     }
 
 
+def _message_page(conn, thread_id: str, *, before: int, limit: int) -> list[dict]:
+    # The thread/id index seeks directly to the exclusive boundary. Only reverse this bounded page.
+    rows = conn.execute(
+        """SELECT id, role, content, created_at FROM chat_messages
+           WHERE thread_id = ? AND id < ? ORDER BY id DESC LIMIT ?""",
+        (thread_id, before, limit),
+    ).fetchall()
+    return [dict(row) for row in reversed(rows)]
+
+
 class _PilotHistory(ChatHistory):
+    def get_thread(self, thread_id: str, *, debate_limit: int = 0):
+        tid = thread_id.strip()
+        if tid != "pilot-a":
+            return super().get_thread(tid, debate_limit=debate_limit)
+        # Keep the normal chat handler, but do not load a long transcript just to slice its tail.
+        with db.connect(self.data_dir) as conn:
+            row = conn.execute("SELECT id, folder_key FROM chat_threads WHERE id = ?", (tid,)).fetchone()
+            if row is None:
+                return None
+            return {**dict(row), "messages": _message_page(conn, tid, before=_MAX_MESSAGE_ID + 1, limit=48)}
+
     def list_threads(self, **filters):
         # A regular Huo page gets copy branches from its folder list at startup.
         # This isolated page knows one synthetic copy and needs no directory access.
@@ -172,6 +211,16 @@ def _pilot_app(data: Path, dist: Path | None) -> FastAPI:
     app.get("/api/chat-threads")(chat.chat_threads_list)
     app.get("/api/chat-threads/{thread_id}/card")(chat.chat_thread_card)
     app.get("/api/chat-threads/{thread_id}")(chat.chat_threads_get)
+
+    @app.get("/api/chat-threads/{thread_id}/messages")
+    def older(thread_id: str, before: int = Query(gt=0, le=_MAX_MESSAGE_ID)):
+        with db.connect(data) as conn:
+            if not conn.execute("SELECT 1 FROM chat_messages WHERE id = ? AND thread_id = ?",
+                                (before, thread_id)).fetchone():
+                raise HTTPException(404, "Unknown message cursor")
+            page = _message_page(conn, thread_id, before=before, limit=100)
+        return JSONResponse({"id": thread_id, "before": before, "messages": page},
+                            headers={"Cache-Control": "no-store"})
 
     @app.get("/api/pilot-details/{thread_id}")
     def details(thread_id: str):

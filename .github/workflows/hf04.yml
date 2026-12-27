@@ -5,6 +5,7 @@ on:
       - ".github/workflows/hf04.yml"
       - "tests/hf04_*.py"
       - "tests/hf06_browser.py"
+      - "tests/hf07_browser.py"
       - "tests/test_hf04_contract.py"
       - "baton/i18n.py"
       - "baton/static/huo-icon.svg"
@@ -28,7 +29,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Marcobm1/huo-client
-          ref: d5b2738c26c1a05668fd3851b610c94f4ed65417
+          ref: e9b2f934e8270459c9f0c0842aa1a400cc042ffd
           path: .hf-source
           persist-credentials: false
           sparse-checkout-cone-mode: false
@@ -57,6 +58,23 @@ jobs:
             /apps/web/src/components/threadSidebarWidth.ts
             /apps/web/src/lib/utils.ts
             /apps/web/src/index.css
+            /apps/web/src/components/AppSidebarLayout.tsx
+            /apps/web/src/components/WorkspaceBreadcrumb.tsx
+            /apps/web/src/components/ui/sidebar.tsx
+            /apps/web/src/components/ui/sidebarState.ts
+            /apps/web/src/hooks/useResizeDrag.ts
+            /apps/web/src/lib/pressPointer.ts
+            /apps/web/src/hooks/useMediaQuery.ts
+            /apps/web/src/lib/ownerWindow.ts
+            /apps/web/src/lib/windowControlsOverlay.ts
+            /apps/web/src/workspaceTitlebar.ts
+            /apps/web/src/components/chat/chatCanvasLayout.ts
+            /apps/web/src/components/ChatView.tsx
+            /apps/web/src/components/sidebar/SidebarChrome.tsx
+            /apps/web/src/components/ProjectMonogram.tsx
+            /apps/web/src/projectIdentity.ts
+            /apps/web/src/projectIconColors.ts
+            /packages/shared/src/projectMonogram.ts
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24.21.0"
@@ -66,7 +84,7 @@ jobs:
           python-version: "3.13"
       - name: Prepare isolated fixtures and build inputs
         run: |
-          test "$(git -C .hf-source rev-parse HEAD)" = d5b2738c26c1a05668fd3851b610c94f4ed65417
+          test "$(git -C .hf-source rev-parse HEAD)" = e9b2f934e8270459c9f0c0842aa1a400cc042ffd
           pip install -e ".[dev]"
           python tests/hf04_export.py .hf-source/huo
           git -C .hf-source diff --exit-code -- huo/src/catalogue.json huo/src/huo.svg huo/src/looks.css huo/fonts
@@ -85,7 +103,7 @@ jobs:
           HF04_OUTPUT: .baton-artifacts/pilot
           BATON_REQUIRE_BROWSER: "1"
           BATON_VISUAL_SMOKE: "1"
-        run: python -m pytest -n0 -q tests/test_hf04_contract.py tests/hf04_browser.py tests/hf06_browser.py
+        run: python -m pytest -n0 -q tests/test_hf04_contract.py tests/hf04_browser.py tests/hf06_browser.py tests/hf07_browser.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: huo-read-only-preview

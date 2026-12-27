@@ -64,7 +64,7 @@ def _blur(page):
 
 def test_switch_shortcut_and_focus(controls):
     page, expect, base, phone = controls
-    page.goto(base)
+    page.goto(base+"#chat")
     switch = page.get_by_role("button", name="Quick switch", exact=True)
     dialog = page.get_by_role("dialog", name="Quick switch")
     field = dialog.locator('[data-slot="autocomplete-input"]')
@@ -108,7 +108,7 @@ def test_switch_shortcut_and_focus(controls):
 
 def test_nested_filter_and_model_popover(controls):
     page, expect, base, phone = controls
-    page.goto(base)
+    page.goto(base+"#chat")
     expect(page.locator("textarea")).to_be_visible()
     if not phone:
         details = page.get_by_role("button", name="Details", exact=True)
@@ -194,7 +194,7 @@ def test_long_rtl_title_and_reduced_motion(controls):
 
     page.context.route(base + "/api/chat-threads", long_title)
     page.emulate_media(reduced_motion="reduce")
-    page.goto(base)
+    page.goto(base+"#chat")
     heading = page.locator("h1")
     expect(heading).to_have_accessible_name(title)
     page.evaluate("document.fonts.ready")
@@ -225,7 +225,7 @@ def test_controlled_loading_and_accessibility(controls):
     url = base + "/api/chat-threads"
     page.route(url, lambda route: pending.append(route))
     with page.expect_request(url):
-        page.goto(base)
+        page.goto(base+"#chat")
     status = page.get_by_role("status")
     expect(status).to_have_text("Loading…")
     spinner = status.locator("svg")

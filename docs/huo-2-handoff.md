@@ -2094,9 +2094,21 @@ The follow-up passed 55 local checks with one Windows symlink exclusion.
 Verify all five checks again on the updated revision before merging.
 The installed app keeps its current interface, provider connections and update path.
 
-HF-07 is next. Use the existing fork stack for the single adjustable workspace frame.
-Check the sidebar, breadcrumbs, Projects entry, resizing, shortcuts and window hit areas.
-Full visual acceptance needs matched reference captures and remains open.
+## HF-07 | One window layout (2026-12-27)
+
+Baton #600 merged as `bedd94b4` after all five checks passed on `d0de3f1`.
+Branch `codex/hf07-frame` pins [client PR #4](https://github.com/Marcobm1/huo-client/pull/4)
+at `e9b2f934e` on top of client PR #3. The fork stack remains open with inherited Actions off.
+The [frame record](huo-fork/frame.md) covers the single sidebar, Projects home, Huo menu,
+navigation, browser overlay geometry and chat lane. The integration checks the read-only
+build against synthetic data. Six Node and 112 focused Python checks passed locally,
+including 43 Chromium cases. Verify all five Baton checks on the final revision before merging.
+The installed app, update path and provider sessions are unchanged. Physical desktop hit tests
+and full visual acceptance with matched reference captures remain open.
+
+HF-08 is next. Build on the reviewed client frame. Port history rows and previews.
+Check stable row updates, compact mode, keyboard and touch, and cancellation of prefetch
+separately from time spent waiting to show a preview. Leave real project identity for HF-29.
 
 ## Update protocol
 

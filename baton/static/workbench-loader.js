@@ -82,10 +82,14 @@
       if (response.ok && (await response.json()).count && !isOpen() && wide()) open("changes", {latest: true});
     } catch { /* silent: the button still opens it */ }
   });
-  folder.addEventListener("change", () => changed(0));
-  document.addEventListener("huo:folder", event => changed(event.detail?.wait ?? 0));
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) changed(400); });
-  changed(300);
+  // The deferred chat scripts restore the saved folder and may announce it several times.
+  // Read the final selection once, then follow subsequent changes, even in the same folder.
+  document.addEventListener("DOMContentLoaded", () => {
+    folder.addEventListener("change", () => changed(0));
+    document.addEventListener("huo:folder", event => changed(event.detail?.wait ?? 0));
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) changed(400); });
+    changed(0);
+  }, {once: true});
   try { if (wide() && localStorage.getItem(key) === "1") open(); } catch { /* Closed. */ }
   // HX-81: the tab in front, from the keyboard: close it, bring the last one back, the whole width.
   window.HuoPanel = {open, counts: () => measured?.folder === where() ? measured : null,

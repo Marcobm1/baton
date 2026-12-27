@@ -2085,8 +2085,14 @@ at `d5b2738c2` on top of client PR #2. The fork stack remains open with inherite
 [Controls and evidence](huo-fork/controls.md) covers the original primitives, Huo translations,
 read-only switcher, keyboard and touch, pending reads and visual measurements.
 Six Node and 96 focused Python checks passed locally, including 27 browser cases.
-Confirm all five Baton checks on this revision before merging the integration.
-No installed UI, provider connection or write route changed.
+On [Baton #600](https://github.com/Marcobm1/baton/pull/600), four checks passed on
+`d551428a`, including the pilot. The browser job caught a duplicate count in the existing chat.
+Holding the deferred chat script and advancing the browser clock reproduced both requests.
+The [loader](../baton/static/workbench-loader.js) now reads the restored folder once.
+The [regression](../tests/test_hx142_workspace.py) also checks a later refresh in that folder.
+The follow-up passed 55 local checks with one Windows symlink exclusion.
+Verify all five checks again on the updated revision before merging.
+The installed app keeps its current interface, provider connections and update path.
 
 HF-07 is next. Use the existing fork stack for the single adjustable workspace frame.
 Check the sidebar, breadcrumbs, Projects entry, resizing, shortcuts and window hit areas.

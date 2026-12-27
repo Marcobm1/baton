@@ -38,4 +38,4 @@ To replay, use the revision in [the pilot job](../../.github/workflows/hf04.yml)
 
 ## Remaining visual review
 
-These measurements check specific states against the shared source rules. There is no paired reference capture for every control and state yet. Keep [full visual acceptance](appearance.md#acceptance-decision) open. HF-07 covers the workspace frame. The complete model picker belongs to HF-14. The installed client and update path remain unchanged.
+These measurements check specific states against the shared source rules. There is no paired reference capture for every control and state yet. Keep [full visual acceptance](appearance.md#acceptance-decision) open. HF-07 covers the workspace frame. The complete model picker belongs to HF-14. The installed client keeps its own UI and update path. A [separate startup fix](../design.md#reading-and-navigating-the-workspace-hx-142-2026-12-26) in the integration PR removes a duplicate count request from that client.

@@ -262,6 +262,10 @@ outline follows [keyboard navigation](chat-list.md#keyboard-navigation-hx-142).
 - **Reading a chat.** Code actions sit in a distinct header. The details card follows the selected conversation,
   even within one project. It shows the full folder in a tooltip and offers a terminal only when available.
   Follow-up actions wait for the server to confirm that the conversation is independent.
+  The panel button and Details share one working-tree count. The loader takes its first reading
+  at `DOMContentLoaded`, after the deferred chat scripts have restored the folder. A 300 ms timer
+  could run before that restoration and query the same folder twice. Later folder and agent events
+  still refresh the count even when the path stays the same.
 - **Projects, Tasks and Inbox.** Project marks come from the same local choices as the list. Reordering
   the projects keeps their colours. A dashed ring labels queued work and a solid blue dot labels running work.
   The local Projects filter matches words across the name, repository and visible work. It ignores case

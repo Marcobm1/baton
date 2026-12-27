@@ -340,7 +340,8 @@ def test_project_marks_survive_live_refresh_and_keep_the_same_picture(tmp_path, 
 
 
 @browser_only
-def test_details_and_panel_share_one_count(server, page, chromium):  # noqa: F811
+@pytest.mark.parametrize("slow_chat", [False, True], ids=["normal", "deferred-chat"])
+def test_details_and_panel_share_one_count(server, page, chromium, slow_chat):  # noqa: F811
     base, history = server
     _, expect = chromium
     _git(history.data_dir.parent, "init", "-q", "-b", "main", "scratch")
@@ -352,7 +353,22 @@ def test_details_and_panel_share_one_count(server, page, chromium):  # noqa: F81
         route.fulfill(json={"scope": "working", "ins": 6, "del": 2})
 
     page.route("**/api/workbench/changes?*", changes)
-    page.goto(f"{base}/chat?agent=codex&thread={thread}")
+    url = f"{base}/chat?agent=codex&thread={thread}"
+    if slow_chat:
+        # Let any startup timers fire before the next deferred script restores the saved folder.
+        held = []
+        page.clock.install()
+        chat_script = "**/static/agents-chat.js?*"
+        page.route(chat_script, lambda route: held.append(route))
+        with page.expect_request(chat_script):
+            page.goto(url, wait_until="commit")
+        page.wait_for_function("() => !!window.HuoPanel")
+        page.clock.fast_forward(1000)
+        (script,) = held
+        script.continue_()
+        page.wait_for_load_state()
+    else:
+        page.goto(url)
     count = page.locator("[data-thread-card] .wb-stats")
     expect(page.locator("[data-panel-count]")).to_have_text("+6−2")
     expect(page.locator("[data-panel-count]")).to_be_visible()
@@ -363,6 +379,12 @@ def test_details_and_panel_share_one_count(server, page, chromium):  # noqa: F81
     page.locator("[data-card-toggle]").click()
     expect(count).to_have_text("+10")
     assert len(requests) == 1
+
+    # Later work in this folder must still update both views with a single fresh read.
+    page.evaluate("document.dispatchEvent(new CustomEvent('huo:folder'))")
+    expect(count).to_have_text("+6−2")
+    expect(page.locator("[data-panel-count]")).to_have_text("+6−2")
+    assert len(requests) == 2
 
 
 @browser_only

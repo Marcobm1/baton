@@ -79,12 +79,23 @@ def test_he_opens_a_file_and_copies_a_table(chromium, huo, width):  # noqa: F811
             expect(panel.locator(".wb-row.is-said")).to_contain_text("line 30")
             expect(panel.locator(".wb-row.is-said")).to_be_in_viewport()
             if width < 1100:
-                page.keyboard.press("Escape")
-            links.nth(1).focus()
+                # Close and choose a different link in the same frame. The old return must not steal focus.
+                links.nth(1).evaluate("""next => {
+                    document.activeElement.dispatchEvent(new KeyboardEvent("keydown", {
+                        key:"Escape", bubbles:true, cancelable:true
+                    }));
+                    next.focus();
+                    return new Promise(resolve => requestAnimationFrame(() => resolve(true)));
+                }""")
+                expect(panel).to_be_hidden()
+                expect(links.nth(1)).to_be_focused()
+            else:
+                links.nth(1).focus()
             page.keyboard.press("Enter")
             expect(panel.get_by_role("tab", selected=True)).to_contain_text("main.py")
             if width < 1100:
                 page.keyboard.press("Escape")
+                expect(links.nth(1)).to_be_focused()
             links.nth(2).click()
             expect(panel.get_by_role("button", name="session.py")).to_be_visible()
             if width < 1100:

@@ -11,6 +11,7 @@ tags: [tooling, ai-agents]
 links:
   Huo 2.0 handoff: docs/huo-2-handoff.md
   Workspace plan: docs/huo-workspace.md
+  Fork plan: docs/huo-fork.md
   All of T3 Code: docs/t3code-parity.md
   Task notes: docs/task-notes.md
   Team roadmap: docs/team-roadmap.md
@@ -25,6 +26,11 @@ links:
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
+### Client pilot (HF)
+- [x] [HF-01] 2026-12-27 [Verify the public fork's ancestry and disable inherited workflows](docs/huo-fork/pilot.md)
+- [x] [HF-02] 2026-12-27 [Measure the existing client in six browser configurations](docs/huo-fork/baseline.md)
+- [x] [HF-03] 2026-12-27 [Build the isolated web sample and verify the original controls](docs/huo-fork/pilot.md)
+- [x] [HF-04] 2026-12-27 [Switch saved conversations without losing local drafts or position](docs/huo-fork/pilot.md)
 ### Huo 2.0 (HX)
 - [ ] [HX-34] (Marco) Live check of the night of 2026-12-22, with the real Claude Code and Codex
   [Checks](docs/task-notes.md#hx-34)
@@ -140,9 +146,9 @@ links:
 - 2026-12-20 (Marco): shift left (check > skill > repo > global > nota); Huo writes a global rule only on his click ([docs](docs/shift-left.md)).
 
 ## Log
+- 2026-12-27 (codex): [HF-01 to HF-04](docs/huo-fork/pilot.md) pin the isolated Huo fork, measure the existing UI, test read-only chat and fix stale focus on file links.
 - 2026-12-27 (codex): UX-01 to UX-06 keep drafts on switches, check PC and container, share selectors and navigate diffs. [Browser follow-up](docs/huo-workspace.md#local-verification) keeps streamed updates local and checks all four looks.
 - 2026-12-27 (codex): HX-145 adapts the model picker, defers Docker on switches, checks local sign-ins and aligns the list layouts ([plan](docs/huo-workspace.md))
 - 2026-12-27 (codex): HX-144 combines the history controls, makes Details optional and compacts everyday lists and debate results ([captures](docs/design.md#what-fits-on-screen))
 - 2026-12-26 (codex): HX-143 adds the chat editor, an inline debate card and a shared [debate workspace](docs/townhall.md#start-a-debate-in-chat-hx-143)
 - 2026-12-26 (codex): HX-142 shares the initial list and Git counts, adds arrow-key search and updates chat details and daily pages ([checks](docs/performance.md#conversation-list-hx-142-2026-12-26))
-- 2026-12-24 (claude-code): HX-141: `ONE_BY_ONE` in self_update.py. LE-31, LE-17: blocks in Marcobm1/aprendizaje (pull request 37, his to review), image built; Map: LE-17 and LE-31 closed

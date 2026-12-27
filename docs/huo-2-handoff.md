@@ -2015,7 +2015,7 @@ Merged in [#596](https://github.com/Marcobm1/baton/pull/596) as `7194df03`. [Wor
 
 ## UX-01 to UX-06 | The same workspace across surfaces (2026-12-27)
 
-[PR #597](https://github.com/Marcobm1/baton/pull/597) from `7194df03`. Check the merge on GitHub before assuming it shipped.
+[PR #597](https://github.com/Marcobm1/baton/pull/597) merged as `75770ae8` after the four checks passed on `244d148d`.
 See the [source comparison, measurements and screenshots](huo-workspace.md#delivery-plan).
 Both initial failures passed on recheck. The [local results](huo-workspace.md#local-verification)
 include 56 workspace and regression checks plus 137 theme and layout checks.
@@ -2039,6 +2039,29 @@ with Chromium alongside the UX tests.
 - Run `tests/test_ux0*.py` and `tests/test_ux_history.py` with `BATON_VISUAL_SMOKE=1` and check all four CI jobs
   on the same head. Local checks use synthetic data. Real sessions, a physical phone and
   the decision on scheduling still belong to Marco. TC-15 remains independent and unstarted.
+
+## HF-01 to HF-04 | Read-only client pilot (2026-12-27)
+
+[PR #598](https://github.com/Marcobm1/baton/pull/598) on branch `codex/huo-fork-study`.
+Base `75770ae8`. [Study](huo-fork.md), [static audit](huo-fork/audit.md) and
+[source map](huo-fork/sources.md) cover the pinned parent `d43d9ad1`. The owner selected
+the first four slices. Keep HF-05 onward and TC-15 outside this pilot.
+
+- [HF-02](huo-fork/baseline.md) passed six Chromium runs and produced 42 synthetic
+  captures outside Git. A 390px focus race in the original browser job reproduced
+  locally. The fix and the deterministic keyboard regression passed with the tools suite.
+- [HF-01, HF-03 and HF-04](huo-fork/pilot.md) use [client PR #1](https://github.com/Marcobm1/huo-client/pull/1)
+  at `c0a77b57` against `huo`. Ancestry and disabled fork Actions were verified.
+  Baton pins the web client and compares the exported text and icon. A clean offline
+  build, three adapter tests, two HTTP checks and seven Chromium cases passed locally.
+  Drafts, selection and scroll survived switching. Empty and missing threads stayed
+  isolated. The standalone sample passed at 320, 390, 1440 and 1920 in both themes.
+- Ubuntu exposed a viewport assertion that could miss overflow and a completion race
+  in an existing recovery test. Compare with the requested width and wait for the
+  actual callback. Both targeted cases passed locally. Check all five jobs on #598
+  and review the isolated sample before taking on the next client slice.
+- No application cutover, account connection or desktop build. Keep automatic updates,
+  existing clients and production permissions unchanged. Recheck all gates before merge.
 
 ## Update protocol
 

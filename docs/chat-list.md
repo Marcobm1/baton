@@ -7,7 +7,9 @@ a chat starts it with what is open, any other page as plain links), answers two 
 
 ## Keyboard navigation (HX-142)
 
-The current grouping is visible below search. Its native selector offers date, project or archive.
+Search, grouping and project filters share one row since [HX-144](design.md#content-first-hx-144-2026-12-27).
+Tab moves through them in that order. The native selector offers date, project or archive.
+In a narrow list the clock, folder or archive icon identifies the current choice.
 In a dated list the first line is always the title and agent. The second keeps the project, branch,
 status and age together. Hover and keyboard actions leave the live status visible.
 
@@ -81,7 +83,7 @@ never redrawn under the owner).
 | **Done by itself** | When the pull request it made is merged or closed. Not the pinned ones, those put off, those at work or waiting for him, nor one where he wrote after it ended. One can be told to stay (*Never put it away by itself*); Settings > Conversations turns it all off. |
 | **Groups** | A name and an icon. From the menu, or dropping one on another group. A group with nobody in it goes away. |
 | **Order** | *Move up* and *Move down*, or the mouse: the pinned ones, the groups and the projects. The rest keep going by their latest, or the list would stop saying what is new. |
-| **Only some projects** | The folder beside the search. A copy of a project counts as it. |
+| **Only some projects** | The filter beside the grouping selector. A copy of a project counts as it. |
 | **Another project** | *Move to another project…*: from his next message it works there, and the agent is told where it was. Its files stay where they are. *New project…* makes one there and then. |
 | **Put off** | The moments the menu offers are his (Settings > Conversations), and one can wait until he brings it back. |
 | **Last searches** | Under the box while it is empty. They are kept in the browser. |

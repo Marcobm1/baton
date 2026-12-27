@@ -1376,3 +1376,11 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ### Log
 - 2026-12-24 (claude-code): HX-139: projects.html, routes/projects.py, theme.js, needs-you.js, daily.css; daily.js and _daily.html are gone; tests/test_hx139_projects.py
 - 2026-12-24 (claude-code): HX-132: `from_ogg` in voice.py, `_listen` and `_heard` in telegram_write.py, `fetch` in telegram_approvals.py; the package `av`
+
+## Archived from STATUS.md on 2026-12-27 (baton status compact)
+
+### Done recently
+- 2026-12-24: LE-31, LE-17: the first five exercises with code in his course (NumPy), and the image that runs them, built and checked ([what was tried](docs/learning.md#where-python-run-code-executes-le-06-decided-2026-12-13))
+
+### Log
+- 2026-12-24 (claude-code): LE-30: `get`, `all`, `asks` and `_settled` in learn_log.py, routes/learn_log.py; tests/test_le30_just_ended.py

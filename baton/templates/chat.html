@@ -46,7 +46,7 @@
           </div>
         </div>
         <div class="chat-topbar-actions">
-          {% if is_agent and can_chat %}<button type="button" class="btn ghost small wb-toggle lk-card-toggle" data-card-toggle aria-expanded="false" aria-controls="thread-card" aria-label="{{ 'Detalles' if lang == 'es' else 'Details' }}" title="{{ 'Detalles' if lang == 'es' else 'Details' }}">{{ icon('card') }}</button>{% endif %}
+          {% if is_agent and can_chat %}<button type="button" class="btn ghost small wb-toggle lk-card-toggle" data-card-toggle aria-expanded="false" aria-controls="thread-card" aria-label="{{ t.details }}" title="{{ t.details }}">{{ icon('card') }}</button>{% endif %}
           {% if is_agent and can_chat %}<button type="button" class="btn ghost small wb-toggle" data-panel-toggle{% if own_changes %} data-opens{% endif %} aria-expanded="false" aria-controls="workbench" aria-label="{{ t.wb_panel }}" title="{{ t.wb_panel }}" data-key-title="side"><span class="wb-stats" data-panel-count hidden></span>{{ icon('rightpanel') }}</button>{% if terminal_ready %}
           <button type="button" class="btn ghost small wb-toggle wb-run-toggle wb-run-main" data-run-main hidden></button>
           <button type="button" class="btn ghost small wb-toggle wb-run-toggle" data-run-toggle data-palette="{{ t.wb_run }}" aria-haspopup="dialog" aria-expanded="false" aria-controls="run-menu" aria-label="{{ t.wb_run }}" title="{{ t.wb_run }}">{{ icon('play') }}</button>
@@ -175,7 +175,7 @@
       </div>
       {% endif %}
 
-      {% if is_agent and can_chat %}<aside class="thread-card" id="thread-card" data-thread-card data-t="{{ card_strings|tojson|forceescape }}" hidden></aside>{% endif %}
+      {% if is_agent and can_chat %}<aside class="thread-card" id="thread-card" aria-label="{{ t.details }}" tabindex="-1" data-thread-card data-t="{{ card_strings|tojson|forceescape }}" hidden></aside>{% endif %}
       <div class="chat-scroll" data-chat-scroll>
         <div class="chat-column">
           {% if approval %}<p class="warn small" role="status" data-approval-notice="{{ approval }}">{{ t['ag_approval_' ~ approval] }}</p>{% endif %}

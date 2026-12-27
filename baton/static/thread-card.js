@@ -1,4 +1,4 @@
-// HX-30: the floating card of a conversation: where it works, what changed and the work that came out of it.
+// Conversation details show the folder, changes and related work when requested.
 (() => {
   const card = document.querySelector("[data-thread-card]"), toggle = document.querySelector("[data-card-toggle]");
   const folder = document.querySelector("[data-oc-folder]"), root = document.querySelector("[data-chat-root]");
@@ -100,7 +100,38 @@
     if (on) look();
     if (keep) try { localStorage.setItem(key, on ? "1" : "0"); } catch { /* This page only. */ }
   }
-  toggle.addEventListener("click", () => show(card.hidden, true));
+  // Keep the conversation centred until Details is requested. Shrinking a window
+  // temporarily folds a pinned card without changing the saved preference.
+  const desktop = matchMedia("(min-width: 1100px)");
+  let pinned = false;
+  try { pinned = localStorage.getItem(key) === "1"; } catch { /* No preference on this device. */ }
+  function choose(on) {
+    pinned = on;
+    show(on, true);
+  }
+  toggle.addEventListener("click", event => {
+    choose(card.hidden);
+    if (!card.hidden && event.detail === 0) card.focus();
+  });
+  card.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || event.defaultPrevented || document.querySelector(":popover-open, dialog[open]")) return;
+    event.preventDefault();
+    event.stopPropagation();
+    choose(false);
+    toggle.focus();
+  });
+  function fit() {
+    // A wide history and large text can leave less room than the viewport suggests.
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+    const available = desktop.matches && root.clientWidth >= 41 * rem && !root.closest(".has-panel");
+    toggle.hidden = !available;
+    const visible = pinned && available;
+    if (visible !== root.classList.contains("has-card")) show(visible, false);
+  }
+  desktop.addEventListener("change", fit);
+  new ResizeObserver(fit).observe(root);
+  // A change in the width of one rem can leave the chat's pixel width unchanged.
+  new MutationObserver(fit).observe(document.documentElement, {attributeFilter: ["data-type-ui"]});
   // The header changes before the folder and URL do. A single observation sees the final selection.
   new MutationObserver(look).observe(card, {attributes: true, attributeFilter: ["data-card-thread"]});
   folder.addEventListener("change", look);
@@ -108,6 +139,5 @@
   document.addEventListener("huo:panel-count", () => { if (!card.hidden) showCounts(); });
   document.addEventListener("huo:branch", () => { if (!card.hidden) draw(); });
   document.addEventListener("huo:editor", () => { if (!card.hidden) draw(); });
-  let saved = null; try { saved = localStorage.getItem(key); } catch { /* Open when there is room. */ }
-  if (matchMedia("(min-width: 1360px)").matches && saved !== "0" && thread() || saved === "1" && matchMedia("(min-width: 1100px)").matches) show(true);
+  fit();
 })();

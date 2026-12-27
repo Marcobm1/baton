@@ -218,6 +218,7 @@ def test_details_follow_the_chat_and_offer_only_available_actions(server, page, 
     """.replace("FIRST", json.dumps(first)))
     page.goto(f"{base}/chat?agent=codex&thread={first}")
     card = page.locator("[data-thread-card]")
+    page.locator("[data-card-toggle]").click()
     action = card.locator('a[href^="/tasks/new"]')
     page.wait_for_function("typeof window.releaseWork === 'function'")
     expect(action).to_have_count(0)  # Until /work says who manages this chat.
@@ -354,6 +355,8 @@ def test_details_and_panel_share_one_count(server, page, chromium):  # noqa: F81
     page.goto(f"{base}/chat?agent=codex&thread={thread}")
     count = page.locator("[data-thread-card] .wb-stats")
     expect(page.locator("[data-panel-count]")).to_have_text("+6−2")
+    expect(page.locator("[data-panel-count]")).to_be_visible()
+    page.locator("[data-card-toggle]").click()
     expect(count).to_have_text("+6−2")
     page.locator("[data-card-toggle]").click()
     page.evaluate("""document.dispatchEvent(new CustomEvent("huo:changes", {detail: {scope: "working", ins: 10}}))""")

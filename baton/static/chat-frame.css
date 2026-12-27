@@ -33,12 +33,12 @@
 .paper-night .chat-topbar-actions :is(.btn, .chat-menu-trigger):hover, .paper-night .chat-topbar-actions [aria-expanded="true"] { background: var(--row-on); color: var(--ink); }
 .paper-night .chat-topbar-actions :is(.wb-terminal-toggle) { order: 0; } .paper-night .chat-topbar-actions [data-panel-toggle] { order: 1; } .paper-night .chat-topbar-actions :is(.chat-new-icon, .chat-menu) { order: 2; }
 .paper-night .chat-topbar-actions .icon { width: 16px; height: 16px; }
-.paper-night .chat-topbar-actions .lk-card-toggle ~ .wb-toggle .wb-stats { display: none; }
+.paper-night .chat-topbar-actions .lk-card-toggle[aria-expanded="true"] ~ .wb-toggle .wb-stats { display: none; }
 @media (max-width: 1099px) { .lk-card-toggle { display: none; } }
 
 /* --- the card ------------------------------------------------------------------------ */
-.thread-card { position: absolute; z-index: 6; top: 64px; right: 12px; width: 17.5rem; max-height: calc(100% - 13rem); overflow: auto; padding: .35rem;
-  border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--raised); }
+.thread-card { position: absolute; z-index: 6; top: 64px; right: 12px; width: 16rem; max-height: calc(100% - 13rem); overflow: auto; padding: 0 .25rem 0 .65rem;
+  border-left: 1px solid var(--line); scrollbar-width: thin; }
 .thread-card[hidden], .chat-shell.has-panel .thread-card { display: none; }
 .thread-card section { padding: .375rem 0; } .thread-card section + section { border-top: 1px solid var(--line); }
 .thread-card h3 { margin: .3rem .6rem .25rem; font: 550 var(--fs-sm)/1.4 var(--sans); color: var(--muted); }
@@ -57,8 +57,8 @@
 /* --- conversation --------------------------------------------------------------------
    The measures of the reading column: 46rem of 14 px text, blocks .65rem apart, headings of
    18, 16 and 14, and code in its own colours. */
-.paper-night .chat-column { max-width: calc(var(--chat-w) + 2.5rem); padding: 1rem 1.25rem 1.5rem; }
-.paper-night .chat .chat-log { gap: 1rem; }
+.paper-night .chat-column { max-width: calc(var(--chat-w) + 2.5rem); padding: .5rem 1.25rem .4rem; }
+.paper-night .chat .chat-log { gap: .75rem; }
 .paper-night .msg-user { max-width: 80%; padding: .5rem .75rem; border: 0; border-radius: var(--radius); background: var(--bubble); font-size: var(--fs-base); line-height: 1.625; box-shadow: none; }
 /* HX-78: what another agent wrote is read as any message, on the side of the questions, with whose it is over it. */
 .paper-night .msg-user.msg-by { border: 1px solid var(--line); background: transparent; color: var(--ink); font-size: var(--fs-base); }
@@ -97,11 +97,11 @@
 /* --- composer ------------------------------------------------------------------------ */
 .paper-night .chat-dock { padding: .25rem 1.25rem .6rem; background: transparent; }
 .paper-night .chat-dock-inner { max-width: var(--chat-w); }
-.paper-night .chat .chat-input.composer { padding: .875rem .625rem .625rem 1rem; border: 1px solid color-mix(in srgb, var(--line-strong) 72%, var(--outline)); border-radius: var(--radius); background: var(--raised); box-shadow: 0 2px 3px color-mix(in srgb, var(--ink) 3%, transparent), 0 5px 16px color-mix(in srgb, var(--ink) 3%, transparent); }
+.paper-night .chat .chat-input.composer { padding: .65rem .625rem .5rem .85rem; gap: .25rem; border: 1px solid color-mix(in srgb, var(--line-strong) 72%, var(--outline)); border-radius: .875rem; background: var(--raised); box-shadow: 0 2px 6px color-mix(in srgb, var(--ink) 4%, transparent); }
 .paper-night .chat .chat-input.composer:focus-within { border-color: color-mix(in srgb, var(--focus) 64%, var(--line)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 9%, transparent); outline: 0; }
-.paper-night .chat .chat-input.composer textarea { font: 400 var(--fs-base)/1.6 var(--sans); }
+.paper-night .chat .chat-input.composer textarea { min-height: 2rem; font: 400 var(--fs-base)/1.6 var(--sans); }
 .paper-night .chat .chat-input.composer textarea::placeholder { color: var(--faint); }
-.paper-night .composer-bar { margin-top: .5rem; margin-left: -.5rem; border: 0; padding: 0; gap: .35rem; }
+.paper-night .composer-bar { margin-top: .15rem; margin-left: -.35rem; border: 0; padding: 0; gap: .35rem; }
 .paper-night .composer-chips { flex-wrap: nowrap; gap: .05rem; }
 .paper-night .composer-chips .cc-chip { height: 28px; min-height: 28px; padding: 0 .5rem; border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); font: 400 var(--fs-md)/1 var(--sans); }
 .paper-night .composer-chips .cc-chip:hover, .paper-night .composer-chips .cc-chip[aria-expanded="true"] { background: var(--row-hover); color: var(--ink); }
@@ -133,14 +133,14 @@
 .paper-night .composer:has(textarea:placeholder-shown):not(:has(.attach-bar:not([hidden]))) .cc-send[data-mode="send"] { background: var(--row-on); color: var(--ink); }
 .paper-night .composer-status { font-size: var(--fs-sm); color: var(--faint); }
 .paper-night .chat .chat-empty .empty-icon { display: none; }
-.paper-night .chat-empty { flex-flow: row wrap; justify-content: center; gap: .5rem .8rem; }
+.paper-night .chat-empty { flex-flow: row wrap; justify-content: center; gap: .4rem .35rem; }
 .paper-night .chat-empty > :is(.empty-aide, .empty-title, .empty-place, .chat-ideas[open]) { flex: 0 0 100%; min-width: 0; }
-.paper-night .chat .chat-empty .empty-title { font-size: clamp(var(--fs-2xl), 2.25vw, var(--fs-3xl)); font-weight: 500; letter-spacing: -.035em; line-height: 1.4; text-wrap: balance; }
+.paper-night .chat .chat-empty .empty-title { font-size: clamp(var(--fs-xl), 1.8vw, var(--fs-2xl)); font-weight: 500; letter-spacing: -.035em; line-height: 1.4; text-wrap: balance; }
 .paper-night .empty-title .empty-where { padding: 0 .22em; color: var(--accent-text); border-radius: var(--radius-sm); }
 .paper-night .empty-title .empty-where:hover { background: var(--row-hover); filter: none; }
 .paper-night .empty-where span { text-decoration: none; min-width: 0; overflow-wrap: anywhere; }
 .paper-night .empty-where .icon { width: .62em; height: .62em; }
-.paper-night .chat-empty:not(.is-copying) .empty-branch:not([hidden]), .paper-night .chat-ideas summary, .paper-night .chat .empty-debate { display: inline-flex; align-items: center; gap: .4rem; min-height: 30px; padding: .25rem .55rem; background: var(--row-hover); border-radius: var(--radius-sm); }
+.paper-night .chat-empty:not(.is-copying) .empty-branch:not([hidden]), .paper-night .chat-ideas summary, .paper-night .chat .empty-debate { display: inline-flex; align-items: center; gap: .4rem; min-height: 30px; padding: .25rem .55rem; background: none; border-radius: var(--radius-sm); }
 .paper-night .chat-empty .empty-branch:hover, .paper-night .chat .chat-ideas summary:hover, .paper-night .chat .empty-debate:hover { background: var(--row-on); color: var(--ink); }
 .empty-debate { border: 0; color: var(--muted); font: 400 var(--fs-md)/1.45 var(--sans); cursor: pointer; }
 .empty-debate .icon { width: .95rem; height: .95rem; }
@@ -165,7 +165,7 @@
   .paper-night .composer-chips .cc-chip { height: 44px; min-height: 44px; } .paper-night .composer-chips .cc-icon-chip { min-width: 44px; justify-content: center; }
   .paper-night .chat .cc-send[data-mode] { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
   .paper-night .chat-dock { padding: .25rem .6rem .5rem; } .paper-night .chat-column { padding-inline: .5rem; }
-  .paper-night .chat .chat-input.composer { padding: .85rem .375rem .375rem .75rem; }
+  .paper-night .chat .chat-input.composer { padding: .6rem .375rem .375rem .75rem; }
   .paper-night .composer-bar { gap: .15rem; margin-left: -.375rem; }
   .paper-night .composer-chips .cc-chip { padding-inline: .3rem; gap: .2rem; }
   .paper-night .chat-ideas summary, .paper-night .empty-branch, .paper-night .empty-title .empty-where { min-height: 44px; }
@@ -173,7 +173,7 @@
 }
 
 /* --- the rest ------------------------------------------------------------------------ */
-@media (min-width: 1100px) { .paper-night .chat.has-card.has-card :is(.chat-scroll, .chat-dock) { padding-right: calc(17.5rem + 12px + 1rem); }
+@media (min-width: 1100px) { .paper-night .chat.has-card :is(.chat-scroll, .chat-dock) { padding-right: calc(16rem + 12px + 1rem); }
   .paper-night .chat-shell.has-panel .chat :is(.chat-scroll, .chat-dock) { padding-right: 1.25rem; } }
 .paper-night .worker-card { padding: .85rem 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); }
 .paper-night .worker-card .btn { min-height: 28px; padding: 0 .7rem; font-size: var(--fs-md); font-weight: 500; }
@@ -195,12 +195,20 @@
 .paper-night .chat .composer:has(textarea:placeholder-shown):not(:has(.attach-bar:not([hidden]))) .cc-send[data-mode="send"] { color: var(--ink) !important; opacity: 1; }
 /* Keep permission mode, model and Send usable when there is no room for the effort or the repeated agent mark. */
 @media (max-width: 389px) { .paper-night .chat .composer:not(.options-open) .cc-chip-also { display: none; } }
-@media (max-width: 374px) {
-  .paper-night .chat .composer .composer-chips :is(.cc-chip-model, [data-cc-chip="mode"]) { padding-inline: 0; }
+@media (max-width: 429px) {
+  :root:is([data-type-ui="l"], [data-type-ui="xl"]) .chat .composer:not(.options-open) .cc-chip-also { display: none; }
+  :root:is([data-type-ui="l"], [data-type-ui="xl"]) .chat .composer .composer-chips :is(.cc-chip-model, [data-cc-chip="mode"]) { padding-inline: 0; }
 }
-@media (max-width: 359px) {
+@media (max-width: 379px) {
+  .paper-night .chat .composer .composer-chips :is(.cc-chip-model, [data-cc-chip="mode"]) { padding-inline: 0; }
+  .paper-night .chat-dock { padding-inline: .35rem; }
+  .paper-night .chat .chat-input.composer { padding-inline: .55rem .25rem; }
+  .paper-night .chat .chat-input.composer textarea::placeholder { font-size: var(--fs-field); }
+  .paper-night .chat .composer-bar, .paper-night .chat .composer .composer-chips { gap: 0; }
   .paper-night .chat.has-thread:not([data-agent="local"]) .composer:not(.options-open) .composer-chips .cc-chip-model::before { content: none; }
-  /* Starting a chat still needs a separate agent picker. Keep its model legible beside it. */
+}
+/* Starting a chat still needs a separate agent picker. Keep its model legible beside it. */
+@media (max-width: 359px) {
   .paper-night .chat:not(.has-thread) .composer:not(.options-open) .composer-chips { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; }
   .paper-night .chat:not(.has-thread) .composer:not(.options-open) .composer-chips [data-cc-chip="agent"] { grid-row: 2; grid-column: 1; margin: 0; }
   .paper-night .chat:not(.has-thread) .composer:not(.options-open) .composer-chips .cc-chip-model { grid-row: 2; grid-column: 2 / -1; justify-self: start; }

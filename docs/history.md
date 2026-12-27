@@ -1397,3 +1397,8 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-24 (claude-code): HX-140: project_secrets.py, table `project_secrets`, `_keys` and `_check_keys` in runner.py, `SECRET_NAMES` in ping.py, `also` in secret_scrub.py
 - 2026-12-24 (claude-code): LE-22: learn_code.py, learn_judge.py, `python_check` in learning.py and learn_render.py, static/learn-code.js, table `learn_code`
 - 2026-12-24 (claude-code): LE-30: `get`, `all`, `asks` and `_settled` in learn_log.py, routes/learn_log.py; tests/test_le30_just_ended.py
+
+## Archived from STATUS.md on 2026-12-28 (baton status compact)
+
+### Log
+- 2026-12-27 (codex): [HF-07](huo-fork/frame.md) opens Projects with one adjustable sidebar. [AO-23](agents-plan.md#ao-23) holds stacked notices under the pointer. The terminal search test counts output independently of shell echo.

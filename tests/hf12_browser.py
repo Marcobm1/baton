@@ -3,6 +3,7 @@
 from hf04_browser import origin  # noqa: F401
 from hf06_browser import _capture, controls, viewport  # noqa: F401
 from hf11_browser import _at_end, _settle, _turn
+from hf13_helpers import composer, expect_draft, fill_draft
 from test_chat_layout_browser import chromium, pytestmark  # noqa: F401
 
 
@@ -80,10 +81,9 @@ def test_lazy_grouped_reads_tool_and_local_file(controls):  # noqa: F811
 # Observe DOM writes across the full replay, including intermediate states that
 # could be missed by polling for a single animation frame from Python.
 _OBSERVE = """
-log=>{
+(log, draft)=>{
     const article = log.closest('article');
     const others = [...document.querySelectorAll('article[data-message-id]')].filter(e=>e!==article);
-    const draft = document.querySelector('textarea');
     const mutations = new Set(), counts = new Set(), lengths = new Set();
     const options = {subtree:true, attributes:true, characterData:true, childList:true};
     for (const row of others) {
@@ -109,8 +109,8 @@ log=>{
 def test_long_command_replay_preserves_other_turns(controls):  # noqa: F811
     page, expect, base, phone = controls
     log = _open(page, expect, base)
-    draft = page.locator("textarea")
-    draft.fill("Keep the draft during replay")
+    draft = composer(page)
+    fill_draft(draft, "Keep the draft during replay")
     command = log.locator('[data-work-toggle="command"]')
     output = log.locator("[data-work-output]")
     expect(command).to_have_attribute("aria-expanded", "false")
@@ -127,7 +127,7 @@ def test_long_command_replay_preserves_other_turns(controls):  # noqa: F811
     replay = log.locator("[data-work-replay]")
     replay.evaluate("e=>e.scrollIntoView({block:'center'})")
     _settle(page)
-    log.evaluate(_OBSERVE)
+    log.evaluate(_OBSERVE, draft.element_handle())
     _activate(replay, phone)
     page.wait_for_function("()=>workProgress().counts.length>0")
     expect(log).to_have_attribute("data-playing", "false")
@@ -143,7 +143,7 @@ def test_long_command_replay_preserves_other_turns(controls):  # noqa: F811
     assert not progress["changed"]
     assert output.text_content() == previous
     expect(log.locator("[data-tool-group-scroll],[data-work-detail]")).to_have_count(0)
-    expect(draft).to_have_value("Keep the draft during replay")
+    expect_draft(draft, "Keep the draft during replay")
     _activate(command, phone)
     expect(output).to_have_count(0)
     expect(command).to_have_attribute("aria-expanded", "false")

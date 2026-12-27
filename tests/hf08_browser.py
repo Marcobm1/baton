@@ -4,6 +4,7 @@ import pytest
 
 from hf04_browser import origin  # noqa: F401
 from hf06_browser import _capture, controls, viewport  # noqa: F401
+from hf13_helpers import composer, expect_draft, fill_draft
 from test_chat_layout_browser import chromium, pytestmark  # noqa: F401
 
 
@@ -13,7 +14,7 @@ def _row(page, key):
 
 def _open(page, base, phone):
     page.goto(base + "#chat")
-    page.locator("textarea").wait_for()
+    composer(page).wait_for()
     if phone:
         page.get_by_role("button", name="Show conversations").tap()
     _row(page, "a").wait_for()
@@ -126,7 +127,7 @@ def test_preview_keyboard_or_touch(controls):  # noqa: F811
 def test_one_live_change_keeps_sibling_identity_and_draft(controls):  # noqa: F811
     page, expect, base, phone = controls
     _open(page, base, phone)
-    page.locator("textarea").fill("Unsaved")
+    fill_draft(composer(page), "Unsaved")
     page.evaluate("""() => {
         window.original = [...document.querySelectorAll('[data-sidebar-row]')];
         window.touched = new Set();
@@ -144,7 +145,7 @@ def test_one_live_change_keeps_sibling_identity_and_draft(controls):  # noqa: F8
     _menu(page, "Refresh conversations")
     expect(_row(page, "b")).to_contain_text("Working")
     assert page.evaluate("original.every(row=>row.isConnected) && [...touched].join() === 'pilot-b'")
-    expect(page.locator("textarea")).to_have_value("Unsaved")
+    expect_draft(composer(page), "Unsaved")
 
 
 @pytest.mark.parametrize("viewport", [(1440, 900)])

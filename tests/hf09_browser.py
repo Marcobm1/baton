@@ -6,6 +6,7 @@ from pathlib import Path
 
 from hf04_browser import origin  # noqa: F401
 from hf06_browser import _capture, controls, viewport  # noqa: F401
+from hf13_helpers import composer, expect_draft, expect_selection, fill_draft, select_draft
 from test_chat_layout_browser import chromium, pytestmark  # noqa: F401
 
 
@@ -27,9 +28,9 @@ def test_scopes_and_native_history(controls):  # noqa: F811
     requests = []
     page.on("request", lambda r: requests.append(r.url) if "/api/" in r.url else None)
     page.goto(base + "/chat?agent=codex&thread=pilot-a")
-    draft = page.locator("textarea")
-    draft.fill("Keep selection and draft")
-    draft.evaluate("el => el.setSelectionRange(5,14)")
+    draft = composer(page)
+    fill_draft(draft, "Keep selection and draft")
+    select_draft(draft, 5, 14)
     original = page.evaluate("history.length")
     assert not any(url.endswith("/api/pilot-resources") for url in requests)
     dialog, field = _open(page, expect, "> tas")
@@ -57,12 +58,12 @@ def test_scopes_and_native_history(controls):  # noqa: F811
     _area(page, expect, "tasks")
     assert page.evaluate("history.length") == original + 1
     page.get_by_role("button", name="Open conversation").click()
-    expect(draft).to_have_value("Keep selection and draft")
+    expect_draft(draft, "Keep selection and draft")
     page.go_back()
     expect(heading).to_have_text("Align the workspace")
     page.go_back()
-    expect(draft).to_have_value("Keep selection and draft")
-    assert draft.evaluate("e=>[e.selectionStart,e.selectionEnd]") == [5, 14]
+    expect_draft(draft, "Keep selection and draft")
+    expect_selection(draft, 5, 14)
     page.go_forward()
     expect(heading).to_have_text("Align the workspace")
     page.get_by_role("button", name="Tasks", exact=True).click()
@@ -82,7 +83,7 @@ def test_scopes_and_native_history(controls):  # noqa: F811
 def test_focus_and_composition(controls):  # noqa: F811
     page, expect, base, phone = controls
     page.goto(base + "#chat")
-    draft = page.locator("textarea")
+    draft = composer(page)
     draft.focus()
     draft.press("Shift+F6")
     _area(page, expect, "conversation")
@@ -144,7 +145,7 @@ def test_aliases_and_unknown_thread(controls):  # noqa: F811
     expect(page.locator("h1")).to_have_text("Earlier design")
     page.goto(base + "/chat/unknown")
     expect(page.get_by_role("status")).to_have_text("Conversation not found.")
-    expect(page.locator("textarea")).to_have_count(0)
+    expect(composer(page)).to_have_count(0)
     page.goto(base + "/workbench")
     expect(page.locator("h1")).to_have_text("Projects")
 
@@ -154,7 +155,7 @@ def test_only_allowlisted_destinations_and_recovery(controls):  # noqa: F811
     url = base + "/api/pilot-resources"
     page.route(url, lambda route: route.fulfill(status=503, body="Unavailable"), times=1)
     page.goto(base + "#chat")
-    expect(page.locator("textarea")).to_be_visible()
+    expect(composer(page)).to_be_visible()
     dialog, field = _open(page, expect, "> delete")
     alert = dialog.get_by_role("alert")
     expect(alert).to_contain_text("Could not load tasks and files.")
@@ -200,7 +201,7 @@ def test_spanish_sample_and_file_links_are_offline(chromium):  # noqa: F811
         page.on("pageerror", lambda exc: forbidden.append(str(exc)))
         page.on("request", lambda r: forbidden.append(r.url) if r.url.split("#")[0] != sample else None)
         page.goto(sample + "#chat")
-        page.locator("textarea").fill("Borrador")
+        fill_draft(composer(page), "Borrador")
         for query, title in (("atajos", "Atajos de teclado"), ("navigation.md", "docs/navigation.md")):
             page.get_by_role("button", name="Búsqueda y comandos").click()
             field = page.locator('[data-command-palette] [data-slot="autocomplete-input"]')
@@ -211,7 +212,7 @@ def test_spanish_sample_and_file_links_are_offline(chromium):  # noqa: F811
         page.go_back()
         expect(page.locator(".keys")).to_contain_text("Ctrl+K")
         page.go_back()
-        expect(page.locator("textarea")).to_have_value("Borrador")
+        expect_draft(composer(page), "Borrador")
         page.goto(sample + "#projects?project=Relay")
         page.reload()
         expect(page.locator('[data-project-thread="relay"]')).to_contain_text("Update shortcuts")

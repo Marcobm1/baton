@@ -1,6 +1,6 @@
 # Huo 2.0 | Resume work here
 
-Last edited 2026-12-27 by Codex. Read AGENTS.md and STATUS.md first.
+Last edited 2026-12-28 by Codex. Read AGENTS.md and STATUS.md first.
 STATUS.md owns priorities. This file records the state of the UI work at
 the last edit. Check the actual branch heads, reviews and CI before acting.
 
@@ -2225,6 +2225,30 @@ Local TypeScript, bundle and 42 Node checks passed. The Windows suite passed
 checks, including 17 new Chromium cases. Check all five Baton jobs before merging.
 The pilot remains read-only. Matched visual approval, real devices and live tool
 traffic remain open. HF-13 covers the composer and drafts.
+
+## HF-13 | Composer and drafts (2026-12-28)
+
+Baton [#606](https://github.com/Marcobm1/baton/pull/606) merged as `74475141` after
+all five checks passed on `c461cce2`. Both HF-13 branches use `codex/hf13-composer`.
+[Client PR #10](https://github.com/Marcobm1/huo-client/pull/10) builds on client PR #9.
+The Baton workflow pins [the client revision](https://github.com/Marcobm1/huo-client/commit/cce9760eb1ac746bb76c407567ed013536c32e40).
+Keep the client stack open with inherited Actions disabled.
+
+The [composer record](huo-fork/composer.md) covers the original rich editor,
+plain Markdown, project paths, attachments, quoting and optional text recovery.
+Try the first local turn in Atlas → New conversation. The editor stays mounted.
+Only the offline example can add messages to this tab. The loopback server and
+installed app have no new write path. Files and quotes never enter draft storage.
+
+Local TypeScript, bundle and 50 Node checks passed. The general Windows suite
+passed 4,665 tests with 703 skips. All 213 focused checks passed across two
+runs, including 21 new Chromium cases for native composition, cold recovery
+and failed or superseded local submissions.
+
+Require all five Baton checks before merging. Device tests, live sends and
+matched visual approval remain open. HF-14 covers models and reasoning.
+Use one unsent draft and check all four providers, unsupported options,
+keyboard, touch and explicit confirmation before switching an active session.
 
 ## Update protocol
 

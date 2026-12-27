@@ -8,6 +8,7 @@ import pytest
 
 from hf04_browser import origin  # noqa: F401
 from hf06_browser import _capture, controls  # noqa: F401
+from hf13_helpers import composer, expect_draft, expect_selection, fill_draft, select_draft
 from test_chat_layout_browser import chromium, pytestmark  # noqa: F401
 
 
@@ -39,9 +40,9 @@ def test_card_beyond_the_preview_and_worker_ownership(controls):  # noqa: F811
     requests = []
     page.on("request", lambda r: requests.append(r.url) if "/api/pilot-details/" in r.url else None)
     page.goto(base + "#chat")
-    field = page.locator("textarea")
-    field.fill("Keep this draft")
-    field.evaluate("e=>e.setSelectionRange(5,9)")
+    field = composer(page)
+    fill_draft(field, "Keep this draft")
+    select_draft(field, 5, 9)
     timeline = page.locator(".timeline")
     timeline.evaluate("e=>e.scrollTop=510")
     page.wait_for_function("() => document.querySelector('.jump') !== null")
@@ -97,9 +98,9 @@ def test_card_beyond_the_preview_and_worker_ownership(controls):  # noqa: F811
     expect(pane).to_contain_text("#42")
     _click(_button(page.locator(".child-panel"), "Collapse panel"), phone)
     expect(pane).to_be_hidden()
-    expect(field).to_have_value("Keep this draft")
-    assert field.evaluate("e=>[e.selectionStart,e.selectionEnd]") == [5, 9]
+    expect_draft(field, "Keep this draft")
     expect(field).to_be_focused()
+    expect_selection(field, 5, 9)
     if not phone:
         # When the child collapses, there is room for the card again.
         expect(card).to_be_visible()
@@ -118,8 +119,8 @@ def test_density_and_panel_reflow(origin, chromium):  # noqa: F811
     with closing(browser.new_context(viewport={"width": 1440, "height": 900}, locale="en-US")) as context:
         page = context.new_page()
         page.goto(origin + "#chat")
-        field = page.locator("textarea")
-        field.fill("Keep the parent")
+        field = composer(page)
+        fill_draft(field, "Keep the parent")
         card = _open(page, expect, False)
         for height, density in ((360, "compact"), (250, "essential"), (900, "full")):
             page.set_viewport_size({"width": 1440, "height": height})
@@ -157,7 +158,7 @@ def test_density_and_panel_reflow(origin, chromium):  # noqa: F811
         page.set_viewport_size({"width": 1440, "height": 900})
         expect(dialog).to_be_hidden()
         expect(pane).to_contain_text("#42")
-        expect(field).to_have_value("Keep the parent")
+        expect_draft(field, "Keep the parent")
         active = page.get_by_role("tab", selected=True)
         active.press("Home")
         expect(pane.locator("[data-worker]")).to_have_count(5)
@@ -231,8 +232,8 @@ def test_portable_details_without_network(chromium):  # noqa: F811
             JSON.stringify({ui:'xl',contrast:'more'}))""")
         page.goto(sample + "#chat")
         expect(page.locator("html")).to_have_attribute("data-ui", "xl")
-        field = page.locator("textarea")
-        field.fill("Sin conexión")
+        field = composer(page)
+        fill_draft(field, "Sin conexión")
         _button(page, "Detalles").tap()
         opener = _button(page, "Abrir en el panel")
         expect(opener).to_be_visible()
@@ -254,5 +255,5 @@ def test_portable_details_without_network(chromium):  # noqa: F811
         assert page.evaluate("document.documentElement.scrollWidth") <= 320
         page.keyboard.press("Escape")
         expect(page.get_by_role("dialog")).to_have_count(0)
-        expect(field).to_have_value("Sin conexión")
+        expect_draft(field, "Sin conexión")
         assert not errors

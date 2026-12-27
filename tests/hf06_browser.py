@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from hf04_browser import origin  # noqa: F401
+from hf13_helpers import composer, expect_draft, fill_draft
 from test_chat_layout_browser import chromium, pytestmark  # noqa: F401
 
 
@@ -74,12 +75,12 @@ def test_switch_shortcut_and_focus(controls):
     switch = page.get_by_role("button", name="Quick switch", exact=True)
     dialog = page.get_by_role("dialog", name="Quick switch")
     field = dialog.locator('[data-slot="autocomplete-input"]')
-    draft = page.locator("textarea")
-    draft.fill("Stay here")
+    draft = composer(page)
+    fill_draft(draft, "Stay here")
     draft.press("Control+k")
     expect(dialog).to_be_hidden()
     expect(draft).to_be_focused()
-    expect(draft).to_have_value("Stay here")
+    expect_draft(draft, "Stay here")
 
     switch.press("Enter")
     expect(field).to_be_focused()
@@ -110,13 +111,13 @@ def test_switch_shortcut_and_focus(controls):
     switch.press("Enter")
     field.fill("Astra")
     field.press("Enter")
-    expect(draft).to_have_value("Stay here")
+    expect_draft(draft, "Stay here")
 
 
 def test_nested_filter_and_model_popover(controls):
     page, expect, base, phone = controls
     page.goto(base+"#chat")
-    expect(page.locator("textarea")).to_be_visible()
+    expect(composer(page)).to_be_visible()
     if not phone:
         details = page.get_by_role("button", name="Details", exact=True)
         assert not details.get_attribute("title")
@@ -252,7 +253,7 @@ def test_controlled_loading_and_accessibility(controls):
     _capture(page, "loading")
     (route,) = pending
     route.continue_()
-    expect(page.locator("textarea")).to_be_visible()
+    expect(composer(page)).to_be_visible()
     expect(spinner).to_have_count(0)
     expect(page.get_by_role("button", name="Quick switch")).to_be_enabled()
     if phone:

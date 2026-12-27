@@ -40,7 +40,7 @@
 .cd-person .cd-num { display: grid; place-items: center; color: var(--muted); font-size: var(--fs-md); font-variant-numeric: tabular-nums; }
 .cd-person .cd-num .agent-logo { width: 15px; height: 15px; }
 .cd-dialog .cd-person [data-cd-remove]:disabled { display: none; }
-.cd-person:has([data-cd-remove]:disabled) select { grid-column: 2 / -1; }
+.cd-person:has([data-cd-remove]:disabled) > :is(select, .fm-field) { grid-column: 2 / -1; }
 .cd-person small { grid-column: 2 / -1; line-height: 1.45; font-size: var(--fs-sm); }
 .cd-dialog .cd-key, .cd-dialog .cd-pay { display: flex; align-items: center; gap: .45rem; margin-block: .5rem; font-size: var(--fs-md); }
 .cd-key .cd-link { flex: none; margin-left: auto; }

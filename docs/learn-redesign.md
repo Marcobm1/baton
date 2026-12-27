@@ -18,27 +18,28 @@ favour of Paper and Night.
 
 ## Tokens
 
-One set of CSS custom properties, two values each. Night is the same roles, not
-another design. Contrast of every text and background pair below was checked at
-4.5:1 or more; keep it that way when adding a pair.
+One set of CSS custom properties, two values each. On 2026-12-27 the
+[workspace pass](huo-workspace.md#desktop-reference) updated the neutral colours in
+Night while preserving the reading layout and accent. Keep every text and background
+pair at a contrast ratio of 4.5:1 or higher.
 
 | Role | Paper | Night |
 |---|---|---|
-| ground (page) | `#FBF8F1` | `#171614` |
-| bar (top and bottom bars) | `#F3EEE3` | `#121110` |
-| surface (cards) | `#FFFDF8` | `#1F1E1B` |
-| surface-strong (current card) | `#F4EDE0` | `#26231F` |
-| surface-off (not available yet) | `#F6F2E9` | `#1A1917` |
-| code-inline | `#EFE8DA` | `#2A2824` |
-| code-block | `#F1EBDD` | `#100F0E` |
-| line | `#E4DCCB` | `#2E2C28` |
-| line-strong | `#E0D8C7` | `#34322D` |
-| track (empty progress) | `#E6DFCF` | `#38352F` |
-| outline (secondary buttons) | `#B9AF9C` | `#5C574E` |
-| text | `#1C1B19` | `#EDE8DD` |
-| text-reading | `#23221F` | `#E6E0D4` |
-| text-secondary | `#57534C` | `#BDB6A8` |
-| text-muted | `#6B665D` | `#A39C8E` |
+| ground (page) | `#FBF8F1` | `#000000` |
+| bar (top and bottom bars) | `#F3EEE3` | `#000000` |
+| surface (cards) | `#FFFDF8` | `#111111` |
+| surface-strong (current card) | `#F4EDE0` | `#1C1C1C` |
+| surface-off (not available yet) | `#F6F2E9` | `#0A0A0A` |
+| code-inline | `#EFE8DA` | `#212121` |
+| code-block | `#F1EBDD` | `#0C0C0C` |
+| line | `#E4DCCB` | `#202020` |
+| line-strong | `#E0D8C7` | `#2B2B2B` |
+| track (empty progress) | `#E6DFCF` | `#303030` |
+| outline (secondary buttons) | `#B9AF9C` | `#535353` |
+| text | `#1C1B19` | `#E8E8E8` |
+| text-reading | `#23221F` | `#E1E1E1` |
+| text-secondary | `#57534C` | `#ACACAC` |
+| text-muted | `#6B665D` | `#9C9C9C` |
 | accent (fills, links, active) | `#A9502F` | `#E08A66` |
 | on-accent | `#FFFFFF` | `#2A120A` |
 | accent-text (on tints) | `#8F4226` | `#F0A887` |

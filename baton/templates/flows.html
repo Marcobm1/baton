@@ -3,7 +3,7 @@
 {# HX-80: his workflows and their runs. static/flows.js draws it; the editor is another script, loaded when it opens. #}
 {% block title %}{{ t.fl_title }} · {{ title }}{% endblock %}
 {% block mobile_loc -%}
-  <a class="mobile-loc-parent" href="/tasks/recurring">{{ t.rt_nav }}</a>
+  <a class="mobile-loc-parent fl-parent" href="/tasks/recurring" aria-label="{{ t.rt_nav }}">{{ icon('left') }}<span>{{ t.rt_nav }}</span></a>
   <span class="mobile-loc-sep" aria-hidden="true">›</span>
   <span class="mobile-loc-cur">{{ t.fl_title }}</span>
 {%- endblock %}

@@ -19,6 +19,15 @@ Huo mounts the standalone open-source [`ai-townhall`](https://github.com/Marcobm
    - **Telegram / Webhook notices:** `Notifier.notify_townhall()` sends a summary when a council finishes or fails (including scheduled runs).
 6. **Recurring schedules:** Weekly or interval-based debates (with custom 2–4 participant lineup, moderator, optional consensus guest, and `HH:MM-HH:MM` active window) are stored in `townhall.sqlite3` and checked every minute by Huo's background loop (`_quota_tick`). A due schedule starts the same way as **Run now** (see "Sessions in memory and scheduled runs" below).
 
+## Picking models and reasoning (UX-03)
+
+Open model search beside a participant in chat, the full form or a schedule. Filter by
+provider, star a model and choose one of the reasoning levels offered for it. A participant
+defaults to the provider's own setting. Huo never infers a level from the question. The
+server checks each explicit level against that provider and model, and rejects duplicate
+provider and model pairs even at different levels. A saved schedule keeps each choice.
+Selecting a model leaves the start and schedule buttons under the user's control.
+
 ## Start a debate in chat (HX-143)
 
 Choose **Debate** in an empty chat or use the conversation menu. Type `/debate` to open the

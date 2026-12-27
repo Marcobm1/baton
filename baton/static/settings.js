@@ -8,7 +8,8 @@
   const say = (text, words) => Object.entries(words).reduce((out, [k, v]) => out.replace("{" + k + "}", v), text || "");
   const $ = what => root.querySelector(what);
   const panels = [...root.querySelectorAll("[data-panel]")], links = [...root.querySelectorAll("[data-st-to]")];
-  const phone = window.matchMedia("(max-width: 899px)");
+  // UX-05. The pane can cross this breakpoint when just the history column moves.
+  const compact = () => getComputedStyle(root).getPropertyValue("--settings-single").trim() === "1";
   const make = (tag, cls = "", text = "") => {
     const node = document.createElement(tag);
     if (cls) node.className = cls;
@@ -40,7 +41,7 @@
     try { id = decodeURIComponent(location.hash.slice(1)); } catch { /* silent: an address nobody wrote */ }
     const target = id && document.getElementById(id), panel = target && target.closest("[data-panel]");
     if (!panel || !root.contains(panel)) {
-      show(root.dataset.open || (phone.matches ? "" : panels[0].dataset.panel));
+      show(root.dataset.open || (compact() ? "" : panels[0].dataset.panel));
       delete root.dataset.open;
       const told = first && $(".st-panel.is-now :is(.mach-ok, .warn, .mach-token)");
       if (told) told.scrollIntoView({block: "center"});
@@ -55,6 +56,10 @@
     }
     for (let box = target.closest("details"); box; box = box.parentElement.closest("details")) box.open = true;
     const row = target.closest(".set-row, .mach-drawer, .agent-row") || target;
+    if (!first && compact()) {
+      row.tabIndex = -1;
+      row.focus({preventScroll: true});
+    }
     row.classList.remove("is-found");
     requestAnimationFrame(() => {
       row.scrollIntoView({block: row.offsetHeight > innerHeight * .7 ? "start" : "center"});
@@ -62,12 +67,22 @@
     });
   }
   window.addEventListener("hashchange", () => go(false));
-  phone.addEventListener("change", () => { if (!root.dataset.now && !phone.matches) go(false); });
-  $("[data-st-back]").addEventListener("click", event => {
-    event.preventDefault();
+  new ResizeObserver(() => { if (!root.dataset.now && !compact()) go(false); }).observe(root);
+  function back() {
+    const target = list.hidden ? found.querySelector("a[href='" + CSS.escape(location.hash) + "']") :
+      links.find(link => link.dataset.stTo === root.dataset.now);
     history.pushState(null, "", location.pathname);
     show("");
     window.scrollTo(0, 0);
+    (target || search).focus();
+  }
+  $("[data-st-back]").addEventListener("click", event => { event.preventDefault(); back(); });
+  root.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.keyCode === 229 ||
+        !root.dataset.now || !compact() || event.target.closest("dialog, input, textarea, select, [contenteditable], [aria-expanded=true]") ||
+        document.querySelector("dialog[open], :popover-open")) return;
+    event.preventDefault();
+    back();
   });
   window.addEventListener("popstate", () => { if (!location.hash) go(false); });
 
@@ -104,11 +119,14 @@
   $(".st-search").hidden = false;
   search.addEventListener("input", look);
   search.addEventListener("keydown", event => {
+    if (event.isComposing || event.keyCode === 229) return;
     if (event.key === "Enter") { event.preventDefault(); found.querySelector("a")?.click(); }
     if (event.key === "Escape" && search.value) { event.preventDefault(); search.value = ""; look(); }
     if (event.key === "ArrowDown") { const to = (found.hidden ? list : found).querySelector("a"); if (to) { event.preventDefault(); to.focus(); } }
   });
   $(".st-nav").addEventListener("keydown", event => {
+    if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+    if (event.key === "Escape" && event.target !== search) { event.preventDefault(); search.focus(); return; }
     const all = [...(found.hidden ? list : found).querySelectorAll("a")], at = all.indexOf(document.activeElement);
     if (at < 0 || !["ArrowDown", "ArrowUp"].includes(event.key)) return;
     event.preventDefault();

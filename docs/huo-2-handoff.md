@@ -1999,7 +1999,7 @@ and [before and after captures](screenshots/hx-144/).
 
 ## HX-145 | Model selection, accounts and workspace (2026-12-27)
 
-Branch `codex/hx-145-model-picker` from `2cb3d35b`. [Workspace plan and upstream sources](huo-workspace.md).
+Merged in [#596](https://github.com/Marcobm1/baton/pull/596) as `7194df03`. [Workspace plan and upstream sources](huo-workspace.md).
 
 - Model search ranks matches and shows provider marks. A new draft can preview another provider
   without leaving the page. A running chat holds Send until its settings change is acknowledged.
@@ -2011,8 +2011,31 @@ Branch `codex/hx-145-model-picker` from `2cb3d35b`. [Workspace plan and upstream
   edited in the header and task lists share the width of the page. Wide debates use two columns.
 - Recheck `tests/test_hx145_*.py` with `BATON_VISUAL_SMOKE=1`, then lint, Ubuntu, browser and Windows
   on the PR head. The [evidence](huo-workspace.md#verification) uses fake CLIs and projects.
-  Next is UX-01, retaining a draft with files across a provider change. TC-15 and owner checks
-  remain independent and open.
+  The next entry supersedes the first version of switching and account discovery.
+
+## UX-01 to UX-06 | The same workspace across surfaces (2026-12-27)
+
+Branch `codex/ux-workspace` from `7194df03`. Check the merge on GitHub before assuming it shipped.
+See the [source comparison, measurements and screenshots](huo-workspace.md#delivery-plan).
+Both initial failures passed on recheck. The [local results](huo-workspace.md#local-verification)
+include 56 workspace and regression checks plus 137 theme and layout checks.
+
+- A new chat can switch among installed CLI providers in place. The editor keeps files in
+  memory, the provider has its own model and reasoning choice, and launch checks remain on
+  the server. An old reply must never enable broader access. Connect accounts now checks
+  the PC and the container independently, with a retry per provider.
+- Tasks, debates and agent presets share the model picker. A debate validates reasoning
+  per participant and keeps the existing start action. A closed tool group defers large
+  bodies. The chat can open a change and return to it after closing the file.
+- The mobile pass covers eleven views, including Learn and scheduling. Test a reduced
+  viewport above the keyboard and a resized sidebar. Ordinary history updates keep
+  unaffected rows. Other layouts keep the full redraw when grouping can change.
+- [The desktop pass](huo-workspace.md#desktop-reference) uses neutral Night colours,
+  three model columns, hover details and a floating card. Keep visible PR data scoped to
+  the active thread. Test date and compact history with and without the side panel.
+- Run `tests/test_ux0*.py` and `tests/test_ux_history.py` with `BATON_VISUAL_SMOKE=1` and check all four CI jobs
+  on the same head. Local checks use synthetic data. Real sessions, a physical phone and
+  the decision on scheduling still belong to Marco. TC-15 remains independent and unstarted.
 
 ## Update protocol
 

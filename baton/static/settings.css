@@ -99,16 +99,21 @@
 .st-key-press:hover { background: var(--row-hover); } .st-key-press.is-waiting { padding-inline: .7rem; border-color: var(--accent); color: var(--accent-text); } .st-key-press.is-none { padding-inline: .6rem; }
 .st-key-act { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-xs); background: none; color: var(--faint); cursor: pointer; opacity: 0; } .st-key-act .icon { width: 14px; height: 14px; } .st-key-act:hover { background: var(--row-hover); color: var(--ink); }
 .st-key-act.is-own, .set-row:is(:hover, :focus-within) .st-key-act { opacity: 1; } .st-keys [data-key-now]:not(:has(.st-key-press)) { padding-right: 2.2rem; } @media (hover: none) { .st-key-act { opacity: 1; } }
-@media (max-width: 899px) {
-  .st { display: block; } .st-nav { position: static; } .st[data-now] .st-nav, .st:not([data-now]).is-ready .st-panels { display: none; }
+/* UX-05. A desktop with an expanded history can have less room than a tablet. */
+@container workspace (max-width: max(48rem, 880px)) {
+  .st { display: block; --settings-single: 1; } .st-nav { position: static; max-height: none; } .st[data-now] .st-nav, .st:not([data-now]).is-ready .st-panels { display: none; }
   .st-nav a { min-height: 44px; padding-inline: .4rem; border-radius: 0; border-top: 1px solid var(--line); color: var(--ink); font-size: var(--fs-lg); } .st-nav li:first-child a { border-top: 0; } .st-nav a .icon { width: 18px; height: 18px; color: var(--muted); }
-  .st-search { height: 44px; } .paper-night .st-search input[type="search"] { font-size: var(--fs-field); }
+  .st-search { height: 46px; } .paper-night .st-search input[type="search"] { font-size: var(--fs-field); }
   .st-nav [data-st-sections] { gap: 0; border-block: 1px solid var(--line); }
   .st-nav [data-st-to] { padding-inline: .85rem; gap: .75rem; font-size: var(--fs-base); font-weight: 450; }
   .st-nav [data-st-to] > .icon:last-child { display: block; width: 14px; height: 14px; margin-left: auto; }
   .st-nav [data-st-to]:focus-visible { outline-offset: -2px; border-radius: var(--radius-sm); }
   .st-panels { gap: .6rem; } .st[data-now] .st-back { display: inline-flex; align-items: center; gap: .3rem; min-height: 44px; margin-left: -.3rem; color: var(--muted); font: 400 var(--fs-base)/1.4 var(--sans); text-decoration: none; } .st-back .icon { width: 18px; height: 18px; }
-  .st-choice { flex: 1 1 100%; } .st-choice button { flex: 1; justify-content: center; min-height: 40px; } .set-row:has(> .set-control > .st-choice) { flex-wrap: wrap; } .set-control:has(> .st-choice) { flex: 1 1 100%; }
+  .st-choice { flex: 1 1 100%; } .st-choice button { flex: 1; justify-content: center; min-height: 44px; } .set-row:has(> .set-control > .st-choice) { flex-wrap: wrap; } .set-control:has(> .st-choice) { flex: 1 1 100%; }
+  .st-panel .set-row:has(select) { flex-wrap: wrap; }
+  .st-panel .set-control { min-width: 0; max-width: 100%; }
+  .st-panel .set-control > select { max-width: 100%; min-width: 0; }
+  .st-panel .set-control:has(.set-switch) { margin-left: auto; }
   .st-programs li { flex-wrap: wrap; padding: .4rem 0; } .st-programs li > :first-child { flex: 1 1 100%; } .st-programs li > .st-number { width: auto; } .st-programs .st-end { width: auto; margin-left: auto; }
   .dv-offer { grid-template-columns: minmax(0, 1fr); justify-items: center; } .st-devices ul li { flex-wrap: wrap; padding: .3rem 0; } .st-devices ul li .muted { order: 3; flex: 1 1 100%; }
   .st-key-press, .st-key-act { min-height: 44px; } .st-key-act { width: 44px; }

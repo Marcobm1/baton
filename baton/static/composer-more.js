@@ -143,9 +143,9 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden) look(); });
 
   // ------------------------------------------------------------------ the other ways to send
-  const agent = root.dataset.agent, local = agent === "local";
+  const local = root.dataset.agent === "local";
   const link = () => {
-    const query = new URLSearchParams({ agent }), folder = document.querySelector("[data-oc-folder]")?.value;
+    const query = new URLSearchParams({ agent: root.dataset.agent }), folder = document.querySelector("[data-oc-folder]")?.value;
     if (folder && !folder.includes("::")) query.set("folder", folder);
     const model = form.closest("[data-chat-root]").querySelector(local ? "[data-model]" : "[data-oc-model]")?.value;
     if (model) query.set("model", model);

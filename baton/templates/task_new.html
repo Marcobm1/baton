@@ -98,9 +98,9 @@
       {% if initial.missing %}<span class="muted">· {{ t.preset_missing|format(initial.missing) }}</span>{% endif %}</p>
     {% elif initial.missing %}<p class="preset-note small muted">{{ t.preset_missing|format(initial.missing) }}</p>{% endif %}
     <div class="task-settings" id="task-settings" hidden>
-      <label>{{ t.model }}
-        <select name="model" disabled><option value="">{{ t.cli_default }}</option></select>
-      </label>
+      <div class="task-model"><label for="task-model">{{ t.model }}</label>
+        <select id="task-model" name="model" disabled><option value="">{{ t.cli_default }}</option></select>
+      </div>
       <label>{{ t.reasoning }}
         <select name="effort" disabled><option value="">{{ t.cli_default }}</option></select>
       </label>
@@ -108,9 +108,9 @@
     </div>
     {% if not available["opencode"] %}
     <div id="oc-settings">
-      <label>{{ t.model }} · OpenCode
-        <select name="oc_model">{% for g in oc_groups %}<optgroup label="{{ g.label }}">{% for m in g.models %}<option value="{{ m }}" {% if m == oc_selected %}selected{% endif %}>{{ m }}</option>{% endfor %}</optgroup>{% endfor %}</select>
-      </label>
+      <div class="task-model"><label for="task-oc-model">{{ t.model }} · OpenCode</label>
+        <select id="task-oc-model" name="oc_model">{% for g in oc_groups %}<optgroup label="{{ g.label }}">{% for m in g.models %}<option value="{{ m }}" {% if m == oc_selected %}selected{% endif %}>{{ m }}</option>{% endfor %}</optgroup>{% endfor %}</select>
+      </div>
       <p class="warn small" id="oc-payg-warning" {% if not oc_payg_initial %}hidden{% endif %}>{{ t.oc_payg_warning }}</p>
     </div>
     {% endif %}
@@ -154,6 +154,8 @@
 
   <button type="submit">{{ t.task_send }}</button>
 </form>
+{% include "_model_picker.html" %}
+<script type="application/json" id="task-marks">{{ task_marks|tojson }}</script>
 <script type="application/json" id="task-catalogs">{{ catalogs|tojson }}</script>
 <script type="application/json" id="task-initial">{{ initial|tojson }}</script>
 <script src="/static/task-form.js?v={{ css_v }}" defer></script>

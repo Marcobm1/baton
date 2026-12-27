@@ -8,7 +8,7 @@ import time
 from typing import Any
 
 from fastapi import APIRouter, Form, HTTPException, Request
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
 
 from .. import agent_accounts, agent_health, agent_prefs, agents
 from ..agent_updates import UPDATE_LIMIT, WORDS, UpdateRefused
@@ -16,7 +16,7 @@ from ..agents import AGENTS, REVIEWED_AGENTS
 from ..sandbox import setup_text
 from ..task_card import AGENT_MARKS, short_duration
 from ..task_models import readable_model_name, renew
-from .chat import _json_body
+from .chat import _json_body, composer_profile
 from .deps import CTX, AppContext
 from .model_lists import groups
 
@@ -136,22 +136,39 @@ def _look(ctx: AppContext, force: bool = False) -> None:
 async def sandbox_status(request: Request, agent: str = "", ctx: AppContext = CTX):
     """The same display hint as /chat. No change of permissions or launch here."""
     ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
-    if agent not in agent_accounts.PROVIDERS or agent in await asyncio.to_thread(lambda: ctx.agent_prefs["off"]):
+    if agent not in (*agent_accounts.PROVIDERS, "opencode") or agent in await asyncio.to_thread(lambda: ctx.agent_prefs["off"]):
         raise HTTPException(404, "Unknown agent")
+    if agent == "opencode":
+        steps, confirm = await asyncio.gather(asyncio.to_thread(ctx.agent_chats.sandbox_setup),
+                                              asyncio.to_thread(ctx.agent_chats.confirm_setup, agent))
+        return JSONResponse({"ready": not steps, "hint": setup_text(ctx.t, steps),
+                             "confirm": setup_text(ctx.t, confirm)}, headers=_PRIVATE)
     steps = await asyncio.to_thread(ctx.agent_chats.sandbox_setup, agent)
     return JSONResponse({"ready": not steps, "hint": setup_text(ctx.t, steps)}, headers=_PRIVATE)
 
 
 @router.post("/api/agent-accounts")
-async def accounts(request: Request, ctx: AppContext = CTX):
-    """Only explicit clicks check sessions. Overlapping requests share one scan per app."""
+async def accounts(request: Request, ctx: AppContext = CTX, agent: str = ""):
+    """Explicit scans only. Send each status separately to the panel, keep older clients host-only."""
     ctx.check_post(request, request.headers.get("x-baton-csrf", ""))
     state = request.app.state
+    if agent and agent not in agent_accounts.PROVIDERS:
+        raise HTTPException(404, "Unknown agent")
+    if request.headers.get("accept") == "text/event-stream":
+        if not hasattr(state, "agent_account_checks"):
+            state.agent_account_checks = {}
+        selected = (agent,) if agent else agent_accounts.PROVIDERS
+        return StreamingResponse(agent_accounts.stream(ctx, state.agent_account_checks, selected),
+                                 media_type="text/event-stream", headers={**_PRIVATE, "X-Accel-Buffering": "no"})
+    if agent:
+        raise HTTPException(406, "Expected an account stream")
 
     async def check():
         try:
             off = await asyncio.to_thread(lambda: ctx.agent_prefs["off"])
-            return await agent_accounts.discover(ctx.agent_versions, off)
+            found = await agent_accounts.discover(ctx.agent_versions, off)
+            off = await asyncio.to_thread(lambda: ctx.agent_prefs["off"])
+            return [row | {"state": "off"} if row["agent"] in off else row for row in found]
         finally:
             state.agent_account_scan = None
 
@@ -234,12 +251,15 @@ async def version_quiet(request: Request, agent: str, ctx: AppContext = CTX):
 # ------------------------------------------------------------------- models
 
 @router.get("/api/agent-models")
-async def models(agent: str = "", keep: str = "", ctx: AppContext = CTX):
+async def models(agent: str = "", keep: str = "", ctx: AppContext = CTX, composer: bool = False):
     """The list of the chat (`groups`), and all of them with their marks for the settings (`all`)."""
     _agent(ctx, agent)
 
     def read() -> dict[str, Any]:
         families = ctx.models.active_families() if agent == "opencode" else None
+        if composer:
+            profile = composer_profile(ctx, agent)
+            return {**groups(ctx, agent, families=families), "profile": profile}
         kept = ctx.agent_prefs["models"].get(agent) or {}
         whole = dict.fromkeys(ctx.opencode_models_fn(), {}) if agent == "opencode" else ctx.catalog_fn(agent)
         rows = [{"id": m, "label": readable_model_name(m, v.get("label", "")), "efforts": list(v.get("efforts") or []),

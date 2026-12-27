@@ -82,6 +82,13 @@
     var names = Object.keys(fields);
     var key = "", timer = 0, quiet = false, sent = false, dirty = false, note = null;
     var native = HTMLTextAreaElement.prototype, inputNative = HTMLInputElement.prototype;
+    // A different tab can edit this key while this one is still composing.
+    var original = "";
+    function elsewhere() {
+      if (!options.watch || !key.endsWith(":new")) return false;
+      var latest = read(key)?.v.text || "";
+      return latest !== original && latest !== fields.text.value;
+    }
 
     function values() {
       var out = {};
@@ -99,9 +106,10 @@
       clearTimeout(timer); timer = 0;
       // Only what was typed here is written: a form that never changed must not
       // wipe a draft another tab saved in the meantime.
-      if (!key || quiet || sent || !dirty) return;
+      if (!key || quiet || sent || !dirty || elsewhere()) return;
       dirty = false;
       write(key, values());
+      if (options.watch) original = read(key)?.v.text || "";
       if (!filled()) hideNote();
     }
     function later() {
@@ -141,12 +149,14 @@
     }
     function restore() {
       var rec = key && read(key);
+      original = rec?.v.text || "";
       if (rec) { put(rec.v); showNote(); }
     }
     function discard() {
       clearTimeout(timer); timer = 0;
+      if (key && !elsewhere()) remove(key);
+      original = "";
       put(empty());
-      if (key) remove(key);
       hideNote();
       fields[names[0]].focus();
     }
@@ -178,20 +188,29 @@
         put(empty());
         restore();
       },
-      // A provider switch navigates away. Verify the destination before removing
-      // the original. Two different drafts keep their own keys until the user chooses.
-      carryText: function (next, useExisting) {
+      // Attachments stay in the current tab. Never put file contents in storage or mix
+      // them into a different draft. Verify a text transfer before releasing its source.
+      transfer: function (next, useExisting, files) {
         var text = fields.text.value;
-        if (!text.trim() || next === key) return "ok";
-        if (!key) return "blocked";
+        if (next === key) return "ok";
+        if (!key || elsewhere()) return "blocked";
         var existing = read(next);
-        if (existing && existing.v.text && existing.v.text !== text) {
+        if (files && existing?.v.text) return "files";
+        if (!text.trim() && !files) {
+          api.switchTo(next);
+          return "ok";
+        }
+        if (existing?.v.text && existing.v.text !== text) {
           save();
           if (read(key)?.v.text !== text) return "blocked";
-          return useExisting ? "ok" : "conflict";
+          if (!useExisting) return "conflict";
+          api.switchTo(next);
+          return "ok";
         }
-        write(next, { text: text });
-        if (read(next)?.v.text !== text) return "blocked";
+        if (text.trim()) {
+          write(next, { text: text });
+          if (read(next)?.v.text !== text) return "blocked";
+        }
         api.rekey(next);
         return "ok";
       },
@@ -199,14 +218,16 @@
       rekey: function (next) {
         if (next === key) return;
         clearTimeout(timer); timer = 0;
-        if (key) remove(key);
+        if (key && !elsewhere()) remove(key);
         key = next; sent = false;
+        original = read(next)?.v.text || "";
         later();
       },
       // The conversation was deleted: its draft goes with it.
       drop: function () {
         clearTimeout(timer); timer = 0;
-        if (key) remove(key);
+        if (key && !elsewhere()) remove(key);
+        original = "";
         hideNote();
         put(empty());
       },

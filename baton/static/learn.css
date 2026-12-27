@@ -1045,3 +1045,13 @@ html:not(.js) :is(.learn-help-open, .learn-help-close, .learn-help-drop) { displ
   .learn-notice.is-shown { animation-name: learn-notice-up; }
 }
 @keyframes learn-notice-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* UX-05. Keep search and text settings reachable above a software keyboard. */
+.learn-aa-panel { max-height: calc(100dvh - 5rem); overflow-y: auto; overscroll-behavior: contain; }
+.learn-read-text .learn-prose { max-width: min(700px, 72ch); }
+@media (max-width: 899px) {
+  .learn-search { height: min(100dvh, var(--search-height, 100dvh)); margin-top: var(--search-top, 0px); }
+}
+@media (max-width: 899px), (pointer: coarse) {
+  .learn-reading .learn-stop-back > summary { min-height: 44px; align-content: center; }
+}

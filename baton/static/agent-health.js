@@ -4,8 +4,16 @@
 (() => {
   const place = document.querySelector("[data-agent-health]"), tools = window.HuoAgents;
   if (!place || !tools) return;
-  const agent = place.dataset.agentHealth, stays = "stays" in place.dataset, {words: T, api, make, button, iconButton, copyLine} = tools;
-  const kept = "huo-agent-wrong-" + agent, path = "/api/agent-health";
+  const stays = "stays" in place.dataset, {words: T, api, make, button, iconButton, copyLine} = tools;
+  const path = "/api/agent-health";
+  let agent = place.dataset.agentHealth, kept = "huo-agent-wrong-" + agent, revision = 0;
+  document.addEventListener("huo:provider", () => {
+    agent = place.dataset.agentHealth;
+    kept = "huo-agent-wrong-" + agent;
+    now = {state: ""};
+    draw();
+    look(false);
+  });
   let now = {state: ""}, timer = 0, told = "", drawn = "";
   const hiddenOne = () => { try { return sessionStorage.getItem(kept) || ""; } catch { return ""; } };        // silent: not kept, so it is shown
   const hide = state => { try { sessionStorage.setItem(kept, state); } catch { /* This page only. */ } };
@@ -42,14 +50,16 @@
   // `asked`: he pressed. A question he did not make says nothing when all is well.
   async function look(asked, force = asked) {
     clearTimeout(timer);
-    const was = now.state;
+    const was = now.state, mine = ++revision;
     if (asked) { hide(""); place.setAttribute("aria-busy", "true"); }
     try {
       let got = await api(force ? `${path}/${encodeURIComponent(agent)}/check` : `${path}?agent=${encodeURIComponent(agent)}`, force ? {} : undefined);
       for (let turn = 0; got.asking && turn < 30; turn++) {
         await new Promise(done => setTimeout(done, 700));
+        if (mine !== revision) return;
         got = await api(`${path}?agent=${encodeURIComponent(agent)}`);
       }
+      if (mine !== revision) return;
       now = got;
       told = asked && got.state && got.state === was ? (got.state === "missing" ? T.agh_still_missing : T.agh_still) : "";
       if (asked && was && !got.state) {
@@ -59,7 +69,7 @@
       draw();
     } catch (error) {
       console.warn("Could not ask what is wrong with the agent:", error?.name);        // the page says when there is no connection
-    } finally { place.removeAttribute("aria-busy"); }
+    } finally { if (mine === revision) place.removeAttribute("aria-busy"); }
     // With something wrong he may be putting it right in another window.
     if (now.state) timer = setTimeout(() => document.hidden || look(false), 50000);
   }

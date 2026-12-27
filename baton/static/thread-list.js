@@ -370,7 +370,7 @@ SOFTWARE.
       return own || (projectKey(th) !== (th.folder_key || "") ? projectKey(th) : full).split("/").pop();
     }
 
-    // The title always leads. Project, branch and age share one quiet line, even in a long list.
+    // Date and compact share nodes. Let the title use the whole row in the date view.
     function dressRow(th, link, top, title, meta, inProject, option) {
       var where = document.createElement("span"), project = document.createElement("span");
       var full = th.folder_label || shortAgent(th.agent), copy = projectKey(th) !== (th.folder_key || "");
@@ -381,15 +381,12 @@ SOFTWARE.
       project.title = full;
       where.append(window.HuoProjects.mark(name, th.folder_key), project);
       Array.from(top.children).forEach(function (el) { if (el !== title) where.appendChild(el); });
-      meta.replaceChildren();
       var left = document.createElement("span");
       left.className = "thread-branch";
       var tag = th.archived && !showArchived() ? (T.archived_tag || "Archived") : "";
       if (option && option.dataset.branch && !tag) left.append(icon(copy ? "foldergit" : "branch"), option.dataset.branch);
       else left.textContent = tag;
-      var logo = document.createElement("span");
-      logo.className = "agent-logo";
-      logo.dataset.agent = th.agent;
+      var logo = agentLogo(th.agent);
       logo.title = shortAgent(th.agent) + (th.model ? " · " + th.model : "");
       logo.setAttribute("role", "img");
       logo.setAttribute("aria-label", logo.title);
@@ -404,15 +401,25 @@ SOFTWARE.
       } else {
         var line = document.createElement("span");
         line.className = "thread-line";
-        title.title = title.textContent;
-        line.append.apply(line, [title, pull, logo].filter(Boolean));
-        if (left.textContent) {
-          left.title = left.textContent;
-          meta.append(left);
-          where.insertBefore(meta, project.nextSibling);
+        link.classList.add("thread-rich");
+        // The folder picker can supply a real branch. On other pages use the model already on the row.
+        if (!left.textContent) {
+          left.append(icon("bot"), th.model || shortAgent(th.agent));
+        } else if (tag) {
+          left.prepend(icon("archive"));
         }
+        left.title = left.textContent;
+        meta.append(left);
+        line.append.apply(line, [title, meta, pull, logo].filter(Boolean));
+        for (const pin of where.querySelectorAll(".thread-pin")) where.insertBefore(pin, project);
         link.append(line, where);
       }
+    }
+    function agentLogo(agent) {
+      var logo = document.createElement("span");
+      logo.className = "agent-logo";
+      logo.dataset.agent = agent;
+      return logo;
     }
     // HX-95: its pull request, in the colour of how it stands. The row opens the conversation; the panel, the request.
     function pullMark(th) {
@@ -704,32 +711,81 @@ SOFTWARE.
     });
 
     // ---- A glance (HX-58): the pointer rests on a row ----
-    var glance = document.createElement("div"), glanceTimer = 0, glanceOn = "";
+    var glance = document.createElement("div"), glanceTimer = 0, glanceOn = null;
     glance.className = "thread-glance";
     glance.setAttribute("popover", "manual");
     glance.setAttribute("aria-hidden", "true");          // the row says the same with its own words
     document.body.appendChild(glance);
-    function hideGlance() { clearTimeout(glanceTimer); glanceOn = ""; if (glance.matches(":popover-open")) glance.hidePopover(); }
-    function showGlance(th, item) {
-      glanceOn = th.id;
-      fetch("/api/chat-threads/" + encodeURIComponent(th.id) + "/card", { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
-        if (!d || glanceOn !== th.id || !item.isConnected || (window.HuoMenu && window.HuoMenu.isOpen())) return;
-        var line = function (cls, text, name) { var p = document.createElement("p"); p.className = cls; if (name) p.appendChild(icon(name)); p.appendChild(document.createTextNode(text)); return p; };
-        var option = folderOption(th.folder_key), facts = [line("tg-title", th.title || labels.untitled || "Untitled")];
-        if (d.said) facts.push(line("tg-said", (d.said.role === "user" ? (T.gl_you || "You: ") : "") + d.said.text));
-        if (th.folder_label) facts.push(line("tg-fact", th.folder_label, "folder"));
-        if (option && option.dataset.branch) facts.push(line("tg-fact", option.dataset.branch, "branch"));
-        facts.push(line("tg-fact", shortAgent(th.agent) + (th.model ? " · " + th.model : "") + (th.effort ? " · " + th.effort : ""), "person"));
-        (d.pulls || []).forEach(function (p) { facts.push(line("tg-fact", p.title + (p.merged ? " · " + (T.gl_merged || "merged") : ""), "pr")); });
-        facts.push(line("tg-fact", when(th.updated_at) + " · " + (T.gl_messages || "{n} messages").replace("{n}", th.msg_count), "clock"));
-        glance.replaceChildren.apply(glance, facts);
-        glance.showPopover();
-        var r = item.getBoundingClientRect();
-        glance.style.left = r.right + 10 + "px";
-        glance.style.top = Math.max(8, Math.min(r.top, window.innerHeight - glance.offsetHeight - 8)) + "px";
-      }).catch(function () { /* silent: a glance that cannot be shown */ });
+    function hideGlance() {
+      clearTimeout(glanceTimer);
+      if (glanceOn) glanceOn.abort();
+      glanceOn = null;
+      if (glance.matches(":popover-open")) glance.hidePopover();
+      glance.replaceChildren();
+    }
+    function fact(mark, text, cls) {
+      var row = document.createElement("p"), label = document.createElement("span");
+      row.className = "tg-fact" + (cls ? " " + cls : "");
+      label.textContent = text;
+      row.append(mark, label);
+      return row;
+    }
+    function card(th, item, data) {
+      var option = folderOption(th.folder_key), title = document.createElement("p");
+      title.className = "tg-title";
+      title.textContent = th.title || labels.untitled || "Untitled";
+      var name = projectName(th);
+      var facts = [title, fact(window.HuoProjects.mark(name, th.folder_key), name)];
+      if (th.folder_label && name !== th.folder_label) facts.push(fact(icon("folder"), th.folder_label));
+      if (option && option.dataset.branch) facts.push(fact(icon("branch"), option.dataset.branch));
+      facts.push(fact(agentLogo(th.agent), [shortAgent(th.agent), th.model, th.effort].filter(Boolean).join(" · ")));
+      if (th.by && T.by_start) facts.push(fact(icon("bot"), T.by_start.replace("{who}", th.by)));
+      facts.push(fact(icon("clock"), when(th.updated_at) + " · " + (T.gl_messages || "{n} messages").replace("{n}", th.msg_count)));
+      // Existing activity API only. Treat titles and URLs as data, never as links or markup.
+      for (const pull of data.pulls || []) {
+        var number = /\/pull\/(\d+)(?:[/?#]|$)/.exec(pull.url || "");
+        var label = (number ? "#" + number[1] + "  " : "") + pull.title;
+        var state = pull.merged ? "pr-merged" : "pr";
+        var entry = fact(icon(state), label + (pull.merged ? " · " + (T.gl_merged || "merged") : ""), "tg-pull");
+        if (pull.merged) entry.dataset.how = "merged";
+        facts.push(entry);
+      }
+      if (!data.pulls?.length && th.pull) {
+        var mark = pullMark(th);
+        var current = fact(mark.firstChild, mark.title, "tg-pull");
+        current.dataset.how = mark.dataset.how;
+        facts.push(current);
+      }
+      if (data.said) {
+        var said = document.createElement("p");
+        said.className = "tg-said";
+        said.textContent = (data.said.role === "user" ? (T.gl_you || "You: ") : "") + data.said.text;
+        facts.push(said);
+      }
+      glance.replaceChildren(...facts);
+      if (!glance.matches(":popover-open")) glance.showPopover();
+      var rect = item.getBoundingClientRect();
+      glance.style.left = rect.right + 4 + "px";
+      glance.style.top = Math.max(8, Math.min(rect.top, window.innerHeight - glance.offsetHeight - 8)) + "px";
+    }
+    async function showGlance(th, item) {
+      if (!item.isConnected || window.HuoMenu?.isOpen()) return;
+      var controller = glanceOn = new AbortController();
+      // Give immediate feedback even when the extra details arrive over a slow connection.
+      card(th, item, {});
+      try {
+        var response = await fetch("/api/chat-threads/" + encodeURIComponent(th.id) + "/card",
+                                   { cache: "no-store", signal: controller.signal });
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        var data = await response.json();
+        if (controller === glanceOn && item.isConnected && !window.HuoMenu?.isOpen()) card(th, item, data);
+      } catch (error) {
+        if (!controller.signal.aborted) console.warn("Could not load conversation preview", error.name);
+      }
     }
     listEl.addEventListener("scroll", hideGlance, { passive: true });
+    window.addEventListener("resize", hideGlance);
+    document.addEventListener("keydown", function (event) { if (event.key === "Escape") hideGlance(); });
     window.addEventListener("blur", hideGlance);
 
     // ---- The last ones he had open, for the switcher (chat-recent.js) ----
@@ -881,16 +937,25 @@ SOFTWARE.
 
     // HX-16: the list asks the server often and nearly always gets the same answer. Then the
     // rows stay as they are, with the focus and the menu that he had open on them.
-    var drawnAs = "", dressedAs = JSON.stringify(first.projects || {});
+    var drawnAs = "", drawnFrame = "", dressedAs = JSON.stringify(first.projects || {});
+    var rowKey = "";
+    function announceRow() {
+      var active = window.HuoRow, pull = active?.pull;
+      var key = active ? JSON.stringify([active.id, pull?.repo, pull?.number, pull?.state]) : "";
+      if (rowKey === key) return;
+      rowKey = key;
+      document.dispatchEvent(new Event("huo:row"));
+    }
     // HX-68: he changed one, in the dialog of this page.
     document.addEventListener("huo:projects", function () { refresh(); });
     wide.addEventListener("change", function () { drawnAs = ""; if (!still()) render(lastThreads); });      // what can be dragged
     function render(threads) {
       var scroll = listEl.scrollTop;
-      var now = JSON.stringify([threads, activeId, total, layout(), searchEl && searchEl.value.trim(),
+      var frame = JSON.stringify([activeId, total, layout(), searchEl && searchEl.value.trim(),
         localState, mine, here(), Object.keys(hiddenThreads), away, awayOpen, pinnedProjects, dressedAs, L.looks(), (threads || []).map(hasDraft), Array.from(folded), Array.from(expanded),
         new Date().toDateString()]);
-      if (now === drawnAs && !listEl.querySelector(".rename-input, .thread-more:disabled")) {
+      var now = JSON.stringify(threads), sameFrame = drawnAs && frame === drawnFrame && !listEl.querySelector(".rename-input, .thread-more:disabled");
+      if (sameFrame && now === drawnAs) {
         lastThreads = threads || [];
         updateTimes();
         return;
@@ -901,12 +966,14 @@ SOFTWARE.
       if (held) return;
       // The row he is on with the keyboard is made again too: without this his next key would go to the page.
       var on = document.activeElement, row = listEl.contains(on) && on.closest(".thread-item");
-      draw(threads);
+      draw(threads, sameFrame);
+      drawnFrame = frame;
       if (clocks.length && !clockTimer) clockTimer = setInterval(tick, 1000);
       if (!clocks.length && clockTimer) { clearInterval(clockTimer); clockTimer = 0; }
       var same = row && on.classList[0] && listEl.querySelector('.thread-item[data-thread-id="' + CSS.escape(row.dataset.threadId) + '"][data-zone="' + CSS.escape(row.dataset.zone) + '"] .' + CSS.escape(on.classList[0]));
       if (same) same.focus({ preventScroll: true });
       drawnAs = now;
+      announceRow();
       listEl.scrollTop = scroll;
       markToggle();
     }
@@ -916,7 +983,48 @@ SOFTWARE.
         if (held && !listEl.querySelector(".rename-input")) render(held);
       });
     });
-    function draw(threads) {
+    // A title, pull or model update in a stable list should not replace every other row.
+    // Rebuild normally for changes to ordering, group membership, active row or day.
+    function patchRows(threads, append) {
+      if (layout() !== "date" || picked.size || !threads || threads.length !== lastThreads.length) return false;
+      var changes = [];
+      for (var i = 0; i < threads.length; i++) {
+        var before = lastThreads[i], after = threads[i];
+        if (after.id !== before.id) return false;
+        // Jinja sorts keys in the initial JSON, the list endpoint preserves SQL column order.
+        var keys = new Set([...Object.keys(before), ...Object.keys(after)]);
+        var changed = false;
+        for (var key of keys) {
+          if (before[key] === after[key]) continue;
+          // Each response decodes a fresh object for the same pull request.
+          if (key === "pull" && before.pull && after.pull &&
+              ["repo", "number", "state"].every(field => before.pull[field] === after.pull[field])) continue;
+          if (!["title", "title_by", "pull", "model"].includes(key)) return false;
+          changed = true;
+        }
+        if (!changed) continue;
+        var row = listEl.querySelector('.thread-item[data-zone="days"][data-thread-id="' + CSS.escape(after.id) + '"]');
+        if (!row || dayGroup(after.updated_at) === "earlier") return false;
+        changes.push({old: row, data: after});
+      }
+      if (changes.length) hideGlance();
+      changes.forEach(function (change) {
+        var tmp = document.createDocumentFragment();
+        append(change.data, tmp);
+        change.old.replaceWith(tmp);
+      });
+      relativeTimes = relativeTimes.filter(item => item.el.isConnected);
+      clocks = clocks.filter(el => el.isConnected);
+      lastThreads = threads;
+      updateTimes();
+      return true;
+    }
+    function draw(threads, sameFrame) {
+      var byProject = grouping && grouping.value === "project";
+      // One pass over the folder choices for the entire list. Menus still read the live selection.
+      var folder = document.querySelector("[data-oc-folder]"), options = new Map();
+      if (folder) Array.from(folder.options).forEach(function (option) { options.set(option.value, option); });
+      if (sameFrame && patchRows(threads, appendThread)) return;
       listEl.innerHTML = "";
       relativeTimes = []; clocks = [];
       window.HuoRow = null;
@@ -954,10 +1062,6 @@ SOFTWARE.
         if (q || showArchived() || !away.length && !L.looks()[3]) return;
         if (!L.filtered() && away.length) box.remove();                     // all of them put off: their group below says so
       }
-      var byProject = grouping && grouping.value === "project";
-      // One pass over the folder choices for the entire list. Menus still read the live selection.
-      var folder = document.querySelector("[data-oc-folder]"), options = new Map();
-      if (folder) Array.from(folder.options).forEach(function (option) { options.set(option.value, option); });
       function appendThread(th, target, lifted) {
         if (th.id === activeId) markSeen(th, false);
         var state = stateOf(th);
@@ -1002,10 +1106,7 @@ SOFTWARE.
         top.appendChild(when);
         var meta = document.createElement("span");
         meta.className = "thread-meta small muted";
-        var sub = [shortAgent(th.agent), byProject && !lifted ? th.model : (th.folder_label || th.model)].filter(Boolean).join(" · ");
-        meta.textContent = sub;
-        if (th.archived && !showArchived()) meta.textContent += " · " + (T.archived_tag || "Archived");   // found by a search
-        if (th.pinned && lifted !== "pinned") {
+        if (th.pinned) {
           var pin = icon("pin");
           pin.classList.add("thread-pin");
           top.insertBefore(pin, when);
@@ -1029,7 +1130,11 @@ SOFTWARE.
           link.href += "#find=" + encodeURIComponent(hit.textContent);
         }
         if (window.matchMedia("(hover: hover) and (min-width: 960px)").matches) {
-          item.addEventListener("pointerenter", function () { clearTimeout(glanceTimer); glanceTimer = setTimeout(function () { showGlance(th, item); }, 650); });
+          item.addEventListener("pointerenter", function (event) {
+            if (event.pointerType === "touch") return;
+            hideGlance();
+            glanceTimer = setTimeout(function () { showGlance(th, item); }, 460);
+          });
           item.addEventListener("pointerleave", hideGlance);
           item.addEventListener("pointerdown", hideGlance);
         }
@@ -1147,6 +1252,7 @@ SOFTWARE.
         };
         // HX-81: the same from the keyboard, for the open one (chat-keys.js).
         if (th.id === activeId) window.HuoRow = {
+          id: th.id, pull: th.pull || null,
           done: th.archived ? null : function () { if (th.done) place(th, { done: false }); else L.finish([th]); },
           pin: th.archived ? null : function () { place(th, { pinned: !th.pinned }); }, archive: th.archived ? null : function () { archive(th); }, rename: rename,
           link: function () { window.BatonNotify.copyAndTell(new URL(link.getAttribute("href"), location.href).href); },
@@ -1274,6 +1380,7 @@ SOFTWARE.
     }
 
     function markActive() {
+      if (window.HuoRow?.id !== activeId) { window.HuoRow = null; announceRow(); }
       drawnAs = "";                          // not what `render` left any more
       listEl.querySelectorAll(".thread-item").forEach(function (el) {
         var on = el.dataset.threadId === activeId;
@@ -1437,6 +1544,7 @@ SOFTWARE.
     }
     return {
       refresh: refresh,
+      setAgent: function (id) { currentAgent = id; },
       // The page knows its own state for a local model's turn (it runs in the browser).
       setState: function (id, state) {
         if (!id) return;

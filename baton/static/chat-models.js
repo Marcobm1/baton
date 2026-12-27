@@ -46,8 +46,8 @@ SOFTWARE.
     const tokens = normalized.split(" ");
     return options.map(option => {
       const name = clean(option.textContent), slug = clean(option.value);
-      const favorite = option.parentElement.dataset.catalogKey === "fav";
-      const fields = [name, clean(option.parentElement.label || ""), slug];
+      const favorite = option.favorite ?? (option.parentElement?.dataset.catalogKey === "fav");
+      const fields = [name, clean(option.providerLabel ?? option.parentElement?.label ?? ""), slug];
       const points = normalized === name || normalized === slug ? -1000 :
         tokens.reduce((sum, token) => sum + Math.min(...fields.map((f, i) => score(f, token) + i * 10)), 0) - (favorite ? 24 : 0);
       return {option, points, favorite};
@@ -56,6 +56,7 @@ SOFTWARE.
       .map(row => row.option);
   }
   function logo(agent) {
+    if (agent === "fav") return window.HuoIcon.el("star");
     if (agent === "local") return window.HuoIcon.el("devices");
     const mark = document.createElement("span");
     mark.className = "agent-logo";
@@ -65,55 +66,47 @@ SOFTWARE.
   }
 
   // Browsing another provider must not touch the live select, permissions, draft or URL.
-  // Cache only within this popover. Closing or changing provider retires an outstanding read.
+  // Reuse a catalog for this draft. Closing the popover retires its outstanding draw.
   function providers(pop, active, agents, browse, draw) {
     const tools = window.HuoAgents, T = tools.words;
-    const options = Array.from(agents.options).filter(o => o.value !== "local" && !o.disabled);
-    if (options.length < 2) return;
-    const bar = tools.make("div", "cc-providers");
-    bar.setAttribute("role", "group");
-    bar.setAttribute("aria-label", agents.closest("label").querySelector(".label").textContent);
+    const canSwitch = browse.allowed();
+    const options = Array.from(agents.options).filter(o => o.value !== "local" && !o.disabled && (canSwitch || o.value === active));
+    if (!options.length) return;
+    const body = pop.querySelector(".cc-pop-body");
+    if (body.querySelector('.cc-pop-star[aria-pressed="true"]')) {
+      options.unshift({value: "fav", textContent: T.agm_favourites});
+    }
+    const title = pop.querySelector(".cc-pop-foot:not(.is-inline) .cc-pop-title");
+    const model = body.querySelector(".cc-pop-opt.is-active .cc-pop-opt-main");
+    if (title && model) title.append(tools.make("span", "cc-effort-model", model.textContent));
+    const bar = providerRow(options, active, agents.closest("label").querySelector(".label").textContent, show);
     pop.querySelector(".cc-pop-head").after(bar);
     const current = Array.from(pop.querySelectorAll(".cc-pop-body, .cc-pop-foot"));
     const preview = tools.make("div", "cc-pop-body cc-preview");
     pop.append(preview);
     preview.hidden = true;
     const pending = new Map();
-    const buttons = options.map(option => {
-      const id = option.value;
-      const button = tools.button("cc-provider", "", () => show(id));
-      button.dataset.provider = id;
-      button.setAttribute("aria-pressed", String(id === active));
-      button.title = option.textContent;
-      button.setAttribute("aria-label", button.title);
-      button.append(logo(id), tools.make("span", "cc-provider-name", option.textContent));
-      bar.append(button);
-      return button;
-    });
     let selected = active, revision = 0;
-    bar.addEventListener("keydown", event => {
-      if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
-      event.preventDefault();
-      event.stopPropagation();
-      const direction = event.key === "ArrowRight" ? 1 : -1;
-      const next = buttons[(buttons.indexOf(event.target) + direction + buttons.length) % buttons.length];
-      next.focus();
-      next.click();
-    });
     async function show(id) {
       if (selected === id && pending.has(id)) return;
       selected = id;
       const request = ++revision;
-      buttons.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.provider === id)));
-      current.forEach(el => { el.hidden = id !== active; });
-      preview.hidden = id === active;
+      const here = id === active || id === "fav";
+      current.forEach(el => { el.hidden = !here; });
+      preview.hidden = here;
       preview.replaceChildren();
-      if (id === active) return;
+      if (here) {
+        body.classList.toggle("cc-only-fav", id === "fav");
+        const search = body.querySelector(".cc-pop-search");
+        search.value = "";
+        search.dispatchEvent(new Event("input"));
+        return;
+      }
       const status = tools.make("p", "cc-provider-note", T.agm_loading_models);
       status.setAttribute("role", "status");
       preview.append(status);
       try {
-        if (!pending.has(id)) pending.set(id, tools.listOf(id));
+        if (!pending.has(id)) pending.set(id, browse.listOf(id));
         const data = await pending.get(id);
         if (!bar.isConnected || request !== revision) return;
         const select = document.createElement("select");
@@ -144,5 +137,95 @@ SOFTWARE.
       }
     }
   }
-  window.HuoModelPicker = {rank, logo, providers};
+  // Common controls, with each host responsible for what selecting a model does.
+  function button(cls, label, active) {
+    const node = document.createElement("button");
+    node.type = "button";
+    node.className = cls;
+    node.setAttribute("aria-pressed", String(active));
+    node.textContent = label;
+    return node;
+  }
+  function providerRow(options, active, label, pick) {
+    const bar = document.createElement("div");
+    bar.className = "cc-providers";
+    bar.setAttribute("role", "group");
+    bar.setAttribute("aria-label", label);
+    const buttons = options.map(({value, textContent}) => {
+      const tab = button("cc-provider", "", value === active);
+      tab.dataset.provider = value;
+      tab.title = textContent;
+      tab.setAttribute("aria-label", textContent);
+      const name = document.createElement("span");
+      name.className = "cc-provider-name";
+      name.textContent = textContent;
+      tab.append(logo(value), name);
+      tab.addEventListener("click", () => {
+        buttons.forEach(b => b.setAttribute("aria-pressed", String(b === tab)));
+        pick(value);
+      });
+      bar.append(tab);
+      return tab;
+    });
+    bar.addEventListener("keydown", event => {
+      const column = getComputedStyle(bar).flexDirection === "column";
+      if (!["ArrowLeft", "ArrowRight"].includes(event.key) &&
+          !(column && ["ArrowUp", "ArrowDown"].includes(event.key))) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const direction = ["ArrowRight", "ArrowDown"].includes(event.key) ? 1 : -1;
+      const next = buttons[(buttons.indexOf(event.target) + direction + buttons.length) % buttons.length];
+      next.focus();
+      next.click();
+    });
+    return bar;
+  }
+  function effortButtons(options, selected, pick) {
+    const row = document.createElement("div");
+    row.className = "cc-pop-tabs";
+    for (const opt of options) {
+      if (opt.hidden) continue;
+      const active = opt.value === selected;
+      const tab = button("cc-pop-tab" + (active ? " is-active" : ""), opt.textContent.trim(), active);
+      tab.disabled = !!opt.disabled;
+      if (active) tab.append(window.HuoIcon.el("check"));
+      tab.addEventListener("click", () => pick(opt.value));
+      row.append(tab);
+    }
+    return row;
+  }
+  function starButton(id, label, on) {
+    const star = button("cc-pop-star", "", on);
+    star.append(window.HuoIcon.el("star"));
+    star.dataset.star = id;
+    star.setAttribute("aria-label", label);
+    star.title = label;
+    return star;
+  }
+  // Cross columns from the end of the search input or from a model. Arrow keys
+  // move focus only. Enter is still required to change the reasoning level.
+  function moveAcross(pop, event) {
+    if (getComputedStyle(pop).display !== "grid") return false;
+    const levels = pop.querySelector(".cc-pop-foot:not(.is-inline, [hidden]), .fm-effort:not([hidden])");
+    if (!levels) return false;
+    const target = event.target;
+    let next;
+    if (levels.contains(target)) {
+      if (event.key === "ArrowLeft") next = pop.querySelector(".cc-pop-body:not([hidden]) .cc-pop-search, .fm-search input");
+      if (["ArrowUp", "ArrowDown"].includes(event.key)) {
+        const tabs = Array.from(levels.querySelectorAll("button:enabled"));
+        const delta = event.key === "ArrowDown" ? 1 : -1;
+        next = tabs[(tabs.indexOf(target) + tabs.length + delta) % tabs.length];
+      }
+    } else if (event.key === "ArrowRight" && (target.matches(".cc-pop-opt, .fm-pick") ||
+              (target.matches("input") && target.selectionStart === target.value.length))) {
+      next = levels.querySelector(".cc-pop-tab.is-active:enabled") || levels.querySelector("button:enabled");
+    }
+    if (!next) return false;
+    event.preventDefault();
+    event.stopPropagation();
+    next.focus();
+    return true;
+  }
+  window.HuoModelPicker = {rank, logo, providers, providerRow, effortButtons, starButton, moveAcross};
 })();

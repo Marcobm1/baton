@@ -1732,5 +1732,31 @@ body:not(:has(> .shell))::before { content: ""; position: fixed; z-index: 30; in
   .paper-night main .page-head .btn { min-height: 40px; }
   .score-switch a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 40px; } .us-models th a { display: inline-block; padding-block: .55rem; margin-block: -.55rem; }
   main .tm-btn { min-width: 40px; justify-content: center; }
-  .mobile-top .conn-open { inset: -.75rem -.5rem; } .mobile-loc-parent { padding-block: .7rem; margin-block: -.7rem; } .mobile-top .jump-trigger { width: 40px; height: 40px; justify-content: center; }
+  .mobile-top .conn-open { inset: -.75rem -.5rem; } .mobile-loc-parent { min-width: 44px; min-height: 44px; align-content: center; } .mobile-top .jump-trigger { width: 40px; height: 40px; justify-content: center; }
+}
+
+/* UX-05. Allow for a soft keyboard that shrinks only the visual viewport. */
+.jump-head button { display: grid; place-items: center; }
+.jump-head button[aria-pressed="true"] .icon { color: var(--accent-text); fill: currentColor; }
+.jump-head > .icon, #jump-list > a > .icon { width: 16px; height: 16px; flex: none; color: var(--muted); }
+#jump-list [aria-selected="true"] > .icon { color: var(--accent-text); }
+#workspace-jump [role="status"].is-bad { color: var(--bad); }
+@media (max-width: 899px), (pointer: coarse) {
+  .mobile-top .jump-trigger, .jump-head button { width: 44px; height: 44px; }
+  .jump-head { gap: .15rem; padding: .35rem .45rem .35rem .85rem; }
+  .jump-head button { flex: none; }
+  .jump-head > .icon { margin-right: .25rem; }
+  .jump-head input { min-height: 44px; }
+}
+@media (max-width: 639px) {
+  #workspace-jump { height: min(36rem, 85dvh, var(--search-height, 100dvh)); margin-bottom: var(--search-bottom, 0px); }
+  #workspace-jump .jump-head input { padding-inline: .35rem; background: none; }
+}
+@media (min-width: 640px) {
+  #workspace-jump[open] {
+    display: flex; flex-direction: column;
+    margin-top: calc(var(--search-top, 0px) + min(14dvh, 7rem, var(--search-height, 100dvh) * .14));
+    max-height: calc(var(--search-height, 100dvh) * .8);
+  }
+  #jump-list { min-height: 0; }
 }

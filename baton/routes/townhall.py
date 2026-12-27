@@ -7,6 +7,7 @@ import json
 import logging
 import math
 from contextlib import closing, suppress
+from dataclasses import replace
 import time
 from collections.abc import Iterable
 from pathlib import Path
@@ -164,11 +165,12 @@ async def _catalog(ctx: AppContext, *, cached: bool):
         return entry
     available = await asyncio.to_thread(ctx.runner.agents_available)
     cli_agents = [a for a in ("claude-code", "codex", "gemini") if not available.get(a, "missing")]
-    oc_list, *cats = await asyncio.gather(
+    marks, oc_list, *cats = await asyncio.gather(
+        asyncio.to_thread(lambda: ctx.agent_prefs["models"]),
         asyncio.to_thread(ctx.offered_opencode) if not available.get("opencode") else asyncio.sleep(0, result=[]),
         *(asyncio.to_thread(ctx.offered, a) for a in cli_agents),
     )
-    entry = (time.monotonic(), available, oc_list, dict(zip(cli_agents, cats, strict=True)))
+    entry = (time.monotonic(), available, oc_list, dict(zip(cli_agents, cats, strict=True)), marks)
     ctx.townhall_catalog = entry
     return entry
 
@@ -186,12 +188,12 @@ async def _load_model_choices(ctx: AppContext, *, cached: bool = False) -> dict[
             raise catalog
         _log.warning("Town Hall catalog unavailable (%s)", type(catalog).__name__)
         errors.append(ctx.t["th_catalog_error"])
-        catalog = (time.monotonic(), dict.fromkeys(VALID_PROVIDERS, "missing"), [], {})
+        catalog = (time.monotonic(), dict.fromkeys(VALID_PROVIDERS, "missing"), [], {}, {})
     if isinstance(quota_views, Exception):
         _log.warning("Town Hall quota readings unavailable (%s)", type(quota_views).__name__)
         errors.append(ctx.t["th_quota_error"])
         quota_views = []
-    loaded, available, oc_list, catalogs = catalog
+    loaded, available, oc_list, catalogs, marks = catalog
     excluded = ctx.settings.townhall_guest_exclude
     go_models = _filter_guest_pool([m for m in oc_list if m.startswith("opencode-go/")], excluded)
     guest_all = _filter_guest_pool(oc_list, excluded)
@@ -217,6 +219,9 @@ async def _load_model_choices(ctx: AppContext, *, cached: bool = False) -> dict[
                  "efforts": meta.get("efforts", [])}
                 for mid, meta in cat.items()
             ]
+        for model in models:
+            model["fav"] = model["id"] in marks.get(fid, {}).get("fav", ())
+            model["metered"] = chat_debate.metered(fid, model["id"])
         families.append({
             "id": fid,
             "label": PROVIDER_LABELS[fid],
@@ -245,9 +250,24 @@ async def _load_model_choices(ctx: AppContext, *, cached: bool = False) -> dict[
     }
 
 
-def _parse_participants(
+def _with_efforts(ctx: AppContext, people: list[Participant], efforts: list[str], catalogs: dict) -> list[Participant]:
+    """Accept an explicit level only for the exact provider and model that offered it."""
+    if len(people) != len(efforts):
+        raise HTTPException(400, ctx.t["fm_changed"])
+    for person, level in zip(people, efforts, strict=True):
+        if not level:
+            continue
+        model = catalogs.get(person.provider, {}).get(person.model, {})
+        if not level.isascii() or not level.isalpha() or len(level) > 12 or level not in (model.get("efforts") or ()):
+            raise HTTPException(409, ctx.t["fm_changed"])
+    return [replace(p, effort=level) for p, level in zip(people, efforts, strict=True)]
+
+
+async def _parse_participants(
+    ctx: AppContext,
     providers: list[str],
     models: list[str],
+    efforts: list[str] | None,
     *,
     legacy_models: dict[str, str] | None = None,
     use_demo: bool = False,
@@ -258,9 +278,17 @@ def _parse_participants(
         if len(providers) != len(models):
             raise HTTPException(400, "Mismatched participant family and model fields.")
         try:
-            return build_participants(list(zip(providers, models, strict=True)))
+            participants = build_participants(list(zip(providers, models, strict=True)))
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from exc
+        if len({(p.provider, p.model) for p in participants}) != len(participants):
+            raise HTTPException(400, ctx.t["cd_changed"])
+        if not efforts or not any(efforts):
+            return participants
+        if use_demo:
+            raise HTTPException(400, ctx.t["fm_changed"])
+        _, _, _, catalogs, _ = await _catalog(ctx, cached=True)
+        return _with_efforts(ctx, participants, efforts, catalogs)
     if allow_legacy_fallback:
         leg = legacy_models or {}
         return build_core_participants(
@@ -332,6 +360,7 @@ async def render_townhall(
     )
     picker_i18n = {
         "team": under(ctx.t, "team_"),
+        "metered": ctx.t["cd_cost"], "duplicate": ctx.t["cd_changed"],
         "details": ctx.t["details"],
         "moderator": ctx.t["th_moderator"],
         "timings": timings,
@@ -404,6 +433,7 @@ async def townhall_create(
     moderator: str = Form("0"),
     participant_provider: Annotated[list[str] | None, Form()] = None,
     participant_model: Annotated[list[str] | None, Form()] = None,
+    participant_effort: Annotated[list[str] | None, Form()] = None,
     gemini_model: str = Form(""),
     codex_model: str = Form(""),
     claude_model: str = Form(""),
@@ -422,9 +452,8 @@ async def townhall_create(
     use_demo = demo_mode == "1"
 
     legacy_present = bool(gemini_model.strip() or codex_model.strip() or claude_model.strip())
-    participants = _parse_participants(
-        participant_provider or [],
-        participant_model or [],
+    participants = await _parse_participants(
+        ctx, participant_provider or [], participant_model or [], participant_effort,
         legacy_models={"gemini": gemini_model, "codex": codex_model, "claude": claude_model},
         use_demo=use_demo,
         allow_legacy_fallback=use_demo or legacy_present,
@@ -494,7 +523,8 @@ async def _debate_choices(ctx: AppContext, source: str, words: str):
     choices, places = await asyncio.gather(_load_model_choices(ctx, cached=True), asyncio.to_thread(_debate_folders, ctx))
     families = [{"id": f["id"], "label": f["label"], "available": f["available"],
                  "quota": {k: f["quota"].get(k) for k in ("summary", "exhausted", "min_left", "stale")},
-                 "models": [{"id": m["id"], "label": m["label"], "metered": chat_debate.metered(f["id"], m["id"])}
+                 "models": [{"id": m["id"], "label": m["label"], "metered": m["metered"],
+                             "fav": m["fav"], "efforts": m.get("efforts", [])}
                             for m in f["models"]]} for f in choices["families"]]
     folders = [{"key": f["key"], "label": f["label"]} for f in places]
     draft = chat_debate.unpack(words, families)
@@ -529,7 +559,11 @@ async def start_chat_debate(request: Request, body: chat_debate.Start, ctx: AppC
     ignore = {"once", "confirm_cost"}
     if body.thread:
         ignore.update({"chat_folder", "chat_model", "chat_effort", "aide", "chat_copy"})
-    key = once.message_key("chat-debate:" + body.model_dump_json(exclude=ignore), body.once)
+    # Preserve pre-UX-03 receipts when all participants use their default.
+    exclude = dict.fromkeys(ignore, True)
+    if not any(person.effort for person in body.people):
+        exclude["people"] = {"__all__": {"effort"}}
+    key = once.message_key("chat-debate:" + body.model_dump_json(exclude=exclude), body.once)
     async with once.alone(key):
         prior = await asyncio.to_thread(once.kept, data, key)
         if prior:
@@ -561,7 +595,7 @@ async def start_chat_debate(request: Request, body: chat_debate.Start, ctx: AppC
                 raise HTTPException(409, ctx.t["cd_changed"])
             if not body.confirm_cost and any(chat_debate.metered(*pair) for pair in pairs):
                 raise HTTPException(409, ctx.t["cd_metered"])
-            people = build_participants(pairs)
+            people = _with_efforts(ctx, build_participants(pairs), [p.effort for p in body.people], choices["catalogs"])
             cfg = SessionConfig(topic=body.topic.strip(), participants=people, mode=body.mode, workspace=workspace,
                                 guest_pool=[], debate_rounds=body.rounds, max_turns=body.turns,
                                 max_duration_seconds=DEBATE_SECONDS, turn_timeout_seconds=DEFAULT_TURN_TIMEOUT_SECONDS,
@@ -721,6 +755,7 @@ async def townhall_schedule_create(
     moderator: str = Form("0"),
     participant_provider: Annotated[list[str] | None, Form()] = None,
     participant_model: Annotated[list[str] | None, Form()] = None,
+    participant_effort: Annotated[list[str] | None, Form()] = None,
     guest_scope: str = Form("go"),
     ctx: AppContext = CTX,
 ):
@@ -729,7 +764,7 @@ async def townhall_schedule_create(
         raise HTTPException(400, "Schedule name and topic are required.")
     _, ws_path = _resolve_folder(ctx, folder)
     if participant_provider or participant_model:
-        participants = _parse_participants(participant_provider or [], participant_model or [])
+        participants = await _parse_participants(ctx, participant_provider or [], participant_model or [], participant_effort)
         guest_pool = await _resolve_guest_pool(
             ctx, guest_scope, exclude_models=[p.model for p in participants]
         )

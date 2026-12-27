@@ -333,6 +333,8 @@ async def task_new(
         local=local, available=available, oc_models=oc_list, oc_groups=oc_groups,
         oc_selected=oc_default, oc_payg_initial=oc_default.startswith("opencode/"),
         catalogs=catalogs,
+        task_marks={a: {mark: [m for m in shown if m in prefs["models"].get(a, {}).get(mark, ())]
+                        for mark in ("fav", "hidden")} for a, shown in {**catalogs, "opencode": oc_list}.items()},
         status_project_id=status_project_id, status_task_id=status_task_id, merged_run=merged_run,
         cloud=ctx.settings.cloud_tasks and not status_task_id and not (source and source["outside"]), error=error[:300], auto_merge=ctx.settings.auto_merge,
         has_token=bool(ctx.settings.github_token), priorities=PRIORITIES, priority=priority,

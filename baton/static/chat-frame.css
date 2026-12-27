@@ -47,20 +47,28 @@
 @media (max-width: 1099px) { .lk-card-toggle { display: none; } }
 
 /* --- the card ------------------------------------------------------------------------ */
-.thread-card { position: absolute; z-index: 6; top: 64px; right: 12px; width: 16rem; max-height: calc(100% - 13rem); overflow: auto; padding: 0 .25rem 0 .65rem;
-  border-left: 1px solid var(--line); scrollbar-width: thin; }
+.chat { --details-width: clamp(15rem, 19.5vw, 17.5rem); }
+.thread-card { position: absolute; z-index: 6; top: 52px; right: 1rem; width: var(--details-width);
+  max-height: calc(100% - 5rem); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  border: 1px solid var(--line-strong); border-radius: var(--radius); background: var(--raised); }
 .thread-card[hidden], .chat-shell.has-panel .thread-card { display: none; }
-.thread-card section { padding: .375rem 0; } .thread-card section + section { border-top: 1px solid var(--line); }
+.thread-card section { padding: .5rem; } .thread-card section + section { border-top: 1px solid var(--line); }
 .thread-card h3 { margin: .3rem .6rem .25rem; font: 550 var(--fs-sm)/1.4 var(--sans); color: var(--muted); }
 .tc-row { display: flex; align-items: center; gap: .6rem; width: 100%; min-height: 32px; padding: 0 .6rem; border: 0; border-radius: var(--radius-md); background: none; color: var(--ink); font: 400 var(--fs-base)/1.3 var(--sans); text-align: left; text-decoration: none; }
 :is(a, button).tc-row { cursor: pointer; } :is(a, button).tc-row:hover { background: var(--row-hover); filter: none; }
 .tc-row > .icon { flex: none; width: 15px; height: 15px; color: var(--muted); }
 .tc-row.tc-folder { font-weight: 550; }
-.thread-card .tc-row { padding-inline: .65rem; font-size: var(--fs-md); border-radius: var(--radius-sm); }
-.thread-card .tc-folder { font-size: var(--fs-base); }
-.tc-folder > .icon { color: var(--accent-text); }
+.thread-card .tc-row { padding-inline: .625rem; gap: .625rem; font-size: var(--fs-md); font-weight: 500;
+  color: var(--muted); border-radius: var(--radius-sm); }
+.thread-card :is(.tc-folder, .tc-pair .tc-row, .tc-row:is(:hover, :focus-visible)) { color: var(--ink); }
+.thread-card .tc-pair:has(:hover, :focus-visible) { background: var(--row-hover); border-radius: var(--radius-sm); }
+.thread-card .tc-pair .tc-row:hover { background: transparent; }
+.thread-card .tc-pair .tc-row > .icon { color: var(--info); }
 .tc-row[aria-haspopup="dialog"] .tc-text { font: 450 var(--fs-md)/1.4 var(--mono); }
 .tc-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tc-row[data-pull-state="open"] :is(.icon, .tc-state) { color: var(--ok); }
+.tc-row[data-pull-state="merged"] :is(.icon, .tc-state) { color: var(--merged); }
+.tc-row[data-pull-state="closed"] :is(.icon, .tc-state) { color: var(--bad); }
 .tc-state { flex: none; font-size: var(--fs-sm); color: var(--muted); } .tc-state[data-state="running"] { color: var(--info); }
 .tc-state:is([data-state="done"], [data-state="completed"]) { color: var(--ok); } .tc-state[data-state="failed"] { color: var(--bad); }
 
@@ -76,9 +84,10 @@
 .by-start { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .4rem; } :is(.msg-by .msg-tag, .by-start) .icon { flex: none; width: 14px; height: 14px; }
 
 /* A turn's steps fold into one quiet line; while it runs, the line below says for how long. */
-.paper-night .ag-turn-fold { display: flex; align-items: center; gap: .3rem; width: 100%; margin: 0 0 .65rem; padding: .25rem 0 .55rem; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); border-radius: 0; background: none; font: 400 var(--fs-base)/1.5 var(--sans); color: var(--muted); }
+.paper-night .ag-turn-fold { display: flex; align-items: center; gap: .3rem; width: 100%; margin: 0 0 .65rem; padding: .25rem 0 .55rem; border: 0; border-radius: 0; background: none; font: 400 var(--fs-base)/1.5 var(--sans); color: var(--muted); }
 .paper-night .ag-turn-fold:hover { background: none; color: var(--ink); }
 .paper-night .ag-turn-caret { order: 2; } .paper-night .ag-turn-caret .icon { width: 14px; height: 14px; }
+.paper-night .ag-turn-fold > .icon { width: 1rem; height: 1rem; color: var(--faint); flex: none; }
 .paper-night .msg-tools { gap: 0; }
 .paper-night :is(.ag-tool, .ag-tool-group) { padding: 0; font-size: var(--fs-md); }
 .paper-night :is(.ag-tool, .ag-tool-group) > summary { gap: .55rem; min-height: 28px; padding: .2rem .4rem; margin-inline: -.4rem; border-radius: var(--radius-xs); font-weight: 400; color: var(--muted); }
@@ -212,8 +221,35 @@
 }
 
 /* --- the rest ------------------------------------------------------------------------ */
-@media (min-width: 1100px) { .paper-night .chat.has-card :is(.chat-scroll, .chat-dock) { padding-right: calc(16rem + 12px + 1rem); }
-  .paper-night .chat-shell.has-panel .chat :is(.chat-scroll, .chat-dock) { padding-right: 1.25rem; } }
+/* Let the details card use the right margin first. Reserve only the rest, equally
+   for the timeline and editor so opening Details never covers the last column. */
+@media (min-width: 1100px) {
+  .paper-night .chat.has-card {
+    --details-room: calc(var(--details-width) + 2rem);
+    --details-inset: clamp(0px, calc(2 * var(--details-room) + var(--chat-w) - 100%), var(--details-room));
+  }
+  :root:not([data-type-wide]) .chat.has-card { --chat-w: 46rem; }
+  .paper-night .chat.has-card .chat-scroll { padding-inline: 0 var(--details-inset); }
+  .paper-night .chat.has-card .chat-dock { padding-right: calc(1.25rem + var(--details-inset)); }
+  .paper-night .chat-shell.has-panel .chat :is(.chat-scroll, .chat-dock) { padding-right: 1.25rem; }
+}
+@media (min-width: 960px) and (pointer: fine) {
+  .paper-night .chat .chat-topbar { height: 40px; min-height: 40px; border: 0; }
+  .paper-night .chat-topbar-title { font-weight: 600; letter-spacing: -.015em; }
+  .paper-night .chat-topbar .chat-meta-chip { font-weight: 500; }
+  .paper-night .chat .chat-scroll { padding-top: .2rem; }
+  .paper-night .chat .chat-input.composer {
+    padding: .8rem .75rem .625rem; box-shadow: none; border-color: var(--line);
+  }
+  .paper-night .chat .chat-input.composer:focus-within { border-color: var(--outline); }
+  .paper-night .chat .chat-input.composer textarea { min-height: 3.125rem; }
+  .paper-night .chat .composer-chips .cc-chip-model { font-size: var(--fs-base); font-weight: 550; }
+  .paper-night .chat .chat-topbar-actions [aria-expanded="true"] { background: var(--row-hover); }
+  /* The wide picker straddles the centred greeting. Keep its space so it
+     comes back in place when the menu closes. Setup warnings sit outside. */
+  .chat.is-blank:has(.cc-roomy[data-picker="model"]:not([hidden])) .chat-empty { visibility: hidden; }
+  .paper-night .chat .msg-assistant .msg-body { letter-spacing: -.008em; }
+}
 .paper-night .worker-card { padding: .85rem 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); }
 .paper-night .worker-card .btn { min-height: 28px; padding: 0 .7rem; font-size: var(--fs-md); font-weight: 500; }
 .paper-night .worker-title { font-weight: 500; } .paper-night .worker-label { font-weight: 400; }
@@ -531,3 +567,52 @@
 .paper-night .chat-shell:not(.has-panel) .chat .chat-topbar { padding-right: calc(.65rem + var(--wco-right)); }
 .paper-night .chat-shell.has-panel .wb-head { padding-right: calc(.5rem + var(--wco-right)); }
 @media (max-width: 959px) { .paper-night .chat-shell:not(.has-panel) .chat .chat-topbar { padding-right: calc(.35rem + var(--wco-right)); } }
+
+/* UX-04: a direct path to edits alongside the folded work. */
+.paper-night .ag-turn-line {
+  display: flex; align-items: center; gap: .45rem; flex-wrap: wrap;
+  margin-block-end: .35rem; padding-block-end: .1rem;
+}
+.paper-night .ag-turn-line:not(:has(> button:not([hidden]))) { display: none; }
+.paper-night .ag-turn-line .ag-turn-fold {
+  width: auto; margin: 0; padding-block: .2rem; border: 0; gap: .5rem;
+}
+.ag-turn-changes, .ag-change-nav, .ag-change-skip {
+  display: inline-flex; align-items: center; gap: .35rem; flex: none;
+  color: var(--muted); font: 500 var(--fs-sm)/1.3 var(--sans); font-variant-numeric: tabular-nums;
+}
+.ag-turn-changes, .ag-change-skip {
+  border-radius: var(--radius-sm); border: 0; padding: 0 .4rem; background: transparent;
+  cursor: pointer; min-height: 28px;
+}
+.ag-turn-changes { margin-inline-start: auto; }
+.ag-turn-changes:is(:hover, :focus-visible), .ag-change-skip:is(:hover, :focus-visible) {
+  background: var(--row-hover); color: var(--ink); filter: none;
+}
+.ag-turn-changes[hidden] { display: none; }
+.ag-turn-changes .icon, .ag-change-skip .icon { width: 14px; height: 14px; }
+.ag-change-nav { gap: .05rem; font-size: var(--fs-xs); }
+.ag-change-nav [role=status] { min-width: 3ch; text-align: center; }
+.ag-change-skip { width: 28px; justify-content: center; }
+.ag-diff-row.is-current { box-shadow: inset 3px 0 var(--accent); }
+.ag-diff-head { flex-wrap: wrap; padding-block: .2rem; }
+.ag-diff-head .ag-path {
+  min-width: 0; flex: 1 1 6rem; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; line-height: 1.6;
+}
+.ag-diff-head .ag-path.is-said-file { padding-inline-start: 1.4em; color: var(--info); }
+.ag-diff-head .ag-path.is-said-file > .icon { top: 50%; transform: translateY(-50%); }
+.ag-diff-head .is-said-file:is(:hover, :focus-visible) { text-decoration: underline; }
+.paper-night .ag-tool-body, .paper-night .ag-diff-card { min-width: 0; }
+.paper-night .ag-tool-body pre { max-width: 100%; overscroll-behavior: contain; }
+@media (max-width: 650px), (pointer: coarse) {
+  .paper-night :is(.ag-turn-line .ag-turn-fold, .ag-turn-fold, .ag-tool > summary, .ag-tool-group > summary),
+  .ag-turn-changes, .ag-change-skip { min-height: 44px; }
+  .ag-change-skip { width: 44px; }
+  .ag-diff-head .ag-path { flex-basis: 7rem; }
+  .ag-diff-head .ag-path.is-said-file { line-height: 44px; }
+  .ag-diff-head { row-gap: 0; padding-block: 0; column-gap: .3rem; }
+  .ag-diff-head .ag-diff-stats { min-height: 28px; align-items: center; }
+  .paper-night .ag-tool-body { margin-inline-start: 0; padding-inline-start: 0; border: none; }
+  .ag-diff-row { grid-template-columns: 2rem 2rem 1rem minmax(0, 1fr); }
+}

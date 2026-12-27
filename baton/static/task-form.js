@@ -1,5 +1,6 @@
 const form = document.querySelector(".task-form");
 const catalogs = JSON.parse(document.querySelector("#task-catalogs").textContent);
+const taskMarks = JSON.parse(document.querySelector("#task-marks").textContent);
 const settings = document.querySelector("#task-settings");
 const openCode = document.querySelector("#oc-settings");
 const openCodeWarning = document.querySelector("#oc-payg-warning");
@@ -218,6 +219,47 @@ if (initial.agent && initial.agent === selectedAgent()) {
     if ([...effort.options].some(o => o.value === initial.effort)) effort.value = initial.effort;
   }
 }
+
+// UX-03: derive eligible providers from the live radio group. Folders and outside issues
+// may narrow it. No browser path selects an unavailable agent or changes the submit action.
+function taskModels() {
+  const agent = selectedAgent(), oc = openCode?.querySelector("select");
+  const families = [];
+  for (const radio of form.querySelectorAll('input[name="where"]:enabled')) {
+    const id = radio.value.replace(/^local:/, "");
+    const models = id === "opencode" && oc ?
+      [...oc.options].filter(o => !o.disabled).map(o => ({id: o.value, label: o.text, metered: !o.value.startsWith("opencode-go/")})) :
+      Object.entries(catalogs[id] || {}).map(([id, item]) => ({id, label: item.label, efforts: item.efforts}));
+    // A named preset can retain its hidden selection in the native field. Keep it
+    // out of the browser and the star action while there are visible alternatives.
+    const shown = models.filter(m => !taskMarks[id]?.hidden.includes(m.id));
+    for (const m of models) m.fav = taskMarks[id]?.fav.includes(m.id);
+    families.push({id, label: radio.closest(".choice").querySelector(".c-title").textContent.trim(),
+      available: true, models: shown.length ? shown : models});
+  }
+  return {
+    families, provider: agent, model: agent === "opencode" ? oc?.value : model.value, effort: effort.value,
+    apply(next, value, level) {
+      if (agent !== next) {
+        const radio = form.querySelector('input[value="local:' + next + '"]:enabled');
+        radio.checked = true;
+        radio.dispatchEvent(new Event("change", {bubbles: true}));
+      }
+      if (next === "opencode") {
+        oc.value = value;
+        setOpenCodeWarning();
+      } else {
+        model.value = value;
+        setEfforts();
+        effort.value = level;
+      }
+      setRace();
+      return next === "opencode" ? oc : model;
+    }
+  };
+}
+window.HuoFormModels?.bind(model, taskModels);
+if (openCode) window.HuoFormModels?.bind(openCode.querySelector("select"), taskModels);
 
 // GN-161: "Use Codex instead" under an agent whose quota is used up: one tap picks the other.
 for (const button of form.querySelectorAll("[data-switch-to]")) {

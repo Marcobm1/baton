@@ -44,16 +44,30 @@
       place.append(line);
     }
     parts.push(place);
+    // Use the active list row, including its existing pull status. A detail view
+    // must not start another poll or show the previous conversation's pull.
+    const pull = thread() && window.HuoRow?.id === thread() && window.HuoRow.pull;
+    const git = make("section");
     if (option?.dataset.branch) {
-      const git = make("section");
       showCounts();
       const branch = row("branch", option.dataset.branch, window.HuoIcon.el("down"), () => window.HuoBranches.open(branch));      // HX-65
       branch.setAttribute("aria-haspopup", "dialog");
       branch.title = option.dataset.branch;
-      git.append(branch, row("commit", T.wb_git_commit, null, () => window.HuoPanel.open("changes")),
-        row("diff", T.wb_changes, counts, () => window.HuoPanel.open("changes")));
-      parts.push(git);
+      git.append(branch);
     }
+    if (pull && T["chat_pull_" + pull.state]) {
+      const mark = pull.state === "open" ? "pr" : "pr-" + pull.state;
+      const link = row(mark, "#" + pull.number + " · " + pull.repo, make("span", "tc-state", T["chat_pull_" + pull.state]),
+        () => window.HuoPanel.open("pulls", {pull: pull.repo + "/" + pull.number}));
+      link.dataset.pullState = pull.state;
+      link.title = pull.repo + "#" + pull.number + " · " + T["chat_pull_" + pull.state];
+      git.append(link);
+    }
+    if (option?.dataset.branch) {
+      git.append(row("commit", T.wb_git_commit, null, () => window.HuoPanel.open("changes")),
+        row("diff", T.wb_changes, counts, () => window.HuoPanel.open("changes")));
+    }
+    if (git.childElementCount) parts.push(git);
     if (work.length) {
       const list = make("section");
       list.append(make("h3", "", T.cw_title));
@@ -137,6 +151,7 @@
   folder.addEventListener("change", look);
   document.addEventListener("huo:debate", look);
   document.addEventListener("huo:panel-count", () => { if (!card.hidden) showCounts(); });
+  document.addEventListener("huo:row", () => { if (!card.hidden) draw(); });
   document.addEventListener("huo:branch", () => { if (!card.hidden) draw(); });
   document.addEventListener("huo:editor", () => { if (!card.hidden) draw(); });
   fit();

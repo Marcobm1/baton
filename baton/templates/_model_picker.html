@@ -1,0 +1,26 @@
+{# On chat, this lives inside the lazy debate editor. Other forms keep their native controls. #}
+<link rel="stylesheet" href="/static/form-models.css?v={{ css_v }}">
+{% if nav != 'chat' %}
+<link rel="stylesheet" href="/static/model-columns.css?v={{ css_v }}">
+<script src="/static/chat-models.js?v={{ css_v }}" defer></script>
+<script src="/static/form-models.js?v={{ css_v }}" defer></script>
+{% endif %}
+<template id="form-model-template">
+  <dialog class="fm-dialog" aria-label="{{ t.fm_browse }}">
+    <div class="fm-search">
+      {{ icon('search') }}
+      <input type="search" autocomplete="off" placeholder="{{ t.agm_filter }}" aria-label="{{ t.agm_filter }}">
+      <button type="button" aria-label="{{ t.close_label }}" title="{{ t.close_label }}">{{ icon('x') }}</button>
+    </div>
+    <div class="fm-list"></div>
+    <p class="fm-error warn" role="alert" hidden></p>
+    <div class="fm-effort" role="group" aria-label="{{ t.reasoning }}" hidden></div>
+  </dialog>
+  <script type="application/json">{{ dict(
+    browse=t.fm_browse, save_error=t.fm_save_error, changed=t.fm_changed, taken=t.fm_taken,
+    payg=t.fm_payg, extra=t.fm_extra, filter=t.filter_agent, title=t.reasoning,
+    fav=t.agm_fav, favourites=t.agm_favourites, empty=t.agm_no_match, none=t.agm_no_offered,
+    levels={'': t.ag_effort_default, 'none': t.chat_effort_none, 'low': t.chat_effort_low,
+      'medium': t.chat_effort_medium, 'high': t.chat_effort_high, 'xhigh': t.ag_effort_xhigh, 'max': t.ag_effort_max}
+  )|tojson }}</script>
+</template>

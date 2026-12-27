@@ -18,6 +18,7 @@ The [command pilot](huo-fork/commands.md) reuses the palette, local ranking and 
 [Adaptive details](huo-fork/details.md) reuse the card, tab strip, child header and sheet. Linked workers, pull requests and checks are read-only fixtures.
 The [timeline pilot](huo-fork/timeline.md) reuses the virtual list, alignment, selection and jump control. Search, copy and local speech cover unmounted messages.
 The [work log and output pilot](huo-fork/output.md) adapts the work rows, command follow logic, Markdown frame and table styles. Huo isolates diagrams and HTML. Replay is synthetic.
+The [composer pilot](huo-fork/composer.md) adapts the rich editor, Markdown conversion, undo and attachment input. Draft recovery is opt-in. The offline sample accepts local turns.
 The installed app and full visual review remain separate. The [inventory](huo-fork/coverage.md) assigns
 the historical sections to future verification without treating them as current results.
 

@@ -8,6 +8,7 @@ import pytest
 
 from hf04_browser import origin  # noqa: F401
 from hf06_browser import _capture, controls  # noqa: F401
+from hf13_helpers import composer, expect_draft, fill_draft
 from test_chat_layout_browser import chromium, pytestmark  # noqa: F401
 
 _FIRST = "Where did we put the amber lighthouse?"
@@ -82,8 +83,8 @@ def test_lazy_pages_and_unmounted_ranges(controls):  # noqa: F811
     requests, allowed = _pages(page, base)
     page.add_init_script(_VOICES)
     page.goto(base + "#chat")
-    field = page.locator("textarea")
-    field.fill("Remember this")
+    field = composer(page)
+    fill_draft(field, "Remember this")
     area = page.locator(".timeline")
     view = page.locator(".conversation")
     _at_end(page)
@@ -157,7 +158,7 @@ def test_lazy_pages_and_unmounted_ranges(controls):  # noqa: F811
     search.press("Escape")
     expect(tools).to_have_count(0)
     assert page.evaluate("stopped") == 1
-    expect(field).to_have_value("Remember this")
+    expect_draft(field, "Remember this")
     assert requests == allowed
 
 

@@ -615,3 +615,4 @@ to these IDs; agents do not need to read it.
 - [x] [HF-10] 2026-12-27 Port adaptive details and child views (after: HF-08, HF-09)
 - [x] [HF-11] 2026-12-27 Port the conversation timeline (after: HF-10)
 - [x] [HF-12] 2026-12-27 Port the work log and rich output (after: HF-11)
+- [x] [HF-13] 2026-12-28 Port the composer and drafts (after: HF-10)

@@ -4,6 +4,7 @@ import pytest
 
 from hf04_browser import origin  # noqa: F401
 from hf06_browser import _capture, controls  # noqa: F401
+from hf13_helpers import composer, expect_draft, fill_draft
 from test_chat_layout_browser import chromium, pytestmark  # noqa: F401
 
 
@@ -37,8 +38,8 @@ def test_projects_are_home_and_chat_is_lazy(controls):  # noqa: F811
     home.tap() if phone else home.click()
     row = page.locator('[data-project-thread="pilot-b"]')
     row.tap() if phone else row.press("Enter")
-    draft = page.locator("textarea")
-    draft.fill("Stay with Release notes")
+    draft = composer(page)
+    fill_draft(draft, "Stay with Release notes")
     expect(page.locator("h1")).to_have_text("Release notes")
     assert reads == [base + "/api/chat-threads", base + "/api/chat-threads/pilot-b"]
     draft.press("Alt+p")
@@ -50,7 +51,7 @@ def test_projects_are_home_and_chat_is_lazy(controls):  # noqa: F811
         _button(page, "Back").click()
         expect(row).to_be_visible()
         _button(page, "Forward").click()
-        expect(draft).to_have_value("Stay with Release notes")
+        expect_draft(draft, "Stay with Release notes")
         _button(page, "Atlas").click()
         expect(row).to_be_visible()
         expect(_button(page, "Forward")).to_be_disabled()
@@ -75,7 +76,7 @@ def test_projects_are_home_and_chat_is_lazy(controls):  # noqa: F811
     }))""")
     expect(home).to_be_visible()
     home.press("Alt+c")
-    expect(draft).to_have_value("Stay with Release notes")
+    expect_draft(draft, "Stay with Release notes")
     _button(page, "Quick switch").press("Alt+p")
     expect(home).to_be_visible()
 
@@ -96,8 +97,8 @@ def test_sidebar_resize_fold_restore_and_reload(controls):  # noqa: F811
     width = page.viewport_size["width"]
     page.emulate_media(reduced_motion="reduce")
     page.goto(base + "#chat")
-    field = page.locator("textarea")
-    field.fill("Keep during resize")
+    field = composer(page)
+    fill_draft(field, "Keep during resize")
     rail = page.get_by_role("separator", name="Resize sidebar")
     panel = page.locator("[data-app-sidebar]")
     trigger = page.locator("[data-sidebar-control] button")
@@ -128,7 +129,7 @@ def test_sidebar_resize_fold_restore_and_reload(controls):  # noqa: F811
     rail.press("Shift+ArrowRight")
     rail.press("ArrowRight")
     expect(rail).to_have_attribute("aria-valuenow", "248")
-    expect(field).to_have_value("Keep during resize")
+    expect_draft(field, "Keep during resize")
     page.reload()
     expect(panel).to_have_css("width", "248px")
     rail.dblclick()
@@ -169,7 +170,7 @@ def test_window_buttons_keep_their_hit_areas(controls):  # noqa: F811
         Object.defineProperty(navigator, 'windowControlsOverlay', {value:overlay});
     }""")
     page.goto(base + "#chat")
-    expect(page.locator("textarea")).to_be_visible()
+    expect(composer(page)).to_be_visible()
     header = page.locator("header")
     expect(header).to_have_css("height", "44px")
     expect(header).to_have_css("-webkit-app-region", "drag")

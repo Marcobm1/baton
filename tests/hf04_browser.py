@@ -13,6 +13,7 @@ import pytest
 
 from hf04_export import palette_css, pilot_strings
 from hf04_server import pilot_server
+from hf13_helpers import composer, expect_draft, expect_selection, fill_draft, select_draft
 from test_chat_layout_browser import chromium, pytestmark  # noqa: F401
 
 
@@ -62,7 +63,7 @@ def test_switch_read_only(origin, chromium, width, height, theme):  # noqa: F811
         page.add_init_script("window.addEventListener('securitypolicyviolation', e => console.error('Content Security Policy', e.violatedDirective))")
         page.goto(origin+"#chat")
         timeline = page.locator(".timeline")
-        field = page.get_by_role("textbox", name="Escribe un borrador")
+        field = composer(page).and_(page.get_by_role("textbox", name="Escribe un borrador"))
         articles = page.locator("article")
 
         def select(thread):
@@ -109,33 +110,33 @@ def test_switch_read_only(origin, chromium, width, height, theme):  # noqa: F811
             page.get_by_role("button", name="Detalles", exact=True).press("Enter")
         expect(page.locator("aside")).to_be_hidden()
 
-        field.fill("Keep A")
+        fill_draft(field, "Keep A")
         field.press("Enter")
         field.press_sequentially("line two")
-        field.evaluate("e => e.setSelectionRange(1,4)")
+        select_draft(field, 1, 4)
         timeline.evaluate("e => e.scrollTop = 323")
         expect(page.locator(".jump")).to_be_visible()
         expect(page.locator('article[data-message-id="1204"]')).to_be_in_viewport()
         marker = timeline.evaluate("e=>e.scrollTop")
         select("pilot-b")
         expect(articles).to_have_count(2)
-        expect(field).to_have_value("")
-        field.fill("Keep B")
+        expect_draft(field, "")
+        fill_draft(field, "Keep B")
         select("pilot-a")
         expect(page.locator(".conversation")).to_have_attribute("data-loaded-count", "48")
-        expect(field).to_have_value("Keep A\nline two")
+        expect_draft(field, "Keep A\nline two")
         page.wait_for_function("top => Math.abs(document.querySelector('.timeline').scrollTop - top) <= 1", arg=marker)
-        assert field.evaluate("e => [e.selectionStart,e.selectionEnd]") == [1, 4]
+        expect_selection(field, 1, 4)
         select("pilot-empty")
         expect(page.locator(".conversation")).to_contain_text("Aún no hay mensajes")
-        expect(field).to_have_value("")
+        expect_draft(field, "")
         missing = True
         select("pilot-b")
         expect(page.get_by_role("status")).to_contain_text("No se encontró la conversación.")
         assert field.count() == 0
         missing = False
         page.get_by_role("button", name="Reintentar").press("Enter")
-        expect(field).to_have_value("Keep B")
+        expect_draft(field, "Keep B")
         if phone:
             page.get_by_role("button", name="Ver conversaciones").tap()
         search = page.get_by_role("searchbox")
@@ -147,7 +148,7 @@ def test_switch_read_only(origin, chromium, width, height, theme):  # noqa: F811
         expect(page.get_by_role("searchbox", name="Search conversations")).to_be_visible()
         if phone:
             page.keyboard.press("Escape")
-        expect(page.locator("textarea")).to_have_value("Keep B")
+        expect_draft(composer(page), "Keep B")
         assert actions.count("/") == 1
         assert actions.count("/api/chat-threads") == 1
         assert page.evaluate("performance.getEntriesByType('navigation').length") == 1
@@ -163,20 +164,21 @@ def test_standalone_has_no_network_or_saved_drafts(chromium):  # noqa: F811
         page.on("pageerror", lambda error: forbidden.append(str(error)))
         page.on("request", lambda r: forbidden.append(r.url) if r.url.split("#")[0] != sample.as_uri() else None)
         page.goto(sample.as_uri()+"#chat")
-        expect(page.get_by_role("textbox", name="Draft a message")).to_be_visible()
+        field = composer(page).and_(page.get_by_role("textbox", name="Draft a message"))
+        expect(field).to_be_visible()
         expect(page.locator(".conversation")).to_have_attribute("data-loaded-count", "16")
         expect(page.locator('article[data-message-id="1216"]')).to_be_in_viewport()
         providers = page.locator("[data-sidebar-row] [data-provider-mark]").evaluate_all(
             "icons => icons.filter(el=>el.getBoundingClientRect().width > 0).map(el=>el.dataset.providerMark)",
         )
         assert set(providers) == {"codex", "claude-code", "gemini", "opencode"}
-        page.locator("textarea").fill("Offline")
+        fill_draft(field, "Offline")
         page.locator('[data-sidebar-row="pilot-b"]').press("Enter")
         expect(page.locator("article")).to_have_count(2)
         page.locator('[data-sidebar-row="pilot-a"]').press("Enter")
-        expect(page.locator("textarea")).to_have_value("Offline")
+        expect_draft(field, "Offline")
         page.reload()
-        expect(page.locator("textarea")).to_have_value("")
+        expect_draft(field, "")
         assert not forbidden, forbidden
 
 
@@ -193,8 +195,8 @@ def test_appearance_without_reflow(origin, chromium, width, height):  # noqa: F8
                                      locale="es-ES", is_mobile=width == 390, has_touch=width == 390)) as context:
         page = context.new_page()
         page.goto(origin+"#chat")
-        field = page.locator("textarea")
-        field.fill("A saved position")
+        field = composer(page)
+        fill_draft(field, "A saved position")
         page.evaluate("document.fonts.ready")
         assert page.evaluate("""() => [...document.fonts].some(f =>
             f.family.includes('Inter Variable') && f.status === 'loaded')""")
@@ -255,11 +257,11 @@ def test_appearance_without_reflow(origin, chromium, width, height):  # noqa: F8
         expect(trigger).to_be_focused()
         if width == 390:
             page.keyboard.press("Escape")
-        expect(field).to_have_value("A saved position")
+        expect_draft(field, "A saved position")
         expect(field).to_be_in_viewport(ratio=1)
         assert page.evaluate("document.documentElement.scrollWidth") <= width
         page.reload()
-        expect(field).to_have_value("")
+        expect_draft(field, "")
         expect(root).to_have_attribute("data-ui", "xl")
         expect(root).to_have_attribute("data-look", "plum")
         assert page.locator("article").first.evaluate("n => parseFloat(getComputedStyle(n).fontSize)") > 20
@@ -278,7 +280,7 @@ def test_device_choices_before_react(origin, chromium):  # noqa: F811
             localStorage.setItem('baton-type',JSON.stringify({ui:'l',font:'own',still:'yes',recall:'off'}));""")
         page.route("**/assets/client.js", lambda route: route.abort())
         page.goto(origin+"#chat")
-        assert page.locator("textarea").count() == 0
+        assert composer(page).count() == 0
         root = page.locator("html")
         expect(root).to_have_attribute("data-look", "huo")
         expect(root).to_have_attribute("data-ui", "l")
@@ -287,7 +289,7 @@ def test_device_choices_before_react(origin, chromium):  # noqa: F811
         previous = page.evaluate("JSON.stringify(localStorage)")
         page.unroute("**/assets/client.js")
         page.reload()
-        expect(page.locator("textarea")).to_be_visible()
+        expect(composer(page)).to_be_visible()
         assert page.evaluate("JSON.stringify(localStorage)") == previous
         page.emulate_media(contrast="more")
         assert _glass(page) == "none"
@@ -318,5 +320,5 @@ def test_storage_unavailable(origin, chromium):  # noqa: F811
         expect(settings).to_be_hidden()
         (route,) = pending
         route.continue_()
-        expect(page.locator("textarea")).to_be_visible()
+        expect(composer(page)).to_be_visible()
         expect(page.locator("html")).to_have_attribute("data-look", "mist")

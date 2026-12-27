@@ -1,6 +1,6 @@
 # Huo as a fork · proposal for review
 
-**27 December 2026 · Phase 1 in review.** HF-01 through HF-04 cover the [independent fork](https://github.com/Marcobm1/huo-client), the existing UI and the read-only sample. See the [pilot record](huo-fork/pilot.md) and [existing UI baseline](huo-fork/baseline.md). HF-05 through HF-44 are proposals. No cutover is scheduled. Keep [STATUS](../STATUS.md) authoritative.
+**27 December 2026 · Appearance in review.** HF-01 through HF-04 cover the [independent fork](https://github.com/Marcobm1/huo-client), the existing UI and the read-only sample. See the [pilot record](huo-fork/pilot.md) and [existing UI baseline](huo-fork/baseline.md). [HF-05](huo-fork/appearance.md) adds neutral and Huo palettes. HF-06 through HF-44 remain open. No cutover is scheduled. Keep [STATUS](../STATUS.md) authoritative.
 
 [Whole-tree audit](huo-fork/audit.md) · [Source comparison](huo-fork/sources.md) · [Coverage and exclusions](huo-fork/coverage.md) · [Huo method and path register](huo-fork/routes.csv) · [Original comparison](t3code-parity.md) · [Last shipped pass](huo-workspace.md#delivery-plan)
 
@@ -152,6 +152,8 @@ The 44 slices below describe dependencies. They carry no calendar estimate. Numb
 
 ## What counts as an improvement
 
+**Release requirement.** The owner requires 100% visual fidelity on shared surfaces. [Visual acceptance](huo-fork/appearance.md#acceptance-decision) tracks the four references and every later surface. Review the rendered result and its states against the original. Unexplained differences or missing comparisons keep a surface open. Huo branding, extra features and optional palettes stay explicit.
+
 Evaluate the same temporary projects, locale, font scale, viewport, display scale, thread sizes and clock in current Huo and the candidate. Keep reference revision, build and test environment with each report. A captured reference is evidence of appearance only. Never infer speed or real account readiness from it.
 
 | Measure | How to compare | Proposed gate |
@@ -174,4 +176,4 @@ Evaluate the same temporary projects, locale, font scale, viewport, display scal
 - Current exclusions remain explicit in [the parity review](t3code-parity.md#stays-out-and-why). Keep outside-session import deferred, guest links and Android emulation out, and Learn-to-project linking for later. Leave HX-129, GN-213, the even-pace marker and “Sessions” undecided. TC-15 remains independent.
 - Acceptance requires a demonstration of the four supplied states with invented data and a working Huo-only flow, a refusal case, a cold restart and a return to the previous client. Live provider sign-ins, a physical phone, installation and product cutover remain owner decisions.
 
-**Next review.** Try the offline sample. The isolated controls work without the draft store. The full sidebar and editor still need adapters. Review HF-05 next and keep the existing app in place.
+**Next review.** Try the offline sample. The isolated controls work without the draft store. The full sidebar and editor still need adapters. Review HF-06 shared controls next. Keep the existing app in place.

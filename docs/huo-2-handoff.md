@@ -2063,6 +2063,20 @@ the first four slices. Keep HF-05 onward and TC-15 outside this pilot.
 - No application cutover, account connection or desktop build. Keep automatic updates,
   existing clients and production permissions unchanged. Recheck all gates before merge.
 
+## HF-05 | Visual fidelity and appearance (2026-12-27)
+
+Baton #598 merged as `604983a0` with all five checks passing.
+Branch `codex/hf05-appearance` pins [client PR #2](https://github.com/Marcobm1/huo-client/pull/2)
+at `8463c9249` on top of client PR #1. [Acceptance and evidence](huo-fork/appearance.md)
+record the owner's 100% visual target, measured anchors and unresolved screens.
+The client uses the upstream stylesheet and Huo's existing font, palettes and translations.
+Six Node and 101 focused Python checks passed locally. The first #599 pilot job exposed
+an ambiguous status locator during history loading. Holding the detail request reproduced
+the failure. The dialog-scoped regression and all 13 pilot cases then passed locally.
+Verify all five jobs on the updated revision before merging.
+The next slice is HF-06, shared controls and visual states. Keep the full visual review
+open. Neither this integration nor the client branches enable sending or change the installed UI.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

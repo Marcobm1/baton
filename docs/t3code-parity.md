@@ -9,8 +9,8 @@ that day: this page says what has been built since. The list of things left out 
 except what is below under "Stays out".
 
 Huo keeps its own identity. The delivered work below used functional comparison.
-The [fork study](huo-fork.md) proposes using upstream client code with Huo's own palettes
-as an option. The [first four slices](huo-fork/pilot.md) are in review. The [inventory](huo-fork/coverage.md) assigns
+The [fork plan](huo-fork.md) requires full visual fidelity. The [read-only pilot](huo-fork/pilot.md)
+now has an [appearance branch](huo-fork/appearance.md) with the original neutral roles and optional Huo palettes. The [inventory](huo-fork/coverage.md) assigns
 the historical sections to future verification without treating them as current results.
 
 ## Pieces, in order

@@ -39,7 +39,7 @@ def test_only_read_saved_chats(tmp_path):
 
 def test_only_selected_static_assets(tmp_path):
     (tmp_path / "assets").mkdir()
-    names = ["index.html", "assets/client.css", "assets/client.js", "assets/huo.svg"]
+    names = ["index.html", "assets/appearance.js", "assets/client.css", "assets/client.js", "assets/huo.svg"]
     for entry in names + ["assets/unlisted.js", "manifest.json"]:
         (tmp_path / entry).write_text(entry, encoding="utf-8")
     with pilot_server(tmp_path, tmp_path) as base:

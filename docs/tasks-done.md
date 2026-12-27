@@ -600,3 +600,10 @@ to these IDs; agents do not need to read it.
 - [x] [UX-04] 2026-12-27 Refine chat tools and diffs
 - [x] [UX-05] 2026-12-27 Align mobile and keyboard controls
 - [x] [UX-06] 2026-12-27 Check layout and latency
+
+### Client pilot (HF)
+- [x] [HF-01] 2026-12-27 [Verify the public fork's ancestry and disable inherited workflows](huo-fork/pilot.md)
+- [x] [HF-02] 2026-12-27 [Measure the existing client in six browser configurations](huo-fork/baseline.md)
+- [x] [HF-03] 2026-12-27 [Build the isolated web sample and verify the original controls](huo-fork/pilot.md)
+- [x] [HF-04] 2026-12-27 [Switch saved conversations without losing local drafts or position](huo-fork/pilot.md)
+- [x] [HF-05] 2026-12-27 [Match neutral colour and type roles and add Huo palettes](huo-fork/appearance.md)

@@ -317,7 +317,7 @@ details > summary::marker { color: var(--faint); }
 .task-row + .task-row { border-top: 1px solid var(--line); }
 .task-row:hover { background: var(--panel-2); }
 /* HX-94: the whole row opens its task; what is pressed or explained in it stays over it. One that is dragged keeps only its title. */
-.task-card:not([data-queue-id]) { position: relative; } .task-card:not([data-queue-id]) .task-title::after { content: ""; position: absolute; inset: 0; } .paper-night #tasks-live .task-title::after { inset: -.65rem -.8rem; }
+.task-card:not([data-queue-id]) { position: relative; } .task-card:not([data-queue-id]) .task-title::after { content: ""; position: absolute; inset: 0; } .paper-night #tasks-live .task-title::after { inset: calc(-1 * var(--task-pad)) -.25rem; }
 .task-card:not([data-queue-id]) :is(a, button, summary, [title]):not(.task-title) { position: relative; z-index: 1; }
 .task-title { font-weight: 600; color: var(--ink); text-decoration: none; }
 .task-title:hover { color: var(--accent); }
@@ -1361,7 +1361,7 @@ html[data-tab-hidden] :is(.ag-dot, .conn-dot, .thread-dot .icon), html[data-tab-
 #projects { container: project-board / inline-size; }
 #projects .project-filter { display: none; }
 #projects .project-browse { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
-  gap: .55rem 1rem; margin-bottom: 1.3rem; border-bottom: 1px solid var(--line); }
+  gap: .55rem 1rem; margin-bottom: .85rem; border-bottom: 1px solid var(--line); }
 #projects .project-browse .chips { flex: 1 1 auto; gap: 1.2rem; min-width: 0; margin: 0;
   flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
 .project-find:not([hidden]) { display: flex; align-items: center; gap: .45rem; width: clamp(13rem, 19vw, 18rem); min-height: 34px;
@@ -1379,18 +1379,15 @@ html[data-tab-hidden] :is(.ag-dot, .conn-dot, .thread-dot .icon), html[data-tab-
 #projects .chip[aria-current], #projects .chip:hover { border-color: var(--accent); color: var(--accent); }
 #projects .count { color: var(--muted); background: var(--panel-2); padding: .1rem .42rem; border-radius: var(--radius-xs); }
 #projects .chip[aria-current] .count { background: var(--accent-soft); color: var(--accent-text); }
-#projects .group { font: 650 1.02rem/1.35 var(--sans); color: var(--ink); letter-spacing: -.015em; }
+#projects .group { margin: 1.1rem 0 .4rem; font: 550 var(--fs-md)/1.45 var(--sans); color: var(--muted); letter-spacing: -.005em; }
 #projects .group::after { content: none; }
-.project-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0;
-  background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius-md); box-shadow: none; }
+.project-list { display: grid; grid-template-columns: minmax(0, 1fr); border-block: 1px solid var(--line); }
 .project-card:not([hidden]) ~ .project-card { border-top: 1px solid var(--line); }
 .project-live:hover, .project-yours:hover .project-yours-what { text-decoration: underline; }
 .project-card { position: relative; overflow-wrap: anywhere; }
-.project-card:not(.project-card:not([hidden]) ~ .project-card) { border-radius: var(--radius-md) var(--radius-md) 0 0; }
-.project-card:not(:has(~ .project-card:not([hidden]))) { border-bottom-left-radius: var(--radius-md); border-bottom-right-radius: var(--radius-md); }
 .project-card:hover, .project-card:focus-within, .project-card:has(details[open]) { background: var(--row-hover); }
-.project-line { display: grid; align-items: center; grid-template-columns: 36px minmax(0, 1fr) max(4.5rem, 12%) 18%;
-  padding: .8rem 5rem .8rem 1rem; gap: .85rem; min-height: 72px; }
+.project-line { display: grid; align-items: center; grid-template-columns: 28px minmax(0, 1fr) max(4.5rem, 11%) 16%;
+  padding: .55rem 3.65rem .55rem .5rem; gap: .75rem; min-height: 58px; }
 .project-avatar { display: grid; place-items: center; width: 100%; aspect-ratio: 1; border-radius: var(--radius-sm);
   font-size: var(--fs-md); font-weight: 600; color: var(--muted); background: var(--row-hover); }
 .project-avatar .thread-mono { width: 100%; height: 100%; font: inherit; border-radius: inherit; }
@@ -1407,8 +1404,21 @@ html[data-tab-hidden] :is(.ag-dot, .conn-dot, .thread-dot .icon), html[data-tab-
 .project-live[data-state="queued"] .act-dot { background: none; border: 1.5px dashed currentColor; width: 9px; height: 9px; }
 .project-yours { position: relative; display: flex; align-items: baseline; gap: .45rem; margin: .3rem 0 0; min-width: 0; color: var(--muted); text-decoration: none; }
 .project-yours .owner-badge { margin: 0; flex: none; align-self: auto; }
-@container project-board (width > 36rem) { .project-card:has(.project-yours) .project-details > summary { top: 26px; } :root[data-type-cards] .project-details > summary { top: 7px; }
-  :root[data-type-cards] .project-card:has(.project-yours) .project-details > summary { top: 12px; } }
+/* Let the work line up beside each name only when both columns have room.
+   Keep the full next step, warnings and ownership links in document order. */
+@container project-board (min-width: 51rem) {
+  .project-line { min-height: 48px; }
+  .project-copy { display: grid; grid-template-columns: minmax(0, 31%) minmax(0, 1fr); align-items: center; column-gap: 1rem; }
+  .project-copy > .c-head { grid-area: 1 / 1; min-width: 0; }
+  .project-copy > :not(.c-head) { grid-column: 2; min-width: 0; justify-self: start; }
+  .project-copy > :is(.project-live, .c-next) { margin-top: 0; }
+  .project-copy > .project-yours { max-width: 100%; }
+  .project-card .project-details > summary { top: 2px; }
+  .project-card:has(.project-yours) .project-details > summary { top: .8rem; }
+}
+@container project-board (width > 36rem) {
+  :root[data-type-cards] .project-details > summary { top: 0; }
+}
 @media (max-width: 740px) { .project-yours { padding-block: .3rem; } }
 .project-yours-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 :root[data-type-cards] .project-line { padding-block: .45rem; min-height: 0; }
@@ -1418,7 +1428,7 @@ html[data-tab-hidden] :is(.ag-dot, .conn-dot, .thread-dot .icon), html[data-tab-
 .prio-high .project-priority::before { background: var(--high); }
 .prio-medium .project-priority::before { background: var(--medium); }
 .project-line .progress-nums { min-width: 3em; text-align: right; font-variant-numeric: tabular-nums; }
-.project-details > summary { position: absolute; right: .9rem; top: 14px; display: grid; place-items: center;
+.project-details > summary { position: absolute; right: .25rem; top: 7px; display: grid; place-items: center;
   width: 44px; height: 44px; border-radius: var(--radius-sm); color: var(--muted); cursor: pointer; list-style: none; }
 .project-details > summary::-webkit-details-marker { display: none; }
 .project-details > summary:hover, .project-details[open] > summary { color: var(--accent-text); background: var(--accent-soft); }
@@ -1454,13 +1464,13 @@ html[data-tab-hidden] :is(.ag-dot, .conn-dot, .thread-dot .icon), html[data-tab-
   #projects .page-head { margin-bottom: .6rem; }
   #projects .project-create { padding-inline: .65rem; }
   #projects .proj-head-actions .btn.ghost { min-width: 44px; justify-content: center; }
-  .project-line { grid-template-columns: 30px minmax(0, 1fr) min(42%, 7rem); gap: .35rem .65rem;
-    padding: .725rem 3rem .725rem .75rem; align-items: start; }
+  .project-line { grid-template-columns: 26px minmax(0, 1fr) min(42%, 7rem); gap: .2rem .55rem;
+    padding: .6rem 2.85rem .6rem .15rem; align-items: start; }
   .project-copy { grid-column: 2 / -1; }
   .project-priority { grid-column: 2; font-size: var(--fs-sm); }
   .project-line .progress-line { align-self: center; gap: .22rem; }
   .project-line .progress-nums { font-size: var(--fs-sm); }
-  .project-details > summary { top: .36rem; right: .18rem; }
+  .project-details > summary { top: .12rem; right: 0; }
   .project-extra { padding: 0 .9rem .9rem; }
   .project-extra .btn { min-height: 44px; }
 }

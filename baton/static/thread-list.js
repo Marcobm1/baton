@@ -553,9 +553,14 @@ SOFTWARE.
         if (localStorage.getItem(viewKey) === "project") grouping.value = "project";
       } catch (e) { /* silent: no storage, use the chronological view */ }
       var label = document.querySelector("[data-history-label]");
-      if (label) label.textContent = grouping.selectedOptions[0].text;
+      function viewLabel() {
+        if (!label) return;
+        label.textContent = grouping.selectedOptions[0].text;
+        grouping.parentElement.title = grouping.getAttribute("aria-label") + " · " + label.textContent;
+      }
+      viewLabel();
       grouping.addEventListener("change", function () {
-        if (label) label.textContent = grouping.selectedOptions[0].text;
+        viewLabel();
         // The archived ones are a place to visit, not a view to come back to (HX-10).
         if (!showArchived()) {
           try { localStorage.setItem(viewKey, grouping.value); }

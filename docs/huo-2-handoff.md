@@ -1,6 +1,6 @@
 # Huo 2.0 | Resume work here
 
-Last edited 2026-12-26 by Codex. Read AGENTS.md and STATUS.md first.
+Last edited 2026-12-27 by Codex. Read AGENTS.md and STATUS.md first.
 STATUS.md owns priorities. This file records the state of the UI work at
 the last edit. Check the actual branch heads, reviews and CI before acting.
 
@@ -1946,8 +1946,7 @@ Branch `codex/hx-142-workspace` from `0596e478`. See [the design](design.md#read
   now lets an opening connection finish before closing the test's connections. Production storage is unchanged.
 - Checked with invented data and a local Chromium, Paper and Night, including 390 and 1440 px, keyboard
   navigation, empty and active conversations, snoozed work and late responses. No new dependency.
-- Before merging, check lint, Ubuntu, browser and Windows on the PR head. No change to owner-only
-  decisions or live checks. The independent queue still starts at TC-15.
+- Shipped in [#593](https://github.com/Marcobm1/baton/pull/593). The independent queue still starts at TC-15.
 
 ## HX-143 | Start a debate from the composer (2026-12-26)
 
@@ -1978,8 +1977,26 @@ and [captures](screenshots/hx-143/) use examples with invented data.
   In the terminal, Clear returns focus immediately. The next split shortcut works even when
   the server reply is held back, and the reply leaves the new pane focused (HX-71).
   Use `BATON_VISUAL_SMOKE=1` for Chromium. No live model or user account is needed.
-- Check lint, Ubuntu, browser and Windows before merging this branch. Leave TC-15 and owner checks
-  in STATUS.md. The optional live check is to try a short question with two installed models.
+- Shipped in [#594](https://github.com/Marcobm1/baton/pull/594) at `f3520969`. The optional live
+  check is to try a short question with two installed models.
+
+## HX-144 | More room for conversations and results (2026-12-27)
+
+Branch `codex/hx-144-compact-ui` from `f3520969`. See [layout and measurements](design.md#content-first-hx-144-2026-12-27)
+and [before and after captures](screenshots/hx-144/).
+
+- Search, grouping and project filters fit in one row. The smaller composer keeps the model and
+  permissions within reach. Details is opt-in. The existing device preference survives a narrow
+  window, a wider history, a change to XL type and opening the workbench. Escape closes a focused
+  panel and returns to the header. Closed panels skip the related-work request.
+- Projects line up the next action with its name where space allows. Tasks, Inbox, Helpers,
+  quotas, Settings and creation forms use less space. Both debate views lead with the conclusion.
+  The transcript and model choices remain available. No change to routing, consent or execution.
+- Checked locally in Chromium with sample data at 390 and 1440 px in Paper and Night, plus narrow
+  and large-type cases from 320 px. Run `tests/test_hx144_content.py` with `BATON_VISUAL_SMOKE=1`
+  for keyboard access, resizing, XL labels, request counts and layout. No new dependency.
+- Check lint, Ubuntu, browser and Windows on the PR head before merging. The independent queue
+  still begins at TC-15. Owner checks and the optional live model check above remain open.
 
 ## Update protocol
 

@@ -7,6 +7,57 @@ replace the near-black theme of 2026-11-26 on every page (DS-02), and dropped th
 Graphite restyle (#344). The sections below "Components" are the history of each
 page; where they name an old colour or font, this top part wins.
 
+## Content first (HX-144, 2026-12-27)
+
+The conversation stays centred when a chat opens. **Details** in the header pins the folder,
+branch and related work on the right. A saved choice on this device still applies. Opening it by
+keyboard moves focus into the panel. Escape inside closes it and returns focus to the button.
+It folds temporarily while the workbench is open or when less than 41 rem remains for the chat
+and its panel at desktop widths (1100 px and up). Resizing the history or changing the UI type
+size can cross that limit. The header keeps the Git counts when the panel is closed. A closed
+panel skips the request for related work.
+
+Search, grouping and project filters share one row. The native selector shows an icon when
+the history is narrow. The title and status still have separate lines. The composer grows
+with the message. At large type sizes on a phone the model takes precedence over its effort,
+which remains in the picker. Colour, type and contrast preferences still apply.
+
+Projects place the next action beside the name when the list itself has at least 51 rem.
+The same content stacks on smaller screens. Tasks, Inbox, Helpers and Settings use dividers
+between rows. The new task editor grows from four lines in browsers with `field-sizing`.
+Quota rows move reset times under the bar where space is tight. The debate conclusion is
+readable in the chat. The full view puts supporting details in two columns where they fit,
+with space for expanded sections on a phone.
+
+### What fits on screen
+
+Chromium with the same sample conversations and projects, default type, 1440 × 900 on desktop
+and 390 × 844 on mobile. Positions are measured from the top of the viewport in CSS pixels.
+These are examples from the captures. The tests check behaviour with different window and type sizes.
+
+| Measurement | Before (`f3520969`) | HX-144 |
+| --- | ---: | ---: |
+| Desktop, bottom of the tenth conversation | 798 | 663 |
+| Desktop, empty message box height | 112 | 95 |
+| Desktop, height of four active project rows | 318 | 216 |
+| Desktop, first task row height | 66 | 59 |
+| Phone, bottom of the tenth conversation | 874 | 745 |
+| Phone, start of the first round in a debate | 725 | 558 |
+
+| Screen | Previous layout | Current layout |
+| --- | --- | --- |
+| Chat at 1440 px | [Before](screenshots/hx-144/before-chat-1440-dark.png) | [After](screenshots/hx-144/after-chat-1440-dark.png) |
+| Projects at 1440 px | [Before](screenshots/hx-144/before-projects-1440-light.png) | [After](screenshots/hx-144/after-projects-1440-light.png) |
+| Tasks at 1440 px | [Before](screenshots/hx-144/before-tasks-1440-dark.png) | [After](screenshots/hx-144/after-tasks-1440-dark.png) |
+| History at 390 px | [Before](screenshots/hx-144/before-list-390-dark.png) | [After](screenshots/hx-144/after-list-390-dark.png) |
+| Debate in chat at 390 px | [Before](screenshots/hx-144/before-card-390-dark.png) | [After](screenshots/hx-144/after-card-390-dark.png) |
+| Debate transcript at 390 px | [Before](screenshots/hx-144/before-detail-390-light.png) | [After](screenshots/hx-144/after-detail-390-light.png) |
+| Helpers at 390 px | [Before](screenshots/hx-144/before-helpers-390-light.png) | [After](screenshots/hx-144/after-helpers-390-light.png) |
+| Settings at 390 px | [Before](screenshots/hx-144/before-settings-390-light.png) | [After](screenshots/hx-144/after-settings-390-light.png) |
+
+Run `tests/test_hx144_content.py` with `BATON_VISUAL_SMOKE=1` for the keyboard paths,
+on-demand requests, panel restoration, phone model label and project layout.
+
 ## One quiet frame, two sets of colours (HX-30, 2026-12-22)
 
 Marco chose it from three working versions: the shape and the measures of T3 Code's chat
@@ -35,7 +86,7 @@ with a blue accent, one press away. This part wins over the ones below.
   Project groups use one line per chat. The 52 px header identifies the project and title.
   A 46 rem column holds the owner's messages in a bubble up to 80% wide and the agent's replies
   as plain text. The message box has 16 px corners, the model on the right and one round send button.
-  A card on the right shows the folder, branch, changes and related work (`thread-card.js`).
+  Details opens a panel on the right with the folder, branch, changes and related work (`thread-card.js`).
 - **Older chats wait behind their count** ("Earlier 7"), from six on. A chat that waits,
   failed, answered or is open stays in sight.
 - **While a turn runs** a line under the last words says for how long and the step. New blocks
@@ -177,7 +228,7 @@ uses the selected row colour, so it remains distinct when the pointer is over a 
 outline follows [keyboard navigation](chat-list.md#keyboard-navigation-hx-142).
 
 - **New chat** shares the header with Huo. At narrow list widths it keeps its icon, accessible name and
-  configured shortcut. The full-width search field sits above the grouping and filter controls.
+  configured shortcut. Since HX-144 the search field shares its row with grouping and filters.
   The title leads each dated row. Its second line has the project mark, branch and time or live status.
   In a project group the title, status and model mark still fit on one line.
 - **Starting a chat.** A chevron identifies the project picker. Where height permits, the branch, prompt ideas

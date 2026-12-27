@@ -10,7 +10,7 @@ import pytest
 
 from baton import chat_rules, own_settings, web
 from baton.chat_rules import Ask, Asks, levels_for, ordinary_file, program, site, unwrapped
-from test_agents_chat import FAKE_ACP, MODELS
+from test_agents_chat import FAKE_ACP, MODELS, pending_permission
 from test_agents_phase2 import _wait
 from test_chat_layout_browser import chat_site
 from test_hx25_composer_menu import browser_only, chromium, huo  # noqa: F401
@@ -48,10 +48,6 @@ def _answer(huo, chat, expect=200, **body):  # noqa: F811
     assert got.status_code == expect, got.text
     if expect == 200:
         _wait(lambda: pid not in chat.pending and (chat.pending or not chat.busy))
-
-
-def _card(chat):
-    return [e for e in chat.events if e["type"] == "permission"][-1]
 
 
 # ------------------------------------------------------------------ what is an ordinary file
@@ -102,7 +98,7 @@ def test_edits_go_on_and_nothing_else_does(huo, agent, tmp_path):  # noqa: F811
     app, client, headers = huo
     chat = _say(huo, _start(huo, agent), ("edit" if agent == "codex" else "write") + " a.txt one")
     say = "edit" if agent == "codex" else "write"
-    assert chat.level == "each" and [o["kind"] for o in _card(chat)["always"]] == ["edits"]
+    assert chat.level == "each" and [o["kind"] for o in pending_permission(chat)["always"]] == ["edits"]
     _answer(huo, chat, 400, always="nothing-like-this")
     _answer(huo, chat, always="edits")
     assert chat.level == "edits" and (chat.folder / "a.txt").read_text().strip() == "one"
@@ -126,7 +122,7 @@ def test_a_command_a_program_and_the_way_back(huo):  # noqa: F811
     app, client, headers = huo
     cid = _start(huo, "claude-code")
     chat = _say(huo, cid, "run npm run lint")
-    offers = _card(chat)["always"]
+    offers = pending_permission(chat)["always"]
     assert [(o["kind"], o["value"]) for o in offers] == [("command", "npm run lint"), ("program", "npm run lint")]
     _answer(huo, chat, always=offers[0]["id"])
     _say(huo, cid, "run npm run lint")
@@ -135,8 +131,12 @@ def test_a_command_a_program_and_the_way_back(huo):  # noqa: F811
     _answer(huo, chat, always=offers[1]["id"])
     _say(huo, cid, "run npm run lint -- --quiet")
     assert not chat.pending
-    _say(huo, cid, "run npm run lint; rm -rf .")
-    assert [o["kind"] for o in _card(chat)["always"]] == ["command"]
+    compound = "npm run lint; rm -rf ."
+    _say(huo, cid, f"run {compound}")
+    # The request can be pending before its event arrives. Never inspect the previous card.
+    card = pending_permission(chat)
+    assert card["command"] == compound
+    assert [(o["kind"], o["value"]) for o in card["always"]] == [("command", compound)]
     _answer(huo, chat, allow=False)
     # It stays with the conversation when its agent starts again, only in the same place.
     tid = chat._thread_id

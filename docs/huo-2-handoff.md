@@ -2129,6 +2129,14 @@ read-only integration, keyboard and touch controls and the simulated latency com
 Ten Node checks and 135 focused Python checks passed locally. The installed client,
 desktop builds, auto-update path and provider sessions are unchanged.
 
+On [Baton #602](https://github.com/Marcobm1/baton/pull/602), Ubuntu caught an HX-62
+test race on `da9366ca`. Holding the fake agent's permission event after registration
+reproduced the previous card's extra program offer. The HX-62 and HX-69 tests now use
+`pending_permission` to match the pending ID. The compound command must match the
+displayed command and its only offer exactly. The delayed event check passed, as did
+49 local tests with Chromium enabled. Windows skipped one unrelated symbolic link case.
+No permission rules changed.
+
 Check all five jobs on the Baton revision before merging. Visual approval and native device
 tests remain open. Next is HF-09, commands and routes. Keep project identity for HF-29.
 

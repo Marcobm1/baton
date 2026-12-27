@@ -24,8 +24,11 @@ def controls(request, origin, chromium, viewport):  # noqa: F811
     allowed = {origin + path for path in (
         "/", "/assets/appearance.js", "/assets/client.js", "/assets/client.css", "/assets/huo.svg",
         "/api/chat-threads", "/api/chat-threads/pilot-a", "/api/chat-threads/pilot-b",
-        "/api/chat-threads/pilot-empty",
+        "/api/chat-threads/pilot-empty", "/api/chat-threads/pilot-done", "/api/chat-threads/pilot-archive",
+        "/api/chat-threads?done=1000", "/api/chat-threads?archived=true", "/api/chat-threads?q=navigation",
+        "/api/chat-threads?q=checksum", "/api/chat-threads?q=focus",
     )}
+    allowed.update(origin + f"/api/chat-threads/pilot-{key}/card" for key in ("a", "b", "empty", "done", "archive"))
 
     def local_read(route):
         req = route.request
@@ -140,7 +143,7 @@ def test_nested_filter_and_model_popover(controls):
     search.press("Control+k")
     expect(page.get_by_role("dialog", name="Quick switch")).to_be_hidden()
     expect(search).to_be_focused()
-    search.fill("layout")
+    search.fill("navigation")
     expect(page.locator("[data-sidebar-row]")).to_have_count(1)
     page.get_by_role("button", name="Clear search").press("Enter")
     expect(search).to_be_focused()

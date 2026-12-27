@@ -36,11 +36,13 @@ def test_switch_read_only(origin, chromium, width, height, theme):  # noqa: F811
     missing = False
     allowed = {"/", "/assets/appearance.js", "/assets/client.js", "/assets/client.css", "/assets/huo.svg",
                "/api/chat-threads", "/api/chat-threads/pilot-a", "/api/chat-threads/pilot-b",
-               "/api/chat-threads/pilot-empty"}
+               "/api/chat-threads/pilot-empty", "/api/chat-threads?q=navigation"}
+    allowed.update(f"/api/chat-threads/pilot-{key}/card" for key in ("a", "b", "empty"))
 
     def isolate(route):
         req = route.request
-        path = urlsplit(req.url).path
+        parsed = urlsplit(req.url)
+        path = parsed.path + ("?" + parsed.query if parsed.query else "")
         if req.url != origin + path or req.method != "GET" or path not in allowed:
             errors.append((req.method, path))
             route.abort()
@@ -130,7 +132,7 @@ def test_switch_read_only(origin, chromium, width, height, theme):  # noqa: F811
         if phone:
             page.get_by_role("button", name="Ver conversaciones").tap()
         search = page.get_by_role("searchbox")
-        search.fill("layout")
+        search.fill("navigation")
         expect(page.locator("[data-sidebar-row]")).to_have_count(1)
         search.fill("")
         capture("history")
@@ -156,6 +158,10 @@ def test_standalone_has_no_network_or_saved_drafts(chromium):  # noqa: F811
         page.goto(sample.as_uri()+"#chat")
         expect(page.get_by_role("textbox", name="Draft a message")).to_be_visible()
         expect(page.locator("article")).to_have_count(16)
+        providers = page.locator("[data-sidebar-row] [data-provider-mark]").evaluate_all(
+            "icons => icons.filter(el=>el.getBoundingClientRect().width > 0).map(el=>el.dataset.providerMark)",
+        )
+        assert set(providers) == {"codex", "claude-code", "gemini", "opencode"}
         page.locator("textarea").fill("Offline")
         page.locator('[data-sidebar-row="pilot-b"]').press("Enter")
         expect(page.locator("article")).to_have_count(2)
@@ -198,7 +204,7 @@ def test_appearance_without_reflow(origin, chromium, width, height):  # noqa: F8
             expect(shell).to_have_css("width", "736px")
             expect(page.locator("header")).to_have_css("height", "40px")
             expect(shell).to_have_css("height", "112px")
-            expect(page.locator(".rows button").first).to_have_css("height", "78px")
+            expect(page.locator("[data-sidebar-row]").first).to_have_css("height", "78px")
             bounds = shell.bounding_box()
             assert bounds["y"] + bounds["height"] == height - 20
             lane = page.locator(".timeline").evaluate("e => e.clientWidth")

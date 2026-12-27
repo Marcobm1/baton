@@ -2205,6 +2205,27 @@ The Windows suite passed 4,665 tests with 703 skips. Check all five Baton jobs
 before merging. Matched visual approval, device and real voice checks remain
 open. HF-12 covers work logs and rich output.
 
+## HF-12 | Work log and rich output (2026-12-27)
+
+Baton [#605](https://github.com/Marcobm1/baton/pull/605) merged as `f656ad13` after
+all five checks passed on `8a04c6c3`. Both HF-12 branches use `codex/hf12-output`.
+[Client PR #9](https://github.com/Marcobm1/huo-client/pull/9) builds on client PR #8.
+The Baton workflow pins [the client revision](https://github.com/Marcobm1/huo-client/commit/0554fa01c7b043b2bdfe7544db49520c1302efc1).
+Keep the client stack open with inherited Actions disabled.
+
+The [output record](huo-fork/output.md) covers grouped tool activity, commands,
+formatted answers, file and image previews, maths, diagrams and isolated HTML.
+Stage the existing renderer with `python tests/hf04_export.py PATH_TO_CLIENT/huo`
+before building. Replay 160 synthetic reads in Atlas and check Release notes for
+the rich answer. Persistence still limits saved tool snapshots to 80 per message.
+The server fixture simulates a longer stream without changing production storage.
+
+Local TypeScript, bundle and 42 Node checks passed. The Windows suite passed
+4,665 tests with 703 skips. A separate browser-enabled run passed 192 focused
+checks, including 17 new Chromium cases. Check all five Baton jobs before merging.
+The pilot remains read-only. Matched visual approval, real devices and live tool
+traffic remain open. HF-13 covers the composer and drafts.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

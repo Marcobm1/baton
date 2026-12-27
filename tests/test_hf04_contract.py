@@ -58,7 +58,14 @@ def test_older_messages_are_bounded_chronological_and_scoped_to_the_thread(tmp_p
             tail = page["messages"] + tail
         assert tail[0]["content"] == "Where did we put the amber lighthouse?"
         assert tail[1]["content"] == "The opening illustration is on the first page of the atlas."
-        assert all(set(m) == {"id", "role", "content", "created_at"} for m in tail)
+        fields = {"id", "role", "content", "created_at"}
+        assert all(set(m) == fields for m in tail[:-1])
+        assert set(tail[-1]) == fields | {"tools"}
+        events = tail[-1]["tools"]
+        assert len(events) == len({event["id"] for event in events}) == 162
+        assert all(event["kind"] == "read" for event in events[:160])
+        assert events[-2]["kind"] == "other" and events[-1]["kind"] == "execute"
+        assert len(events[-1]["output"].splitlines()) == 162
         assert all(a["created_at"] < b["created_at"] for a, b in pairwise(tail))
 
         for query in ("", "?before=0", "?before=-1", "?before=invalid", "?before=9007199254740992"):
@@ -84,7 +91,11 @@ def test_history_previews_and_search_stay_read_only(tmp_path):
         assert first["pinned"] and first["branch"] == get("/pilot-a")["copy"]["branch"] == "layout"
         assert first["pull"]["number"] == 42
         card = get("/pilot-a/card")
-        assert card["said"] == {"role": "assistant", "text": get("/pilot-a")["messages"][-1]["content"]}
+        assert "[release check](src/atlas.ts#L2)" in get("/pilot-a")["messages"][-1]["content"]
+        assert card["said"] == {"role": "assistant", "text": (
+            "All 160 maps passed. The release check covers both layers. "
+            "Keep the other conversations reachable when a saved link is missing."
+        )}
         assert card["pulls"] == [
             {"title": "Align the workspace", "url": "https://github.com/sample/atlas/pull/42", "merged": True},
             {"title": "Restore keyboard focus", "url": "https://github.com/sample/atlas/pull/43", "merged": True},
@@ -179,7 +190,7 @@ def test_pilot_resources_are_fixed_read_only_projections(tmp_path):
 
 def test_workspace_entry_aliases_serve_only_the_pilot_shell(tmp_path):
     (tmp_path / "assets").mkdir()
-    for asset in ("appearance.js", "client.js", "client.css", "huo.svg"):
+    for asset in ("appearance.js", "client.js", "client.css", "huo.svg", "diagram.html"):
         (tmp_path / "assets" / asset).write_bytes(b"fixture")
     (tmp_path / "index.html").write_bytes(b'<link href="./assets/client.css"><script src="./assets/client.js"></script>')
     shell = b'<link href="/assets/client.css"><script src="/assets/client.js"></script>'
@@ -195,7 +206,7 @@ def test_workspace_entry_aliases_serve_only_the_pilot_shell(tmp_path):
 
 def test_only_selected_static_assets(tmp_path):
     (tmp_path / "assets").mkdir()
-    names = ["index.html", "assets/appearance.js", "assets/client.css", "assets/client.js", "assets/huo.svg"]
+    names = ["index.html", "assets/appearance.js", "assets/client.css", "assets/client.js", "assets/huo.svg", "assets/diagram.html"]
     for entry in names + ["assets/unlisted.js", "manifest.json"]:
         (tmp_path / entry).write_text(entry, encoding="utf-8")
     with pilot_server(tmp_path, tmp_path) as base:

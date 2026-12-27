@@ -1,6 +1,8 @@
 """Exercise saved history and navigation against a disposable, synthetic profile."""
 
+import base64
 from collections.abc import Iterator
+import hashlib
 from contextlib import contextmanager
 from pathlib import Path
 import socket
@@ -32,11 +34,12 @@ _PAGES = (
 _ASSETS = {
     "index.html": "text/html",
     "assets/client.js": "text/javascript",
+    "assets/diagram.html": "text/html",
     "assets/appearance.js": "text/javascript",
     "assets/client.css": "text/css",
     "assets/huo.svg": "image/svg+xml",
 }
-_POLICY = ("default-src 'none'; script-src 'self'; style-src 'self'; font-src data:; img-src 'self'; "
+_POLICY = ("default-src 'none'; script-src 'self'; style-src 'self'; font-src data:; img-src 'self' data:; frame-src 'self'; "
            "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 
 
@@ -56,6 +59,59 @@ def _earlier_messages() -> Iterator[str]:
         yield answer
 
 
+_RELEASE = r"""Readers can switch conversations without losing their place or an unsent draft. **All 160 maps passed** the checks in [guide.md](docs/guide.md#L2).
+
+## Atlas release
+
+| Layer | Maps | Status |
+| --- | ---: | --- |
+| Coast | 96 | Ready |
+| Hills | 64 | Ready |
+
+The coverage ratio is $\frac{96+64}{160}=1$.
+
+```ts file="src/atlas.ts"
+export const layers = ["Coast", "Hills"];
+export const ready = (passed: number) => passed === 160;
+```
+
+```diff title="src/atlas.ts"
+@@ -1 +1 @@
+-const maps = 159;
++const maps = 160;
+```
+
+```mermaid
+flowchart LR
+  A[Atlas] --> B[Check maps]
+  B --> C[Publish]
+```
+
+```html
+<section>
+  <h2>Atlas field guide</h2>
+  <p><strong>160 maps</strong> ready to explore.</p>
+</section>
+```
+
+![Coast and headlands](atlas/coast.svg)
+
+The [release check](src/atlas.ts#L2) now covers both layers."""
+
+
+def _work_trace() -> list[dict]:
+    # Simulate the event stream before persistence. Saved history limits tools per turn.
+    paths = ["docs/guide.md", "src/atlas.ts", *(f"maps/{n:03d}.json" for n in range(3, 161))]
+    events = [{"id": str(i), "kind": "read", "name": "Read", "title": path, "status": "completed"}
+              for i, path in enumerate(paths, 1)]
+    lines = ["Checking 160 maps", *(f"ok {i}  {path}" for i, path in enumerate(paths, 1)), "160 maps verified."]
+    return [*events,
+            {"id": "index", "kind": "other", "title": "Checked the atlas index", "status": "completed",
+             "output": "Atlas index: 160 entries, 0 duplicates."},
+            {"id": "verify", "kind": "execute", "title": "npm run verify:maps", "status": "completed",
+             "output": "\n".join(lines), "exitCode": 0}]
+
+
 def _seed(data: Path) -> None:
     """Fixed keys, chronology and ordering across OSes, independent of the wall clock."""
     checks = [
@@ -72,11 +128,14 @@ def _seed(data: Path) -> None:
     for display in ("a desktop", "a narrow window", "a phone"):
         for feature, check in checks:
             messages.extend([f"How should I check the {feature} on {display}?", check])
+    messages[-2] = "Check all 160 maps and explain the fallback for an unavailable thread."
+    messages[-1] = ("**All 160 maps passed.** The [release check](src/atlas.ts#L2) covers both layers.\n\n"
+                    + messages[-1])
     threads = [
         ("pilot-a", "Layout and keyboard navigation", "codex", "Astra", messages),
         ("pilot-b", "Release notes", "claude-code", "Opus", [
             "What should the release notes highlight?",
-            "Readers can switch conversations without losing their place or an unsent draft.",
+            _RELEASE,
         ]),
         ("pilot-empty", "New conversation", "gemini", "Neon", []),
         ("pilot-done", "Retired prototype", "codex", "Astra", [
@@ -181,13 +240,18 @@ class _PilotHistory(ChatHistory):
     def get_thread(self, thread_id: str, *, debate_limit: int = 0):
         tid = thread_id.strip()
         if tid != "pilot-a":
-            return super().get_thread(tid, debate_limit=debate_limit)
+            thread = super().get_thread(tid, debate_limit=debate_limit)
+            if thread and tid == "pilot-b":
+                thread["messages"][-1]["tools"] = _work_trace()
+            return thread
         # Keep the normal chat handler, but do not load a long transcript just to slice its tail.
         with db.connect(self.data_dir) as conn:
             row = conn.execute("SELECT id, folder_key FROM chat_threads WHERE id = ?", (tid,)).fetchone()
             if row is None:
                 return None
-            return {**dict(row), "messages": _message_page(conn, tid, before=_MAX_MESSAGE_ID + 1, limit=48)}
+            recent = _message_page(conn, tid, before=_MAX_MESSAGE_ID + 1, limit=48)
+            recent[-1]["tools"] = _work_trace()
+            return {**dict(row), "messages": recent}
 
     def list_threads(self, **filters):
         # A regular Huo page gets copy branches from its folder list at startup.
@@ -265,8 +329,14 @@ def _pilot_app(data: Path, dist: Path | None) -> FastAPI:
         files["index.html"] = files["index.html"].replace(b'="./assets/', b'="/assets/')
 
         def serve(name: str):
+            policy = _POLICY
+            if name == "assets/diagram.html":
+                script = files[name].partition(b"<script>")[2].partition(b"</script>")[0]
+                digest = base64.b64encode(hashlib.sha256(script).digest()).decode("ascii")
+                policy = ("sandbox allow-scripts; frame-ancestors 'self'; default-src 'none'; "
+                          f"script-src 'sha256-{digest}'; style-src 'unsafe-inline'; img-src data:")
             return Response(files[name], media_type=_ASSETS[name], headers={
-                "Content-Security-Policy": _POLICY, "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store",
+                "Content-Security-Policy": policy, "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store",
             })
 
         async def index():

@@ -22,7 +22,7 @@ def controls(request, origin, chromium, viewport):  # noqa: F811
     phone = width == 390
     errors = []
     allowed = {origin + path for path in (
-        "/", "/assets/appearance.js", "/assets/client.js", "/assets/client.css", "/assets/huo.svg",
+        "/", "/assets/appearance.js", "/assets/client.js", "/assets/client.css", "/assets/huo.svg", "/assets/diagram.html",
         "/api/chat-threads", "/api/chat-threads/pilot-a", "/api/chat-threads/pilot-b",
         "/api/chat-threads/pilot-empty", "/api/chat-threads/pilot-done", "/api/chat-threads/pilot-archive",
         "/api/chat-threads?done=1000", "/api/chat-threads?archived=true", "/api/chat-threads?q=navigation",

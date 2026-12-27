@@ -65,6 +65,12 @@ if __name__ == "__main__":
     for name in ("gemini.svg", "lobe-icons-LICENSE.txt"):
         source = icon.parent / name
         (target / "src" / name).write_text(source.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
+    # Use the same offline renderer that Huo already ships. The client verifies
+    # these inputs against reviewed digests before making the sandbox document.
+    vendor = target / "diagram.local"
+    vendor.mkdir(exist_ok=True)
+    for name in ("mermaid-13.0.0.min.js", "mermaid-LICENSE.txt", "diagram-frame.js"):
+        (vendor / name).write_text((icon.parent / name).read_text("utf8").strip(), "utf8", newline="\n")
     fonts = icon.parent / "fonts"
     (target / "fonts").mkdir(exist_ok=True)
     for name in ("inter-latin.woff2", "Inter-OFL.txt"):

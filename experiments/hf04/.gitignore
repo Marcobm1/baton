@@ -1,0 +1,6 @@
+node_modules/
+dist/
+src/source/
+*.local
+src/catalogue.json
+src/huo.svg

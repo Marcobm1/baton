@@ -1,0 +1,12 @@
+{
+  "repository": "pingdotgg/t3code",
+  "revision": "d43d9ad183ea79ce10ec74cb86e14270cdf854f7",
+  "sha256": {
+    "apps/web/src/components/chat/ComposerSurface.tsx": "566f51acfd2e257698d350abdc178e682bd9f2ea3ff1cf69de02c06a84038639",
+    "apps/web/src/components/ui/button.tsx": "378c010172d7ec3bc0940fd85303bb5ce18b4a41c927fde58f041417fc2a155f",
+    "apps/web/src/components/threadSidebarWidth.ts": "142c31995218231a1fadaf85a0eede5f1ea232605d17cfd6ab0faad67ef2988d",
+    "apps/web/src/lib/utils.ts": "0c86d225f48dec8d53f25d1a1b5fe20da536c4448447f9c9672907701e835f48",
+    "LICENSE": "195c926f7e6a72c1f7bbafe20e4902ab17fd4474f5a9715b9d22cd1caaa73ca2",
+    "TRADEMARK.md": "f5c6a51cb79bf1bdc23d9e151773d53061ef3c31e6c784f043c05289648a7f33"
+  }
+}

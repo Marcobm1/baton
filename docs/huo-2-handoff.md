@@ -2040,23 +2040,23 @@ with Chromium alongside the UX tests.
   on the same head. Local checks use synthetic data. Real sessions, a physical phone and
   the decision on scheduling still belong to Marco. TC-15 remains independent and unstarted.
 
-## Fork study | Proposal only (2026-12-27)
+## HF-01 to HF-04 | Read-only client pilot (2026-12-27)
 
-Branch `codex/huo-fork-study`. Compare Huo `75770ae8` with upstream `d43d9ad1`.
-The [proposal](huo-fork.md) describes a real upstream fork for the client and a single
-Huo execution service. The [coverage report](huo-fork/coverage.md) separates path counts,
-the targeted sample and historical rows. The [static audit](huo-fork/audit.md) verifies all
-41,599 upstream paths and parses 33,718 JS and TS files. Isolate the shared style helper
-before bootstrapping the composer. The [source map](huo-fork/sources.md) links the
-implementation points. The register covers the 464 unique methods and paths in Huo's
-46 declared routers. No feature, build, account, rollout or fork creation is authorized
-by this document. Keep the existing queue intact until the owner selects a slice.
+[PR #598](https://github.com/Marcobm1/baton/pull/598) on branch `codex/huo-fork-study`.
+Base `75770ae8`. [Study](huo-fork.md), [static audit](huo-fork/audit.md) and
+[source map](huo-fork/sources.md) cover the pinned parent `d43d9ad1`. The owner selected
+the first four slices. Keep HF-05 onward and TC-15 outside this pilot.
 
-The plan links and ordered dependencies, declared operations, Ruff, status validation
-and 87 targeted tests including the browser cases passed locally. No full app build or
-production speed comparison was performed. After review, the reference fixtures can come first. Establish fork provenance before
-building a read-only pilot. Check real dependency reachability, restoration of the
-same thread and zero unintended writes. Retain the current clients and automatic updates.
+- [HF-02](huo-fork/baseline.md) passed six Chromium runs and produced 42 synthetic
+  captures outside Git. A 390px focus race in the original browser job reproduced
+  locally. The fix and the deterministic keyboard regression passed with the tools suite.
+- [HF-01, HF-03 and HF-04](huo-fork/pilot.md) stage a six-file source boundary and a
+  web-only experiment. Three adapter tests and two HTTP checks passed. The adapter read
+  the two saved threads, an empty thread and a missing ID through the temporary server.
+  Check the pilot job, sample, imports, keyboard and request log before calling it verified.
+  The persistent fork needs a confirmed destination and an ancestry check.
+- No application cutover, account connection or desktop build. Keep automatic updates,
+  existing clients and production permissions unchanged. Recheck all gates before merge.
 
 ## Update protocol
 

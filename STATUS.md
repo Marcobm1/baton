@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Add execution dashboard (TC-15)"
+next: "Verify the isolated client build and its source manifest (HF-03)"
 updated: 2026-12-27
 updated_by: codex
 open_source: true
@@ -11,7 +11,7 @@ tags: [tooling, ai-agents]
 links:
   Huo 2.0 handoff: docs/huo-2-handoff.md
   Workspace plan: docs/huo-workspace.md
-  Fork proposal: docs/huo-fork.md
+  Fork plan: docs/huo-fork.md
   All of T3 Code: docs/t3code-parity.md
   Task notes: docs/task-notes.md
   Team roadmap: docs/team-roadmap.md
@@ -26,6 +26,15 @@ links:
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
+### Client pilot (HF)
+- [ ] [HF-03] Verify the isolated client build and its source manifest (after: HF-02)
+  [Pilot](docs/huo-fork/pilot.md). Test the offline sample and original controls in isolation before enabling a client.
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [HF-01] Confirm the fork destination, preserve ancestry and isolate inherited workflows
+  [Boundary](docs/huo-fork/pilot.md)
+- [x] [HF-02] 2026-12-27 [Measure the existing client in six browser configurations](docs/huo-fork/baseline.md)
+- [ ] [HF-04] Check read-only chat switching, drafts, scroll and network isolation (after: HF-03)
+  [Checks](docs/huo-fork/pilot.md)
 ### Huo 2.0 (HX)
 - [ ] [HX-34] (Marco) Live check of the night of 2026-12-22, with the real Claude Code and Codex
   [Checks](docs/task-notes.md#hx-34)
@@ -141,7 +150,7 @@ links:
 - 2026-12-20 (Marco): shift left (check > skill > repo > global > nota); Huo writes a global rule only on his click ([docs](docs/shift-left.md)).
 
 ## Log
-- 2026-12-27 (codex): [Fork study](docs/huo-fork.md) checks 41,599 upstream paths and maps 464 Huo operations. Proposal only. The queue stays unchanged.
+- 2026-12-27 (codex): [First client pilot](docs/huo-fork/pilot.md) stages the read-only experiment, records the existing UI and fixes stale focus on file links.
 - 2026-12-27 (codex): UX-01 to UX-06 keep drafts on switches, check PC and container, share selectors and navigate diffs. [Browser follow-up](docs/huo-workspace.md#local-verification) keeps streamed updates local and checks all four looks.
 - 2026-12-27 (codex): HX-145 adapts the model picker, defers Docker on switches, checks local sign-ins and aligns the list layouts ([plan](docs/huo-workspace.md))
 - 2026-12-27 (codex): HX-144 combines the history controls, makes Details optional and compacts everyday lists and debate results ([captures](docs/design.md#what-fits-on-screen))

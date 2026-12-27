@@ -91,13 +91,19 @@
   }
   // Width changes reflow the conversation. Restore the line, not a stale scrollTop.
   // An intentional scroll or a different thread cancels the return.
-  var back = null;
-  document.addEventListener("huo:thread", function () { back = null; });
+  var back = null, returning = null;
+  document.addEventListener("huo:thread", function () { back = returning = null; });
   document.addEventListener("huo:panel", function (event) {
+    returning = null;
     if (!back || event.detail) return;
-    var saved = back;
+    var saved = returning = back;
     back = null;
     requestAnimationFrame(function () {
+      // A second link can already own focus, or have opened a new sheet, before this frame.
+      if (returning !== saved) return;
+      returning = null;
+      var focus = document.activeElement;
+      if (focus !== document.body && focus !== saved.node && !focus?.matches("[data-panel-toggle]")) return;
       if (!saved.node.isConnected || !saved.node.getClientRects().length) return;
       saved.node.focus({preventScroll: true});
       saved.scroller.scrollTop += saved.node.getBoundingClientRect().top - saved.top;
@@ -134,6 +140,7 @@
   });
   ["wheel", "pointerdown", "touchstart", "keydown"].forEach(function (name) {
     document.addEventListener(name, function (event) {
+      returning = null;
       if (back && back.scroller.contains(event.target)) back = null;
     }, {capture: true, passive: true});
   });

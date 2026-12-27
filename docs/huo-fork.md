@@ -1,6 +1,6 @@
 # Huo as a fork · proposal for review
 
-**27 December 2026 · Planning only.** No fork, build, account connection, migration or release has been started. The HF identifiers are discussion anchors. They are outside the executable queue until the owner selects a slice. Keep [STATUS](../STATUS.md) authoritative.
+**27 December 2026 · Phase 1 in progress.** The owner selected HF-01 through HF-04. See the [pilot record](huo-fork/pilot.md) and [existing UI baseline](huo-fork/baseline.md). HF-05 through HF-44 are proposals. No cutover is scheduled. Keep [STATUS](../STATUS.md) authoritative.
 
 [Whole-tree audit](huo-fork/audit.md) · [Source comparison](huo-fork/sources.md) · [Coverage and exclusions](huo-fork/coverage.md) · [Huo method and path register](huo-fork/routes.csv) · [Original comparison](t3code-parity.md) · [Last shipped pass](huo-workspace.md#delivery-plan)
 
@@ -174,4 +174,4 @@ Evaluate the same temporary projects, locale, font scale, viewport, display scal
 - Current exclusions remain explicit in [the parity review](t3code-parity.md#stays-out-and-why). Keep outside-session import deferred, guest links and Android emulation out, and Learn-to-project linking for later. Leave HX-129, GN-213, the even-pace marker and “Sessions” undecided. TC-15 remains independent.
 - Acceptance requires a demonstration of the four supplied states with invented data and a working Huo-only flow, a refusal case, a cold restart and a return to the previous client. Live provider sign-ins, a physical phone, installation and product cutover remain owner decisions.
 
-**Suggested first review.** Agree on the fork boundary and the default palette. Then select HF-02 to freeze the baseline independently of creating any repository, and HF-01 to establish ancestry once the owner chooses where the fork will live. Review HF-03 and HF-04 together before spending effort on the rest. No ticket, estimate or release date is implied by this proposal.
+**Next review.** Inspect the isolated sample, compare its source manifest with the audit and verify the fork destination before moving beyond the initial four slices. Keep the existing app in place.

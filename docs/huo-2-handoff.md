@@ -2094,9 +2094,32 @@ The follow-up passed 55 local checks with one Windows symlink exclusion.
 Verify all five checks again on the updated revision before merging.
 The installed app keeps its current interface, provider connections and update path.
 
-HF-07 is next. Use the existing fork stack for the single adjustable workspace frame.
-Check the sidebar, breadcrumbs, Projects entry, resizing, shortcuts and window hit areas.
-Full visual acceptance needs matched reference captures and remains open.
+## HF-07 | One window layout (2026-12-27)
+
+Baton #600 merged as `bedd94b4` after all five checks passed on `d0de3f1`.
+Branch `codex/hf07-frame` pins [client PR #4](https://github.com/Marcobm1/huo-client/pull/4)
+at `e9b2f934e` on top of client PR #3. The fork stack remains open with inherited Actions off.
+The [frame record](huo-fork/frame.md) covers the single sidebar, Projects home, Huo menu,
+navigation, browser overlay geometry and chat lane. The integration checks the read-only
+build against synthetic data. Six Node and 112 focused Python checks passed locally,
+including 43 Chromium cases. Verify all five Baton checks on the final revision before merging.
+Physical desktop hit tests and full visual acceptance with matched reference captures remain open.
+
+On [Baton #601](https://github.com/Marcobm1/baton/pull/601), the pilot and three other
+jobs passed on `fa4aff9a`. The browser job caught two independent problems in existing pages.
+[AO-23](agents-plan.md#ao-23) now pauses the whole notification stack under the pointer.
+The [terminal check](../tests/test_hx71_terminal_split.py) waits for Bash and searches four
+output lines. Sending the previous command before the prompt reproduced a fifth match
+in a Linux pseudo-terminal because both the terminal and Readline echoed the command.
+Paste checks now observe the prompt and outgoing text instead of two fixed delays.
+The follow-up passed 63 distinct local checks. Both Bash cases skipped on Windows also passed
+with Chromium connected to Linux pseudo-terminals through a temporary WSL test adapter.
+The installed UI keeps its existing client with the notification fix. The terminal
+implementation, update path and provider sessions are unchanged. Check all five jobs again.
+
+HF-08 is next. Build on the reviewed client frame. Port history rows and previews.
+Check stable row updates, compact mode, keyboard and touch, and cancellation of prefetch
+separately from time spent waiting to show a preview. Leave real project identity for HF-29.
 
 ## Update protocol
 

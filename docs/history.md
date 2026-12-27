@@ -1385,6 +1385,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-24: LE-31, LE-17: the first five exercises with code in his course (NumPy), and the image that runs them, built and checked ([what was tried](docs/learning.md#where-python-run-code-executes-le-06-decided-2026-12-13))
 
 ### Log
+- 2026-12-27 (codex): HX-144 combines the history controls, makes Details optional and compacts everyday lists and debate results ([captures](design.md#what-fits-on-screen))
 - 2026-12-26 (codex): HX-143 adds the chat editor, an inline debate card and a shared [debate workspace](townhall.md#start-a-debate-in-chat-hx-143)
 - 2026-12-26 (codex): HX-142 shares the initial list and Git counts, adds arrow-key search and updates chat details and daily pages ([checks](performance.md#conversation-list-hx-142-2026-12-26))
 - 2026-12-24 (claude-code): HX-141: `ONE_BY_ONE` in self_update.py. LE-31 and LE-17 closed after adding course blocks (pull request 37, awaiting owner review) and building the image.

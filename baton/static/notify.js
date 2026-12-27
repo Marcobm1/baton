@@ -7,8 +7,8 @@
 //
 // Errors use role="alert", have a close button and last 8 s; the rest use role="status"
 // and last 4.5 s. TL-12: up to three stay stacked (the oldest goes first), the same text
-// replaces itself, and a toast counts down only while the page is visible and focused and
-// the pointer or the keyboard is not on it, so one shown in a hidden tab waits for you.
+// replaces itself. A toast counts down only on a visible, focused page, while the
+// pointer is outside the stack and the toast does not have keyboard focus.
 // Any element with data-copy-text="..." (or data-copy-from="<selector>") is a Copy button
 // that reports the outcome; the `notice` macro uses it for long errors.
 (function () {
@@ -30,6 +30,9 @@
     if (!stack || !document.body.contains(stack)) {
       stack = document.createElement("div");
       stack.className = "notify-stack";
+      // Expiring a neighbour would move the toast out from under a still pointer.
+      stack.addEventListener("mouseenter", syncAll);
+      stack.addEventListener("mouseleave", syncAll);
       document.body.appendChild(stack);
     }
     return stack;
@@ -37,7 +40,7 @@
 
   // The window's focus as its own events say (hasFocus() can lag behind a blur).
   var focused = document.hasFocus();
-  function counting() { return !document.hidden && focused; }
+  function counting() { return !document.hidden && focused && !stack.matches(":hover"); }
   function syncAll() { shown.slice().forEach(function (h) { h.sync(); }); }
 
   function toast(text, opts) {
@@ -58,13 +61,13 @@
     msg.textContent = text;
     box.appendChild(msg);
     var left = opts.ms || (kind === "bad" ? 8000 : 4500);   // visible time still to go
-    var since = 0, timer = null, over = false, inside = false, closed = false;
+    var since = 0, timer = null, inside = false, closed = false;
     var handle = {
       text: String(text),
       // Starts or pauses the countdown to match the page and the pointer.
       sync: function () {
         if (closed) return;
-        var run = counting() && !over && !inside;
+        var run = counting() && !inside;
         if (run && !timer) {
           since = Date.now();
           timer = setTimeout(handle.close, Math.max(0, left));
@@ -83,8 +86,6 @@
         if (i >= 0) shown.splice(i, 1);
       }
     };
-    box.addEventListener("mouseenter", function () { over = true; handle.sync(); });
-    box.addEventListener("mouseleave", function () { over = false; handle.sync(); });
     box.addEventListener("focusin", function () { inside = true; handle.sync(); });
     box.addEventListener("focusout", function (ev) {
       inside = !!(ev.relatedTarget && box.contains(ev.relatedTarget));

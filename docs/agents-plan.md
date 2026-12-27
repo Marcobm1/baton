@@ -858,14 +858,18 @@ failed at the count after `toasts.nth(0).hover()`; the same test passes on `main
 toasts are stacked when the pointer goes over the first one; when the other two leave, the
 stack may move and take the toast from under the pointer, which lets its timer go on.
 
-Work: first find out which it is. If the stack moves under a still pointer, that is a fault
-of the page (a toast he is reading goes away): hold every toast while the pointer is over
-the stack, and test that. If it is only the test's timing, send `mouseenter` and
-`mouseleave` to the element so no layout is involved. Run the test thirty times in a row
-before and after, and write both counts in the PR.
+Reproduced on [#601](https://github.com/Marcobm1/baton/pull/601), 2026-12-27. The
+original browser test passed 30/30 local runs. Advancing the clock past the two lower
+deadlines and allowing a paint moved the top toast by 101.5px on the Tasks page. Chromium
+sent a mouseleave without any pointer movement. The result depended on whether the
+browser painted during the ten seconds of simulated time.
 
-Check: thirty runs in a row pass; the hold is still tested (a held toast survives ten
-seconds, and goes after the pointer leaves).
+[The stack](../baton/static/notify.js) pauses every countdown on hover. Each toast
+resumes with its own remaining time. Keyboard focus still holds the focused toast.
+The [stronger regression](../tests/test_tl12_toasts_browser.py) failed before the fix
+and passed 30/30 runs after it. It checks all three labels and the original position
+after ten seconds. A separate check verifies staggered expiry after the pointer leaves.
+Light and dark captures at 390 and 1440px showed zero movement after the change.
 
 ### AO-24
 

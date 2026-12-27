@@ -58,7 +58,7 @@ def test_switch_read_only(origin, chromium, width, height, theme):  # noqa: F811
         page.on("console", lambda msg: errors.append(msg.text) if "Content Security Policy" in msg.text else None)
         page.on("websocket", lambda socket: errors.append("unexpected websocket"))
         page.add_init_script("window.addEventListener('securitypolicyviolation', e => console.error('Content Security Policy', e.violatedDirective))")
-        page.goto(origin)
+        page.goto(origin+"#chat")
         timeline = page.locator(".timeline")
         field = page.get_by_role("textbox", name="Escribe un borrador")
         articles = page.locator("article")
@@ -152,8 +152,8 @@ def test_standalone_has_no_network_or_saved_drafts(chromium):  # noqa: F811
         page = context.new_page()
         forbidden = []
         page.on("pageerror", lambda error: forbidden.append(str(error)))
-        page.on("request", lambda r: forbidden.append(r.url) if r.url != sample.as_uri() else None)
-        page.goto(sample.as_uri())
+        page.on("request", lambda r: forbidden.append(r.url) if r.url.split("#")[0] != sample.as_uri() else None)
+        page.goto(sample.as_uri()+"#chat")
         expect(page.get_by_role("textbox", name="Draft a message")).to_be_visible()
         expect(page.locator("article")).to_have_count(16)
         page.locator("textarea").fill("Offline")
@@ -178,7 +178,7 @@ def test_appearance_without_reflow(origin, chromium, width, height):  # noqa: F8
     with closing(browser.new_context(viewport={"width": width, "height": height}, color_scheme="dark",
                                      locale="es-ES", is_mobile=width == 390, has_touch=width == 390)) as context:
         page = context.new_page()
-        page.goto(origin)
+        page.goto(origin+"#chat")
         field = page.locator("textarea")
         field.fill("A saved position")
         page.evaluate("document.fonts.ready")
@@ -190,7 +190,7 @@ def test_appearance_without_reflow(origin, chromium, width, height):  # noqa: F8
         assert _glass(page) == "blur(16px) saturate(1.08)"
         if width == 390:
             page.get_by_role("button", name="Ver conversaciones").tap()
-        nav = page.locator("nav")
+        nav = page.locator("[data-app-sidebar]")
         expect(nav).to_have_css("background-color", "rgb(0, 0, 0)")
         shell = page.locator('[data-slot="composer-shell"]')
         if width == 1440:
@@ -263,7 +263,7 @@ def test_device_choices_before_react(origin, chromium):  # noqa: F811
             localStorage.setItem('baton-look-dark','mono');
             localStorage.setItem('baton-type',JSON.stringify({ui:'l',font:'own',still:'yes',recall:'off'}));""")
         page.route("**/assets/client.js", lambda route: route.abort())
-        page.goto(origin)
+        page.goto(origin+"#chat")
         assert page.locator("textarea").count() == 0
         root = page.locator("html")
         expect(root).to_have_attribute("data-look", "huo")
@@ -293,7 +293,7 @@ def test_storage_unavailable(origin, chromium):  # noqa: F811
         detail = origin + "/api/chat-threads/pilot-a"
         page.route(detail, lambda route: pending.append(route))
         with page.expect_request(detail):
-            page.goto(origin)
+            page.goto(origin+"#chat")
         expect(page.locator("main").get_by_role("status")).to_have_text("Loading…")
         page.get_by_role("button", name="Appearance").click()
         settings = page.get_by_role("dialog", name="Appearance")

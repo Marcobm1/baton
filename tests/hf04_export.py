@@ -8,9 +8,19 @@ from baton.i18n import STRINGS
 from design_tokens import MODES, tokens
 
 
+# Reuse the installed sidebar labels without maintaining a second translation.
+_SHARED_LABELS = {
+    "searchShort": "jump",
+    "inbox": "ib_title", "tasks": "tasks_nav", "helpers": "hp_title", "pulls": "gh_nav",
+    "townhall": "townhall_nav", "learn": "learn_nav", "quotas": "quotas", "models": "models_nav",
+    "machines": "machines_nav", "ranking": "ranking", "recurring": "rt_nav", "settings": "st_title",
+}
+
+
 def pilot_strings():
     return {
         language: {key.removeprefix("pilot_"): text for key, text in table.items() if key.startswith("pilot_")}
+        | {key: table[existing] for key, existing in _SHARED_LABELS.items()}
         for language, table in STRINGS.items()
     }
 

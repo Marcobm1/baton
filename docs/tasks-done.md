@@ -456,6 +456,7 @@ to these IDs; agents do not need to read it.
 - [x] [AO-12] 2026-12-21 The lead may amend the plan, for real
 - [x] [AO-14] 2026-12-21 An agent that keeps being refused is stopped
 - [x] [AO-13] 2026-12-21 A goal ends on a check, not on the agent's word
+- [x] [AO-23] 2026-12-27 Keep stacked notifications still under the pointer
 
 ### Shift left (SL)
 - [x] [SL-01] 2026-12-20 Shift left in Huo: button, cards and log
@@ -608,3 +609,4 @@ to these IDs; agents do not need to read it.
 - [x] [HF-04] 2026-12-27 [Switch saved conversations without losing local drafts or position](huo-fork/pilot.md)
 - [x] [HF-05] 2026-12-27 [Match neutral colour and type roles and add Huo palettes](huo-fork/appearance.md)
 - [x] [HF-06] 2026-12-27 Port shared controls and compare visual states (after: HF-05)
+- [x] [HF-07] 2026-12-27 Build the [single workspace frame](huo-fork/frame.md) in the read-only pilot (after: HF-06)

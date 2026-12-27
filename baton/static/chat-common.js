@@ -1662,6 +1662,7 @@
     var root = opts.root || document;
     var form = root.querySelector("[data-form]");
     var popover = root.querySelector("[data-cc-popover]");
+    var greeting = root.querySelector("[data-empty]");
     var chips = opts.chips || [];
     var labels = opts.labels || {};
     var options = root.querySelector("[data-chat-options]");
@@ -1703,6 +1704,7 @@
       var prev = chipEls[openId];
       if (prev) prev.setAttribute("aria-expanded", "false");
       openId = "";
+      if (greeting) greeting.classList.remove("behind-model-menu");
       if (popover) {
         popover.hidden = true;
         popover.innerHTML = "";
@@ -1717,15 +1719,17 @@
 
     function positionPopover(btn) {
       if (!popover || !form || !btn) return;
-      var top = form.getBoundingClientRect().top;
-      popover.style.maxHeight = "min(30rem, " + Math.max(100, top - 18) + "px)";
+      var formRect = form.getBoundingClientRect();
+      popover.style.maxHeight = "min(30rem, " + Math.max(100, formRect.top - 18) + "px)";
+      var roomy = window.innerWidth >= 600 && formRect.width >= 500 && !!popover.querySelector(".cc-providers");
+      popover.classList.toggle("cc-roomy", roomy);
+      // HX-107: a :has() on the chat would recheck the timeline on each streamed fragment.
+      if (greeting) greeting.classList.toggle("behind-model-menu", roomy && openId === "model");
       if (window.innerWidth < 600) {
         popover.style.left = "";
         return;
       }
-      var formRect = form.getBoundingClientRect();
       var btnRect = btn.getBoundingClientRect();
-      popover.classList.toggle("cc-roomy", formRect.width >= 500 && !!popover.querySelector(".cc-providers"));
       var popW = popover.offsetWidth || 260;
       var rawLeft = btnRect.left - formRect.left;
       var maxLeft = Math.max(0, formRect.width - popW);

@@ -140,7 +140,7 @@ links:
 - 2026-12-20 (Marco): shift left (check > skill > repo > global > nota); Huo writes a global rule only on his click ([docs](docs/shift-left.md)).
 
 ## Log
-- 2026-12-27 (codex): UX-01 to UX-06 keep the editor on a switch, compare PC and container, share selectors, navigate diffs and [measure phone and desktop layouts](docs/huo-workspace.md#ux-06)
+- 2026-12-27 (codex): UX-01 to UX-06 keep drafts on switches, check PC and container, share selectors and navigate diffs. [Browser follow-up](docs/huo-workspace.md#local-verification) keeps streamed updates local and checks all four looks.
 - 2026-12-27 (codex): HX-145 adapts the model picker, defers Docker on switches, checks local sign-ins and aligns the list layouts ([plan](docs/huo-workspace.md))
 - 2026-12-27 (codex): HX-144 combines the history controls, makes Details optional and compacts everyday lists and debate results ([captures](docs/design.md#what-fits-on-screen))
 - 2026-12-26 (codex): HX-143 adds the chat editor, an inline debate card and a shared [debate workspace](docs/townhall.md#start-a-debate-in-chat-hx-143)

@@ -18,7 +18,10 @@ def test_model_menu_layout_and_keyboard(chromium, workspace, width, theme):  # n
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         assert page.goto(workspace + "/chat?agent=codex").ok
+        greeting = page.locator("[data-empty]")
+        expect(greeting).to_be_visible()
         page.locator(CHIP).click()
+        expect(greeting).to_have_css("visibility", "visible" if mobile else "hidden")
         pop = page.locator("[data-cc-popover]")
         assert not errors
         pop.locator(".cc-pop-star").first.click()
@@ -49,4 +52,5 @@ def test_model_menu_layout_and_keyboard(chromium, workspace, width, theme):  # n
         expect(pop.locator(".cc-pop-opt:visible")).to_have_count(2)
         page.keyboard.press("Escape")
         expect(page.locator(CHIP)).to_be_focused()
+        expect(greeting).to_be_visible()
         assert not errors

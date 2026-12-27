@@ -242,10 +242,23 @@ uses the translated message in both debate forms. Both failures passed on rechec
 The affected default selection passed 448 tests with 203 skips. With Chromium enabled,
 the final workspace and width guard run passed 56 tests. A separate set of theme,
 Learn, layout and chat checks passed 137. These overlapping suites are reported separately.
-Full Linux and Windows verification runs in CI.
+The first CI run on `7a94e5aa` passed Linux, Windows and lint. Two browser tests failed.
+
+The wide model picker used a `:has()` selector on the entire chat to hide the greeting.
+[HX-107](../tests/test_hx107_use.py) measured 186 elements restyled per response fragment
+in CI. On Windows the same 20-fragment trace went from 175.7 to 17.7 after the picker
+started toggling a class directly on the greeting. The limit stays at 60. The static
+[design check](../tests/test_design.py) also catches the original rule. The keyboard
+check covers dismissal in Paper and Night at 390 and 1440px.
+
+Night and Mono now share a black canvas. [HX-30](../tests/test_hx30_look_browser.py)
+checks the computed background and accent against each of the four palettes when
+cycling, reloading and moving from Chat to Tasks. A follow-up run with Chromium enabled
+passed 105 checks across HX-107, HX-30, HX-93 colours, the HX-145 picker, design,
+provider switches, picker columns and the UX-06 probes.
 
 With development dependencies and Chromium available, set `BATON_VISUAL_SMOKE=1` and run
-`python -m pytest -n 0 -q -rP tests -k "test_ux0 or test_ux_history"` to reproduce the checks and print
+`python -m pytest -n 0 -q -rP tests -k "test_ux0 or test_ux_history or test_hx107_use or test_hx30_look_browser"` to reproduce the checks and print
 the observations. Leave the variable unset for the default suite. Run `ruff check baton tests`
 and `baton check STATUS.md`. Real accounts, Docker logins and a physical phone remain separate
 owner checks.

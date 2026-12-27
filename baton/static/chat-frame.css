@@ -247,7 +247,7 @@
   .paper-night .chat .chat-topbar-actions [aria-expanded="true"] { background: var(--row-hover); }
   /* The wide picker straddles the centred greeting. Keep its space so it
      comes back in place when the menu closes. Setup warnings sit outside. */
-  .chat.is-blank:has(.cc-roomy[data-picker="model"]:not([hidden])) .chat-empty { visibility: hidden; }
+  .chat.is-blank .chat-empty.behind-model-menu { visibility: hidden; }
   .paper-night .chat .msg-assistant .msg-body { letter-spacing: -.008em; }
 }
 .paper-night .worker-card { padding: .85rem 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); }

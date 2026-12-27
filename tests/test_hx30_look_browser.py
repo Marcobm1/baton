@@ -11,7 +11,7 @@ import pytest
 from baton import db, pwa
 from test_chat_browser import chromium  # noqa: F401  (module-scoped Chromium, skipped when missing)
 from test_hx10_pin_archive import server  # noqa: F401
-from design_tokens import blocks
+from design_tokens import blocks, rgba
 
 STATIC = Path(__file__).resolve().parents[1] / "baton" / "static"
 CODE = {
@@ -59,29 +59,42 @@ def test_black_and_white_is_one_press_and_stays(chromium, server):  # noqa: F811
     browser, expect = chromium
     context = browser.new_context(viewport={"width": 1280, "height": 800}, color_scheme="dark")
     page = context.new_page()
-    ground = "() => getComputedStyle(document.body).backgroundColor"
+    colours = blocks()
+
+    # Night and Mono share a black canvas. Check each look's accent as well as the painted ground.
+    def check_palette(look):
+        ground, accent = page.evaluate("""() => {
+          const style = getComputedStyle(document.body);
+          return [style.backgroundColor, style.getPropertyValue('--accent').trim().toUpperCase()];
+        }""")
+        assert ground == "rgb(%d, %d, %d)" % rgba(colours[look]["ground"])[:3]
+        assert accent == colours[look]["accent"]
+        return ground, accent
+
     bar = "() => document.querySelector('meta[name=theme-color][media=all], meta[name=theme-color][media*=dark]').content"
     try:
         page.goto(server[0] + "/chat?agent=codex")
-        before = page.evaluate(ground)
+        before = check_palette("dark")
         button, more = page.locator("[data-look-toggle]:visible"), page.locator('[popovertarget="rail-more"]')
         more.click()                                          # HX-126: in "More", on the rail
         button.click()
-        assert page.evaluate(ground) == "rgb(0, 0, 0)" != before
+        mono = check_palette("mono-dark")
+        assert mono[0] == "rgb(0, 0, 0)" and mono != before
         page.reload()
-        assert page.evaluate(ground) == "rgb(0, 0, 0)"
-        assert page.evaluate(bar).upper() == blocks()["mono-dark"]["bar"]
+        check_palette("mono-dark")
+        assert page.evaluate(bar).upper() == colours["mono-dark"]["bar"]
         page.goto(server[0] + "/tasks")                       # every page, not only the chat
-        assert page.evaluate(ground) == "rgb(0, 0, 0)"
+        check_palette("mono-dark")
         seen = []
         more.click()
-        for _ in range(3):                                    # HX-93: two sets more, and back to Huo's
+        for look in ("mist-dark", "plum-dark", "dark"):      # HX-93: two sets more, and back to Huo's
             page.locator("[data-look-toggle]:visible").click()
-            seen.append(page.evaluate(ground))
-        assert len({*seen, "rgb(0, 0, 0)"}) == 4 and seen[-1] == before
+            seen.append(check_palette(look))
+        assert len({*seen, mono}) == 4 and seen[-1] == before
         assert page.evaluate(bar).upper() == pwa.theme_colours()["dark"].upper()
         page.reload()
         expect(page.locator("html")).not_to_have_attribute("data-look", "mono")
+        check_palette("dark")
     finally:
         context.close()
 

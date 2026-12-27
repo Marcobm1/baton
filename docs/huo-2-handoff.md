@@ -2015,10 +2015,13 @@ Merged in [#596](https://github.com/Marcobm1/baton/pull/596) as `7194df03`. [Wor
 
 ## UX-01 to UX-06 | The same workspace across surfaces (2026-12-27)
 
-Branch `codex/ux-workspace` from `7194df03`. Check the merge on GitHub before assuming it shipped.
+[PR #597](https://github.com/Marcobm1/baton/pull/597) from `7194df03`. Check the merge on GitHub before assuming it shipped.
 See the [source comparison, measurements and screenshots](huo-workspace.md#delivery-plan).
 Both initial failures passed on recheck. The [local results](huo-workspace.md#local-verification)
 include 56 workspace and regression checks plus 137 theme and layout checks.
+CI caught two more cases on `7a94e5aa`. Keep the greeting toggle local to the picker
+and compare accents as well as backgrounds when cycling looks. Recheck HX-107 and HX-30
+with Chromium alongside the UX tests.
 
 - A new chat can switch among installed CLI providers in place. The editor keeps files in
   memory, the provider has its own model and reasoning choice, and launch checks remain on

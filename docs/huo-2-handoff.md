@@ -1995,8 +1995,24 @@ and [before and after captures](screenshots/hx-144/).
 - Checked locally in Chromium with sample data at 390 and 1440 px in Paper and Night, plus narrow
   and large-type cases from 320 px. Run `tests/test_hx144_content.py` with `BATON_VISUAL_SMOKE=1`
   for keyboard access, resizing, XL labels, request counts and layout. No new dependency.
-- Check lint, Ubuntu, browser and Windows on the PR head before merging. The independent queue
-  still begins at TC-15. Owner checks and the optional live model check above remain open.
+- Merged in [#595](https://github.com/Marcobm1/baton/pull/595) at `2cb3d35b`.
+
+## HX-145 | Model selection, accounts and workspace (2026-12-27)
+
+Branch `codex/hx-145-model-picker` from `2cb3d35b`. [Workspace plan and upstream sources](huo-workspace.md).
+
+- Model search ranks matches and shows provider marks. A new draft can preview another provider
+  without leaving the page. A running chat holds Send until its settings change is acknowledged.
+  Docker readiness can arrive later on a provider switch. The server still checks every launch.
+- Connect accounts asks the three local programs in parallel. A ready local session says nothing
+  about a sandbox login or a subscription tier. Only an explicit choice can switch a new chat to
+  the host. See [the boundary](confirm-on-host.md). No credentials, account names or live prompts.
+- The composer and menu have separate backdrops. History has a compact view, titles can be
+  edited in the header and task lists share the width of the page. Wide debates use two columns.
+- Recheck `tests/test_hx145_*.py` with `BATON_VISUAL_SMOKE=1`, then lint, Ubuntu, browser and Windows
+  on the PR head. The [evidence](huo-workspace.md#verification) uses fake CLIs and projects.
+  Next is UX-01, retaining a draft with files across a provider change. TC-15 and owner checks
+  remain independent and open.
 
 ## Update protocol
 

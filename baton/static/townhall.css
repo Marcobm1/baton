@@ -1,6 +1,5 @@
 /* Town Hall styles — token-only (no hardcoded hex/rgb colors). */
 
-.th-grid, #team-schedules { max-width: 65rem; margin-inline: auto; }
 .th-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -216,7 +215,7 @@
 }
 
 /* TC-13: the debate as a conversation, in the measures of the chat (answer.css). */
-.th-conversation { max-width: 46rem; margin-top: 1.4rem; } .th-read { max-width: 46rem; }
+.th-conversation { min-width: 0; margin-top: 1.4rem; }
 .th-bullets li.msg-body > p { margin: 0; }
 .th-talk-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
 .th-talk-head h2 { margin: 0; font-size: var(--fs-lg); font-weight: 620; }
@@ -240,7 +239,7 @@
 .th-turn-body, .th-waiting { padding-left: calc(24px + .5rem); } .th-waiting { padding-left: 0; } .th-turn.is-failed .th-turn-body { color: var(--bad); }
 .is-brief .th-turn:not(.is-open) .th-turn-body { max-height: 5em; overflow: hidden; -webkit-mask-image: linear-gradient(black 45%, transparent); mask-image: linear-gradient(black 45%, transparent); }
 .is-brief .th-turn-head .th-open { display: inline-block; margin-left: auto; } .is-brief .th-turn-head .th-copy { margin-left: 0; }
-.th-tech { max-width: 46rem; margin-top: 1rem; } .th-tech summary { cursor: pointer; color: var(--muted); font-size: var(--fs-sm); } .th-tech[open] summary { margin-bottom: .5rem; }
+.th-tech { margin-top: 1rem; } .th-tech summary { cursor: pointer; color: var(--muted); font-size: var(--fs-sm); } .th-tech[open] summary { margin-bottom: .5rem; }
 #th-unread:not([hidden]) { position: fixed; right: 1.2rem; bottom: 1.2rem; z-index: 5; box-shadow: var(--shadow); }
 @media (max-width: 899px) { #th-unread:not([hidden]) { bottom: calc(5rem + env(safe-area-inset-bottom)); } .th-turn-body { padding-left: 0; } :is(.th-tools, .th-turn-head) button { min-height: 44px; } }
 
@@ -527,7 +526,7 @@
 
 /* A debate uses the same reading width and compact details as a conversation. */
 .th-debate { container: debate / inline-size; }
-.th-debate .th-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; max-width: 46rem; margin-inline: auto; }
+.th-debate .th-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; }
 .th-layout > *, .th-layout .th-head > div { min-width: 0; }
 .th-layout .th-head { margin: 0; overflow-wrap: anywhere; }
 .paper-night main .th-layout .th-head h1 { font-weight: 550; line-height: 1.4; font-size: var(--fs-2xl); text-wrap: pretty; }
@@ -600,13 +599,23 @@
 .th-layout .th-tools button { font-size: var(--fs-md); }
 .th-layout .th-card h2, .th-layout .th-talk-head h2, .th-layout .th-turn-head strong { font-weight: 550; }
 @container debate (min-width: 55rem) {
-  .th-debate .th-layout { max-width: 65rem; grid-template-columns: minmax(0, 46rem) minmax(14rem, 1fr); gap: 1rem 2rem; }
+  .th-debate .th-layout { grid-template-columns: minmax(0, 1fr) clamp(14rem, 21%, 20rem); gap: 1rem 2rem; }
   .th-roster { grid-area: 1 / 2 / 3; align-self: start; position: sticky; top: 4.25rem; padding: .4rem 0 .4rem 1rem; border-left: 1px solid var(--line); }
   .th-roster h2 { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 .85rem; font-size: var(--fs-base); font-weight: 550; }
   .th-roster ul { display: grid; gap: .85rem; }
   .th-roster li { background: none; padding: 0; align-items: start; }
   .th-roster nav { display: grid; margin: .95rem -.3rem -.3rem; padding-top: .5rem; border-top: 1px solid var(--line); font-size: var(--fs-md); }
   .th-roster nav .icon { color: var(--muted); width: 15px; height: 15px; }
+}
+/* Compare a completed answer with its sources when both can be read side by side.
+   Keep live status, errors, retries and election details in their original order. */
+@container debate (min-width: 81rem) {
+  .th-reading:has(> .th-result:first-child + .th-conversation:last-child) {
+    display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 2rem; align-items: start;
+  }
+  .th-result:first-child + .th-conversation:last-child { margin-top: 0; }
+  .th-result details[open] { grid-column: 1 / -1; }
+  .th-reading :is(.th-turn-body, .th-said) > :is(p, ul, ol) { max-width: 100ch; }
 }
 @media (max-width: 899px) {
   .th-debate-bar .th-head-actions { gap: .25rem; justify-content: flex-start; }

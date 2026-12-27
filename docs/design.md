@@ -7,6 +7,15 @@ replace the near-black theme of 2026-11-26 on every page (DS-02), and dropped th
 Graphite restyle (#344). The sections below "Components" are the history of each
 page; where they name an old colour or font, this top part wins.
 
+## Workspace (HX-145, 2026-12-27)
+
+Use the pane edges for lists and grids. Reserve a drag handle only while tasks can move.
+Conversation text and its composer stay aligned, with a larger default measure on wide
+screens. Large type and the reader's chosen width take precedence. The composer uses
+its own backdrop so a nested menu can blur the text behind it. High contrast, reduced
+transparency and browsers without backdrop filters retain solid backgrounds.
+[Interaction details and captures](huo-workspace.md#verification).
+
 ## Content first (HX-144, 2026-12-27)
 
 The conversation stays centred when a chat opens. **Details** in the header pins the folder,
@@ -105,7 +114,7 @@ with a blue accent, one press away. This part wins over the ones below.
 - **One bar at the top of every page** (HX-113). `.page-head`, 52 px with a line under it, the first thing in `main`: where the
   page hangs from (`m.up(href, label)`), its name, its tabs (`.page-tabs`) and at the end what can be done. A page whose name is
   its content (a task, a project, a debate) has only the way back there. It stays while the page moves under it, and it
-  reaches both edges; its words and all that follows share one width (`--page-pad`, 1180 px at most).
+  reaches both edges; its words and all that follows share one width (`--page-pad`, 1.25rem per side on desktop since HX-145).
 - **One filled button at most** on a page: the thing he most likely came for. What repeats in a row (start a model, rate a
   job) and what sends a filter is outlined. Steps, tabs, families and "this PC" are grey: colour says a state or an action.
 - **Nothing here yet** (`.empty-state`) has no box: a drawing, what this is and how to begin. Inside a card, `is-compact`.

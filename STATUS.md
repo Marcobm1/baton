@@ -3,13 +3,14 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Add execution dashboard (TC-15)"
+next: "Keep drafts when switching providers (UX-01)"
 updated: 2026-12-27
 updated_by: codex
 open_source: true
 tags: [tooling, ai-agents]
 links:
   Huo 2.0 handoff: docs/huo-2-handoff.md
+  Workspace plan: docs/huo-workspace.md
   All of T3 Code: docs/t3code-parity.md
   Task notes: docs/task-notes.md
   Team roadmap: docs/team-roadmap.md
@@ -18,12 +19,31 @@ links:
 ---
 
 ## Done recently
+- 2026-12-27: HX-145 adds [provider browsing, account checks, compact history and wider pages](docs/huo-workspace.md)
 - 2026-12-27: HX-144 keeps [chat and debates in focus](docs/design.md#content-first-hx-144-2026-12-27) and fits more work in the history and project lists
 - 2026-12-26: HX-143 starts a [model debate in chat](docs/townhall.md#start-a-debate-in-chat-hx-143), asks for missing choices and keeps the result in the conversation
-- 2026-12-26: HX-142 improves the [workspace](docs/design.md#reading-and-navigating-the-workspace-hx-142-2026-12-26) and keeps conversation rows in place when only the time changes
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
+### Workspace experience (UX)
+- [ ] [UX-01] Keep drafts when switching providers
+  Check [drafts with files](docs/huo-workspace.md#ux-01).
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [UX-02] Compare PC and sandbox sessions
+  [Checks](docs/huo-workspace.md#ux-02)
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [UX-03] Unify task and debate pickers
+  [Checks](docs/huo-workspace.md#ux-03)
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [UX-04] Refine chat tools and diffs
+  [Checks](docs/huo-workspace.md#ux-04)
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [UX-05] Align mobile and keyboard controls
+  [Checks](docs/huo-workspace.md#ux-05)
+  Recommended: codex, gpt-6.2-sol, high
+- [ ] [UX-06] Check layout and latency
+  [Checks](docs/huo-workspace.md#ux-06)
+  Recommended: codex, gpt-6.2-sol, high
 ### Huo 2.0 (HX)
 - [ ] [HX-34] (Marco) Live check of the night of 2026-12-22, with the real Claude Code and Codex
   [Checks](docs/task-notes.md#hx-34)
@@ -139,9 +159,9 @@ links:
 - 2026-12-20 (Marco): shift left (check > skill > repo > global > nota); Huo writes a global rule only on his click ([docs](docs/shift-left.md)).
 
 ## Log
+- 2026-12-27 (codex): HX-145 adapts the model picker, defers Docker on switches, checks local sign-ins and aligns the list layouts ([plan](docs/huo-workspace.md))
 - 2026-12-27 (codex): HX-144 combines the history controls, makes Details optional and compacts everyday lists and debate results ([captures](docs/design.md#what-fits-on-screen))
 - 2026-12-26 (codex): HX-143 adds the chat editor, an inline debate card and a shared [debate workspace](docs/townhall.md#start-a-debate-in-chat-hx-143)
 - 2026-12-26 (codex): HX-142 shares the initial list and Git counts, adds arrow-key search and updates chat details and daily pages ([checks](docs/performance.md#conversation-list-hx-142-2026-12-26))
 - 2026-12-24 (claude-code): HX-141: `ONE_BY_ONE` in self_update.py. LE-31, LE-17: blocks in Marcobm1/aprendizaje (pull request 37, his to review), image built; Map: LE-17 and LE-31 closed
 - 2026-12-24 (claude-code): HX-140: project_secrets.py, table `project_secrets`, `_keys` and `_check_keys` in runner.py, `SECRET_NAMES` in ping.py, `also` in secret_scrub.py
-- 2026-12-24 (claude-code): LE-22: learn_code.py, learn_judge.py, `python_check` in learning.py and learn_render.py, static/learn-code.js, table `learn_code`

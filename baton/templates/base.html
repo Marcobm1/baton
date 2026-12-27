@@ -63,6 +63,8 @@
   {% if nav in ('tasks','chat') %}<link rel="stylesheet" href="/static/daily.css?v={{ css_v }}">{% endif %}
   {% if nav != 'learn' %}<link rel="stylesheet" href="/static/thread-list.css?v={{ css_v }}">{% endif %}
   {% block styles %}{% endblock %}
+  {% set with_accounts = nav in ('chat', 'projects', 'settings') and request.state.looks is not defined %}
+  {% if with_accounts %}<link rel="stylesheet" href="/static/agent-accounts.css?v={{ css_v }}">{% endif %}
   {% if nav != 'learn' and not standalone_chat %}<link rel="stylesheet" href="/static/pages-frame.css?v={{ css_v }}">{% endif %}
   {# Before the page scripts (all deferred, so they run in document order). #}
   <script src="/static/icons.js?v={{ css_v }}" defer></script>
@@ -479,6 +481,7 @@
   <div id="jump-list" role="listbox" aria-label="{{ t.jump }}"></div>
 </dialog>
 <script src="/static/workspace-jump.js?v={{ css_v }}" defer></script>
+{% if with_accounts %}{% include "_agent_accounts.html" %}{% endif %}
 </body>
 </html>
 {% endif %}

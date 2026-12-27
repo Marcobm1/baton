@@ -165,7 +165,7 @@
 @container list-tools (max-width: 16.5rem) {
   .lk-search [data-history-label], .lk-view .icon { display: none; }
   .lk-view { display: flex; }
-  .lk-group:has([value="date"]:checked) .lk-view .icon:first-child,
+  .lk-group:has(:is([value="date"], [value="compact"]):checked) .lk-view .icon:first-child,
   .lk-group:has([value="project"]:checked) .lk-view .icon:nth-child(2),
   .lk-group:has([value="archived"]:checked) .lk-view .icon:last-child { display: block; }
 }
@@ -303,6 +303,29 @@
   .thread-item:has(.thread-done):is(:hover, :focus-within) .thread-link:has(.thread-where) .agent-logo { width: 48px; }
 }
 .is-dragging .thread-item, .is-dragging summary { cursor: grabbing; }
+
+/* Compact keeps the same links, accessible project names and keyboard order.
+   Search excerpts and rows under a project keep their own layout. */
+.thread-list.is-compact .thread-link:has(> .thread-where:last-child) {
+  display: flex; flex-direction: row; align-items: center; gap: .4rem; min-height: 24px;
+}
+.thread-list.is-compact .thread-link:has(> .thread-where:last-child) > .thread-line { flex: 1; min-width: 0; gap: .35rem; }
+.thread-list.is-compact .thread-where:last-child { display: contents; }
+.thread-list.is-compact .thread-where:last-child::after, .thread-list.is-compact .thread-where:last-child .thread-meta { display: none; }
+.thread-list.is-compact .thread-where:last-child .thread-project { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
+.thread-list.is-compact .thread-where:last-child > :is(:first-child, .thread-dot, .thread-pin) { order: -1; flex: none; }
+.thread-list.is-compact .thread-where:last-child .thread-time { max-width: 36%; }
+/* A labelled status icon already precedes the elapsed time. */
+.thread-list.is-compact .thread-where:last-child .thread-progress { display: none; }
+.thread-list.is-compact .thread-item { padding-block: .2rem; }
+.thread-list.is-compact .thread-item.is-active:not(.is-swiping)::after { inset-block: .4rem; }
+@media (hover: hover) and (min-width: 960px) {
+  .thread-list.is-compact .thread-item:is(:hover, :focus-within) .thread-where:last-child .thread-time { display: none; }
+  .thread-list.is-compact .thread-item:has(.thread-where:last-child) :is(.thread-act, .thread-done) { top: .2rem; }
+}
+@media (max-width: 959px), (pointer: coarse) {
+  .thread-list.is-compact .thread-link:has(> .thread-where:last-child) { min-height: 44px; }
+}
 .ls-drop-line { flex: none; height: 2px; margin: -1px .4rem; border-radius: 999px; background: var(--accent); pointer-events: none; }
 .ls-drops { flex: none; display: flex; gap: .4rem; padding: .5rem .65rem; }
 .ls-drop { flex: 1; display: flex; align-items: center; justify-content: center; gap: .4rem; min-height: 38px; border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); color: var(--muted); font-size: var(--fs-sm); }

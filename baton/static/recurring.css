@@ -1,6 +1,6 @@
 /* HX-52, HX-79: Scheduled. Each one is a row with its switch and its menu, as in T3 Code's settings; the form is the new
    task's box with small buttons under it. What shows in the form comes from the chosen buttons, so it works without scripts. */
-.rt-head > .btn { margin-left: auto; } :is(.recurring-list, .rt-new) { max-width: 56rem; }
+.rt-head > .btn { margin-left: auto; }
 .rt-head .icon, .rt-row .btn .icon { width: 14px; height: 14px; }
 
 /* ---- the list ---- */

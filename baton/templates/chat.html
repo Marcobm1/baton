@@ -31,7 +31,7 @@
 <div class="chat-shell" data-chat-shell>
   <div class="chat-pane">
     <section class="chat is-blank" data-chat-root data-enter="{{ own_enter }}" data-drop="{{ t.chat_drop }}" data-agent="{{ agent }}" data-csrf="{{ csrf }}"
-             {% if is_agent %}data-agents data-container-confirm="{{ '1' if container_confirm else '0' }}" data-sandbox-ready="{{ '1' if oc.sandbox_ready else '0' }}" data-sandbox-setup="{{ oc.sandbox_setup or '' }}" data-confirm-setup="{{ oc.confirm_setup if oc.confirm_setup is defined else (oc.sandbox_setup or '') }}"{% else %}data-chat{% endif %}>
+             {% if is_agent %}data-agents {% if oc.sandbox_pending %}data-setup-pending="{{ t.ac_sandbox_failed }}" {% endif %}data-container-confirm="{{ '1' if container_confirm else '0' }}" data-sandbox-ready="{{ '1' if oc.sandbox_ready else '0' }}" data-sandbox-setup="{{ oc.sandbox_setup or '' }}" data-confirm-setup="{{ oc.confirm_setup if oc.confirm_setup is defined else (oc.sandbox_setup or '') }}"{% else %}data-chat{% endif %}>
       <header class="chat-topbar" data-chat-topbar>
         <div class="chat-topbar-main">
           <button type="button" class="btn ghost small sidebar-toggle" data-sidebar-toggle aria-controls="chat-sidebar" aria-expanded="false" aria-label="{{ t.chat_history }}">{{ icon('sidebar') }}</button>
@@ -198,6 +198,7 @@
             <div class="empty-state" data-empty-state="chat-setup">
               <span class="empty-icon" aria-hidden="true">{{ icon('chat') }}</span>
               <h3 class="empty-title">{{ t.empty_chat_setup_title }}</h3>
+              <button type="button" class="btn ghost small" data-accounts-open title="{{ t.ac_open }}" aria-label="{{ t.ac_open }}">{{ icon('plug') }}<span>{{ t.ac_open }}</span></button>
               {% if is_agent %}
                 {% if oc.off %}<p class="empty-body">{{ t.agv_chat_off.format(agent=agents[agent]) }} <a href="/settings#agent-{{ agent }}">{{ t.agv_turn_on }}</a></p>
                 {% elif not oc.available %}<section class="agent-wrong" data-agent-health="{{ agent }}" data-stays role="status"><p>{{ t['ag_unavailable' ~ suffix] }}</p></section>
@@ -286,6 +287,7 @@
               <h3 class="empty-title">{{ t.empty_chat_title }}</h3>
               {% endif %}
               {% if can_chat %}<button type="button" class="empty-debate" data-debate-quick title="{{ t.cd_name }} · /debate">{{ icon('townhall') }}{{ t.cd_unnamed }}</button>{% endif %}
+              {% if can_chat and not aide %}<button type="button" class="empty-debate empty-accounts" data-accounts-open aria-label="{{ t.ac_open }}" title="{{ t.ac_open }}">{{ icon('plug') }}<span>{{ t.ac_open }}</span></button>{% endif %}
               <details class="chat-ideas">
                 <summary><span class="ideas-long">{{ t.empty_chat_ideas }}</span><span class="ideas-short">{{ t.cd_ideas }}</span></summary>
                 <p class="empty-body">{{ empty_text }}</p>
@@ -366,7 +368,7 @@
                 <button type="button" class="cc-chip" data-cc-chip="preset" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.chat_preset }}"></button>
                 {% endif %}
             </div>
-            <div id="cc-popover" class="cc-popover" data-cc-popover hidden role="dialog"></div>
+            <div id="cc-popover" class="cc-popover" data-cc-popover hidden role="dialog" data-no-match="{{ t.agm_no_match }}"></div>
           </form>
           {% if is_agent %}<div id="ctx-card" class="ctx-card" popover role="dialog" aria-label="{{ t.ctx_window }}" data-own="{{ own_compact }}"></div>{% endif %}
           <div class="composer-status composer-kbd small muted" data-composer-status>
@@ -396,6 +398,7 @@
     <script src="/static/review-loader.js?v={{ css_v }}" defer></script>
     <script id="chat-bootstrap" type="application/json">{{ dict(list_first, **{'active_thread': active_thread, 'selected_folder': selected_folder, 'aide': aide, 'proposal': proposal, 'linked_prompt': linked_prompt, 'linked_hidden': linked_hidden, 'linked_model': linked_model, 'shared': 'shared' in request.query_params, 'starts': starts, 'chosen_here': chosen_here, 'favourites': oc.fav or [], 'fast': oc.fast or [], 'new_models': oc.new or [], 'linked_docs': linked_docs or [], 'goal_checks': goal_checks or {}})|tojson }}</script>
     <script src="/static/code-colour.js?v={{ css_v }}" defer></script>
+    <script src="/static/chat-models.js?v={{ css_v }}" defer></script>
     <script src="/static/chat-common.js?v={{ css_v }}" defer></script>
     <script src="/static/diagram.js?v={{ css_v }}" defer></script>
     <script src="/static/frame.js?v={{ css_v }}" defer></script>

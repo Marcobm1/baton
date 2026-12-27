@@ -197,6 +197,16 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 /* TL-20: the quota left beside the model, and "May be cold" beside Send. */
 .cc-quota { text-decoration: none; cursor: pointer; font-variant-numeric: tabular-nums; }
 .cc-quota:hover { text-decoration: none; }
+/* Keep the reset and age in the same readable sentence, even with XL text. */
+.chat .chat-options .cc-quota { display: inline-block; width: fit-content; max-width: 100%; height: auto;
+  font-weight: 400; line-height: 1.45; padding: .25rem .5rem; border-radius: var(--radius-sm);
+  white-space: normal; text-wrap: pretty; overflow-wrap: anywhere; }
+.chat-options .cc-quota > strong { font-weight: 600; }
+.chat .composer:not(.options-open) .chat-options .cc-quota:not(.is-bad, .is-warn) { display: none; }
+.chat .chat-options .cc-quota[hidden] { display: none; }
+@media (max-width: 640px), (pointer: coarse) {
+  .chat .chat-options .cc-quota { min-height: 44px; align-content: center; }
+}
 /* "May be cold" takes a row of its own just above the chips and Send, not the chips' room. */
 .composer-bar:has(.cc-cold:not([hidden])) { flex-wrap: wrap; }
 .cc-cold { display: flex; align-items: center; gap: .35rem; order: -1; flex: 1 1 100%; min-height: 1.8rem;
@@ -897,6 +907,41 @@ body.page-chat main { flex: 1; min-height: 0; max-width: none; margin: 0;
 .cc-pop-foot .cc-pop-tabs { padding: 0; border: 0; }
 .cc-pop-more { display: flex; align-items: center; gap: .5rem; min-height: 28px; padding: 0 .35rem; border: 0; border-radius: var(--radius-xs); background: none; color: var(--muted); font: 400 var(--fs-md)/1.4 var(--sans); cursor: pointer; } .cc-pop-more:hover { background: var(--row-hover); color: var(--ink); filter: none; } .cc-pop-more .icon { width: 15px; height: 15px; } @media (pointer: coarse) { .cc-pop-more { min-height: 44px; } }
 [data-chat-options] .icon:last-child { display: none; transform: none; width: 1.05rem; height: 1.05rem; }
+
+/* HX-145. A provider and its models share the menu. Leave the star a separate
+   keyboard target while highlighting the full row. */
+.cc-popover:is([data-picker="agent"], [data-picker="model"]) { width: min(25rem, 100%); background: var(--raised); border-radius: .875rem; }
+.cc-popover[data-picker="model"] :is(.cc-pop-head, .cc-pop-foot) { background: transparent; }
+.cc-popover[data-picker="model"] .cc-pop-body { scroll-padding-block-start: 3.25rem; }
+.cc-popover[data-picker="model"] .cc-pop-search { position: sticky; top: 0; z-index: 1; background: var(--panel); }
+.cc-popover .cc-pop-opt:has(.agent-logo, .icon) .cc-pop-opt-main { flex: 1; }
+.cc-popover .cc-pop-opt .agent-logo, .cc-provider .agent-logo { width: 16px; height: 16px; }
+.cc-popover .cc-pop-row { border-radius: var(--radius-sm); }
+.cc-popover .cc-pop-row:is(:hover, :focus-within) { background: var(--row-hover); }
+.cc-popover .cc-pop-row:has(.is-active) { background: var(--accent-soft); }
+.cc-popover .cc-pop-row .cc-pop-opt { background: transparent; }
+.cc-popover .cc-pop-opt { padding: .5rem .6rem; font-size: var(--fs-md); }
+.cc-popover .cc-pop-foot .cc-pop-tab { flex: 1 1 auto; min-height: 28px; }
+.cc-popover .cc-pop-foot .cc-pop-tabs { padding: .125rem; gap: .125rem; background: var(--row-hover); border-radius: var(--radius-sm); }
+.cc-popover .cc-pop-foot .cc-pop-tab:not(.is-active) { border-color: transparent; }
+.cc-popover .cc-pop-foot .cc-pop-tab.is-active { color: var(--ink); background: var(--raised); border-color: var(--line); }
+.cc-providers { flex: none; display: flex; padding: .35rem; gap: .15rem; border-bottom: 1px solid var(--line); }
+.cc-provider { display: flex; flex: 1 0 auto; align-items: center; justify-content: center; gap: .45rem; color: var(--ink);
+  padding: .35rem .5rem; border: 0; border-radius: var(--radius-sm); background: none; font: 500 var(--fs-md)/1.4 var(--sans); }
+.cc-provider .cc-provider-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cc-provider:hover { background: var(--row-hover); filter: none; }
+.cc-provider[aria-pressed="true"] { flex: 3 1 auto; min-width: 0; background: var(--row-on); }
+.cc-provider[aria-pressed="false"] .cc-provider-name { display: none; }
+.cc-provider-note { color: var(--muted); font-size: var(--fs-md); margin: .65rem; }
+.cc-popover .cc-pop-body[hidden], .cc-popover .cc-pop-foot[hidden] { display: none; }
+@media (max-width: 640px), (pointer: coarse) {
+  .cc-provider { min-width: 44px; min-height: 44px; }
+  .cc-popover .cc-pop-foot .cc-pop-tab { min-height: 40px; }
+  .cc-popover[data-picker="model"] .cc-pop-search { font-size: var(--fs-field); }
+}
+@media (max-width: 599px) {
+  .cc-popover:is([data-picker="agent"], [data-picker="model"]) { width: auto; }
+}
 
 /* HX-13: actions under an answer. The last answer keeps them in sight; the older ones show
    an icon each, and with a mouse only when he points at the answer. */

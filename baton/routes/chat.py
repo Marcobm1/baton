@@ -480,19 +480,25 @@ async def chat_page(
     elif agent in ("gemini", "claude-code", "codex"):
         finder = {"gemini": ctx.find_agy_fn, "claude-code": ctx.find_claude_fn, "codex": ctx.find_codex_fn}[agent]
         if finder():
-            list_first, listed, folders, sessions, setup = await asyncio.gather(
+            # A provider switch can paint the draft while Docker checks its volume.
+            # Only the display is deferred. Starting a turn still verifies the mode.
+            pending = (request.query_params.get("switch") == "1" and not active_thread
+                       and not of_aide and own_start.get("mode") != "full")
+            probes = [] if pending else [asyncio.to_thread(ctx.agent_chats.sandbox_setup, agent)]
+            list_first, listed, folders, sessions, *results = await asyncio.gather(
                 initial,
                 asyncio.to_thread(groups, ctx, agent, *in_use),
                 asyncio.to_thread(ctx.folder_choices),
                 asyncio.to_thread(ctx.agent_chats.sessions, agent),
-                asyncio.to_thread(ctx.agent_chats.sandbox_setup, agent),
+                *probes,
             )
+            setup = results[0] if results else None
             oc = {
                 "available": True,
                 "folders": folders,
                 "groups": listed["groups"], "model_labels": listed["labels"], "efforts": listed["efforts"], "fav": listed["fav"], "fast": listed["fast"], "new": listed["new"],
-                "sandbox_ready": not setup,
-                "sandbox_setup": setup_text(ctx.t, setup),
+                "sandbox_ready": setup == [], "sandbox_pending": pending,
+                "sandbox_setup": ctx.t["ac_sandbox_wait"] if pending else setup_text(ctx.t, setup),
                 "sessions": sessions,
             }
         else:

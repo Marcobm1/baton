@@ -2165,6 +2165,26 @@ with Chromium enabled. Production account behaviour is unchanged.
 Check the five Baton jobs before merging. Matched visual approval and device checks
 remain open. HF-10 follows with adaptive details, child views and checks for stale PR data.
 
+## HF-10 | Adaptive details and child views (2026-12-27)
+
+Baton [#603](https://github.com/Marcobm1/baton/pull/603) merged as `4ce395f1` after
+all five checks passed on `ce727d8a`. Both HF-10 branches use `codex/hf10-details`.
+[Client PR #7](https://github.com/Marcobm1/huo-client/pull/7) builds on client PR #6.
+The Baton workflow pins [the client revision](https://github.com/Marcobm1/huo-client/commit/fa84852f7cb23ee10dfcdb0a7ccb28342b292014).
+The client stack stays open with inherited Actions disabled.
+
+The [details record](huo-fork/details.md) covers the original adaptive card, sheet,
+tabs and child header. Open the fourth pull request, then switch from a completed
+worker to a waiting worker without a pull request. The test host uses real task to
+thread links in a disposable database. All content and checks are synthetic. No
+live actions, production routes or updater changes are included.
+
+The local build, 23 Node tests and 164 focused Python checks passed, including nine
+new Chromium cases. They cover keyboard and touch, preserving the draft and reading
+position, delayed reads, the transition to a sheet and 320 px with XL type.
+Check all five Baton jobs before merging. Matched visual approval and device checks
+remain open. HF-11 covers the virtual timeline. HF-21 covers live worker relationships.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

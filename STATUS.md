@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Port adaptive details and child views (HF-10)"
+next: "Port the conversation timeline (HF-11)"
 updated: 2026-12-27
 updated_by: codex
 open_source: true
@@ -27,8 +27,8 @@ links:
 
 ## Next
 ### Client pilot (HF)
-- [ ] [HF-10] Port adaptive details and child views (after: HF-08, HF-09)
-  [Plan](docs/huo-fork.md). Adapt the details card, tabs and child panel. Check the fourth PR, narrow sheet, draft retention and stale checks on child switches.
+- [ ] [HF-11] Port the conversation timeline (after: HF-10)
+  [Plan](docs/huo-fork.md). Adapt the virtual list to message IDs. Load older turns on demand. Check the reading anchor across resizes, prepends and late images. Verify search, selection, copy and read-aloud beyond mounted rows.
   Repo: Marcobm1/huo-client
   Recommended: codex, gpt-6.2-sol, high
 ### Huo 2.0 (HX)
@@ -146,9 +146,9 @@ links:
 - 2026-12-22 (Marco): a desktop app and an Android app, told of each change; they are a shell (Electron, Kotlin) around the same pages ([contract](docs/apps.md)).
 
 ## Log
+- 2026-12-27 (codex): [HF-10](docs/huo-fork/details.md) adds adaptive details, pull request checks, changes and linked worker tabs to the read-only pilot. The parent keeps its draft and reading position.
 - 2026-12-27 (codex): [HF-09](docs/huo-fork/commands.md) adds command search, keyboard focus and deep links to the read-only pilot. The UX-02 test now covers disabling a queued or running account check.
 - 2026-12-27 (codex): [HF-08](docs/huo-fork/history.md) adds history, previews, search and in-tab organisation to the pilot. HX-62 and HX-69 tests now match each permission card to its pending request.
 - 2026-12-27 (codex): [HF-07](docs/huo-fork/frame.md) opens Projects with one adjustable sidebar. [AO-23](docs/agents-plan.md#ao-23) holds stacked notices under the pointer. The terminal search test counts output independently of shell echo.
 - 2026-12-27 (codex): [HF-06](docs/huo-fork/controls.md) brings shared controls to the isolated client. [The chat counter](docs/design.md#reading-and-navigating-the-workspace-hx-142-2026-12-26) waits for folder restoration to avoid a duplicate read.
 - 2026-12-27 (codex): [HF-05](docs/huo-fork/appearance.md) brings original colour, type and glass rules to the pilot and verifies the storage notice while a chat loads.
-- 2026-12-27 (codex): [HF-01 to HF-04](docs/huo-fork/pilot.md) pin the isolated Huo fork, measure the existing UI, test read-only chat and fix stale focus on file links.

@@ -28,6 +28,7 @@ def controls(request, origin, chromium, viewport):  # noqa: F811
         "/api/chat-threads?done=1000", "/api/chat-threads?archived=true", "/api/chat-threads?q=navigation",
         "/api/chat-threads?q=checksum", "/api/chat-threads?q=focus", "/api/pilot-resources",
         "/chat?agent=codex&thread=pilot-a", "/tasks/pilot-review", "/p/sample/atlas",
+        "/api/pilot-details/pilot-a", "/api/pilot-details/pilot-b", "/api/pilot-details/pilot-empty",
         "/chat/pilot-archive", "/chat/unknown", "/files/pilot-guide", "/settings", "/workbench",
     )}
     allowed.update(origin + f"/api/chat-threads/pilot-{key}/card" for key in ("a", "b", "empty", "done", "archive"))

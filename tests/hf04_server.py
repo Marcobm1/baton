@@ -13,14 +13,16 @@ from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 import uvicorn
 
-from baton import db, marks, projects
+from baton import db, marks, projects, task_questions
 from baton.chat_history import ChatHistory
 from baton.machines import MachineStore
 from baton.routes import chat
-from baton.task_store import Task, TaskStore
+from baton.task_store import Task, TaskStore, pr_number
 
 _COPY = {"key": "sample/atlas@ab12cd34", "label": "Atlas", "branch": "layout", "fork": ""}
 _REFERENCE = 1_798_344_000
+# Fixed CI snapshots. The fixture never contacts a forge.
+_CHECKS = {42: "passed", 43: "passed", 44: "failed", 45: "pending"}
 _PAGES = (
     "/", "/index.html", "/chat", "/chat/{id}", "/agents", "/workbench",
     "/projects", "/projects/{id}", "/p/{id}", "/p/{owner}/{repo}",
@@ -68,15 +70,40 @@ def _seed(data: Path) -> None:
         ]),
     ]
     projects.change(data, "sample/atlas", name="Atlas")
+
+    def completed(key, title, agent, model, number, request, summary, added, removed):
+        when = _REFERENCE + (number - 42) * 60
+        return Task(
+            id=key, repo="sample/atlas", title=title, details=request, agent=agent, model=model,
+            where="local", status="done", created_at=when, finished_at=when + 10, chat_thread_id="pilot-a",
+            summary=summary, pr_url=f"https://github.com/sample/atlas/pull/{number}", merged=number in {42, 43},
+            diff_stat={"files": 2, "insertions": added, "deletions": removed},
+        )
+
     TaskStore(data).save_many([
+        completed("pilot-review", "Align the workspace", "codex", "Astra", 42,
+                  "Align the conversation and draft area with the project header.",
+                  "Aligned the conversation and draft area with the project header.", 86, 24),
         Task(
-            id="pilot-review", repo="sample/atlas", title="Align the workspace", details="", agent="codex",
-            where="local", status="done", created_at=_REFERENCE, finished_at=_REFERENCE + 10, chat_thread_id="pilot-a",
-            summary="Aligned the conversation and draft area with the project header.",
-            pr_url="https://github.com/sample/atlas/pull/42", merged=True,
+            id="pilot-access", repo="sample/atlas", title="Review visual snapshots",
+            details="Compare the mobile layout at both text sizes.", agent="claude-code", model="Opus",
+            where="local", status="running", created_at=_REFERENCE + 30, chat_thread_id="pilot-a",
+            summary="The larger text now wraps without clipping the controls.",
+            questions=[{"id": "snapshots", "state": "pending", "text": "Approve the updated mobile snapshots?",
+                        "options": ["Approve", "Revise"], "asked_at": _REFERENCE + 31, "deadline": _REFERENCE + 300}],
         ),
+        completed("pilot-keys", "Restore keyboard focus", "gemini", "Neon", 43,
+                  "Return focus to the selected conversation after closing search.",
+                  "Restored keyboard focus when search closes.", 32, 9),
+        completed("pilot-tabs", "Keep related tabs open", "codex", "Astra", 44,
+                  "Keep related tabs open when switching workers.",
+                  "Kept both tabs open. The keyboard navigation check needs review.", 23, 11),
+        completed("pilot-sheet", "Fit the mobile sheet", "claude-code", "Opus", 45,
+                  "Keep the panel within the mobile viewport.",
+                  "Adjusted the sheet height for small screens.", 17, 4),
         Task(
-            id="pilot-notes", repo="sample/atlas", title="Prepare release notes", details="", agent="claude-code",
+            id="pilot-notes", repo="sample/atlas", title="Prepare release notes",
+            details="Summarise the workspace changes.", agent="claude-code", model="Opus",
             where="local", status="queued", created_at=_REFERENCE - 60, chat_thread_id="pilot-b",
             summary="Describe the new shortcuts and saved reading position.",
         ),
@@ -103,6 +130,25 @@ def _seed(data: Path) -> None:
         conn.execute("UPDATE chat_threads SET pinned_at = ?, pull = 'sample/atlas#42 merged' WHERE id = 'pilot-a'", (_REFERENCE,))
 
 
+def _worker(task: Task) -> dict:
+    # Freeze the decision at the same instant for both the offline and loopback samples.
+    pending = task_questions.pending(task.questions, now=_REFERENCE + 200)
+    status = task.status
+    if status == "running":
+        status = "waiting" if pending else "working"
+    pull = None
+    if task.pr_url:
+        number = pr_number(task.pr_url)
+        pull = {"number": number, "title": task.title, "checks": _CHECKS[number], "merged": task.merged}
+    diff = task.diff_stat or {}
+    return {
+        "id": task.id, "title": task.title, "agent": task.agent, "model": task.model,
+        "status": status, "summary": task.summary, "request": task.details,
+        "decision": pending["text"] if pending else "", "pull": pull,
+        "added": diff.get("insertions", 0), "removed": diff.get("deletions", 0),
+    }
+
+
 class _PilotHistory(ChatHistory):
     def list_threads(self, **filters):
         # A regular Huo page gets copy branches from its folder list at startup.
@@ -126,6 +172,19 @@ def _pilot_app(data: Path, dist: Path | None) -> FastAPI:
     app.get("/api/chat-threads")(chat.chat_threads_list)
     app.get("/api/chat-threads/{thread_id}/card")(chat.chat_thread_card)
     app.get("/api/chat-threads/{thread_id}")(chat.chat_threads_get)
+
+    @app.get("/api/pilot-details/{thread_id}")
+    def details(thread_id: str):
+        ctx = app.state.ctx
+        if not ctx.chat_history.who(thread_id):
+            raise HTTPException(404)
+        workers = [_worker(task) for task in ctx.store.for_thread(thread_id)]
+        return JSONResponse({
+            "id": thread_id, "workers": workers,
+            "pulls": [worker["pull"] for worker in workers if worker["pull"]],
+            "added": sum(worker["added"] for worker in workers),
+            "removed": sum(worker["removed"] for worker in workers),
+        }, headers={"Cache-Control": "no-store"})
 
     @app.get("/api/pilot-resources")
     def resources():

@@ -90,11 +90,18 @@ def test_recover_finishes_the_pr_without_an_agent(tmp_path, calls):
     runner = build(tmp_path)
     caught(runner)
     finished = []
-    runner.on_finished = finished.append
+    notified = threading.Event()
+
+    def on_finished(task):
+        finished.append(task)
+        notified.set()
+
+    runner.on_finished = on_finished
     assert runner.recover() == []                     # nothing to report as interrupted
     assert calls["finish"] == []                      # building the app starts no work
     runner.dispatch()                                 # the server's start-up does
-    join(runner)
+    # The worker leaves _threads before calling on_finished, so joining a snapshot can miss it.
+    assert notified.wait(5), "The resumed PR did not deliver its completion notice"
     task = runner.store.get("t1")
     assert calls["finish"] == ["t1"] and calls["agents"] == []
     assert task.status == "done" and task.merged and task.message == "Done: merged into main."

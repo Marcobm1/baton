@@ -2050,13 +2050,16 @@ the first four slices. Keep HF-05 onward and TC-15 outside this pilot.
 - [HF-02](huo-fork/baseline.md) passed six Chromium runs and produced 42 synthetic
   captures outside Git. A 390px focus race in the original browser job reproduced
   locally. The fix and the deterministic keyboard regression passed with the tools suite.
-- [HF-01, HF-03 and HF-04](huo-fork/pilot.md) stage a six-file source boundary and a
-  web-only experiment. Three adapter tests and two HTTP checks passed. The adapter read
-  the two saved threads, an empty thread and a missing ID through the temporary server.
-  [Build on 690cb88a](https://github.com/Marcobm1/baton/actions/runs/52110406887) passed
-  nine Python tests. The sample worked offline at 390 and 1440 in light and dark.
-  Follow-up keeps copy in the message row. Check the latest job before merging.
-  HF-01 still needs a confirmed destination and a persistent fork ancestry check.
+- [HF-01, HF-03 and HF-04](huo-fork/pilot.md) use [client PR #1](https://github.com/Marcobm1/huo-client/pull/1)
+  at `c0a77b57` against `huo`. Ancestry and disabled fork Actions were verified.
+  Baton pins the web client and compares the exported text and icon. A clean offline
+  build, three adapter tests, two HTTP checks and seven Chromium cases passed locally.
+  Drafts, selection and scroll survived switching. Empty and missing threads stayed
+  isolated. The standalone sample passed at 320, 390, 1440 and 1920 in both themes.
+- Ubuntu exposed a viewport assertion that could miss overflow and a completion race
+  in an existing recovery test. Compare with the requested width and wait for the
+  actual callback. Both targeted cases passed locally. Check all five jobs on #598
+  and review the isolated sample before taking on the next client slice.
 - No application cutover, account connection or desktop build. Keep automatic updates,
   existing clients and production permissions unchanged. Recheck all gates before merge.
 

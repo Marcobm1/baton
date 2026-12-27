@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Establish fork ancestry and isolate inherited workflows (HF-01)"
+next: "Add execution dashboard (TC-15)"
 updated: 2026-12-27
 updated_by: codex
 open_source: true
@@ -27,9 +27,7 @@ links:
 
 ## Next
 ### Client pilot (HF)
-- [ ] [HF-01] Establish fork ancestry and isolate inherited workflows
-  [Boundary](docs/huo-fork/pilot.md). After owner choice of destination, verify ancestry and repeat the six-file isolated build in the fork.
-  Recommended: codex, gpt-6.2-sol, high
+- [x] [HF-01] 2026-12-27 [Verify the public fork's ancestry and disable inherited workflows](docs/huo-fork/pilot.md)
 - [x] [HF-02] 2026-12-27 [Measure the existing client in six browser configurations](docs/huo-fork/baseline.md)
 - [x] [HF-03] 2026-12-27 [Build the isolated web sample and verify the original controls](docs/huo-fork/pilot.md)
 - [x] [HF-04] 2026-12-27 [Switch saved conversations without losing local drafts or position](docs/huo-fork/pilot.md)
@@ -148,7 +146,7 @@ links:
 - 2026-12-20 (Marco): shift left (check > skill > repo > global > nota); Huo writes a global rule only on his click ([docs](docs/shift-left.md)).
 
 ## Log
-- 2026-12-27 (codex): [First client pilot](docs/huo-fork/pilot.md) stages the read-only experiment, records the existing UI and fixes stale focus on file links.
+- 2026-12-27 (codex): [HF-01 to HF-04](docs/huo-fork/pilot.md) pin the isolated Huo fork, measure the existing UI, test read-only chat and fix stale focus on file links.
 - 2026-12-27 (codex): UX-01 to UX-06 keep drafts on switches, check PC and container, share selectors and navigate diffs. [Browser follow-up](docs/huo-workspace.md#local-verification) keeps streamed updates local and checks all four looks.
 - 2026-12-27 (codex): HX-145 adapts the model picker, defers Docker on switches, checks local sign-ins and aligns the list layouts ([plan](docs/huo-workspace.md))
 - 2026-12-27 (codex): HX-144 combines the history controls, makes Details optional and compacts everyday lists and debate results ([captures](docs/design.md#what-fits-on-screen))

@@ -1,18 +1,18 @@
 # Huo as a fork · proposal for review
 
-**27 December 2026 · Phase 1 in progress.** The owner selected HF-01 through HF-04. See the [pilot record](huo-fork/pilot.md) and [existing UI baseline](huo-fork/baseline.md). HF-05 through HF-44 are proposals. No cutover is scheduled. Keep [STATUS](../STATUS.md) authoritative.
+**27 December 2026 · Phase 1 in review.** HF-01 through HF-04 cover the [independent fork](https://github.com/Marcobm1/huo-client), the existing UI and the read-only sample. See the [pilot record](huo-fork/pilot.md) and [existing UI baseline](huo-fork/baseline.md). HF-05 through HF-44 are proposals. No cutover is scheduled. Keep [STATUS](../STATUS.md) authoritative.
 
 [Whole-tree audit](huo-fork/audit.md) · [Source comparison](huo-fork/sources.md) · [Coverage and exclusions](huo-fork/coverage.md) · [Huo method and path register](huo-fork/routes.csv) · [Original comparison](t3code-parity.md) · [Last shipped pass](huo-workspace.md#delivery-plan)
 
-## Decision to make
+## Client and service boundary
 
-**Give Huo a real fork with upstream Git history.** Start the product client at [pingdotgg/t3code, d43d9ad1](https://github.com/pingdotgg/t3code/tree/d43d9ad183ea79ce10ec74cb86e14270cdf854f7). Keep [Marcobm1/baton, 75770ae8](https://github.com/Marcobm1/baton/tree/75770ae8f1a808cf34a02c9c35f47d1c2ab30a99) as the service, data owner and distribution point for existing installations. The fork becomes the source of the new Huo interface. One service runs agents, owns permissions and records history.
+**Huo now has a fork with upstream Git history.** The pilot starts at [pingdotgg/t3code, d43d9ad1](https://github.com/pingdotgg/t3code/tree/d43d9ad183ea79ce10ec74cb86e14270cdf854f7). Keep [Marcobm1/baton, 75770ae8](https://github.com/Marcobm1/baton/tree/75770ae8f1a808cf34a02c9c35f47d1c2ab30a99) as the service, data owner and distribution point for existing installations. The fork becomes the source of the new Huo interface. One service runs agents, owns permissions and records history.
 
 This changes the earlier [reference-only approach](huo-2.md). Keep its interaction and safety rules. Use the actual React components, layouts, styles and tests, maintaining small, traceable changes on top. A second round of isolated CSS patches would leave Huo maintaining its own implementation of every interaction. Starting both complete servers would introduce two authorities for a thread, an approval and a working copy.
 
 ### What changed after following the imports
 
-The [complete static pass](huo-fork/audit.md) verified all 41,599 paths and parsed 33,718 JavaScript and TypeScript files. The first prototype should isolate the class helper used by the composer. Even a button imports the draft store indirectly. A source graph experiment reduces that coupling from 46 of 56 basic controls to 12 of 56. This is a feasibility clue. It cannot predict browser performance.
+The [complete static pass](huo-fork/audit.md) verified all 41,599 paths and parsed 33,718 JavaScript and TypeScript files. The first prototype isolates the class helper used by the composer. Even a button imports the draft store indirectly. A source graph experiment reduces that coupling from 46 of 56 basic controls to 12 of 56. This is a feasibility clue. It cannot predict browser performance.
 
 Three other findings affect the sequence. Start translation and state adapters before feature panels. Keep Huo's preview delay independent of preparing a conversation for a likely click. Test the four-PR reference against the current three-PR preview limit before promising a complete list.
 
@@ -24,7 +24,7 @@ Use the supplied screenshots as private visual references. Recreate their four *
 
 | Decision | Recommended starting point | Cost or trade-off |
 | --- | --- | --- |
-| Source | A separate GitHub fork on an owner-approved name, branch and visibility. Record the upstream parent. No replacement of `baton` or change to its remotes. | Two repositories need a versioned release contract. |
+| Source | Public `Marcobm1/huo-client`, branch `huo`, parent `d43d9ad1`. Its inherited automation is disabled. The Baton remotes stay unchanged. | Two repositories need a versioned release contract. |
 | Backend | FastAPI remains the only live backend. Adapt the fork's components at the client boundary. | The largest uncertainty is reconciling thread state across transports. Prove this before porting every screen. |
 | Visual default | Neutral light/dark with system mode for new profiles. Add **Huo** as a first-class palette with Paper and Night. Respect existing explicit choices, contrast, widths and text size. | Existing users keep their familiar appearance. Offer a one-action preview and restore. |
 | Navigation | Keep Projects at `/` and existing deep links. Use one sidebar, an accessible workspace switcher and command search. Preserve a shortcut to Inbox and pending approvals. | Removing the permanent icon rail must not bury daily actions. Check discovery before switching defaults. |
@@ -174,4 +174,4 @@ Evaluate the same temporary projects, locale, font scale, viewport, display scal
 - Current exclusions remain explicit in [the parity review](t3code-parity.md#stays-out-and-why). Keep outside-session import deferred, guest links and Android emulation out, and Learn-to-project linking for later. Leave HX-129, GN-213, the even-pace marker and “Sessions” undecided. TC-15 remains independent.
 - Acceptance requires a demonstration of the four supplied states with invented data and a working Huo-only flow, a refusal case, a cold restart and a return to the previous client. Live provider sign-ins, a physical phone, installation and product cutover remain owner decisions.
 
-**Next review.** Inspect the isolated sample, compare its source manifest with the audit and verify the fork destination before moving beyond the initial four slices. Keep the existing app in place.
+**Next review.** Try the offline sample. The isolated controls work without the draft store. The full sidebar and editor still need adapters. Review HF-05 next and keep the existing app in place.

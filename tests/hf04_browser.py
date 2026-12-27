@@ -72,7 +72,7 @@ def test_switch_read_only(origin, chromium, width, height, theme):  # noqa: F811
                 row.press("Enter")
 
         def capture(name):
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert page.evaluate("document.documentElement.scrollWidth") <= width
             if folder := os.environ.get("HF04_OUTPUT"):
                 output = Path(folder)
                 output.mkdir(exist_ok=True, parents=True)

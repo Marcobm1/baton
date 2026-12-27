@@ -10,7 +10,7 @@ except what is below under "Stays out".
 
 Huo keeps its own identity. The delivered work below used functional comparison.
 The [fork study](huo-fork.md) proposes using upstream client code with Huo's own palettes
-as an option. The [first four slices](huo-fork/pilot.md) are in progress. The [inventory](huo-fork/coverage.md) assigns
+as an option. The [first four slices](huo-fork/pilot.md) are in review. The [inventory](huo-fork/coverage.md) assigns
 the historical sections to future verification without treating them as current results.
 
 ## Pieces, in order

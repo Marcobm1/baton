@@ -3,7 +3,6 @@ on:
   pull_request:
     paths:
       - ".github/workflows/hf04.yml"
-      - "experiments/hf04/**"
       - "tests/hf04_*.py"
       - "tests/test_hf04_contract.py"
       - "baton/i18n.py"
@@ -23,12 +22,13 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          repository: pingdotgg/t3code
-          ref: d43d9ad183ea79ce10ec74cb86e14270cdf854f7
+          repository: Marcobm1/huo-client
+          ref: c0a77b57a5ed033b4d0b82cab8df164c93aebb8e
           path: .hf-source
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
+            /huo/
             /LICENSE
             /TRADEMARK.md
             /apps/web/src/components/chat/ComposerSurface.tsx
@@ -44,16 +44,16 @@ jobs:
           python-version: "3.13"
       - name: Prepare isolated fixtures and build inputs
         run: |
-          test "$(git -C .hf-source rev-parse HEAD)" = d43d9ad183ea79ce10ec74cb86e14270cdf854f7
-          cp -R experiments/hf04 .hf-source/huo
+          test "$(git -C .hf-source rev-parse HEAD)" = c0a77b57a5ed033b4d0b82cab8df164c93aebb8e
           pip install -e ".[dev]"
           python tests/hf04_export.py .hf-source/huo
+          git -C .hf-source diff --exit-code -- huo/src/catalogue.json huo/src/huo.svg
           python -m playwright install --with-deps chromium
       - name: Verify the inputs and build only the isolated client
         working-directory: .hf-source/huo
         run: |
           node prepare.mjs
-          npm ci --ignore-scripts --no-fund --no-audit
+          npm ci --workspaces=false --ignore-scripts --no-fund --no-audit
           npm test
           npm run build
           node sample.mjs

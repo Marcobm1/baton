@@ -23,6 +23,7 @@ class Choice(BaseModel):
     model_config = ConfigDict(extra="forbid")
     provider: str = Field(min_length=1, max_length=32)
     model: str = Field(min_length=1, max_length=300)
+    effort: str = Field(default="", pattern=r"^[a-z]{0,12}$")
 
 
 class CopyPlan(BaseModel):

@@ -51,3 +51,31 @@
   .fl-step-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: .3rem .9rem 1rem; } .fl-top { grid-template-columns: minmax(0, 1fr); } .fl-value { grid-template-columns: minmax(0, 1fr) auto; } .fl-value > :nth-child(1) { grid-column: 1; } .fl-value > :nth-child(4) { grid-area: 1 / 2; } .fl-value > :is(:nth-child(2), :nth-child(3)) { grid-column: 1 / -1; }
   .fl-edit :is(input:not([type="checkbox"]), select), .fl-tick { min-height: 44px; } .fl-edit :is(input, select, textarea), .fl-dialog textarea, .fl .fl-ask textarea { font-size: var(--fs-field); } .paper-night main .fl-put button { min-height: 36px; } .fl-out > summary { min-height: 32px; } .fl-given > summary { padding: .5rem 0; }
 }
+
+/* UX-05. A long breadcrumb leaves too little room for the workflow title. */
+.fl-parent .icon { display: none; }
+@media (max-width: 29rem) {
+  .mobile-top .fl-parent { display: grid; place-items: center; width: 44px; }
+  .fl-parent .icon { display: block; }
+  .fl-parent > span, .fl-parent + .mobile-loc-sep { display: none; }
+  .fl-parent ~ .mobile-loc-cur { white-space: normal; }
+}
+
+/* When the rail takes up most of a desktop, put the picker above the open item. */
+@media (min-width: 900px) {
+  @container workspace (max-width: 47rem) {
+    .paper-night .fl .fl-runs { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); height: auto; min-height: 0; }
+    .fl .fl-runs > .fl-list {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+      border-right: 0; border-bottom: 1px solid var(--line); max-height: 11rem; padding: .25rem 0 .75rem;
+    }
+    .fl .fl-runs > .fl-one { min-height: 0; padding: .85rem; overflow: visible; }
+    .fl.hp .fl-runs > .hp-home { padding-inline: 0; }
+    .fl .fl-title { flex-wrap: wrap; }
+    .fl .fl-title > div { flex-basis: 100%; }
+    .fl .fl-top { grid-template-columns: minmax(0, 1fr); }
+  }
+}
+@media (max-width: 899px), (pointer: coarse) {
+  .paper-night main .fl :is(.fl-put button, .fl-out > summary, .fl-examples button, .fl-choices button) { min-height: 44px; }
+}

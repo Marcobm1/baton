@@ -89,7 +89,23 @@
       rest.forEach(function (n) { var hit = n.isConnected && (found[nameOf(n)] || outsider(nameOf(n))); if (hit) dress(n, hit); });
     });
   }
-  function open(found) {
+  // Width changes reflow the conversation. Restore the line, not a stale scrollTop.
+  // An intentional scroll or a different thread cancels the return.
+  var back = null;
+  document.addEventListener("huo:thread", function () { back = null; });
+  document.addEventListener("huo:panel", function (event) {
+    if (!back || event.detail) return;
+    var saved = back;
+    back = null;
+    requestAnimationFrame(function () {
+      if (!saved.node.isConnected || !saved.node.getClientRects().length) return;
+      saved.node.focus({preventScroll: true});
+      saved.scroller.scrollTop += saved.node.getBoundingClientRect().top - saved.top;
+    });
+  });
+  function open(found, origin) {
+    var scroller = origin?.closest("[data-chat-scroll]");
+    if (scroller && !found.outside) back = {node: origin, scroller: scroller, top: origin.getBoundingClientRect().top};
     if (found.outside) window.HuoPanel.outside(found.outside, found.line);
     else if (found.folder) window.HuoPanel.open("files", { folder: found.path });
     else window.HuoPanel.open("file:" + found.path, { line: found.line });
@@ -109,12 +125,17 @@
     if (!node || !node._said || String(window.getSelection())) return;
     ev.preventDefault();
     if ((ev.ctrlKey || ev.metaKey) && window.HuoEditor && !node._said.folder && !node._said.outside) window.HuoEditor.open(node._said.path, node._said.line);
-    else open(node._said);
+    else open(node._said, node);
   });
   document.addEventListener("keydown", function (ev) {
     if (ev.key !== "Enter" || !ev.target.classList || !ev.target.classList.contains("is-said-file")) return;
     ev.preventDefault();
-    open(ev.target._said);
+    open(ev.target._said, ev.target);
+  });
+  ["wheel", "pointerdown", "touchstart", "keydown"].forEach(function (name) {
+    document.addEventListener(name, function (event) {
+      if (back && back.scroller.contains(event.target)) back = null;
+    }, {capture: true, passive: true});
   });
   window.HuoFiles = { scan: scan, known: ask, open: open, within: within };
 

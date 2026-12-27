@@ -7,6 +7,18 @@ replace the near-black theme of 2026-11-26 on every page (DS-02), and dropped th
 Graphite restyle (#344). The sections below "Components" are the history of each
 page; where they name an old colour or font, this top part wins.
 
+## Shared controls (UX-01 to UX-06, 2026-12-27)
+
+Night uses neutral surfaces on black, with the Huo accent for actions. A 40px desktop
+header, a floating Details card and three model columns on wide screens follow the
+[desktop reference](huo-workspace.md#desktop-reference). Size controls for the usable pane,
+including the space left by the history column.
+Keep 44px touch targets on small screens. Pin search above the software keyboard and
+return focus on Escape. Let the reader keep its text measure and let lists fill the pane.
+Use the same model search, marks, favourites and reasoning choices in forms and chats.
+Long tool output waits behind a summary. A file path has its own space beside change counts
+and previous and next buttons. [Examples and checks](huo-workspace.md#delivery-plan).
+
 ## Workspace (HX-145, 2026-12-27)
 
 Use the pane edges for lists and grids. Reserve a drag handle only while tasks can move.

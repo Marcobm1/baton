@@ -528,7 +528,7 @@ async def chat_page(
                     alt_agents.append({"id": ag_id, "label": ctx.t[label_key]})
     chat_js = _chat_strings(ctx.t, ctx.lang, agent)
     own = await asyncio.to_thread(own_settings.everything, ctx.settings.data_dir)
-    chat_js |= {"asks_default": own["chat_asks"], "asks_levels": {mode: chat_rules.levels_for(agent, mode) for mode in MODES}}     # HX-62
+    chat_js |= {"asks_default": own["chat_asks"]}     # HX-62
     if own["chat_enter"] == "line":
         chat_js["kbd_hint"] = ctx.t["chat_kbd_hint_line"]
     chat_js |= {"steers": own["chat_busy"] == "steer", "sent_on": ctx.t["more_sent_on"], "sent_open": ctx.t["more_sent_open"]}
@@ -555,7 +555,8 @@ async def chat_page(
         approval=approval, container_confirm=container_confirm, goal_checks=goal_checks,
         disk=os.name, terminal_ready=ctx.terminal_ready, editor_ready=is_agent and await asyncio.to_thread(here, request),
         card_strings={key: text for key, text in under(ctx.t, "cw_", 0).items() if not key.startswith("cw_scope")}
-        | {key: ctx.t[key] for key in ("wb_cmd_terminal", "wb_editor_pick", "wb_git_commit", "wb_changes")},
+        | {key: ctx.t[key] for key in ("wb_cmd_terminal", "wb_editor_pick", "wb_git_commit", "wb_changes",
+                                      "chat_pull_open", "chat_pull_closed", "chat_pull_draft", "chat_pull_merged")},
     )
 
 
@@ -602,6 +603,31 @@ async def _start_with(ctx: AppContext, prefs: dict, own: dict | None = None) -> 
         found = agent_prefs.start_with({**prefs, "chat": mine}, "chat", usable, spent) if mine else ({}, "")
         return found if found[0] else agent_prefs.start_with(prefs, "chat", usable, spent)
     return await asyncio.to_thread(read)
+
+
+def composer_profile(ctx: AppContext, agent: str) -> dict:
+    """Only the provider-specific controls of a fresh chat. No account or container checks."""
+    find = {"gemini": ctx.find_agy_fn, "codex": ctx.find_codex_fn, "claude-code": ctx.find_claude_fn,
+            "opencode": ctx.find_opencode_fn}
+    if agent not in find or agent in ctx.agent_prefs["off"] or not find[agent]():
+        raise HTTPException(409, ctx.t["agm_no_offered"])
+    start = ctx.agent_prefs["chat"]
+    sessions = []
+    for s in ctx.agent_chats.sessions(agent):
+        place = s.get("place") or "host"
+        label = " · ".join((s["title"] or s["session_id"][:12], s["folder_label"],
+                           ctx.t["ag_place_container" if place == "container" else "ag_place_host"]))
+        sessions.append({"id": s["session_id"], "folder": s["folder_key"], "place": place,
+                         "label": label, "model": s["model"], "effort": s["effort"]})
+    return {"agent": agent, "sessions": sessions, "start": start if start.get("agent") == agent else None,
+            "strings": _composer_strings(ctx.t, agent)}
+
+
+def _composer_strings(t: dict[str, str], agent: str) -> dict:
+    suffix = {"opencode": "", "gemini": "_gemini", "claude-code": "_claude", "codex": "_codex"}[agent]
+    return {"starting": t["ag_starting" + suffix], "confirm_help": t["ag_confirm_help" + suffix],
+            "ideas_help": t["ag_empty" + suffix], "setup_wait": t["ac_sandbox_wait"], "setup_failed": t["ac_sandbox_failed"],
+            "asks_levels": {mode: chat_rules.levels_for(agent, mode) for mode in MODES}}
 
 
 def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
@@ -662,7 +688,8 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         "lbl_agent": t["ag_agent"], "lbl_model": t["chat_model"], "lbl_effort": t["chat_effort"],
         "lbl_folder": t["ag_folder"], "locked": t["chat_locked"], "filter_models": t["chat_filter_models"],
         "thinking_s": t["chat_thinking_s"], "thought_for": t["chat_thought_for"],
-        "perm_keys": t["ag_perm_keys"], "diff_unchanged": t["ag_diff_unchanged"],
+        "draft_scope": t["agm_draft_scope"], "perm_keys": t["ag_perm_keys"],
+        **{"diff_" + k: t["ag_diff_" + k] for k in ("unchanged", "prev", "next", "view", "location")},
         "kbd_hint": t["chat_kbd_hint"], "lang": lang,
         "agent_labels": dict(AGENTS),     # GN-166: the links between a chat and the one that carries it on
         "plan": t["ag_plan"], "plan_of": t["ag_plan_of"], "plan_done": t["ag_plan_done"],
@@ -682,9 +709,8 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
         **shift_left_routes.strings(t),   # SL: the button's message and the cards
     }
     if agent in ("opencode", "gemini", "claude-code", "codex"):
-        suffix = {"opencode": "", "gemini": "_gemini", "claude-code": "_claude", "codex": "_codex"}[agent]
         base.update({
-            "starting": t["ag_starting" + suffix], "fixed": t["ag_fixed"], "plan": t["ag_plan"],
+            **_composer_strings(t, agent), "fixed": t["ag_fixed"], "plan": t["ag_plan"],
             "done_reason": t["ag_done_reason"], "closed": t["ag_closed"],
             "ag_effort_missing": t["ag_effort_missing"], "ag_resumed": t["ag_resumed"],
             "web_agent_on": t["wb_web_agent_on"], "web_agent_off": t["wb_web_agent_off"],
@@ -693,7 +719,6 @@ def _chat_strings(t: dict[str, str], lang: str, agent: str) -> dict:
             "full_off_agent": t["ag_full_off_agent"], "full_help_agent": t["ag_full_help_agent"],
             "full_local_only": t["ag_full_local_only"], "full_abliterated": t["ag_full_abliterated"],
             "full_badge": t["ag_full_badge"], "confirm_label": t["ag_confirm"], "full_label": t["ag_full"],
-            "confirm_help": t["ag_confirm_help" + suffix],
             "host_label": t["ag_host"], "host_help": t["ag_host_help"],
             # GN-193: Confirm's "Open web" switch.
             **{"open_web_" + key: t["ag_open_web_" + key] for key in (

@@ -26,7 +26,7 @@ BASE = "http://testserver"
 PAGES = ["/learn", SUBJECT, "/learn/02-statistics", TOPIC, PART1, f"{TOPIC}/02-copies",
          f"{TOPIC}/phase/reading-check", f"{TOPIC}/phase/exercises", f"{TOPIC}/phase/quiz", "/learn/review",
          "/learn/library/glossary", "/learn/library/resources", "/learn/library/glossary/mutable"]
-GROUND = {"light": "rgb(251, 248, 241)", "dark": "rgb(23, 22, 20)"}
+GROUND = {"light": "rgb(251, 248, 241)", "dark": "rgb(0, 0, 0)"}
 
 # Every text node's colour against the background it sits on (parents' backgrounds
 # blended in order), as WCAG 2 contrast. Clipped screen-reader text is left out.

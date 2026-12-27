@@ -53,5 +53,6 @@
   {% endfor %}
   </div>
 </section>
+{% include "_model_picker.html" %}
 <script id="agent-strings" type="application/json" data-csrf="{{ csrf }}">{{ agent_words()|tojson }}</script>
 <script src="/static/agent-tools.js?v={{ css_v }}" defer></script>

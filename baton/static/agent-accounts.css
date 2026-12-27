@@ -1,25 +1,50 @@
-/* HX-145. Sessions on the machine that runs the agents. */
-.accounts { width: min(28rem, calc(100vw - 1.5rem)); max-height: 90dvh; padding: 1rem 1.15rem; overflow: auto;
+/* UX-02. Local and isolated sessions, both on the machine that runs Huo. */
+.accounts { width: min(32rem, calc(100vw - 1.5rem)); max-height: 92dvh; padding: .8rem 1.15rem; overflow: auto;
   background: var(--raised); border: 1px solid var(--line-strong); color: var(--ink);
-  border-radius: 1rem; box-shadow: var(--shadow); font: 400 var(--fs-md)/1.45 var(--sans); }
+  border-radius: var(--radius-card); box-shadow: var(--shadow); font: 400 var(--fs-md)/1.45 var(--sans); }
 .accounts::backdrop { background: color-mix(in srgb, var(--bg) 55%, transparent); backdrop-filter: blur(4px); }
-.accounts header, .accounts footer { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.accounts header, .accounts footer, .account-head {
+  display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 .accounts h2 { margin: 0; font-size: 1rem; }
-.accounts p { color: var(--muted); margin: .4rem 0 .85rem; }
-.accounts section { display: grid; align-items: center; grid-template-columns: auto minmax(0, 1fr) auto; gap: .6rem;
-  padding: .8rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
-.accounts .agent-logo { width: 20px; height: 20px; }
-.accounts [data-account-status] { color: var(--muted); font-size: var(--fs-sm); }
-.accounts [data-account-state="ready"] [data-account-status] { color: var(--ok); }
-.accounts .account-use { grid-column: 1 / -1; }
+.accounts p { color: var(--muted); margin: .35rem 0 .75rem; font-size: var(--fs-sm); }
+.accounts section { padding: .6rem 0 .75rem; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.accounts .agent-logo { width: 18px; height: 18px; flex: none; }
+.account-name { flex: 1; color: var(--muted); }
+.account-head strong { color: var(--ink); }
+.accounts .btn { justify-content: center; }
+.accounts [data-account-retry] { padding: .3rem; aspect-ratio: 1; }
+.accounts [data-account-retry]:not(:hover,:focus-visible) { border-color: transparent; }
+.accounts [aria-disabled="true"] { opacity: .5; cursor: progress; }
+.account-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem;
+  margin-top: .25rem; color: var(--muted); font-size: var(--fs-sm); }
+.account-pair span { display: flex; align-items: center; gap: .4rem; color: var(--ink); font-weight: 500; }
+.account-pair span::before { content: ""; flex: none; width: .44rem; height: .44rem; border-radius: 50%; background: currentColor; }
+.accounts [data-account-state="ready"] [data-account-status],
+.accounts [data-sandbox-state="ready"] [data-sandbox-status] { color: var(--ok); }
+.accounts [data-account-state="signed-out"] [data-account-status],
+.accounts [data-sandbox-state="signed-out"] [data-sandbox-status],
 .accounts .account-use p, .accounts [role="alert"] { color: var(--warn); }
+.accounts [data-account-state="wait"] [data-account-status],
+.accounts [data-sandbox-state="wait"] [data-sandbox-status] { color: var(--muted); }
 .accounts .account-use .btn { width: 100%; height: auto; white-space: normal; }
-.accounts code { user-select: all; overflow-wrap: anywhere; white-space: normal; }
-.accounts footer { justify-content: flex-end; border-top: 1px solid var(--line); padding-top: .75rem; }
+.accounts code:not([hidden]) { display: block; width: fit-content; padding: .15rem .4rem; user-select: all;
+  overflow-wrap: anywhere; white-space: normal; background-color: var(--code-inline); font-size: var(--fs-sm); }
+.accounts [data-sandbox-login] { grid-column: 2; }
+@media (max-width: 32rem) {
+  .accounts code { grid-column: 1 / -1; }
+  .accounts [data-sandbox-login] { grid-column: 1 / -1; justify-self: end; }
+}
+.accounts footer { justify-content: flex-end; border-top: 1px solid var(--line); padding-top: .65rem; }
 .agent-top:has([data-accounts-open]) { flex-wrap: wrap; }
 @media (max-width: 860px) {
   .proj-head-actions [data-accounts-open] span { display: none; }
 }
 @media (max-width: 640px), (pointer: coarse) {
+  .accounts { padding: .5rem .85rem; }
+  .accounts section { padding-top: .2rem; }
   .accounts .btn { min-height: 44px; min-width: 44px; }
+  .accounts .account-head { gap: .3rem; }
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  .accounts::backdrop { background: var(--bg); backdrop-filter: none; }
 }

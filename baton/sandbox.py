@@ -475,6 +475,18 @@ def agent_signed_in(agent: str, image: str = DEFAULT_AGENTS_SANDBOX_IMAGE) -> bo
     return _refresh_signed_in(agent, image)
 
 
+def forget_agent_check(agent: str, image: str) -> None:
+    """An explicit account retry should see a login just completed, even after a cached miss."""
+    profile = AGENT_SANDBOX_PROFILES[agent]
+    with _signin_guard:
+        _signin_cache.pop((agent, image), None)
+    relevant = {("running", ""), ("image", image), ("volume", profile.volume)}
+    with _docker_probe_lock:
+        for key in list(_docker_probe_cache):
+            if key[:2] in relevant:
+                del _docker_probe_cache[key]
+
+
 def forget_signin_checks() -> None:
     """Drop every cached answer (used by tests)."""
     _signin_cache.clear()

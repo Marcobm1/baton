@@ -25,7 +25,7 @@
 {% macro mark(agent) -%}
 {% set brand = {'claude-code': 'anthropic', 'codex': 'openai', 'gemini': 'gemini', 'opencode': 'opencode'}.get(agent) %}{% if brand %}<img class="q-logo us-logo" src="/static/{{ brand }}.svg" width="14" height="14" alt="">{% endif %}
 {%- endmacro %}
-<section id="usage" class="us" data-offline="{{ t.chat_place_failed }}" aria-labelledby="us-title" data-us data-us-reading="{{ '1' if u.reading and u.empty else '' }}">
+<section id="usage" class="us" data-offline="{{ t.chat_place_failed }}" data-load-failed="{{ t.us_load_failed }}" aria-labelledby="us-title" data-us data-us-reading="{{ '1' if u.reading and u.empty else '' }}">
 <h2 id="us-title" title="{{ t.tokens_help }}">{{ t.us_title }}</h2>
 {% if usage_error %}<p class="small"><span class="stale">{{ t.usage_failed % usage_error }}</span></p>{% endif %}
 {% if u.empty %}

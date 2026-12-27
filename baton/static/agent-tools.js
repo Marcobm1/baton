@@ -318,7 +318,7 @@
   });
 
   // The three choices: each agent's own models under its name.
-  const efforts = {};
+  const efforts = {}, catalogs = new Map();
   function syncEffort(form) {
     const select = form.querySelector("[name=choice]"), effort = form.querySelector("[name=effort]");
     if (!effort) return;
@@ -328,6 +328,8 @@
     if (effort.selectedOptions[0] && effort.selectedOptions[0].disabled) effort.value = "";
   }
   function starts(agent, got) {
+    window.HuoFormModels?.refreshed(agent, got.all.map(m => m.id));
+    catalogs.set(agent, got);
     document.querySelectorAll("[data-start-form]").forEach(form => {
       const select = form.querySelector("[name=choice]"), group = select.querySelector(`optgroup[data-agent="${agent}"]`);
       if (!group) return;
@@ -340,6 +342,40 @@
       syncEffort(form);
     });
   }
+  // Use only the groups offered by this browser's settings, never the unfiltered
+  // management list or a saved value that the user has since hidden.
+  board.querySelectorAll("[data-start-form]").forEach(form => {
+    const select = form.elements.choice, effort = form.elements.effort;
+    select.addEventListener("change", () => syncEffort(form));
+    window.HuoFormModels?.bind(select, () => {
+      const [provider, model] = select.value.split("|");
+      const families = [...select.querySelectorAll("optgroup")].map(group => {
+        const id = group.dataset.agent, got = catalogs.get(id);
+        const row = rows.find(row => row.dataset.agentRow === id);
+        return {
+          id, label: group.label,
+          available: !!row?.dataset.offered && row.querySelector("[name=enabled]").checked,
+          models: got ? got.groups.flatMap(g => g.models.map(id => ({
+            id, label: got.labels[id], fav: got.fav.includes(id), efforts: got.efforts?.[id],
+            metered: group.dataset.agent === "opencode" && !id.startsWith("opencode-go/")
+          }))) : []
+        };
+      });
+      return {families, provider, model, effort: effort.value, apply(agent, id, level) {
+        // Exactly one autosave for the pair, with the right effort options already enabled.
+        select.value = agent + "|" + id;
+        syncEffort(form);
+        effort.value = level;
+        select.dispatchEvent(new Event("change", {bubbles: true}));
+      }};
+    });
+  });
+  document.addEventListener("huo:favourite", ({detail}) => {
+    const row = rows.find(row => row.dataset.agentRow === detail.agent);
+    const box = row?.querySelector("details.agent-models");
+    if (box?.open) fill(box, detail.agent);
+    else if (box) delete box.dataset.filled;
+  });
   const later = window.requestIdleCallback || (run => setTimeout(run, 400));
   later(() => rows.filter(row => row.dataset.offered).forEach(row =>
     listOf(row.dataset.agentRow).then(got => {

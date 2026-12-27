@@ -765,7 +765,9 @@
         var to = a.dataset.toTask.split("#");        // HX-04: a task, a debate or a team, each on its own form
         a.href = to[0] + (state.threadId ? "?from_thread=" + encodeURIComponent(state.threadId) : "") + (to[1] ? "#" + to[1] : "");
       });
-      continueBtns.forEach(function (b) { b.hidden = !state.threadId; });
+      continueBtns.forEach(function (b) {
+        b.hidden = !state.threadId || (b.hasAttribute("data-ask-aside") && !["claude-code", "codex"].includes(root.dataset.agent));
+      });
       if (repeatLink) { repeatLink.hidden = !state.threadId; if (state.threadId) repeatLink.href = repeatOf(state.threadId); }
       if (renameBtn) renameBtn.disabled = !state.threadId;
       if (nameBtn) nameBtn.disabled = !state.threadId;
@@ -1351,6 +1353,7 @@
       files: function () { return docs.filter(function (d) { return d.token; }).map(function (d) { return d.token; }); },
       list: function () { return items.concat(drawn().map(function (one) { return one.image; })); },
       docs: function () { return ready().map(function (d) { return { name: d.name, kind: d.kind || "text", text: d.text }; }); },
+      attached: function () { return !!(items.length || docs.length || notes.length); },
       // True while a chosen document is still being read: sending now would leave it out.
       busy: function () { return docs.some(function (d) { return d.pending; }); },
       clear: function () { items = []; docs = []; notes = []; renderBar(); changed(); },
@@ -1471,7 +1474,7 @@
     return out;
   }
 
-  function diffBlock(d, unchangedTpl) {
+  function diffBlock(d, T) {
     var wrap = document.createElement("div");
     wrap.className = "ag-block ag-diff-card";
     var raw = diffLines(d.old, d.new).slice(0, 2000);
@@ -1523,12 +1526,12 @@
 
     var table = document.createElement("div");
     table.className = "ag-diff ag-diff-table";
-    var hiddenRun = 0;
+    var hiddenRun = 0, hunks = [];
     function flushGap() {
       if (hiddenRun <= 0) return;
       var gap = document.createElement("div");
       gap.className = "ag-diff-gap";
-      gap.textContent = "··· " + (unchangedTpl || "{n} unchanged lines").replace("{n}", String(hiddenRun)) + " ···";
+      gap.textContent = "··· " + (T.diff_unchanged || "{n} unchanged lines").replace("{n}", String(hiddenRun)) + " ···";
       table.appendChild(gap);
       hiddenRun = 0;
     }
@@ -1553,9 +1556,33 @@
       line.appendChild(ln2);
       line.appendChild(sign);
       line.appendChild(code);
+      if (row.kind !== " " && (!idx || rows[idx - 1].kind === " ")) hunks.push(line);
       table.appendChild(line);
     });
     flushGap();
+    if (hunks.length > 1) {
+      var index = 0, nav = el("div", "ag-change-nav"), count = el("span", "", "1/" + hunks.length);
+      count.setAttribute("role", "status");
+      function jump(delta, label) {
+        var button = el("button", "ag-change-skip");
+        button.type = "button";
+        button.title = label;
+        button.setAttribute("aria-label", label);
+        button.appendChild(icon(delta > 0 ? "down" : "up"));
+        button.addEventListener("click", function () {
+          hunks[index].classList.remove("is-current");
+          index = (index + delta + hunks.length) % hunks.length;
+          var row = hunks[index];
+          row.classList.add("is-current");
+          count.textContent = (index + 1) + "/" + hunks.length;
+          count.setAttribute("aria-label", T.diff_location.replace("{i}", index + 1).replace("{n}", hunks.length));
+          table.scrollTop += row.getBoundingClientRect().top - table.getBoundingClientRect().top - table.clientHeight / 3;
+        });
+        return button;
+      }
+      nav.append(jump(-1, T.diff_prev), count, jump(1, T.diff_next));
+      head.appendChild(nav);
+    }
     wrap.appendChild(table);
     return wrap;
   }
@@ -1635,6 +1662,7 @@
     var root = opts.root || document;
     var form = root.querySelector("[data-form]");
     var popover = root.querySelector("[data-cc-popover]");
+    var greeting = root.querySelector("[data-empty]");
     var chips = opts.chips || [];
     var labels = opts.labels || {};
     var options = root.querySelector("[data-chat-options]");
@@ -1676,6 +1704,7 @@
       var prev = chipEls[openId];
       if (prev) prev.setAttribute("aria-expanded", "false");
       openId = "";
+      if (greeting) greeting.classList.remove("behind-model-menu");
       if (popover) {
         popover.hidden = true;
         popover.innerHTML = "";
@@ -1690,13 +1719,16 @@
 
     function positionPopover(btn) {
       if (!popover || !form || !btn) return;
-      var top = form.getBoundingClientRect().top;
-      popover.style.maxHeight = "min(30rem, " + Math.max(100, top - 18) + "px)";
+      var formRect = form.getBoundingClientRect();
+      popover.style.maxHeight = "min(30rem, " + Math.max(100, formRect.top - 18) + "px)";
+      var roomy = window.innerWidth >= 600 && formRect.width >= 500 && !!popover.querySelector(".cc-providers");
+      popover.classList.toggle("cc-roomy", roomy);
+      // HX-107: a :has() on the chat would recheck the timeline on each streamed fragment.
+      if (greeting) greeting.classList.toggle("behind-model-menu", roomy && openId === "model");
       if (window.innerWidth < 600) {
         popover.style.left = "";
         return;
       }
-      var formRect = form.getBoundingClientRect();
       var btnRect = btn.getBoundingClientRect();
       var popW = popover.offsetWidth || 260;
       var rawLeft = btnRect.left - formRect.left;
@@ -1731,7 +1763,11 @@
         searchInput.type = "search";
         searchInput.placeholder = labels.filterModels || "Filter…";
         searchInput.setAttribute("aria-label", labels.filterModels || "Filter");
-        body.appendChild(searchInput);
+        if (cfg.id === "model" && cfg.browse) {
+          var field = mk("div", "cc-model-search");
+          field.append(icon("search"), searchInput);
+          body.appendChild(field);
+        } else body.appendChild(searchInput);
       }
       body.appendChild(listWrap);
 
@@ -1742,7 +1778,7 @@
         var hasGroups = children.some(function (c) { return c.tagName === "OPTGROUP"; });
 
         function addOpt(opt) {
-          if (opt.hidden) return false;          // HX-68: taken out of the lists
+          if (opt.hidden || (body.classList.contains("cc-only-fav") && !favourites.includes(opt))) return false;
           var text = (opt.textContent || "").trim();
           var val = opt.value || "";
           if (q && cfg.id !== "model" && text.toLowerCase().indexOf(q) < 0 && val.toLowerCase().indexOf(q) < 0) return false;
@@ -1786,13 +1822,7 @@
           if (!extra.star) { listWrap.appendChild(row); return true; }
           // HX-74: his favourites. The star is beside the choice, not inside it.
           var line = mk("div", "cc-pop-row"), on = extra.star.has(val);
-          var star = mk("button", "cc-pop-star");
-          star.type = "button";
-          star.appendChild(icon("star"));
-          star.dataset.star = val;
-          star.setAttribute("aria-pressed", String(on));
-          star.setAttribute("aria-label", extra.star.name.replace("{model}", text));
-          star.title = star.getAttribute("aria-label");
+          var star = window.HuoModelPicker.starButton(val, extra.star.name.replace("{model}", text), on);
           star.addEventListener("click", function () {
             star.disabled = true;
             extra.star.set(val, !on).then(function () {
@@ -1814,6 +1844,7 @@
         } else if (hasGroups) {
           children.forEach(function (grp) {
             if (grp.tagName !== "OPTGROUP") return;
+            if (body.classList.contains("cc-only-fav") && grp.dataset.catalogKey !== "fav") return;
             var grpOpts = Array.from(grp.children);
             var matched = grpOpts.filter(function (opt) {
               if (!q) return true;
@@ -1840,21 +1871,12 @@
       foot.setAttribute("role", "group");
       foot.setAttribute("aria-label", also.title);
       foot.appendChild(mk("span", "cc-pop-title", also.title));
-      var row = foot.appendChild(mk("div", "cc-pop-tabs"));
-      Array.from(also.select.options).forEach(function (opt) {
-        var active = opt.value === also.select.value;
-        var b = mk("button", "cc-pop-tab" + (active ? " is-active" : ""), (opt.textContent || "").trim());
-        b.type = "button";
-        b.disabled = !!opt.disabled;
-        b.setAttribute("aria-pressed", String(active));
-        b.addEventListener("click", function () {
-          also.select.value = opt.value;
-          also.select.dispatchEvent(new Event("change", { bubbles: true }));
-          close(true);
-          sync();
-        });
-        row.appendChild(b);
-      });
+      foot.appendChild(window.HuoModelPicker.effortButtons(also.select.options, also.select.value, function (value) {
+        also.select.value = value;
+        also.select.dispatchEvent(new Event("change", { bubbles: true }));
+        close(true);
+        sync();
+      }));
       if (also.hint && also.hint()) foot.appendChild(mk("p", "cc-pop-note muted small", also.hint()));
       popover.appendChild(foot);
     }
@@ -1914,7 +1936,7 @@
       }
       popover.classList.toggle("is-tall", id === "model" || alsoOf(cfg).length > 0);
       if (cfg.opened) cfg.opened(body);
-      if (cfg.browse && cfg.browse.allowed()) {
+      if (cfg.browse) {
         window.HuoModelPicker.providers(popover, root.dataset.agent, cfg.browse.agents, cfg.browse, function (target, select, id) {
           renderSelectList(target, cfg, select, {provider: id});
         });
@@ -1998,6 +2020,7 @@
           return;
         }
         var active = document.activeElement;
+        if (openId === "model" && window.HuoModelPicker.moveAcross(popover, ev)) return;
         if (active && active.classList && active.classList.contains("cc-pop-search")) {
           if (ev.key === "Enter") {
             ev.preventDefault();
@@ -2376,25 +2399,27 @@
   }
   function createTurnFold(T) {
     T = T || {};
-    var tops = [], events = {}, startTs = 0, startedAt = 0, btn = null, open = false;
+    var tops = [], seenTops = new Set(), events = new Map(), startTs = 0, startedAt = 0, btn = null, open = false, counts, jump;
     function add(top, ev) {
-      if (tops.indexOf(top) < 0) tops.push(top);
-      events[ev.id] = ev;
+      if (!seenTops.has(top)) { tops.push(top); seenTops.add(top); }
+      events.set(ev.id, ev);
       if (!startedAt) { startedAt = Date.now(); startTs = ev.ts ? ev.ts * 1000 : 0; }
     }
     function failedIn(top) { return !!top.querySelector(".ag-status.ag-failed, .helper-mark[data-state='failed']"); }
     function totals() {
-      var files = {}, added = 0, removed = 0, steps = 0, failed = 0;
-      Object.keys(events).forEach(function (id) {
-        var ev = events[id];
+      if (counts) return counts;
+      var files = new Set(), added = 0, removed = 0, steps = 0, failed = 0;
+      events.forEach(function (ev, id) {
         steps++;
         if (ev.status === "failed") failed++;
         (ev.diffs || []).forEach(function (d) {
-          files[d.path || id] = 1;
+          files.add(d.path || id);
           var c = diffCounts(d); added += c[0]; removed += c[1];
         });
       });
-      return { steps: steps, failed: failed, files: Object.keys(files).length, added: added, removed: removed };
+      counts = { steps: steps, failed: failed, files: files.size, added: added, removed: removed };
+      events.clear(); seenTops.clear();
+      return counts;
     }
     function apply() {
       if (!btn) return;
@@ -2402,10 +2427,11 @@
       btn.hidden = mode === "all";
       var hide = mode !== "all" && !(open || (mode === "fold" && t.failed));
       btn.setAttribute("aria-expanded", hide ? "false" : "true");
+      if (jump) jump.hidden = !hide;
       tops.forEach(function (top) {
         var folded = hide && !(mode === "problems" && failedIn(top));
         top.classList.toggle("ag-folded", folded);
-        if (!folded) [top].concat(Array.from(top.querySelectorAll(".ag-tool"))).forEach(function (card) { if (card._fill) card._fill(); });
+        if (!folded && top._fill && !top._defer) top._fill();
       });
     }
     function finish(ms) {
@@ -2414,22 +2440,39 @@
       if (!ms && startedAt) ms = Date.now() - startedAt;
       var parts = [(T.turn_worked || "Worked {time}").replace("{time}", fmtDuration(ms || 0)),
         ((t.steps === 1 && T.turn_step_one) || T.turn_steps || "{n} steps").replace("{n}", String(t.steps))];
-      if (t.files) {
-        parts.push(((t.files === 1 && T.turn_file_one) || T.turn_files || "{n} files").replace("{n}", String(t.files))
-          + " +" + t.added + " -" + t.removed);
-      }
       var opened = tops.filter(function (top) { return top.classList.contains("helper-row"); }).length;
       if (opened) parts.push(opened === 1 ? hw("n_one") : hw("n_many", opened));
       btn = el("button", "ag-turn-fold" + (t.failed ? " ag-failed" : ""));
       btn.type = "button";
       btn.appendChild(el("span", "ag-turn-caret"));
       btn.firstChild.appendChild(icon("right"));
-      btn.appendChild(el("span", "", parts.join(" · ")));
+      btn.append(icon("terminal"), el("span", "", parts.join(" · ")));
       btn.addEventListener("click", function () {
         open = btn.getAttribute("aria-expanded") !== "true";
         apply();
       });
-      tops[0].parentNode.insertBefore(btn, tops[0]);
+      var first = tops.find(function (top) { return top.parentNode; });
+      if (!first) return;
+      var bar = btn;
+      if (t.files) {
+        bar = el("div", "ag-turn-line");
+        jump = el("button", "ag-turn-changes");
+        jump.type = "button";
+        jump.title = T.diff_view;
+        var files = ((t.files === 1 && T.turn_file_one) || T.turn_files || "{n} files").replace("{n}", String(t.files));
+        jump.append(icon("file"), el("span", "", files), el("span", "ag-stat-add", "+" + t.added), el("span", "ag-stat-del", "-" + t.removed));
+        jump.addEventListener("click", function () {
+          open = true;
+          apply();
+          var tool = tops.find(function (item) { return item.querySelector(".ag-diff-card"); });
+          if (!tool) { btn.focus(); return; }
+          tool.open = true;
+          tool.querySelector("summary").focus({preventScroll: true});
+          tool.scrollIntoView({block: "nearest"});
+        });
+        bar.append(btn, jump);
+      }
+      first.parentNode.insertBefore(bar, first);
       turnFolds.push({ apply: apply, alive: function () { return btn.isConnected; } });
       apply();
     }
@@ -2518,18 +2561,21 @@
     var toolMap = {}, permMap = {}, activeGroup = null, going = {};
     var turn = opts.turn || createTurnFold(T);
 
-    function updateGroupSummary(grp) {
-      var reads = 0, searches = 0, running = 0, failed = 0;
-      grp.items.forEach(function (it) {
-        if (it.cat === "search") searches++;
-        else reads++;
-        if (it.status === "pending" || it.status === "in_progress") running++;
-        else if (it.status === "failed") failed++;
-      });
+    // Updating one tool does not need a pass over every earlier read in the group.
+    function updateGroupSummary(grp, id, item) {
+      function count(it, n) {
+        if (!it) return;
+        if (it.cat === "search") grp.searches += n;
+        if (it.status === "pending" || it.status === "in_progress") grp.running += n;
+        if (it.status === "failed") grp.failed += n;
+      }
+      count(grp.items.get(id), -1);
+      if (item) { grp.items.set(id, item); count(item, 1); } else grp.items.delete(id);
+      if (!grp.items.size) { grp.el.remove(); return; }
+      var searches = grp.searches, reads = grp.items.size - searches, running = grp.running, failed = grp.failed;
       var parts = [];
       if (reads) parts.push(((reads === 1 && T.grp_read_one) || T.grp_read || "{n} read").replace("{n}", String(reads)));
       if (searches) parts.push(((searches === 1 && T.grp_search_one) || T.grp_search || "{n} search").replace("{n}", String(searches)));
-      if (!parts.length) parts.push((T.grp_steps || "{n} steps").replace("{n}", String(grp.items.length)));
       grp.titleEl.textContent = parts.join(" · ");
       var st = running ? "in_progress" : (failed ? "failed" : "completed");
       grp.dotEl.className = "ag-dot ag-" + st;
@@ -2552,7 +2598,7 @@
       box.appendChild(sum);
       box.appendChild(list);
       container.appendChild(box);
-      activeGroup = { el: box, list: list, dotEl: dotEl, titleEl: titleEl, statusEl: statusEl, items: new Map() };
+      activeGroup = { el: box, list: list, dotEl: dotEl, titleEl: titleEl, statusEl: statusEl, items: new Map(), searches: 0, running: 0, failed: 0 };
       return activeGroup;
     }
 
@@ -2569,10 +2615,14 @@
       if (ev.unasked) sum.appendChild(el("span", "ag-unasked", T.unasked));      // HX-62
       sum.appendChild(el("span", "ag-status ag-" + st, T["st_" + st] || st));
       card.appendChild(sum);
-      if (!opts.lazy) return fillToolCard(card, ev);
-      // HX-32: a saved step is hidden or folded, so what is inside waits until it is looked at.
+      // Read groups and long logs stay cheap even when the surrounding turn opens.
+      // Keep diffs, pictures and approvals immediately available as before.
+      card._defer = !card.open && !ev.diffs?.length && !ev.pictures?.length &&
+        (card._group || (ev.output || "").length > 1000 || (ev.input || "").length > 1000);
+      card._fill = null;
+      if ((!opts.lazy && !card._defer) || card.open) return fillToolCard(card, ev);
       card._fill = function () { card._fill = null; fillToolCard(card, ev); };
-      sum.addEventListener("click", function () { if (card._fill) card._fill(); });
+      card.ontoggle = function () { if (card.open && card._fill) card._fill(); };
     }
     function wholeLink(ev) {
       var link = el("a", "ag-whole", T.whole || "The whole output");
@@ -2587,7 +2637,7 @@
       if (showToolName && ev.name && ev.name !== ev.title) body.appendChild(toolBlock("tool", ev.name));
       var shown = String(ev.title || "").trim();
       if (ev.input && String(ev.input).trim() !== shown) body.appendChild(toolBlock(T.input || "Arguments", ev.input, "", T, tall));
-      (ev.diffs || []).forEach(function (d) { body.appendChild(diffBlock(d, T.diff_unchanged)); });
+      (ev.diffs || []).forEach(function (d) { body.appendChild(diffBlock(d, T)); });
       // HX-94: what it answered with besides text, kept beside his own files (step_output.py).
       shots(body, (ev.pictures || []).map(sentUrl));
       if (ev.output) {
@@ -2643,19 +2693,26 @@
         }
       } else if (!cat && grp) {
         // Tool gained a diff/edit payload on update: promote out of read-only group.
-        grp.items.delete(ev.id);
-        if (grp.items.size === 0) grp.el.remove();
-        else updateGroupSummary(grp);
+        updateGroupSummary(grp, ev.id);
         card._group = null;
         grp = null;
         activeGroup = null;
         container.appendChild(card);
       }
+      // Only a reader looking at a live tool needs a scroll calculation. Follow the
+      // output while at its end, leave an earlier line and keyboard focus alone.
+      var previous = card.open && card.querySelector(".ag-block:last-child pre");
+      var offset = previous && previous.scrollHeight - previous.clientHeight - previous.scrollTop > 4 ? previous.scrollTop : -1;
+      var focused = document.activeElement === card.firstElementChild;
       populateToolCard(card, ev);
+      if (focused) card.firstElementChild.focus({preventScroll: true});
+      if (previous) {
+        var next = card.querySelector(".ag-block:last-child pre");
+        if (next) next.scrollTop = offset < 0 ? next.scrollHeight : offset;
+      }
       turn.add(grp ? grp.el : card, ev);
       if (grp) {
-        grp.items.set(ev.id, { cat: cat || "read", status: ev.status || "pending" });
-        updateGroupSummary(grp);
+        updateGroupSummary(grp, ev.id, { cat: cat || "read", status: ev.status || "pending" });
       }
       if (toolList) {
         var idx = toolList.findIndex(function (x) { return x.id === ev.id; });
@@ -2724,7 +2781,7 @@
         box.appendChild(who);
       }
       if (ev.command) box.appendChild(toolBlock(T.command || "Command", ev.command, "ag-cmd", T, {}));
-      (ev.diffs || []).forEach(function (d) { box.appendChild(diffBlock(d, T.diff_unchanged)); });
+      (ev.diffs || []).forEach(function (d) { box.appendChild(diffBlock(d, T)); });
       if (!ev.command && !(ev.diffs || []).length && ev.input) box.appendChild(toolBlock(T.input || "Arguments", ev.input, "", T, {}));
       if ((ev.locations || []).length) box.appendChild(el("p", "muted small", ev.locations.join("\n")));
       var row = el("div", "ag-perm-actions");
@@ -3736,7 +3793,12 @@
       current.pick(to);
       return;
     }
-    try { localStorage.setItem("baton-chat-agent", sw.value); } catch (e) {}
+    if (window.HuoAttach?.attached?.()) {
+      sw.value = document.querySelector("[data-chat-root]").dataset.agent;
+      window.BatonNotify.toast(window.BatonChat.strings.draft_scope);
+      return;
+    }
+    try { localStorage.setItem("baton-chat-agent", sw.value); } catch (e) { /* Only remember when allowed. */ }
     // What another app shared goes along while nobody has taken it (HX-85).
     var aide = new URLSearchParams(location.search).get("aide");         // HX-108: still the same helper
     location.href = "/chat?agent=" + encodeURIComponent(sw.value) + "&switch=1" + (aide ? "&aide=" + encodeURIComponent(aide) : "") + (params.has("shared") && !document.querySelector("[data-chat-root] [data-text]") ? "&shared=1" : "");

@@ -27,9 +27,20 @@ function place() {
 const address = to => location.pathname + (Object.values(to).some(Boolean) ? "?" + new URLSearchParams(Object.entries(to).filter(([, value]) => value)) : "");
 function go(to, replace = false) {
   if (!leave()) return;
+  const previous = place().id;
   history[replace ? "replaceState" : "pushState"]({}, "", address(to));
   draw(true);
+  if (!wide.matches && previous && !to.id && !to.edit) {
+    root.querySelector(`.fl-list a[href="${CSS.escape(address({id: previous}))}"]`)?.focus();
+  }
 }
+root.addEventListener("keydown", event => {
+  if (event.key !== "Escape" || event.defaultPrevented || event.isComposing || event.keyCode === 229 ||
+      wide.matches || form || view?.writing() || !place().asked || document.querySelector("dialog[open], :popover-open") ||
+      event.target.closest("input, textarea, select, [contenteditable], [aria-expanded=true]")) return;
+  event.preventDefault();
+  go({});
+});
 function link(to, cls = "") {
   const node = make("a", cls);
   node.href = address(to);

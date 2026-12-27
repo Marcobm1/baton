@@ -1,0 +1,135 @@
+/* UX-03. A narrow or touch composer keeps the stacked picker. On desktop
+   the rail, results and effort can each scroll without moving the others. */
+.cc-model-search { display: contents; }
+.fm-caption .fm-model-name::before { content: " · "; }
+.cc-model-search > .icon, .cc-pop-tab > .icon, .cc-effort-model { display: none; }
+@media (min-width: 720px) and (pointer: fine) {
+  .cc-popover.cc-roomy[data-picker="model"]:has(.cc-providers), dialog.fm-dialog[open] {
+    --rail-width: 2.85rem;
+    --effort-width: minmax(10rem, 35%);
+    display: grid; width: min(34.5rem, 100%); height: min(21rem, 52dvh);
+    grid-template-columns: var(--rail-width) minmax(0, 1fr) var(--effort-width);
+    grid-template-rows: minmax(0, 1fr) auto;
+    border-radius: var(--radius-md); border-color: var(--line); overflow: hidden;
+  }
+  dialog.fm-dialog[open] { grid-template-rows: auto minmax(0, 1fr) auto; }
+  .fm-dialog[open].fm-short { height: min(13.5rem, 52dvh); }
+  .fm-dialog[open]:not(:has(.cc-providers)) { --rail-width: 0px; }
+  .cc-popover.cc-roomy[data-picker="model"]:has(.cc-pop-foot.is-inline:not([hidden])) { height: min(24.5rem, 52dvh); }
+  .cc-popover.cc-roomy[data-picker="model"]:not(:has(.cc-pop-foot:not(.is-inline, [hidden]))),
+  .fm-dialog[open]:has(.fm-effort[hidden]) { --effort-width: 0px; }
+  .cc-popover.cc-roomy[data-picker="model"]:not(:has(.cc-pop-foot:not(.is-inline))) { width: min(25rem, 100%); }
+
+  :is(.cc-roomy[data-picker="model"], .fm-dialog) .cc-providers {
+    grid-area: 1 / 1; flex-direction: column; align-items: stretch;
+    overflow-y: auto; padding: .25rem .22rem; gap: .16rem; border: 0; border-right: 1px solid var(--line);
+  }
+  .fm-dialog[open] .cc-providers { grid-row: 1 / 3; }
+  .cc-roomy[data-picker="model"] .cc-providers { padding-bottom: 2.75rem; }
+  :is(.cc-roomy[data-picker="model"], .fm-dialog) .cc-providers .cc-provider {
+    position: relative; flex: none; margin: 0; height: 2.35rem; padding: 0;
+    justify-content: center; border-radius: var(--radius-sm); color: var(--muted);
+  }
+  :is(.cc-roomy[data-picker="model"], .fm-dialog) .cc-provider-name { display: none; }
+  :is(.cc-roomy[data-picker="model"], .fm-dialog) .cc-provider :is(.agent-logo, .icon) {
+    width: 1.15rem; height: 1.15rem; margin: 0;
+  }
+  :is(.cc-roomy[data-picker="model"], .fm-dialog) .cc-providers [data-provider="fav"] {
+    border-bottom: 1px solid var(--line); border-radius: 0; color: var(--ink);
+  }
+  :is(.cc-roomy[data-picker="model"], .fm-dialog) [data-provider="fav"] .icon { fill: currentColor; }
+  :is(.cc-roomy[data-picker="model"], .fm-dialog) .cc-provider[aria-pressed=true] { background: transparent; }
+  :is(.cc-roomy[data-picker="model"], .fm-dialog) .cc-provider[aria-pressed=true]::after {
+    content: ""; position: absolute; inset: .56rem .05rem .56rem auto; width: 3px;
+    background: var(--focus); border-radius: var(--radius-xs);
+  }
+  .cc-roomy[data-picker="model"]:has(.cc-providers) .cc-pop-head {
+    grid-area: 1 / 1; align-self: end; padding: .25rem; border: 0; background: var(--raised); z-index: 1;
+  }
+  .cc-roomy[data-picker="model"]:has(.cc-providers) .cc-pop-head .cc-pop-title {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+  .cc-roomy[data-picker="model"] .cc-pop-gear { width: 100%; height: 2rem; margin: 0; }
+
+  .cc-popover.cc-roomy[data-picker="model"]:has(.cc-providers) .cc-pop-body {
+    grid-area: 1 / 2; padding: 0 .75rem .6rem; min-height: 0; min-width: 0; gap: .5rem;
+  }
+  .fm-dialog .fm-search { grid-area: 1 / 2; margin-inline: .75rem; padding: 0; min-width: 0; }
+  .fm-dialog .fm-list { grid-area: 2 / 2; padding: .5rem .75rem; min-width: 0; }
+  .fm-dialog .fm-error { grid-area: 3 / 1 / 4 / -1; }
+  .cc-roomy[data-picker="model"] .cc-model-search, .fm-dialog .fm-search {
+    display: flex; align-items: center; height: 2.65rem; min-width: 0;
+    gap: .25rem; border-bottom: 1px solid var(--line); color: var(--muted);
+  }
+  .cc-roomy[data-picker="model"] .cc-model-search {
+    position: sticky; top: 0; z-index: 1; background: var(--raised);
+  }
+  .cc-roomy[data-picker="model"] .cc-model-search > .icon {
+    display: inline-block; flex: none; width: 15px; height: 15px; margin: 0;
+  }
+  .cc-popover.cc-roomy[data-picker="model"] .cc-model-search input,
+  .fm-dialog .fm-search input[type="search"] {
+    position: static; background: transparent; font-size: var(--fs-base); padding: .2rem .1rem;
+    min-width: 0; border: none; border-radius: 0; outline: none; box-shadow: none;
+  }
+  .cc-roomy .cc-model-search:focus-within, .fm-dialog .fm-search:focus-within {
+    border-bottom-color: var(--focus); box-shadow: 0 1px var(--focus);
+  }
+  .cc-popover.cc-roomy[data-picker="model"] .cc-pop-list { gap: .08rem; }
+  .cc-popover.cc-roomy[data-picker="model"] :is(.cc-pop-row:has(.is-active), .cc-pop-list > .cc-pop-opt.is-active),
+  .fm-dialog[open] .fm-line:has([aria-current]) { background: var(--row-on); }
+  .cc-popover.cc-roomy[data-picker="model"] .cc-pop-opt, .fm-dialog[open] .fm-pick {
+    justify-content: start; font: 500 var(--fs-base)/1.4 var(--sans); color: var(--ink);
+    padding: .36rem .45rem; min-height: 2rem; gap: .5rem;
+  }
+  .cc-roomy[data-picker="model"] .cc-pop-opt .agent-logo, .fm-dialog .fm-pick .agent-logo { opacity: .8; }
+  .cc-roomy[data-picker="model"] .cc-pop-star { opacity: 1; }
+  .cc-roomy[data-picker="model"] .cc-pop-check, .fm-dialog .fm-pick[aria-current] .icon { color: var(--muted); }
+  .cc-roomy[data-picker="model"] .cc-pop-check .icon, .fm-dialog .fm-pick[aria-current] .icon { width: 13px; height: 13px; }
+  .cc-roomy[data-picker="model"] .cc-pop-nth {
+    font: 500 var(--fs-sm)/1.4 var(--sans); background: var(--row-hover); border: none;
+  }
+  .cc-roomy[data-picker="model"] .cc-pop-nth::before { content: "Alt+"; }
+  .cc-roomy[data-picker="model"] .cc-only-fav .cc-pop-group { display: none; }
+
+  .cc-roomy[data-picker="model"] .cc-pop-foot:not(.is-inline), .fm-dialog .fm-effort {
+    grid-area: 1 / 3; display: flex; flex-direction: column; gap: .5rem;
+    border: 0; border-left: 1px solid var(--line); padding: 0 .55rem .5rem; min-width: 0;
+    overflow-y: auto; min-height: 0;
+  }
+  .fm-dialog .fm-effort { grid-row: 1 / 3; }
+  .cc-roomy[data-picker="model"] .cc-pop-foot:not(.is-inline) .cc-pop-title,
+  .fm-dialog .fm-effort .fm-caption {
+    flex: none; display: flex; align-items: center; gap: .5rem; min-height: 2.65rem;
+    border-bottom: 1px solid var(--line); padding: 0 .2rem; color: var(--muted);
+    font: 500 var(--fs-md)/1.35 var(--sans); overflow-wrap: anywhere;
+  }
+  .fm-caption .fm-model-name::before { content: none; }
+  .fm-dialog .fm-effort .fm-caption, .cc-roomy[data-picker="model"] .cc-pop-foot:not(.is-inline) .cc-pop-title {
+    flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; padding-block: .12rem; white-space: normal;
+  }
+  .fm-caption .fm-model-name, .cc-roomy[data-picker="model"] .cc-effort-model {
+    display: block; font-size: var(--fs-sm); overflow-wrap: anywhere;
+  }
+  .cc-popover.cc-roomy[data-picker="model"] .cc-pop-foot:not(.is-inline) .cc-pop-tabs,
+  .fm-dialog[open] .fm-effort .cc-pop-tabs {
+    display: grid; gap: .06rem; padding: 0; background: transparent; border: 0;
+  }
+  .cc-popover.cc-roomy[data-picker="model"] .cc-pop-foot:not(.is-inline) .cc-pop-tab,
+  .fm-dialog[open] .fm-effort .cc-pop-tab {
+    display: flex; align-items: center; justify-content: space-between; gap: .25rem;
+    color: var(--ink); font: 500 var(--fs-base)/1.4 var(--sans); min-height: 2rem;
+    padding: .34rem .45rem; border: 0; text-align: left; background: transparent;
+  }
+  .cc-popover.cc-roomy[data-picker="model"] .cc-pop-foot:not(.is-inline) .cc-pop-tab:hover,
+  .fm-dialog[open] .fm-effort .cc-pop-tab:hover { background: var(--row-hover); }
+  .cc-roomy[data-picker="model"] .cc-pop-foot:not(.is-inline) .cc-pop-tab > .icon,
+  .fm-dialog .fm-effort .cc-pop-tab > .icon { display: block; width: 14px; height: 14px; margin: 0; flex: none; }
+  .cc-popover.cc-roomy[data-picker="model"] .cc-pop-foot.is-inline {
+    grid-area: 2 / 1 / 3 / -1; grid-template-columns: auto auto minmax(0, 1fr); gap: .5rem;
+    padding: .46rem .8rem; align-items: center; max-height: 9rem; overflow: auto;
+  }
+  .cc-popover.cc-roomy[data-picker="model"] .cc-pop-foot.is-inline .cc-pop-note {
+    grid-column: auto; line-height: 1.4; font-size: var(--fs-sm);
+  }
+}

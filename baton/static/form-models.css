@@ -1,0 +1,76 @@
+/* UX-03. The native select remains available beside search, including on touch screens. */
+.fm-field { display: flex; align-items: stretch; min-width: 0; gap: .3rem; }
+.fm-field > select { min-width: 0; width: 100%; text-overflow: ellipsis; flex: 1 1 auto; }
+.task-form .task-model { display: grid; align-content: start; gap: .35rem; min-width: 0; }
+.task-form .task-model select { font: 400 .95rem var(--sans); min-width: 0; }
+.agent-starts .fm-field { flex: 1 1 12rem; }
+.fm-level:not([hidden]) {
+  grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: .3rem .6rem;
+  color: var(--muted); font-size: var(--fs-sm); min-width: 0; margin: 0;
+}
+.cd-person .fm-level:not([hidden]) { grid-column: 2 / -1; }
+.cd-person .fm-level select, .th-form .th-slot .fm-level select,
+#council .th-slot .fm-level select {
+  font: inherit; color: var(--ink); width: auto; height: auto; min-height: 32px;
+  max-width: 100%; margin: 0; padding-block: .2rem; background-color: transparent;
+}
+.fm-field .fm-browse {
+  display: grid; place-items: center; flex: none; width: 36px; border: 1px solid var(--line); padding: 0;
+  color: var(--muted); background: transparent; border-radius: var(--radius-sm);
+}
+.fm-field .fm-browse:hover, .fm-dialog button:enabled:hover { background: var(--row-hover); color: var(--ink); filter: none; }
+.fm-field .fm-browse .icon, .fm-dialog :is(.icon,.agent-logo) { width: 16px; height: 16px; margin: 0; flex: none; }
+.fm-dialog {
+  width: min(27rem, calc(100vw - 1.5rem)); max-width: none; max-height: min(33rem, calc(100dvh - 2rem));
+  padding: 0; border-radius: var(--radius); border: 1px solid var(--line-strong); overflow: auto;
+  color: var(--ink); background: var(--panel); font: 400 var(--fs-md)/1.4 var(--sans);
+  box-shadow: 0 16px 70px color-mix(in srgb, var(--scrim) 52%, transparent);
+}
+.fm-dialog[open] { display: flex; flex-direction: column; }
+.fm-dialog::backdrop { background: var(--scrim); }
+.fm-dialog button {
+  display: inline-flex; gap: .5rem; align-items: center; justify-content: center; color: var(--ink);
+  background: transparent; border: 0; border-radius: var(--radius-sm); padding: .45rem .55rem;
+  font: inherit; line-height: 1.45; min-height: 34px; min-width: 0;
+}
+.fm-dialog button:focus-visible { outline-offset: -2px; }
+.fm-search, .fm-dialog .cc-providers {
+  display: flex; align-items: center; padding: .35rem; gap: .25rem; flex: none; border-bottom: 1px solid var(--line);
+}
+.fm-search { padding-left: 1rem; color: var(--muted); }
+.fm-search input[type="search"] {
+  flex: 1; background: transparent; color: var(--ink); border: none; padding: .45rem; min-width: 0; font: inherit;
+}
+.fm-dialog .cc-provider { flex: 1 0 auto; color: var(--muted); }
+.fm-dialog .cc-provider[aria-pressed="false"] .cc-provider-name { display: none; }
+.fm-dialog .cc-provider[aria-pressed="true"] { flex: 3 1 auto; color: var(--ink); background: var(--row-on); }
+.fm-dialog .cc-provider-name, .fm-name, .fm-dialog .fm-caption {
+  text-overflow: ellipsis; white-space: nowrap; overflow: hidden;
+}
+.fm-dialog .fm-caption { display: block; padding: .3rem; color: var(--muted); }
+.fm-list { overflow-y: auto; overscroll-behavior: contain; min-height: 3.75rem; padding: .4rem; }
+.fm-line { display: flex; align-items: center; gap: .2rem; border-radius: var(--radius-sm); }
+.fm-line:is(:hover, :focus-within) { background: var(--row-hover); }
+.fm-line:has([aria-current]) { background: var(--accent-soft); }
+.fm-line .fm-pick { flex: 1; text-align: left; }
+.fm-dialog .fm-pick:enabled:hover { background: transparent; }
+.fm-pick[aria-current], .fm-pick[aria-current] .icon { color: var(--accent-text); }
+.fm-pick:disabled { opacity: .63; }
+.fm-name { flex: 1; }
+.fm-note { font-size: var(--fs-sm); color: var(--warn); max-width: 46%; overflow-wrap: anywhere; }
+.fm-dialog .cc-pop-star { color: var(--muted); flex: none; opacity: 1; }
+.fm-dialog .cc-pop-star[aria-pressed="true"] { color: var(--accent-text); }
+.fm-dialog .cc-pop-star[aria-pressed="true"] .icon { fill: currentColor; }
+.fm-dialog .fm-error { margin: .25rem .75rem; }
+.fm-effort { padding: .3rem .6rem .65rem; border-top: 1px solid var(--line); flex: none; }
+.fm-dialog .cc-pop-tabs { display: flex; flex-wrap: wrap; gap: .15rem; padding: 0; border: 0; }
+.fm-dialog .cc-pop-tab { color: var(--muted); padding: .25rem .45rem; font-size: var(--fs-sm); }
+.fm-dialog .cc-pop-tab.is-active { color: var(--ink); background: var(--row-on); }
+@media (max-width: 640px), (pointer: coarse) {
+  .fm-level .fm-level-select, .cd-person .fm-level select,
+  .th-form .th-slot .fm-level select, #council .th-slot .fm-level select { min-height: 44px; }
+  .fm-dialog button, .fm-field .fm-browse { min-height: 44px; min-width: 44px; }
+  .fm-dialog .cc-providers { flex-wrap: wrap; }
+  .fm-dialog .cc-provider[aria-pressed="true"] { min-width: 44px; }
+  .fm-dialog .fm-search input[type="search"] { font-size: var(--fs-field); }
+}

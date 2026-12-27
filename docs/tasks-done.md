@@ -592,3 +592,11 @@ to these IDs; agents do not need to read it.
 - [x] [HX-143] 2026-12-26 Start model debates in chat and read the conclusion there
 - [x] [HX-144] 2026-12-27 Compact the shared workspace and load conversation details on demand
 - [x] [HX-145] 2026-12-27 Browse models and connect accounts from a wider workspace
+
+### Workspace experience (UX)
+- [x] [UX-01] 2026-12-27 Keep drafts when switching providers
+- [x] [UX-02] 2026-12-27 Compare PC and sandbox sessions
+- [x] [UX-03] 2026-12-27 Unify task and debate pickers
+- [x] [UX-04] 2026-12-27 Refine chat tools and diffs
+- [x] [UX-05] 2026-12-27 Align mobile and keyboard controls
+- [x] [UX-06] 2026-12-27 Check layout and latency

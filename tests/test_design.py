@@ -801,7 +801,7 @@ def test_tl04_finish_pack():
 
 def test_nothing_hangs_from_the_top_of_the_page_with_has():
     """`:root:has(.x) .y` makes the browser look for every `.y` of the page with each change of anything in it (HX-126: 64
-    elements with each piece of an answer, and not 9). A script puts a class on the page instead."""
-    asks = re.compile(r"(?:^|[\s,}{])(?::root|html|body)[^\s,{}>+~]*:has\((?:[^()]|\([^()]*\))*\)[^\s,{}>+~]*\s*[\s>+~]\s*[.#\[:*\w][^{}]*\{")
+    elements with each piece of an answer, and not 9). The same applies to the whole chat (HX-107)."""
+    asks = re.compile(r"(?:^|[\s,}{])(?::root|html|body|\.chat(?:-scroll)?(?![\w-]))[^\s,{}>+~]*:has\((?:[^()]|\([^()]*\))*\)[^\s,{}>+~]*\s*[\s>+~]\s*[.#\[:*\w][^{}]*\{")
     sheets = Path(__file__).parents[1].glob("baton/static/*.css")
     assert [(one.name, found[0].strip()[:90]) for one in sheets for found in asks.finditer(re.sub(r"/\*.*?\*/", "", one.read_text(encoding="utf-8"), flags=re.S))] == []

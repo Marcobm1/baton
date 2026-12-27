@@ -66,3 +66,26 @@
 
 /* ---- the two pages of Scheduled (HX-80) ---- */
 @media (max-width: 899px) { .rt-head { flex-wrap: wrap; } }
+
+/* UX-05. A squeezed desktop pane needs the same space for labels as a phone. */
+@container workspace (max-width: 48rem) {
+  .rt-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+  .rt-fields > :is(.rt-wide, .rt-check) { grid-column: 1 / -1; }
+  .rt-row label { min-width: 0; flex-wrap: wrap; }
+  .rt-row :is(input, select) { max-width: 100%; }
+  .rt-choice label { min-width: 0; }
+  .rt-choice span { overflow-wrap: anywhere; }
+}
+@container workspace (max-width: 22rem) {
+  .rt-fields { grid-template-columns: minmax(0, 1fr); }
+  .rt-form .recurring-days { grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); gap: 2px; }
+}
+@media (max-width: 899px), (pointer: coarse) {
+  .rt-new { scroll-margin-block-start: calc(4.5rem + env(safe-area-inset-top)); }
+  .rt-head:has(.rt-tabs) + .page-lead + .inline-help > summary { min-height: 44px; }
+  .rt-head:has(.rt-tabs) > .btn { flex: 1 1 auto; }
+  .rt-main .rt-state:has(.rt-chat) { display: flex; align-items: center; flex-wrap: wrap; column-gap: .7rem; }
+  .rt-main .rt-chat { min-height: 44px; align-content: center; }
+  .rt-main .rt-state > .rt-chat::after { content: none; }
+  .rt-form :is(.rt-switch, .rt-choice span, .recurring-days label) { min-height: 44px; }
+}

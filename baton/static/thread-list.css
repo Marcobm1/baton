@@ -169,8 +169,8 @@
   .lk-group:has([value="project"]:checked) .lk-view .icon:nth-child(2),
   .lk-group:has([value="archived"]:checked) .lk-view .icon:last-child { display: block; }
 }
-.lk-search label { flex: 1; min-width: 0; display: flex; align-items: center; gap: .45rem; height: 32px; padding: 0 .625rem; border-radius: var(--radius-sm); color: var(--muted); background: var(--row-hover); cursor: text; }
-.lk-search label:hover { box-shadow: inset 0 0 0 1px var(--line-strong); }
+.lk-search label { flex: 1; min-width: 0; display: flex; align-items: center; gap: .45rem; height: 32px; padding: 0 .45rem; border-radius: var(--radius-sm); color: var(--muted); background: transparent; cursor: text; }
+.lk-search label:hover { background: var(--row-hover); }
 .lk-search label:focus-within { background: var(--raised); box-shadow: inset 0 0 0 1.5px var(--focus); color: var(--ink); }
 .lk-search .lk-icon:is(.is-on, [aria-expanded="true"]), .lk-group:has(option[value="archived"]:checked) { background: var(--row-on); color: var(--ink); }
 .lk-search label .icon { flex: none; width: 16px; height: 16px; }
@@ -201,6 +201,27 @@
   content: ""; position: absolute; inset: .65rem auto .65rem 0; width: 2px; border-radius: 2px; background: var(--accent);
 }
 .paper-night .thread-link { gap: 1px; }
+/* The first line holds the project and status. The title gets the entire width.
+   Keep the same elements for the one-line switch, including the live timer. */
+.paper-night .thread-list:not(.is-compact) .thread-item:has(.thread-rich) {
+  padding-block: .5rem; border-radius: var(--radius-xs);
+}
+.paper-night .thread-list:not(.is-compact) .thread-item:has(.thread-rich).is-active::after { content: none; }
+.paper-night .thread-list:not(.is-compact) .thread-rich { gap: .25rem; }
+.thread-rich .thread-where { order: -1; gap: .4rem; line-height: 18px; }
+.thread-rich .thread-line { display: grid; grid-template-columns: minmax(0, 1fr) max-content max-content; gap: .125rem .4rem; }
+.thread-rich .thread-title { grid-column: 1 / -1; }
+.thread-rich .thread-meta { min-width: 0; display: flex; align-items: center; font-size: var(--fs-sm); line-height: 18px; }
+.thread-rich .thread-branch { display: block; white-space: nowrap; }
+.thread-rich .thread-branch .icon { width: 14px; height: 14px; margin-right: .4rem; vertical-align: -.16em; }
+.thread-rich .agent-logo { grid-column: 3; }
+.thread-rich .agent-logo[data-agent="codex"] { --logo-ink: var(--muted); }
+.thread-rich .thread-where .thread-pin { order: 0; width: 11px; height: 11px; }
+.thread-rich .thread-where .thread-project { color: var(--muted); }
+.thread-rich .thread-where .thread-time { flex-shrink: 1; max-width: 66%; }
+.thread-rich .thread-where .thread-dot { margin-right: -.12rem; }
+.paper-night .thread-list:not(.is-compact) .thread-item.is-active .thread-rich .thread-title { font-weight: 600; }
+
 @media (max-width: 959px), (pointer: coarse) {
   .paper-night .thread-link { min-height: 44px; justify-content: center; }
 }
@@ -265,11 +286,18 @@
 .thread-only .icon { width: .85rem; height: .85rem; }
 .thread-time[data-state="draft"] { color: var(--accent-text); }
 .thread-time:is([data-state="question"], [data-state="limit"]) { color: var(--warn); } .thread-time[data-state="back"] { color: var(--info); }
-.thread-glance { position: fixed; inset: auto; margin: 0; width: min(20rem, 40vw); padding: .8rem .9rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); color: var(--ink); box-shadow: var(--shadow); pointer-events: none; font-size: var(--fs-sm); }
-.thread-glance p { margin: 0 0 .35rem; overflow-wrap: anywhere; }
+.thread-glance { position: fixed; inset: auto; margin: 0; width: min(20rem, 40vw); max-height: calc(100dvh - 16px); overflow: hidden; padding: .65rem .75rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--raised); color: var(--ink); box-shadow: var(--shadow); pointer-events: none; font-size: var(--fs-sm); line-height: 18px; }
+.thread-glance p { margin: 0 0 .25rem; overflow-wrap: anywhere; }
 .thread-glance p:last-child { margin: 0; }
 .tg-title { font-weight: 600; }
-.tg-said { color: var(--muted); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.tg-title, .tg-fact > span:last-child { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.tg-fact .thread-mono { width: 14px; height: 14px; }
+.thread-glance :is(.tg-pull, .tg-said) { margin-top: .5rem; padding-top: .5rem; border-top: 1px solid var(--line); }
+.thread-glance .tg-pull + .tg-pull { margin-top: 0; padding-top: 0; border-top: 0; }
+.thread-glance .tg-pull[data-how="merged"] .icon { color: var(--merged); }
+.thread-glance .tg-pull[data-how="open"] .icon { color: var(--ok); }
+.thread-glance .tg-pull[data-how="closed"] .icon { color: var(--bad); }
+.tg-said { color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .tg-fact { display: flex; align-items: center; gap: .45rem; color: var(--muted); }
 .tg-fact .icon { flex: none; width: .9rem; height: .9rem; }
 .recent-chats { position: fixed; inset: 18vh auto auto 50%; transform: translateX(-50%); margin: 0; width: min(30rem, 90vw); padding: .4rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--raised); box-shadow: var(--shadow); }
@@ -297,10 +325,13 @@
   .thread-done { position: absolute; top: .12rem; right: calc(.35rem + 25px); display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--radius-xs); background: transparent; color: var(--muted); cursor: pointer; }
   .thread-done:hover { background: var(--row-on); color: var(--ink); } .thread-done .icon { width: 16px; height: 16px; } .thread-folder .thread-done { top: .2rem; }
   .thread-item:not(:hover):not(:focus-within) .thread-done, .is-picking .thread-done { opacity: 0; pointer-events: none; }
-  /* The actions replace the logo on the title line. Live progress remains readable. */
-  .thread-item:is(:hover, :focus-within) .thread-where .thread-time { visibility: visible; }
-  .thread-item:is(:hover, :focus-within) .thread-link:has(.thread-where) .agent-logo { visibility: hidden; width: 24px; }
-  .thread-item:has(.thread-done):is(:hover, :focus-within) .thread-link:has(.thread-where) .agent-logo { width: 48px; }
+  /* In the date view the actions take the time's place. The title and provider stay still. */
+  .thread-list:not(.is-compact) .thread-item:has(.thread-rich) :is(.thread-done, .thread-act) { top: calc(.5rem - 3px); }
+  .thread-list:not(.is-compact) .thread-item:is(:hover, :focus-within) .thread-where { padding-right: 1.5rem; }
+  .thread-list:not(.is-compact) .thread-item:has(.thread-done):is(:hover, :focus-within) .thread-where { padding-right: 3rem; }
+  .thread-list:not(.is-compact) .thread-item:is(:hover, :focus-within) .thread-where :is(.thread-dot, .thread-time) { display: none; }
+  .thread-list.is-compact .thread-item:is(:hover, :focus-within) .thread-rich .agent-logo { visibility: hidden; width: 24px; }
+  .thread-list.is-compact .thread-item:has(.thread-done):is(:hover, :focus-within) .thread-rich .agent-logo { width: 48px; }
 }
 .is-dragging .thread-item, .is-dragging summary { cursor: grabbing; }
 
@@ -309,9 +340,9 @@
 .thread-list.is-compact .thread-link:has(> .thread-where:last-child) {
   display: flex; flex-direction: row; align-items: center; gap: .4rem; min-height: 24px;
 }
-.thread-list.is-compact .thread-link:has(> .thread-where:last-child) > .thread-line { flex: 1; min-width: 0; gap: .35rem; }
+.thread-list.is-compact .thread-link:has(> .thread-where:last-child) > .thread-line { display: flex; flex: 1; min-width: 0; gap: .35rem; }
 .thread-list.is-compact .thread-where:last-child { display: contents; }
-.thread-list.is-compact .thread-where:last-child::after, .thread-list.is-compact .thread-where:last-child .thread-meta { display: none; }
+.thread-list.is-compact .thread-where:last-child::after, .thread-list.is-compact .thread-rich:has(.thread-where:last-child) .thread-meta { display: none; }
 .thread-list.is-compact .thread-where:last-child .thread-project { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); }
 .thread-list.is-compact .thread-where:last-child > :is(:first-child, .thread-dot, .thread-pin) { order: -1; flex: none; }
 .thread-list.is-compact .thread-where:last-child .thread-time { max-width: 36%; }

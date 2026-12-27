@@ -1380,9 +1380,11 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-27 (baton status compact)
 
 ### Done recently
+- 2026-12-26: HX-143 starts a [model debate in chat](docs/townhall.md#start-a-debate-in-chat-hx-143), asks for missing choices and keeps the result in the conversation
 - 2026-12-26: HX-142 improves the [workspace](docs/design.md#reading-and-navigating-the-workspace-hx-142-2026-12-26) and keeps conversation rows in place when only the time changes
 - 2026-12-24: LE-31, LE-17: the first five exercises with code in his course (NumPy), and the image that runs them, built and checked ([what was tried](docs/learning.md#where-python-run-code-executes-le-06-decided-2026-12-13))
 
 ### Log
+- 2026-12-24 (claude-code): HX-140: project_secrets.py, table `project_secrets`, `_keys` and `_check_keys` in runner.py, `SECRET_NAMES` in ping.py, `also` in secret_scrub.py
 - 2026-12-24 (claude-code): LE-22: learn_code.py, learn_judge.py, `python_check` in learning.py and learn_render.py, static/learn-code.js, table `learn_code`
 - 2026-12-24 (claude-code): LE-30: `get`, `all`, `asks` and `_settled` in learn_log.py, routes/learn_log.py; tests/test_le30_just_ended.py

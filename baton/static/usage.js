@@ -28,15 +28,23 @@
   }
   async function go(url, options) {
     const mine = ++turn;
+    const failed = () => {
+      if (options || mine !== turn) return;
+      for (const box of all(".us-pick input[type=checkbox]")) box.checked = box.defaultChecked;
+      window.BatonNotify.toast(part.dataset.loadFailed, {kind: "bad"});
+    };
     part.setAttribute("aria-busy", "true");
     try {
       const response = await fetch(url.split("#")[0], {cache: "no-store", ...options});
-      if (!response.ok) return response;
+      if (!response.ok) {
+        failed();
+        return response;
+      }
       const html = await response.text();
       if (mine === turn) put(html, new URL(response.url).pathname + new URL(response.url).search + "#usage");
       return null;
     } catch {
-      if (!options) location.assign(url);     /* silent: the browser says itself that there is no connection */
+      failed();
       return "offline";
     } finally { if (mine === turn) part.removeAttribute("aria-busy"); }
   }

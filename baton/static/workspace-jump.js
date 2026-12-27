@@ -76,6 +76,7 @@
   const labels = dialog.dataset;
   const star = document.createElement("button");
   star.type = "button";
+  star.append(window.HuoIcon.el("star"));
   star.title = labels.star;
   star.setAttribute("aria-label", star.title);
   dialog.querySelector(".jump-head").append(star);
@@ -110,7 +111,6 @@
     const item = displayed[index];
     const on = !!item?.href && saved("stars").some(x => x.href === item.href);
     star.disabled = !item?.href;
-    star.textContent = on ? "★" : "☆";
     star.setAttribute("aria-pressed", String(on));
   }
   star.onclick = () => {
@@ -148,9 +148,9 @@
   });
 
   const pages = Array.from(document.querySelectorAll("#side-nav a[href]"), a => ({
-    title: a.querySelector(".side-text").textContent, href: a.getAttribute("href")
+    title: a.querySelector(".side-text").textContent, href: a.getAttribute("href"), icon: a.querySelector("svg")
   }));
-  pages.push({title: labels.flows, href: "/tasks/workflows"});        // HX-80: half of a page of the menu
+  pages.push({title: labels.flows, href: "/tasks/workflows", icon: window.HuoIcon.el("flow")});        // HX-80: half of a page of the menu
 
   // A control the owner could press right now: shown, enabled, not inside a closed part.
   function pressable(el) {
@@ -234,6 +234,7 @@
     input.removeAttribute("aria-activedescendant");
     status.hidden = !message;
     status.textContent = message || "";
+    status.classList.toggle("is-bad", message === labels.error);
     items.forEach((item, i) => {
       const row = document.createElement("a");
       row.id = "jump-" + i;
@@ -242,6 +243,7 @@
       if (item.action) row.dataset.run = "";
       row.tabIndex = -1;
       row.setAttribute("role", "option");
+      if (item.icon) row.append(item.icon.cloneNode(true));
       row.append(titleOf(item, q));
       if (item.detail) {
         const meta = document.createElement("small");
@@ -317,6 +319,7 @@
 
   function open(query) {
     if (dialog.open || document.querySelector("dialog[open]")) return;
+    input.placeholder = matchMedia("(max-width: 639px)").matches ? dialog.getAttribute("aria-label") : input.getAttribute("aria-label");
     dialog.showModal();
     input.value = typeof query === "string" ? query : "";
     search();
@@ -326,6 +329,27 @@
   // last row hands the typed words to this one, through HuoJump.open(query).
   window.HuoJump = {open: open};
   const learn = document.getElementById("learn-search");
+  // UX-05. Android resizes the page. A keyboard overlay can instead shrink just
+  // the visual viewport. Observe it only while one of the two searches is open.
+  const view = window.visualViewport;
+  if (view) for (const sheet of [dialog, learn].filter(Boolean)) {
+    const fit = () => {
+      const area = view.scale === 1 && sheet.open;
+      sheet.style.setProperty("--search-height", area ? view.height + "px" : "100dvh");
+      sheet.style.setProperty("--search-top", area ? view.offsetTop + "px" : "0px");
+      sheet.style.setProperty("--search-bottom", area ? Math.max(0, innerHeight - view.height - view.offsetTop) + "px" : "0px");
+    };
+    sheet.addEventListener("focusin", () => {
+      fit();
+      view.addEventListener("resize", fit);
+      view.addEventListener("scroll", fit);
+    });
+    sheet.addEventListener("close", () => {
+      if (sheet.open) return;
+      view.removeEventListener("resize", fit);
+      view.removeEventListener("scroll", fit);
+    });
+  }
   document.querySelectorAll("[data-jump]").forEach(button => {
     button.hidden = false;
     button.addEventListener("click", () => open());
@@ -338,7 +362,7 @@
   });
   input.addEventListener("input", search);
   input.addEventListener("keydown", event => {
-    if (event.isComposing) return;
+    if (event.isComposing || event.keyCode === 229) return;
     if (event.altKey && event.key.toLowerCase() === "f") {
       event.preventDefault();
       star.click();

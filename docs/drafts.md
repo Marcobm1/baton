@@ -6,6 +6,15 @@ that reclaimed the page does not lose it. Idea from T3 Code
 (`composerDraftStore.ts`) and Orca (`durable-draft-rows.ts`), see the
 [review](orca-t3code-review-2.md#accepted-gn-107-to-gn-121).
 
+## Switching providers in a new chat (UX-01)
+
+A [provider change](huo-workspace.md#ux-01) keeps the mounted editor and checks the
+destination draft first. A text-only conflict offers to open the other draft. When files
+are attached and the destination has text, stay in the current editor until the user
+resolves the conflict. A change to this draft from another tab also stops the transfer.
+Only text goes into browser storage. Reloading or changing devices loses unsent files.
+An existing session, a helper and local chat keep their separate contexts.
+
 ## How it behaves
 
 - **Saved** 400 ms after typing stops, and at once on `pagehide` and when the

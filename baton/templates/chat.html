@@ -4,13 +4,18 @@
 {# No automatic reload here: it would wipe a conversation in progress. #}
 {% block refresh %}{% endblock %}
 {% block styles %}
+{# Cache the tiny masks before opening the provider rail for the first time. #}
+{% for glyph in ('anthropic', 'openai', 'gemini', 'opencode') %}
+<link rel="preload" href="/static/{{ glyph }}.svg" as="image" crossorigin>
+{% endfor %}
 <link rel="stylesheet" href="/static/workbench.css?v={{ css_v }}">
 <link rel="stylesheet" href="/static/replay.css?v={{ css_v }}">
 <link rel="stylesheet" href="/static/chat.css?v={{ css_v }}">
 <link rel="stylesheet" href="/static/answer.css?v={{ css_v }}">
 <link rel="stylesheet" href="/static/chat-frame.css?v={{ css_v }}">
 <link rel="stylesheet" href="/static/aides.css?v={{ css_v }}">
-<link rel="stylesheet" href="/static/agent-tools.css?v={{ css_v }}">{% endblock %}
+<link rel="stylesheet" href="/static/agent-tools.css?v={{ css_v }}">
+<link rel="stylesheet" href="/static/model-columns.css?v={{ css_v }}">{% endblock %}
 {% macro agent_select() %}
       <label><span class="label">{{ t.ag_agent }}</span>
         {% set off = agents_off() %}
@@ -74,7 +79,7 @@
                 <a class="chat-menu-item" role="menuitem" data-to-task="/townhall#orchestrator" hidden href="/townhall#orchestrator">{{ icon('tasks') }}<span>{{ t.cw_objective }}</span></a>
               </div>
               <div class="chat-menu-group" role="group" aria-label="{{ t.aside_title }}">
-                {% if is_agent and agent in ('claude-code', 'codex') %}{{ item('quote', t.aside_menu, 'data-ask-aside hidden') }}{% endif %}
+                {% if is_agent %}{{ item('quote', t.aside_menu, 'data-ask-aside hidden') }}{% endif %}
                 {% if is_agent and can_chat %}{{ item('columns', t.wb_cmp_menu, 'data-compare') }}{% endif %}
                 {{ item('send', 'Explorar y preparar relevo' if lang == 'es' else 'Explore and hand off', 'data-chat-review') }}
               </div>
@@ -117,14 +122,12 @@
         <select data-oc-folder>
           {% for f in oc.folders %}<option value="{{ f.key }}"{% if f.branch %} data-branch="{{ f.branch }}"{% endif %}{% if f.kind == 'folder' %} data-work-folder{% elif f.kind == 'copy' %} data-copy{% if f.fork %} data-fork="{{ f.fork }}"{% endif %}{% elif not f.kind and f.key != 'scratch' %} data-repo{% endif %}{% if selected_folder and f.key.lower() == selected_folder.lower() %} selected{% elif f.hidden %} hidden{% endif %}{% if f.name %} data-label="{{ f.label }}"{% endif %}>{{ f.name or f.label }}</option>{% endfor %}
         </select>
-        {% if oc.sessions %}
         <select data-oc-resume>
           <option value="">{{ t.ag_resume_new }}</option>
           {% for s in oc.sessions %}
           <option value="{{ s.session_id }}" data-folder="{{ s.folder_key }}" data-model="{{ s.model }}" data-effort="{{ s.effort }}" data-place="{{ s.place or 'host' }}">{{ (s.title or s.session_id[:12]) ~ ' · ' ~ s.folder_label }}{% if container_confirm %} · {{ t.ag_place_container if s.place == 'container' else t.ag_place_host }}{% endif %}</option>
           {% endfor %}
         </select>
-        {% endif %}
         <input type="radio" name="ag-mode" value="confirm" checked data-mode>
         <input type="radio" name="ag-mode" value="full"{% if not oc.sandbox_ready %} disabled{% endif %} data-mode>
         {% if container_confirm %}<input type="radio" name="ag-mode" value="host" data-mode>{% endif %}
@@ -362,7 +365,7 @@
                 <button type="button" class="cc-chip" data-cc-chip="goal" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.goal }}"></button>
                 {# SL: one click asks the agent to shift left the last correction (docs/shift-left.md). #}
                 <button type="button" class="cc-chip cc-sl-chip" data-shift-left title="{{ t.sl_button_title }}"><span class="cc-chip-label">{{ t.sl_button }}</span></button>
-                {% if oc.sessions %}<button type="button" class="cc-chip" data-cc-chip="resume" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.ag_resume }}"></button>{% endif %}
+                <button type="button" class="cc-chip" hidden data-cc-chip="resume" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.ag_resume }}"></button>
                 {% else %}
                 <button type="button" class="cc-chip" data-cc-chip="notes" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.notes_nav }}"></button>
                 <button type="button" class="cc-chip" data-cc-chip="preset" aria-haspopup="dialog" aria-expanded="false" aria-controls="cc-popover" title="{{ t.chat_preset }}"></button>
@@ -425,7 +428,7 @@
     <script src="/static/chat-git-lines.js?v={{ css_v }}" defer></script>
     {% if editor_ready %}<script src="/static/chat-editor.js?v={{ css_v }}" defer></script>{% endif %}
     <script src="/static/composer-menu.js?v={{ css_v }}" defer></script>{% endif %}
-    {% if is_agent and agent in ('claude-code', 'codex') %}<script src="/static/provider-status.js?v={{ css_v }}" defer></script>{% endif %}
+    {% if is_agent %}<script src="/static/provider-status.js?v={{ css_v }}" defer></script>{% endif %}
     {% if is_agent %}<script src="/static/shift-left.js?v={{ css_v }}" defer></script>{% endif %}
     {% if is_agent and can_chat %}<script id="pull-strings" type="application/json">{{ pull_strings|tojson }}</script>
     <script src="/static/chat-pulls.js?v={{ css_v }}" defer></script>
@@ -439,6 +442,7 @@
     <script src="/static/agent-tools.js?v={{ css_v }}" defer></script>
     <script src="/static/agent-health.js?v={{ css_v }}" defer></script>{% endif %}
     {% if is_agent %}<script src="/static/chat-asks.js?v={{ css_v }}" defer></script><script src="/static/chat-kept.js?v={{ css_v }}" defer></script>{% endif %}
+    {% if is_agent and can_chat %}<script src="/static/chat-provider.js?v={{ css_v }}" defer></script>{% endif %}
     <script src="/static/{{ 'agents-chat.js' if is_agent else 'chat.js' }}?v={{ css_v }}" defer></script>
     {% if is_agent and can_chat %}<script src="/static/thread-card.js?v={{ css_v }}" defer></script>{% endif %}
     {% if can_chat %}{% include "_voice.html" %}{% endif %}

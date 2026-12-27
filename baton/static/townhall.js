@@ -124,8 +124,8 @@
         var rows = Array.from(slotsBox.querySelectorAll("[data-th-slot]"));
         var used = rows.map(function (row) { return row.querySelector("[data-th-family]").value; });
         var options = families.filter(function (f) {
-          return f.available && f.models.length && !used.includes(f.id) &&
-            f.quota.min_left > 5 && !f.quota.stale;
+          return f.available && f.models.some(m => !m.metered) && !used.includes(f.id) &&
+            f.quota.min_left > 5 && !f.quota.stale && !f.quota.exhausted;
         }).sort(function (a,b) { return b.quota.min_left - a.quota.min_left; });
         var incomplete = false;
         rows.forEach(function (row) {
@@ -134,7 +134,7 @@
           var best = options.shift();
           if (!best) { incomplete = true; return; }
           family.value = best.id;
-          populateModelSelect(row.querySelector("[data-th-model]"), best.id, best.models[0].id);
+          populateModelSelect(row.querySelector("[data-th-model]"), best.id, best.models.find(m => !m.metered).id);
           row.dataset.suggested = "1";
         });
         syncModerator();
@@ -155,6 +155,7 @@
           var family = famById[slot.querySelector("[data-th-family]").value];
           var selected = slot.querySelector("[data-th-model]").value;
           var model = modelsFor(family, isDemo()).find(function (entry) { return entry.id === selected; });
+          slot.level?.show(family?.id, isDemo() ? null : model);
           var info = slot.querySelector(".team-info");
           if (!info) {
             info = document.createElement("div");
@@ -186,7 +187,8 @@
           if (!family) return;
           line("span", isDemo() ? copy.demo : copy.ready);
           if (isDemo()) return;
-          line("small", (family.quota.summary || copy.unknown) + (family.quota.exhausted ? " · " + T.quota_low : ""));
+          if (model && model.metered) line("small", T.metered);
+          else line("small", (family.quota.summary || copy.unknown) + (family.quota.exhausted ? " · " + T.quota_low : ""));
           if (suggest) {
             extra = document.createElement("details");
             extra.open = expanded;
@@ -195,9 +197,7 @@
           }
           line("small", slot.dataset.suggested ? copy.reason : copy.manual);
           if (!model) return;
-          var effort = copy.effort + " · " + copy.default;
-          if (model.efforts && model.efforts.length) effort += " · " + copy.levels + " · " + model.efforts.join(", ");
-          line("small", effort);
+          if (!slot.level || !model.efforts?.length) line("small", copy.effort + " · " + copy.default);
           var seconds = T.timings[selected];
           line("small", seconds == null ? copy.none : copy.timing + " · " + seconds + " s");
         });
@@ -209,12 +209,16 @@
         var prev = modSel.value;
         var slots = Array.from(slotsBox.querySelectorAll("[data-th-slot]"));
         modSel.replaceChildren();
+        var selected = new Set();
         var anyChosen = false;
         slots.forEach(function (slot, idx) {
           var famSel = slot.querySelector("[data-th-family]");
           var mSel = slot.querySelector("[data-th-model]");
           var fid = famSel ? famSel.value : "";
           var mid = mSel ? mSel.value : "";
+          var pair = JSON.stringify([fid, mid]);
+          mSel.setCustomValidity(mid && selected.has(pair) ? T.duplicate : "");
+          selected.add(pair);
           var fam = famById[fid];
           var label;
           if (fam && mid) {
@@ -269,6 +273,22 @@
             syncModerator();
           });
         }
+        slot.level = window.HuoFormModels?.effortControl(slot);
+        window.HuoFormModels?.bind(modelSel, () => ({
+          effort: isDemo() ? null : slot.level.value,
+          provider: famSel.value, model: modelSel.value, demo: isDemo(),
+          families: families.map(f => ({...f, available: isDemo() || f.available, models: modelsFor(f, isDemo())})),
+          used: (agent, id) => [...slotsBox.querySelectorAll("[data-th-slot]")].some(other =>
+            other !== slot && other.querySelector("[data-th-family]").value === agent &&
+            other.querySelector("[data-th-model]").value === id),
+          apply(agent, id, level) {
+            famSel.value = agent;
+            populateModelSelect(modelSel, agent, id);
+            slot.level.show(agent, isDemo() ? null : modelsFor(famById[agent], false).find(m => m.id === id), level);
+            delete slot.dataset.suggested;
+            syncModerator();
+          }
+        }));
         if (rmBtn) {
           rmBtn.addEventListener("click", function () {
             var slots = Array.from(slotsBox.querySelectorAll("[data-th-slot]"));

@@ -28,10 +28,7 @@ function link(id, title, cls = "cd-link") {
   return anchor;
 }
 function providerMark(provider) {
-  const badge = el("i", "agent-logo");
-  badge.dataset.agent = provider;
-  badge.setAttribute("aria-hidden", "true");
-  return badge;
+  return window.HuoModelPicker.logo(provider);
 }
 
 // One grouped control per participant keeps a phone usable with four choices. Model ids
@@ -67,6 +64,7 @@ function picker(form, validate) {
     rows.forEach((row, i) => {
       const pick = selected(row);
       const family = choices.find(f => f.id === (pick.dataset.provider || row.hint));
+      row.level?.show(family?.id, family?.models.find(m => m.id === row.model.value));
       row.number.replaceChildren(family ? providerMark(family.id) : String(i + 1));
       row.number.title = family?.label || "";
       row.remove.disabled = rows.length <= 2;
@@ -111,6 +109,19 @@ function picker(form, validate) {
       model.append(group);
     }
     model.addEventListener("change", () => sync());
+    row.level = window.HuoFormModels?.effortControl(node);
+    window.HuoFormModels?.bind(model, () => ({
+      effort: row.level.value,
+      families: choices, provider: selected(row).dataset.provider || row.hint, model: model.value,
+      used: (agent, id) => rows.some(other => other !== row && other.model.value === id &&
+        selected(other).dataset.provider === agent),
+      apply(agent, id, effort) {
+        const pick = [...model.options].find(o => o.dataset.provider === agent && o.value === id);
+        pick.selected = true;
+        row.level.show(agent, choices.find(f => f.id === agent).models.find(m => m.id === id), effort);
+        sync();
+      }
+    }));
     remove.addEventListener("click", () => {
       const chair = rows[moderator.selectedIndex], index = rows.indexOf(row);
       rows.splice(index, 1);
@@ -126,12 +137,14 @@ function picker(form, validate) {
   return {
     fill(data) {
       choices = data.families;
+      for (const f of choices) window.HuoFormModels?.refreshed(f.id, f.models.map(m => m.id));
       rows = [];
       area.replaceChildren();
       for (let i = 0; i < Math.max(2, data.slots || 0, data.people.length); i++) append(data.people[i]);
       sync(rows[0]);
     },
     people: () => rows.map(row => ({provider: selected(row).dataset.provider || "", model: row.model.value})),
+    payload: () => rows.map(row => ({provider: selected(row).dataset.provider || "", model: row.model.value, effort: row.level?.value || ""})),
     first: () => area.querySelector("select:enabled:invalid")
   };
 }
@@ -316,11 +329,16 @@ function receipt(key, done = false) {
 
 export function create(opts, current) {
   const threadCards = cards(opts.root, current, opts.scroller);
-  let editor;
+  let editor, generation = 0;
   return {
-    open(...args) {
+    async open(...args) {
       // Reading a previous debate needs the card alone. Move the inert form into this page once.
       if (!editor) {
+        // A linked result card needs neither the editor nor its search controls.
+        const request = ++generation;
+        try { await import(import.meta.url.replace("chat-debate.js", "form-models.js")); }
+        catch (error) { console.warn("Model search unavailable", error.name); }
+        if (request !== generation) return;
         const template = document.querySelector("[data-debate-editor]");
         template.after(template.content);
         editor = createEditor(opts, current, threadCards);
@@ -328,7 +346,7 @@ export function create(opts, current) {
       return editor.open(...args);
     },
     restore: ids => threadCards.show(ids),
-    leave() { editor?.finish(); threadCards.clear(); }
+    leave() { generation++; editor?.finish(); threadCards.clear(); }
   };
 }
 
@@ -389,7 +407,7 @@ function createEditor(opts, current, threadCards) {
       chat_copy: mine.thread ? null : window.HuoCopy?.pending() || null,
       chat_folder: value("[data-oc-folder]"), chat_model: value("[data-oc-model], [data-model]"),
       chat_effort: value("[data-oc-effort], [data-effort]"), topic: topic.value.trim(),
-      people: rows.people(), folder: field("folder").value, moderator: Number(field("moderator").value),
+      people: rows.payload(), folder: field("folder").value, moderator: Number(field("moderator").value),
       mode: field("mode").value, rounds: Number(field("rounds").value),
       turns: field("turns").disabled ? 6 : Number(field("turns").value)
     };

@@ -602,30 +602,43 @@
     if (groups.length) chooseCatalog(buttons.size ? buttons.keys().next().value : "fav");
   }
   // HX-74: the list again, after a star or an update of the agent, with his choice where it was.
+  function fillModels(got) {
+    modelSel.replaceChildren.apply(modelSel, got.groups.map(function (g) {
+      var node = document.createElement("optgroup");
+      node.label = g.label;
+      node.dataset.catalogKey = g.tab;
+      node.dataset.catalogLabel = g.tab_label;
+      g.models.forEach(function (m) {
+        var o = new Option(got.labels[m] || m, m), home = (g.homes || {})[m] || "";
+        if (home) o.dataset.home = home;
+        if (g.payg || home === "payg") o.setAttribute("data-payg", "");
+        node.appendChild(o);
+      });
+      return node;
+    }));
+    effortsByModel = got.efforts;
+    if (!effortsByModel) effortSel.replaceChildren(...allEfforts.map(o => o.cloneNode(true)));
+    starred = got.fav;
+    goFast = got.fast || [];
+    newModels = got.new || [];
+    drawCatalog();
+  }
+  var modelRevision = 0;
+  document.addEventListener("huo:favourite", function (event) {
+    providers.invalidate(event.detail.agent);
+    if (agent === event.detail.agent) renewModels().catch(function (error) { console.warn("Model refresh failed", error.name); });
+  });
   function renewModels() {
+    var forAgent = agent, revision = ++modelRevision;
     if (!window.HuoAgents) return Promise.resolve();
     var was = modelSel.value;
     return window.HuoAgents.listOf(agent, chat ? chat.model : was).then(function (got) {
       if (!got.groups.length) return;
-      modelSel.replaceChildren.apply(modelSel, got.groups.map(function (g) {
-        var node = document.createElement("optgroup");
-        node.label = g.label;
-        node.dataset.catalogKey = g.tab;
-        node.dataset.catalogLabel = g.tab_label;
-        g.models.forEach(function (m) {
-          var o = new Option(got.labels[m] || m, m), home = (g.homes || {})[m] || "";
-          if (home) o.dataset.home = home;
-          if (g.payg || home === "payg") o.setAttribute("data-payg", "");
-          node.appendChild(o);
-        });
-        return node;
-      }));
-      if (got.efforts) effortsByModel = got.efforts;
-      starred = got.fav;
-      goFast = got.fast || [];
-      newModels = got.new || [];
-      drawCatalog();
-      restoreModel(was);
+      if (agent !== forAgent || revision !== modelRevision) return;
+      var current = modelSel.value, effort = effortSel.value;
+      providers.invalidate(agent);
+      fillModels(got);
+      setModel({model: current, effort: effort});
       syncComposer();
     });
   }
@@ -712,10 +725,12 @@
   // Another agent is another page: what he had written goes along.
   function startsWithAnother() {
     var own = window.HuoProjects.of(folderSel.value).start || {};
-    if (aide || chat || threadId || busy || byHand.model || !own.agent || own.agent === agent || attachments.list().length || attachments.docs().length || attachments.files().length ||
+    if (aide || chat || threadId || busy || byHand.model || !own.agent || own.agent === agent || attachments.attached() ||
         !Array.from(agentSel.options).some(function (o) { return o.value === own.agent; })) return false;
-    if (text.value.trim() && window.BatonDrafts) window.BatonDrafts.stash("chat:" + own.agent + ":new", text.value);
-    drafts.drop();
+    if (text.value.trim() && drafts.transfer?.("chat:" + own.agent + ":new") !== "ok") {
+      window.BatonNotify.toast(window.HuoAgents.words.agm_draft_blocked, {kind: "bad"});
+      return false;
+    }
     location.href = "/chat?folder=" + encodeURIComponent(folderSel.value);
     return true;
   }
@@ -790,34 +805,75 @@
   // The host is a per-chat decision. Confirm stays the default after a session scan.
   function canBrowse() {
     return !!window.HuoAgents && !chat && !threadId && !busy && !aide && !boot.shared &&
-      !attachments.busy() && !attachments.list().length && !attachments.docs().length && !attachments.files().length &&
-      !resumeSel?.value && !window.HuoCopy?.pending();
+      !changing && !resumeSel?.value && !window.HuoCopy?.pending() && !root.classList.contains("is-sending");
   }
-  function pickProvider(id, model, useExisting) {
-    if (!canBrowse() || id === agent || !Array.from(agentSel.options).some(o => o.value === id && !o.disabled)) return;
-    var words = window.HuoAgents.words;
-    var key = "chat:" + id + ":new", mine = view, draft = text.value, folder = folderSel.value;
-    var result = draft.trim() ? drafts.carryText?.(key, useExisting) : "ok";
-    if (result === "conflict") {
-      window.BatonNotify.toast(words.agm_draft_conflict, { ms: 12000, action: {
-        label: words.agm_draft_open, onClick: function () {
-          if (view === mine && text.value === draft && folderSel.value === folder) pickProvider(id, model, true);
-        }
-      } });
-      return;
+  var providers = window.HuoChatProviders.create({
+    root: root, agents: agentSel, folder: folderSel, input: text, attachments: attachments, drafts: drafts,
+    allowed: canBrowse, apply: applyProvider, pending: function (on) {
+      if (on) form.setAttribute("aria-busy", "true"); else form.removeAttribute("aria-busy");
+      syncSend();
     }
-    if (result !== "ok") { window.BatonNotify.toast(words.agm_draft_blocked, { kind: "bad" }); return; }
-    var params = new URLSearchParams({agent: id});
-    if (model) params.set("model", model);
-    params.set("folder", folder);
-    params.set("switch", "1");
-    location.href = "/chat?" + params;
+  });
+  function applyProvider(data, model, prior) {
+    var previous = { model: modelSel.value, effort: effortSel.value };
+    var p = data.profile;
+    opening++; view++; modelRevision++;
+    // A reconnect must never send a queued attempt through a newly selected agent.
+    if (outbox) outbox.leave();
+    agent = agentSel.value = root.dataset.agent = p.agent;
+    suffix = agent === "opencode" ? "" : "-" + agent;
+    STORE = "baton-agents-chat" + suffix;
+    PREFS = "baton-agents-prefs" + suffix;
+    sidebar.setAgent(agent);
+    // The failed launch and its sign-in shortcut belonged to the old provider.
+    log.querySelectorAll(":scope > [data-launch-error]").forEach(node => node.remove());
+    empty.hidden = !!log.querySelector(":scope > *:not([data-empty])");
+    window.HuoNotes.agent = agent;
+    Object.assign(T, p.strings);
+    boot.starts = p.start;
+    $(".start-note")?.remove();
+    $(".chat-ideas .empty-body").textContent = T.ideas_help;
+    $("[data-agent-health]").dataset.agentHealth = agent;
+    resumeSel.replaceChildren(resumeSel.options[0]);
+    for (var session of p.sessions) {
+      var option = new Option(session.label, session.id);
+      Object.assign(option.dataset, {folder: session.folder, model: session.model, effort: session.effort, place: session.place});
+      resumeSel.add(option);
+    }
+    resumeSel.value = speedSel.value = "";
+    forcedHost = openWeb = sandboxReady = false;
+    confirmRadio.checked = true;
+    root.dataset.sandboxReady = "0";
+    root.dataset.sandboxSetup = root.dataset.confirmSetup = T.setup_wait;
+    root.dataset.setupPending = T.setup_failed;
+    byHand = {model: true, mode: true};
+    applied = false;
+    fillModels(data);
+    effortSel.value = "default";
+    if (!prior) {
+      try { prior = JSON.parse(localStorage.getItem(PREFS) || "null"); }
+      catch { /* silent: optional preferences */ }
+      if (p.start?.model) prior = p.start;
+      var own = window.HuoProjects.of(folderSel.value).start;
+      if (own?.agent === agent && own.model) prior = own;
+    }
+    if (model) setModel({model: model, effort: prior?.model === model ? prior.effort : ""});
+    else if (prior) setModel(prior);
+    usual = {model: modelSel.value, effort: effortSel.value};
+    asks.start("");
+    updateFullMode();
+    showPayg();
+    syncComposer();
+    renderQuota(null);
+    refreshQuota();
+    checkSetup();
+    return previous;
   }
   window.HuoChatAccount = {
-    agent: agent, canBrowse: canBrowse, pick: pickProvider,
+    get agent() { return agent; }, canBrowse: canBrowse, pick: providers.pick,
     canUse: function (id) {
       return id === agent && !!hostRadio && !hostRadio.checked && !hostRadio.disabled &&
-        !chat && !threadId && !busy && !changing && !aide && !resumeSel?.value;
+        !chat && !threadId && !busy && !changing && !providers.busy() && !aide && !resumeSel?.value;
     },
     use: function (id) {
       if (!this.canUse(id)) return;
@@ -1584,7 +1640,7 @@
   function syncSend() {
     BC.setSendState(send, !busy ? "send" : hasDraft() ? "queue" : "stop", T);
     if (charCount) charCount();
-    send.disabled = picking;
+    send.disabled = picking || !!providers?.busy();
   }
 
   // ------------------------------------------------------------- queue
@@ -1725,8 +1781,8 @@
       { id: "model", title: T.lbl_model, select: modelSel, label: function () { return chat && !picking ? modelLabel(chat.model) : selectedLabel(modelSel); }, isLocked: function () { return !!chat && (busy || changing); }, selectExtra: function () { return { activeModel: chat && chat.model, catalogTabs: catalogTabs(), isNew: function (model) { return newModels.indexOf(model) >= 0; }, star: window.HuoAgents && {
           name: window.HuoAgents.words.agm_fav, has: function (model) { return starred.indexOf(model) >= 0; },
           set: function (model, on) { return window.HuoAgents.mark(agent, model, "fav", on).then(renewModels); } } }; },
-        browse: { agents: agentSel, allowed: canBrowse, pick: pickProvider },
-        settings: window.HuoAgents && { href: "/settings#agent-" + agent, name: window.HuoAgents.words.agm_settings },
+        browse: { agents: agentSel, allowed: canBrowse, pick: providers.pick, listOf: providers.listOf },
+        settings: window.HuoAgents && { get href() { return "/settings#agent-" + agent; }, name: window.HuoAgents.words.agm_settings },
         opened: function (body) {
           // The line goes over the search and the list, inside what scrolls on a phone.
           if (window.HuoAgents) window.HuoAgents.notice(agent, body, function () {
@@ -1875,7 +1931,7 @@
           body.appendChild(el("p", "cc-pop-note muted small", T.goal_check_help));
         }
       },
-      { id: "resume", title: T.lbl_resume, select: resumeSel, label: function () { return selectedLabel(resumeSel); }, isHidden: function () { return !resumeSel; }, isLocked: function () { return !!chat; } }
+      { id: "resume", title: T.lbl_resume, select: resumeSel, label: function () { return selectedLabel(resumeSel); }, isHidden: function () { return !resumeSel || resumeSel.options.length <= 1; }, isLocked: function () { return !!chat; } }
     ],
     isBusy: function () { return !!busy; },
     onCancel: stopTurn,
@@ -1903,6 +1959,7 @@
   var view = 0;
   function left() { return Object.assign(new Error("left"), { left: true }); }
   function clearView(stays) {
+    providers.reset();
     view++;
     changing = picking = false;
     form.removeAttribute("aria-busy");
@@ -2198,6 +2255,7 @@
       newChat();              // HX-108: as the button of the bar: with what a new one starts with, and of no helper
     },
     onSelect: function (th) {
+      providers.cancel();
       var mine = ++opening;                               // the last one he asked for, whichever comes first
       fetch("/api/chat-threads/" + encodeURIComponent(th.id), { cache: "no-store" })
         .then(function (r) { return r.ok ? r.json() : null; })
@@ -2425,7 +2483,7 @@
         // HX-08: if its provider says it has a problem, that may be why.
         var failed = log.lastElementChild;
         if (window.HuoHealth) window.HuoHealth.look();         // HX-93: or he is no longer signed in
-        if (window.HuoProvider) window.HuoProvider.line(agent).then(function (says) {
+        if (window.HuoProvider && ["codex", "claude-code"].includes(agent)) window.HuoProvider.line(agent).then(function (says) {
           if (says && failed && failed.isConnected) failed.append(document.createElement("br"), says);
         });
       }
@@ -2633,7 +2691,7 @@
   }
 
   async function ask(how) {
-    if (changing) return;     // Never send the draft to the previous model while a switch is pending.
+    if (changing || providers.busy()) return;     // Never send the draft to the previous model while a switch is pending.
     var other = !!(how && how.other), next = !!(how && how.next);
     if (window.HuoMore && window.HuoMore.holds()) return;
     if (!(how && how.plain) && header.requestDebate(false)) return;
@@ -2692,12 +2750,14 @@
         return;
       }
       if (waits(e, how)) { setBusy(false); return; }
-      note("warn", T.error + " " + e.message);
+      var failure = note("warn", T.error + " " + e.message);
+      if (!chat && !threadId) failure.dataset.launchError = "";
       if (e.status === 403 && !chat && confirmRadio?.checked && agent !== "opencode" &&
           e.message.endsWith(T.confirm_host_hint) && document.querySelector("[data-accounts]")) {
         var connect = el("button", "btn ghost small", document.getElementById("accounts-title").textContent);
         connect.type = "button";
         connect.dataset.accountsOpen = "";
+        connect.dataset.launchError = "";
         connect.prepend(window.HuoIcon.el("plug"));
         add(connect);
       }
@@ -2817,18 +2877,25 @@
   setStatus("");
   notes.refresh(folderSel.value);
   if (!boot.active_thread) startIn();
-  if (root.dataset.setupPending) {
+  var setupRevision = 0, setupCheck;
+  if (root.dataset.setupPending) checkSetup();
+  function checkSetup() {
+    var revision = ++setupRevision;
     // An informational probe may complete after a mode change. Never apply
     // a preference or select a different permission level on its return.
-    var setupCheck = api("/api/agent-setup?agent=" + encodeURIComponent(agent)).then(function (result) {
+    setupCheck = api("/api/agent-setup?agent=" + encodeURIComponent(agent)).then(function (result) {
+      if (revision !== setupRevision) return;
       if (typeof result.ready !== "boolean" || typeof result.hint !== "string") throw new Error("Invalid setup status");
       sandboxReady = result.ready;
       root.dataset.sandboxReady = sandboxReady ? "1" : "0";
-      root.dataset.sandboxSetup = root.dataset.confirmSetup = result.hint;
+      root.dataset.sandboxSetup = result.hint;
+      root.dataset.confirmSetup = result.confirm ?? result.hint;
     }).catch(function (error) {
+      if (revision !== setupRevision) return;
       console.warn("Could not check the agent container", error.name);
       root.dataset.sandboxSetup = root.dataset.confirmSetup = root.dataset.setupPending;
     }).then(function () {
+      if (revision !== setupRevision) return;
       delete root.dataset.setupPending;
       updateFullMode();
       syncComposer();

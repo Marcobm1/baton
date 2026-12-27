@@ -8,7 +8,7 @@
   const strings = JSON.parse(document.getElementById("wb-strings")?.textContent || "null");
   if (!box || !form || !folder || !strings) return;
   const t = key => strings["wb_" + key] || key;
-  const agent = root.dataset.agent;
+
 
   // name, more words that find it, icon, the button that does it.
   const press = selector => () => document.querySelector(selector);
@@ -66,19 +66,19 @@
     const found = before.match(/(^|\s)([/@$#])([^\s/@#][^\s@]*|)$/) || before.match(/(^|\s)(:)([\p{L}\d][\w.-]*)$/u);
     if (!found) return null;
     const from = before.length - found[3].length - 1, sign = found[2];
-    if (sign === "$" && agent !== "codex") return null;
+    if (sign === "$" && root.dataset.agent !== "codex") return null;
     return {kind: {"@": "file", "#": "pull", ":": "skill"}[sign] || "command", sign, query: found[3].toLowerCase(), from, first: from === 0};
   }
 
   async function theirs() {
-    const key = folder.value;
+    const key = folder.value, agent = root.dataset.agent;
     if (offered.key === key) return offered.commands;
     offered = {key, commands: [], sign: "/"};
     try {
       const response = await fetch("/api/workbench/commands?" + new URLSearchParams({folder: key, agent}), {cache: "no-store"});
       if (!response.ok) return [];
       const got = await response.json();
-      if (offered.key === key) offered = {key, sign: got.sign, commands: got.commands.map(c => ({...c, sign: got.sign, icon: "at", theirs: true}))};
+      if (agent === root.dataset.agent && offered.key === key) offered = {key, sign: got.sign, commands: got.commands.map(c => ({...c, sign: got.sign, icon: "at", theirs: true}))};
     } catch { offered.key = ""; /* silent: Huo's own are listed; the next "/" asks again */ }
     return offered.commands;
   }
@@ -130,7 +130,7 @@
         }
         const mode = document.querySelector("[data-mode]:checked")?.value || "";
         const [data, more, workers] = await Promise.all([ask("search", {folders: "1"}), ask("mentions"),
-          now.query && agent !== "local" ? ask("worker-models", {mode}) : null]);
+          now.query && root.dataset.agent !== "local" ? ask("worker-models", {mode}) : null]);
         if (mine !== turn || !open) return;
         if (!data) { hide(); return; }
         const files = data.files.map(path => ({path, icon: path.endsWith("/") ? "folder" : "file"}));
@@ -197,6 +197,12 @@
     box.setAttribute("aria-activedescendant", row.id);
     row.scrollIntoView({block: "nearest"});
   }
+  document.addEventListener("huo:provider", () => {
+    offered = {key: "", commands: [], sign: "/"};
+    turn++;
+    clearTimeout(timer);
+    hide();
+  });
   function hide() {
     turn++;
     open = null;

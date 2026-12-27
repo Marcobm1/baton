@@ -722,7 +722,10 @@ made all four cases fail. [Contrast formula](https://www.w3.org/WAI/WCAG22/Techn
   shows its first line plus "Show full error" and a Copy button.
 - **`static/notify.js`** (loaded by `base.html`): `BatonNotify.toast(text, {kind,
   action, ms})` is the only floating message (ranking confirmation, chat delete
-  Undo, task map). Errors stay 8 s with a dismiss button.
+  Undo, task map). Errors stay 8 s with a dismiss button. Hovering any toast pauses
+  the whole stack so that neighbours expiring cannot move it out from under the pointer.
+  Each timer resumes with its own time left. Keyboard focus pauses the focused toast
+  ([AO-23](agents-plan.md#ao-23)).
 - **`BatonNotify.copy(text)`** is the only copy code: secure Clipboard API first,
   then a hidden textarea for plain `http` (a phone on the LAN). It resolves
   `true`/`false`, and every caller reports a failure ("Could not copy").

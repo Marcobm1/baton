@@ -146,7 +146,7 @@ links:
 - 2026-12-22 (Marco): a desktop app and an Android app, told of each change; they are a shell (Electron, Kotlin) around the same pages ([contract](docs/apps.md)).
 
 ## Log
-- 2026-12-27 (codex): [HF-07](docs/huo-fork/frame.md) starts the pilot in Projects with one resizable sidebar, project breadcrumbs and a responsive chat canvas.
+- 2026-12-27 (codex): [HF-07](docs/huo-fork/frame.md) opens Projects with one adjustable sidebar. [AO-23](docs/agents-plan.md#ao-23) holds stacked notices under the pointer. The terminal search test counts output independently of shell echo.
 - 2026-12-27 (codex): [HF-06](docs/huo-fork/controls.md) brings shared controls to the isolated client. [The chat counter](docs/design.md#reading-and-navigating-the-workspace-hx-142-2026-12-26) waits for folder restoration to avoid a duplicate read.
 - 2026-12-27 (codex): [HF-05](docs/huo-fork/appearance.md) brings original colour, type and glass rules to the pilot and verifies the storage notice while a chat loads.
 - 2026-12-27 (codex): [HF-01 to HF-04](docs/huo-fork/pilot.md) pin the isolated Huo fork, measure the existing UI, test read-only chat and fix stale focus on file links.

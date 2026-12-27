@@ -218,8 +218,11 @@ def test_several_together_search_and_paste(chromium, tmp_path, monkeypatch):  # 
             _here(page)
             page.keyboard.press("Control+j")
             page.wait_for_function(FOCUSED)
-            page.keyboard.type("for i in 1 2 3; do echo fila-$i; done\n")
-            expect(panes.first).to_contain_text("fila-3")
+            # Before the first prompt the pty and Readline can both echo the
+            # command. Keep the search token exclusively in the four results.
+            expect(panes.first.locator(".xterm-rows")).to_contain_text(re.compile("[$#]"))
+            page.keyboard.type("printf 'fila%s\\n' -1 -2 -3 -4\n")
+            expect(panes.first).to_contain_text("fila-4")
             # Side by side: each one with its keys, and one stream for both.
             page.keyboard.press("Control+Shift+D")
             expect(panes).to_have_count(2)
@@ -250,7 +253,7 @@ def test_several_together_search_and_paste(chromium, tmp_path, monkeypatch):  # 
             expect(find).to_be_focused()
             find.fill("fila-")
             count = panes.nth(0).get_by_role("status")
-            expect(count).to_have_text("4/4")                    # the command and its three lines
+            expect(count).to_have_text("4/4")
             page.keyboard.press("Shift+Enter")
             expect(count).to_have_text("3/4")
             page.keyboard.press("Enter")
@@ -273,7 +276,7 @@ def test_several_together_search_and_paste(chromium, tmp_path, monkeypatch):  # 
             # Several lines: as one text where the shell takes them so; elsewhere he is asked.
             paste = lambda text: (page.evaluate("t => navigator.clipboard.writeText(t)", text), page.keyboard.press("Control+v"))  # noqa: E731
             page.keyboard.type("bind 'set enable-bracketed-paste off'; PS1='> '\n")
-            page.wait_for_timeout(400)
+            expect(panes.first.locator(".xterm-rows > div").filter(has_text=re.compile(r"^>\s*$"))).to_be_visible()
             paste("echo uno-$((1+1))\necho dos-$((1+1))\n")
             asks = panes.nth(0).get_by_role("alertdialog", name="Paste 2 lines?")
             expect(asks).to_contain_text("echo uno-$((1+1))")
@@ -285,9 +288,11 @@ def test_several_together_search_and_paste(chromium, tmp_path, monkeypatch):  # 
             expect(panes.nth(0)).to_contain_text("uno-2")
             page.keyboard.press("Enter")
             expect(panes.nth(0)).to_contain_text("dos-2")
-            paste("echo tres-$((1+2))\n")                          # one line copied with its end waits for his Enter
+            # A single line loses the trailing newline before reaching the shell.
+            with page.expect_request(lambda r: r.url.endswith("/input") and "tres-" in (r.post_data or "")) as typed:
+                paste("echo tres-$((1+2))\n")
+            assert typed.value.post_data_json["text"] == "echo tres-$((1+2))"
             expect(panes.nth(0)).to_contain_text("echo tres-")
-            page.wait_for_timeout(400)
             assert "tres-3" not in panes.nth(0).inner_text()
             page.keyboard.press("Enter")
             expect(panes.nth(0)).to_contain_text("tres-3")

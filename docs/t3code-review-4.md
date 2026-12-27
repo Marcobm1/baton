@@ -299,7 +299,8 @@ page becomes visible; Undo restores the row.
 
 Built 2026-12-20: `notify.js` keeps up to three toasts in a `.notify-stack` (a fourth closes the
 oldest; the same text replaces itself) and each counts only visible time: it pauses while the
-page is hidden, the window has no focus, or the pointer or keyboard focus is on it. An unknown
+page is hidden, the window has no focus, the pointer is over the [stack](agents-plan.md#ao-23)
+or the toast has keyboard focus. An unknown
 kind falls back to `info`. `BatonNotify.undo(text, onUndo)` is used by Later and Dismiss (the
 earlier snooze entry comes back) and by Mark all seen (the keys it marked count again; with
 sync on, a new `unseen` mark clears `seen` on the server, but a device that already pulled the

@@ -52,11 +52,18 @@ def _page(browser, served, width=1200):
     return context, page
 
 
+def _show_tasks_with_paused_clock(page):
+    page.emulate_media(reduced_motion="reduce")
+    assert page.goto(BASE + "/tasks").ok
+    # Only run_for advances the countdown, even on a busy browser worker.
+    page.clock.pause_at(page.evaluate("new Date(Date.now() + 60_000).toISOString()"))
+
+
 def test_a_toast_waits_while_hidden_and_three_stack(chromium, served):  # noqa: F811
     browser, expect = chromium
     context, page = _page(browser, served)
     try:
-        assert page.goto(BASE + "/tasks").ok
+        _show_tasks_with_paused_clock(page)
         toasts = page.locator("[data-notify]")
         page.evaluate("__setHidden(true)")
         page.evaluate('BatonNotify.toast("Merged", {kind: "ok"})')
@@ -75,16 +82,44 @@ def test_a_toast_waits_while_hidden_and_three_stack(chromium, served):  # noqa: 
         expect(toasts.nth(0)).to_have_text("two")
         expect(toasts.nth(2)).to_have_text("four")
 
-        # The pointer on a toast holds it; leaving lets it go on.
-        toasts.nth(0).hover()
+        # A bottom-anchored stack would slide the oldest out from under a still
+        # pointer if the newer ones expired. Keep all three in place together.
+        first = toasts.first
+        first.hover()
+        assert first.evaluate("el => el.matches(':hover')")
+        before = first.bounding_box()
         page.clock.run_for(10_000)
-        expect(toasts).to_have_count(1)
+        expect(toasts).to_have_text(["two", "three", "four"])
+        assert first.bounding_box() == before
         page.mouse.move(5, 5)
         page.clock.run_for(5_000)
         expect(toasts).to_have_count(0)
         # The kind "error" no longer exists; an unknown kind is information, never a crash.
         page.evaluate('BatonNotify.toast("odd", {kind: "error"})')
         expect(page.locator(".notify-info")).to_have_text("odd")
+    finally:
+        context.close()
+
+
+def test_leaving_the_stack_resumes_only_the_time_left(chromium, served):  # noqa: F811
+    browser, expect = chromium
+    context, page = _page(browser, served)
+    try:
+        _show_tasks_with_paused_clock(page)
+        toasts = page.locator("[data-notify]")
+        page.evaluate('BatonNotify.toast("First")')
+        page.clock.run_for(3_000)
+        page.evaluate('BatonNotify.toast("Second")')
+        toasts.last.hover()
+        page.clock.run_for(10_000)
+        expect(toasts).to_have_text(["First", "Second"])
+        page.mouse.move(5, 5)
+        page.clock.run_for(1_499)
+        expect(toasts).to_have_count(2)
+        page.clock.run_for(1)
+        expect(toasts).to_have_text(["Second"])
+        page.clock.run_for(3_000)
+        expect(toasts).to_have_count(0)
     finally:
         context.close()
 

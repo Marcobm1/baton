@@ -34,6 +34,9 @@ def controls(request, origin, chromium, viewport):  # noqa: F811
     )}
     allowed.update(origin + f"/api/chat-threads/pilot-{key}/card" for key in ("a", "b", "empty", "done", "archive"))
 
+    allowed.update(origin + f"/api/agent-models?agent={agent}&composer=1"
+                   for agent in ("codex", "claude-code", "gemini", "opencode"))
+
     def local_read(route):
         req = route.request
         if req.method == "GET" and req.url in allowed:

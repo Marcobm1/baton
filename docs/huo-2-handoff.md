@@ -2250,6 +2250,31 @@ matched visual approval remain open. HF-14 covers models and reasoning.
 Use one unsent draft and check all four providers, unsupported options,
 keyboard, touch and explicit confirmation before switching an active session.
 
+## HF-14 | Models and reasoning (2026-12-28)
+
+Baton [#607](https://github.com/Marcobm1/baton/pull/607) merged as `e016aeac` after
+all five checks passed on `9c9a9ef`. Both HF-14 branches use `codex/hf14-models`.
+[Client PR #11](https://github.com/Marcobm1/huo-client/pull/11) builds on client PR #10.
+The Baton workflow pins [the client revision](https://github.com/Marcobm1/huo-client/commit/3239478c07597c05d6187302ff350688549bb21d).
+Keep the client stack open with inherited Actions disabled.
+
+The [picker record](huo-fork/models.md) covers the provider rail, search, favourites,
+model rows, supported reasoning levels and speed. Start with a draft in Atlas →
+New conversation. Check four providers and the local examples. Conversations
+with messages ask before applying a change. Open Settings → Default models
+and compare tasks, schedules and the three debate roles. All choices stay
+in the tab. Examples use synthetic catalogues. There is no live discovery,
+new permission control, account action or write request.
+
+Local TypeScript, bundle and 56 Node checks passed. The general Windows suite
+passed 4,665 tests with 703 skips. All 236 focused checks passed together.
+The 22 new Chromium cases cover response reordering, retry, keyboard, touch,
+editor identity, independent defaults and confirmation.
+
+Require all five Baton checks before merging. Physical devices, production traffic
+and matched visual approval remain open. HF-15 covers explicit account readiness.
+Keep the host and container separate and preserve Confirm.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

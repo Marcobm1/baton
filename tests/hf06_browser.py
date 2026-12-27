@@ -26,7 +26,9 @@ def controls(request, origin, chromium, viewport):  # noqa: F811
         "/api/chat-threads", "/api/chat-threads/pilot-a", "/api/chat-threads/pilot-b",
         "/api/chat-threads/pilot-empty", "/api/chat-threads/pilot-done", "/api/chat-threads/pilot-archive",
         "/api/chat-threads?done=1000", "/api/chat-threads?archived=true", "/api/chat-threads?q=navigation",
-        "/api/chat-threads?q=checksum", "/api/chat-threads?q=focus",
+        "/api/chat-threads?q=checksum", "/api/chat-threads?q=focus", "/api/pilot-resources",
+        "/chat?agent=codex&thread=pilot-a", "/tasks/pilot-review", "/p/sample/atlas",
+        "/chat/pilot-archive", "/chat/unknown", "/files/pilot-guide", "/settings", "/workbench",
     )}
     allowed.update(origin + f"/api/chat-threads/pilot-{key}/card" for key in ("a", "b", "empty", "done", "archive"))
 
@@ -83,7 +85,7 @@ def test_switch_shortcut_and_focus(controls):
     expect(dialog).to_have_css("width", "358px" if phone else "576px")
     assert dialog.evaluate("el => getComputedStyle(el).backdropFilter").startswith(_blur(page))
     options = dialog.get_by_role("option")
-    expect(options).to_have_count(3)
+    expect(dialog.locator('[data-results="chat"]').get_by_role("option")).to_have_count(3)
     expect(options.first).to_have_css("height", "44px" if phone else "32px")
     _capture(page, "quick")
     field.press("ArrowDown")
@@ -95,10 +97,11 @@ def test_switch_shortcut_and_focus(controls):
     expect(field).to_be_focused()
     field.fill("missing thread")
     expect(options).to_have_count(0)
-    expect(dialog.locator('[data-slot="autocomplete-empty"]')).to_have_text("No matching conversations")
+    expect(dialog.locator('[data-slot="autocomplete-empty"]')).to_have_text("No results")
     field.fill("release")
-    expect(options).to_have_count(1)
-    expect(options).to_contain_text("Release notes")
+    expect(options).to_have_count(2)
+    expect(options.first).to_contain_text("Release notes")
+    expect(options.last).to_contain_text("Prepare release notes")
     field.press("Enter")
     expect(dialog).to_be_hidden()
     expect(page.locator("article")).to_have_count(2)
@@ -182,7 +185,7 @@ def test_nested_filter_and_model_popover(controls):
         expect(sheet).to_be_hidden()
         expect(page.get_by_role("button", name="Show conversations")).to_be_focused()
     page.keyboard.press("Control+k")
-    expect(page.get_by_role("option")).to_have_count(3)
+    expect(page.locator('[data-results="chat"]').get_by_role("option")).to_have_count(3)
 
 
 def test_long_rtl_title_and_reduced_motion(controls):
@@ -234,7 +237,14 @@ def test_controlled_loading_and_accessibility(controls):
     spinner = status.locator("svg")
     expect(spinner).to_have_css("animation-name", "spin")
     expect(spinner).to_have_css("animation-play-state", "running")
-    expect(page.get_by_role("button", name="Quick switch")).to_be_disabled()
+    # Commands and settings work even while the history index is pending.
+    quick = page.get_by_role("button", name="Quick switch")
+    expect(quick).to_be_enabled()
+    quick.press("Enter")
+    dialog = page.get_by_role("dialog", name="Quick switch")
+    expect(dialog.get_by_role("option", name="Settings")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(dialog).to_be_hidden()
     expect(page.get_by_role("button", name="Details", exact=True)).to_be_disabled()
     page.emulate_media(reduced_motion="reduce")
     expect(spinner).to_have_css("animation-name", "none")

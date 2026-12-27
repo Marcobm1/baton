@@ -74,6 +74,49 @@ def test_history_previews_and_search_stay_read_only(tmp_path):
         assert _get(base, "/api/workspace-search?q=checksum")[0] == 404
 
 
+def test_pilot_resources_are_fixed_read_only_projections(tmp_path):
+    with pilot_server(tmp_path) as base:
+        path = "/api/pilot-resources"
+        status, body = _get(base, path)
+        assert status == 200
+        data = json.loads(body)
+        assert set(data) == {"tasks", "files"}
+        assert [(t["id"], t["status"], t["threadId"]) for t in data["tasks"]] == [
+            ("pilot-review", "done", "pilot-a"), ("pilot-notes", "queued", "pilot-b"),
+        ]
+        assert [(f["id"], f["path"]) for f in data["files"]] == [
+            ("pilot-guide", "docs/navigation.md"), ("pilot-keys", "src/shortcuts.ts"),
+        ]
+        for task in data["tasks"]:
+            assert set(task) == {"id", "project", "title", "summary", "status", "threadId"}
+            assert task["project"] == "Atlas" and task["summary"]
+        for file in data["files"]:
+            assert set(file) == {"id", "project", "path", "excerpt"}
+            assert file["project"] == "Atlas" and file["excerpt"]
+        assert _get(base, path + "?path=../../outside") == (status, body)
+        assert _get(base, path, headers={"Host": "invalid.example"})[0] == 400
+        for method in ("POST", "PUT", "DELETE"):
+            assert _get(base, path, method=method)[0] == 405
+        for url in (path + "/pilot-guide", "/api/tasks", "/api/workbench/file", "/api/workspace-search", "/tasks"):
+            assert _get(base, url)[0] == 404
+
+
+def test_workspace_entry_aliases_serve_only_the_pilot_shell(tmp_path):
+    (tmp_path / "assets").mkdir()
+    for asset in ("appearance.js", "client.js", "client.css", "huo.svg"):
+        (tmp_path / "assets" / asset).write_bytes(b"fixture")
+    (tmp_path / "index.html").write_bytes(b'<link href="./assets/client.css"><script src="./assets/client.js"></script>')
+    shell = b'<link href="/assets/client.css"><script src="/assets/client.js"></script>'
+    with pilot_server(tmp_path, tmp_path) as base:
+        for url in ("/", "/index.html", "/projects", "/projects/Atlas", "/p/Atlas", "/p/sample/atlas",
+                    "/chat?thread=pilot-a", "/chat/pilot-a", "/agents", "/workbench", "/tasks", "/tasks/pilot-review",
+                    "/files", "/files/pilot-guide", "/settings", "/settings/appearance"):
+            assert _get(base, url) == (200, shell)
+            assert _get(base, url, method="POST")[0] == 405
+        for url in ("/files/docs/navigation.md", "/tasks/pilot-review/run", "/unknown", "/api/agents"):
+            assert _get(base, url)[0] == 404
+
+
 def test_only_selected_static_assets(tmp_path):
     (tmp_path / "assets").mkdir()
     names = ["index.html", "assets/appearance.js", "assets/client.css", "assets/client.js", "assets/huo.svg"]

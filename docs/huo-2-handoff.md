@@ -2185,6 +2185,26 @@ position, delayed reads, the transition to a sheet and 320 px with XL type.
 Check all five Baton jobs before merging. Matched visual approval and device checks
 remain open. HF-11 covers the virtual timeline. HF-21 covers live worker relationships.
 
+## HF-11 | Conversation timeline (2026-12-27)
+
+Baton [#604](https://github.com/Marcobm1/baton/pull/604) merged as `49edaa1f` after
+all five checks passed on `97df9a30`. Both HF-11 branches use `codex/hf11-timeline`.
+[Client PR #8](https://github.com/Marcobm1/huo-client/pull/8) builds on client PR #7.
+The Baton workflow pins [the client revision](https://github.com/Marcobm1/huo-client/commit/4d890edc67e6d8ab9ed0f9470b94b714a771cf90).
+Keep the client stack open with inherited Actions disabled.
+
+The [timeline record](huo-fork/timeline.md) covers the original virtual list,
+message layout, reading position, search, range selection, copy and local speech.
+Try finding `amber lighthouse` in the offline chat. The loopback fixture opens
+with 48 of 1,248 messages and reads earlier pages only on demand. All messages
+are fictional. Production routes, account handling and the updater are unchanged.
+
+The local build, 33 Node tests and 175 focused Python checks passed, including
+ten new Chromium cases. The first upward wheel on a short chat now stays up.
+The Windows suite passed 4,665 tests with 703 skips. Check all five Baton jobs
+before merging. Matched visual approval, device and real voice checks remain
+open. HF-12 covers work logs and rich output.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

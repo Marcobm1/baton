@@ -81,18 +81,23 @@ def test_switch_read_only(origin, chromium, width, height, theme):  # noqa: F811
                 output.mkdir(exist_ok=True, parents=True)
                 page.screenshot(path=output / f"{width}-{theme}-{name}.png", animations="disabled")
 
-        expect(articles).to_have_count(48)
-        expect(articles.last).to_be_in_viewport()
+        expect(page.locator(".conversation")).to_have_attribute("data-loaded-count", "48")
+        newest = page.locator('article[data-message-id="1248"]')
+        expect(newest).to_be_in_viewport()
+        assert 0 < articles.count() < 48
         expect(field).to_be_in_viewport(ratio=1)
         expect(page.locator('[data-slot="composer-shell"]')).to_be_visible()
         expect(page.locator("header").get_by_role("button", name="Detalles", exact=True)).to_be_visible()
         assert page.evaluate("document.documentElement.classList.contains('dark')") == (theme == "dark")
         assert page.locator("form").count() == 0
-        # Hidden controls must not leave a blank row below each message.
-        assert articles.last.evaluate("""article => {
-            const text = article.querySelector(".body").getBoundingClientRect();
+        # The reply footer now contains a timestamp and copy action. Both must fit
+        # inside the message lane and above the composer.
+        expect(newest.locator("time")).to_be_visible()
+        assert newest.evaluate("""article => {
+            const box = article.getBoundingClientRect();
             const tool = article.querySelector(".copy").getBoundingClientRect();
-            return tool.top < text.bottom && tool.bottom > text.top && tool.left >= text.right;
+            return tool.left >= box.left && tool.right <= box.right &&
+              tool.bottom <= document.querySelector(".dock").getBoundingClientRect().top;
         }""")
         capture("chat")
         page.get_by_role("button", name="Detalles", exact=True).press("Enter")
@@ -108,19 +113,21 @@ def test_switch_read_only(origin, chromium, width, height, theme):  # noqa: F811
         field.press("Enter")
         field.press_sequentially("line two")
         field.evaluate("e => e.setSelectionRange(1,4)")
-        marker = timeline.evaluate("e => e.scrollTop = 323")
-        assert timeline.evaluate("e => e.scrollTop") == marker
+        timeline.evaluate("e => e.scrollTop = 323")
+        expect(page.locator(".jump")).to_be_visible()
+        expect(page.locator('article[data-message-id="1204"]')).to_be_in_viewport()
+        marker = timeline.evaluate("e=>e.scrollTop")
         select("pilot-b")
         expect(articles).to_have_count(2)
         expect(field).to_have_value("")
         field.fill("Keep B")
         select("pilot-a")
-        expect(articles).to_have_count(48)
+        expect(page.locator(".conversation")).to_have_attribute("data-loaded-count", "48")
         expect(field).to_have_value("Keep A\nline two")
-        assert timeline.evaluate("e => e.scrollTop") == marker
+        page.wait_for_function("top => Math.abs(document.querySelector('.timeline').scrollTop - top) <= 1", arg=marker)
         assert field.evaluate("e => [e.selectionStart,e.selectionEnd]") == [1, 4]
         select("pilot-empty")
-        expect(timeline).to_contain_text("Aún no hay mensajes")
+        expect(page.locator(".conversation")).to_contain_text("Aún no hay mensajes")
         expect(field).to_have_value("")
         missing = True
         select("pilot-b")
@@ -157,7 +164,8 @@ def test_standalone_has_no_network_or_saved_drafts(chromium):  # noqa: F811
         page.on("request", lambda r: forbidden.append(r.url) if r.url.split("#")[0] != sample.as_uri() else None)
         page.goto(sample.as_uri()+"#chat")
         expect(page.get_by_role("textbox", name="Draft a message")).to_be_visible()
-        expect(page.locator("article")).to_have_count(16)
+        expect(page.locator(".conversation")).to_have_attribute("data-loaded-count", "16")
+        expect(page.locator('article[data-message-id="1216"]')).to_be_in_viewport()
         providers = page.locator("[data-sidebar-row] [data-provider-mark]").evaluate_all(
             "icons => icons.filter(el=>el.getBoundingClientRect().width > 0).map(el=>el.dataset.providerMark)",
         )

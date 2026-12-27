@@ -607,3 +607,4 @@ to these IDs; agents do not need to read it.
 - [x] [HF-03] 2026-12-27 [Build the isolated web sample and verify the original controls](huo-fork/pilot.md)
 - [x] [HF-04] 2026-12-27 [Switch saved conversations without losing local drafts or position](huo-fork/pilot.md)
 - [x] [HF-05] 2026-12-27 [Match neutral colour and type roles and add Huo palettes](huo-fork/appearance.md)
+- [x] [HF-06] 2026-12-27 Port shared controls and compare visual states (after: HF-05)

@@ -31,6 +31,10 @@ On the private desktop reference the application area was 1919 × 1032 CSS pixel
 
 The browser checks verify the loaded Inter face, neutral surfaces, composer geometry, dark and light blur, keyboard focus, touch, palette changes without reflow, restoring the selected mode and extra-large sizes, and the behaviour with denied storage or forced colours. The early preference test blocks the React entry. A second Escape closes the mobile history after the appearance dialog has returned focus. Local replay also checked 320, 390, 820, 960, 1120, 1440 and 1920px at XL in both modes with extra contrast. No horizontal overflow or covered final message appeared. The six Node tests and 101 focused Python cases passed locally.
 
+## Concurrent loading and storage notice
+
+The first pilot run on [Baton #599](https://github.com/Marcobm1/baton/pull/599) found two status messages when the conversation was loading and storage was blocked. The page-wide locator was ambiguous. The [browser regression](../../tests/hf04_browser.py) now holds the detail request, checks the warning inside Appearance and closes the dialog before releasing the response. The selected palette must survive the response. The previous assertion failed under this controlled ordering and the revised pilot suite passed all 13 cases locally.
+
 ## Replay
 
 Follow the [pilot build](pilot.md#replay-in-a-disposable-build-environment) with the revision pinned in [the workflow](../../.github/workflows/hf04.yml). Run `npm test`, `npm run build` and `node sample.mjs` inside the client’s `huo/` directory. From Baton, point `HF04_DIST` at that output, set `BATON_VISUAL_SMOKE=1` and run `python -m pytest -n0 -q tests/hf04_browser.py tests/test_hf04_contract.py`. Open the sample and use Appearance at the bottom of the sidebar. Switch the palette and mode independently. Reload to check the choice, then restore defaults. Closing the preview leaves the installed Huo application untouched.

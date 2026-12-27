@@ -285,10 +285,21 @@ def test_storage_unavailable(origin, chromium):  # noqa: F811
         page.add_init_script("""Object.defineProperty(window, 'localStorage', {
             get() { throw new DOMException('Denied', 'SecurityError') }
         })""")
-        page.goto(origin)
+        # Keep the conversation loading while the appearance dialog reports denied storage.
+        pending = []
+        detail = origin + "/api/chat-threads/pilot-a"
+        page.route(detail, lambda route: pending.append(route))
+        with page.expect_request(detail):
+            page.goto(origin)
+        expect(page.locator("main").get_by_role("status")).to_have_text("Loading…")
         page.get_by_role("button", name="Appearance").click()
-        expect(page.get_by_role("status")).to_have_text("Changes apply to this tab only.")
-        page.get_by_role("radio", name="Mist").check()
+        settings = page.get_by_role("dialog", name="Appearance")
+        expect(settings.get_by_role("status")).to_have_text("Changes apply to this tab only.")
+        settings.get_by_role("radio", name="Mist").check()
         expect(page.locator("html")).to_have_attribute("data-look", "mist")
         page.keyboard.press("Escape")
+        expect(settings).to_be_hidden()
+        (route,) = pending
+        route.continue_()
         expect(page.locator("textarea")).to_be_visible()
+        expect(page.locator("html")).to_have_attribute("data-look", "mist")

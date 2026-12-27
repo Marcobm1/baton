@@ -75,11 +75,26 @@ footer span { flex:1; }
 .reading { max-width:calc(var(--chat-content-max-width) + 32px); margin:auto; padding:22px 16px var(--dock-height); }
 article { position:relative; margin-bottom:22px; line-height:1.65; }
 .body { white-space:pre-wrap; overflow-wrap:anywhere; }
-article[data-role=user] .body { width:fit-content; max-width:88%; margin-left:auto;
+article[data-role=user] .body { width:fit-content; max-width:88%;
   padding:10px 15px; background:var(--hover); border-radius:16px; }
-.copy { display:flex; gap:4px; align-items:center; color:var(--muted); width:fit-content; font-size:12px; margin-top:3px; }
-article[data-role=user] .copy { margin-left:auto; }
-@media (hover:hover) { article:not(:hover):not(:focus-within) .copy { opacity:0; } }
+.copy { display:flex; gap:4px; align-items:center; color:var(--muted); width:fit-content; font-size:12px; }
+/* Keep copy reachable without reserving an empty action row under every message. */
+article { display:flex; align-items:flex-start; gap:4px; }
+article[data-role=user] { flex-direction:row-reverse; align-items:center; }
+article .body { min-width:0; }
+article .copy { flex-shrink:0; }
+article .copy span { position:absolute; bottom:100%; right:0; max-width:100%;
+  border-radius:6px; background:var(--card); padding:3px 8px; }
+article[data-role=assistant] .copy { margin-left:auto; }
+@media (hover:hover) {
+  article[data-role=assistant] { padding-right:40px; }
+  article[data-role=assistant] .copy { position:absolute; top:-5px; right:0; }
+  article:not(:hover):not(:focus-within) .copy { opacity:0; }
+}
+@media (hover:none) {
+  article { margin-bottom:18px; }
+  article .copy button { color:var(--muted); min-width:44px; min-height:44px; }
+}
 .notice { color:var(--muted); padding:40px 18px; margin:auto; display:grid; justify-items:center; gap:14px; text-align:center; }
 .dock { position:absolute; bottom:0; left:0; right:0; padding:0 16px max(20px,env(safe-area-inset-bottom));
   background:linear-gradient(to bottom,transparent 0%,var(--background) 94%); pointer-events:none; }

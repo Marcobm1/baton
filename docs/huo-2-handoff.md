@@ -2053,8 +2053,10 @@ the first four slices. Keep HF-05 onward and TC-15 outside this pilot.
 - [HF-01, HF-03 and HF-04](huo-fork/pilot.md) stage a six-file source boundary and a
   web-only experiment. Three adapter tests and two HTTP checks passed. The adapter read
   the two saved threads, an empty thread and a missing ID through the temporary server.
-  Check the pilot job, sample, imports, keyboard and request log before calling it verified.
-  The persistent fork needs a confirmed destination and an ancestry check.
+  [Build on 690cb88a](https://github.com/Marcobm1/baton/actions/runs/52110406887) passed
+  nine Python tests. The sample worked offline at 390 and 1440 in light and dark.
+  Follow-up keeps copy in the message row. Check the latest job before merging.
+  HF-01 still needs a confirmed destination and a persistent fork ancestry check.
 - No application cutover, account connection or desktop build. Keep automatic updates,
   existing clients and production permissions unchanged. Recheck all gates before merge.
 

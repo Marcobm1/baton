@@ -32,6 +32,14 @@ The preparation step selects upstream ComposerSurface, Button, the initial sideb
 
 The full sidebar row, timeline, editor, live tool events and approval actions remain outside the pilot. The prototype adapts sidebar data and the width function, not the entire upstream SidebarThreadRow. Do not enable sending or automatically promote this build. Before HF-05, review the actual artifacts, the remaining adaptation cost, the destination and the independent rollback strategy.
 
+## Evidence on the isolated revision
+
+[GitHub Actions run 52110406887](https://github.com/Marcobm1/baton/actions/runs/52110406887) built web code from `690cb88a`. Three TypeScript adapter tests passed. The Python run passed all nine cases, comprising two HTTP checks, the offline file and six browser configurations. The source manifest retained the original shell, button and sidebar width code as well as the class helper. The bundler inspected 1,718 inputs (including 1,681 icon modules) and retained contributions from 57 inputs. Nine packages supplied notices. No upstream store, account bootstrap or host bridge appears among those inputs. The script was 289,558 bytes before HTTP compression. This is a build result, not a latency comparison.
+
+The local replay verified the archive digest before opening it, then exercised the standalone HTML without a network connection at 390 and 1440 in light and dark. Type in the first conversation, switch to another, then return. The selection, draft and position stay with the original thread. Reload clears this sample's state. The follow-up places the copy control beside each message. Its browser assertion checks that the control and message overlap vertically without colliding horizontally.
+
+The pilot demonstrates that a narrow adapter is feasible. Carrying the whole sidebar or editor over would still pull in the upstream client runtime. Keep those integrations in later slices. Resolve the permanent fork destination, verify the ancestry and repeat the isolated build before any cutover. No automatic release is part of this trial.
+
 ## Replay in a disposable build environment
 
 1. Use the existing Huo development environment. The reference run is `BATON_VISUAL_SMOKE=1 python -m pytest -n0 -q tests/test_hf02_baseline.py`. The two independent server checks are `python -m pytest -q tests/test_hf04_contract.py`.

@@ -85,6 +85,12 @@ def test_switch_read_only(origin, chromium, width, height, theme):  # noqa: F811
         expect(page.locator("header [data-slot=button]").first).to_be_visible()
         assert page.evaluate("document.documentElement.classList.contains('dark')") == (theme == "dark")
         assert page.locator("form").count() == 0
+        # Hidden controls must not leave a blank row below each message.
+        assert articles.last.evaluate("""article => {
+            const text = article.querySelector(".body").getBoundingClientRect();
+            const tool = article.querySelector(".copy").getBoundingClientRect();
+            return tool.top < text.bottom && tool.bottom > text.top && tool.left >= text.right;
+        }""")
         capture("chat")
         page.get_by_role("button", name="Detalles").press("Enter")
         expect(page.locator("aside")).to_contain_text("Atlas")

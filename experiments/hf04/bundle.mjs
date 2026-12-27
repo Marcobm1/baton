@@ -26,7 +26,10 @@ for (const file of inputs) {
   assert(license, "Missing license for " + pkg);
   notices.push(pkg + " " + info.version + "\n" + readFileSync(root + license,"utf8"));
 }
-assert(inputs.includes("src/source/ComposerSurface.tsx") && inputs.includes("src/source/button.tsx"));
+const retained = result.metafile.outputs["dist/assets/client.js"].inputs;
+for (const file of ["ComposerSurface.tsx","button.tsx","threadSidebarWidth.ts","cn.ts"]) {
+  assert(retained["src/source/" + file]?.bytesInOutput > 0, "Missing component in bundle: " + file);
+}
 for (const output of Object.values(result.metafile.outputs)) assert.equal(output.imports.length,0);
 copyFileSync("src/huo.svg","dist/assets/huo.svg");
 copyFileSync("index.html","dist/index.html");

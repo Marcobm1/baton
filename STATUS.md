@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Verify the isolated client build and its source manifest (HF-03)"
+next: "Establish fork ancestry and isolate inherited workflows (HF-01)"
 updated: 2026-12-27
 updated_by: codex
 open_source: true
@@ -27,14 +27,12 @@ links:
 
 ## Next
 ### Client pilot (HF)
-- [ ] [HF-03] Verify the isolated client build and its source manifest (after: HF-02)
-  [Pilot](docs/huo-fork/pilot.md). Test the offline sample and original controls in isolation before enabling a client.
+- [ ] [HF-01] Establish fork ancestry and isolate inherited workflows
+  [Boundary](docs/huo-fork/pilot.md). After owner choice of destination, verify ancestry and repeat the six-file isolated build in the fork.
   Recommended: codex, gpt-6.2-sol, high
-- [ ] [HF-01] Confirm the fork destination, preserve ancestry and isolate inherited workflows
-  [Boundary](docs/huo-fork/pilot.md)
 - [x] [HF-02] 2026-12-27 [Measure the existing client in six browser configurations](docs/huo-fork/baseline.md)
-- [ ] [HF-04] Check read-only chat switching, drafts, scroll and network isolation (after: HF-03)
-  [Checks](docs/huo-fork/pilot.md)
+- [x] [HF-03] 2026-12-27 [Build the isolated web sample and verify the original controls](docs/huo-fork/pilot.md)
+- [x] [HF-04] 2026-12-27 [Switch saved conversations without losing local drafts or position](docs/huo-fork/pilot.md)
 ### Huo 2.0 (HX)
 - [ ] [HX-34] (Marco) Live check of the night of 2026-12-22, with the real Claude Code and Codex
   [Checks](docs/task-notes.md#hx-34)

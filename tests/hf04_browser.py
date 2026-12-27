@@ -34,7 +34,7 @@ def test_switch_read_only(origin, chromium, width, height, theme):  # noqa: F811
     phone = width == 390
     actions, errors = [], []
     missing = False
-    allowed = {"/", "/assets/appearance.js", "/assets/client.js", "/assets/client.css", "/assets/huo.svg",
+    allowed = {"/", "/assets/appearance.js", "/assets/client.js", "/assets/client.css", "/assets/huo.svg", "/assets/diagram.html",
                "/api/chat-threads", "/api/chat-threads/pilot-a", "/api/chat-threads/pilot-b",
                "/api/chat-threads/pilot-empty", "/api/chat-threads?q=navigation", "/api/pilot-details/pilot-a"}
     allowed.update(f"/api/chat-threads/pilot-{key}/card" for key in ("a", "b", "empty"))

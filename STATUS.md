@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Port the work log and rich output (HF-12)"
+next: "Port the composer and drafts (HF-13)"
 updated: 2026-12-27
 updated_by: codex
 open_source: true
@@ -27,8 +27,8 @@ links:
 
 ## Next
 ### Client pilot (HF)
-- [ ] [HF-12] Port the work log and rich output (after: HF-11)
-  [Plan](docs/huo-fork.md). Group reads and commands on the timeline and render rich output safely. Stream 160 reads and a long command. Check lazy expansion, file links, escaping, HTML isolation and which rows repaint.
+- [ ] [HF-13] Port the composer and drafts (after: HF-10)
+  [Plan](docs/huo-fork.md). Adapt the original rich editor and prompt references. Check attachments, per-tab drafts, multiline input, IME, conflicting edits, failed sends and restoring a saved chat without remounting. Keep the text fallback.
   Repo: Marcobm1/huo-client
   Recommended: codex, gpt-6.2-sol, high
 ### Huo 2.0 (HX)
@@ -146,9 +146,9 @@ links:
 - 2026-12-22 (Marco): a desktop app and an Android app, told of each change; they are a shell (Electron, Kotlin) around the same pages ([contract](docs/apps.md)).
 
 ## Log
+- 2026-12-27 (codex): [HF-12](docs/huo-fork/output.md) adds grouped reads, command playback, formatted answers, local file previews and isolated diagrams and HTML to the read-only pilot.
 - 2026-12-27 (codex): [HF-11](docs/huo-fork/timeline.md) adds a virtual timeline, older pages on demand and search, selection, copy and local read-aloud across the whole conversation in the pilot.
 - 2026-12-27 (codex): [HF-10](docs/huo-fork/details.md) adds adaptive details, pull request checks, changes and linked worker tabs to the read-only pilot. The parent keeps its draft and reading position.
 - 2026-12-27 (codex): [HF-09](docs/huo-fork/commands.md) adds command search, keyboard focus and deep links to the read-only pilot. The UX-02 test now covers disabling a queued or running account check.
 - 2026-12-27 (codex): [HF-08](docs/huo-fork/history.md) adds history, previews, search and in-tab organisation to the pilot. HX-62 and HX-69 tests now match each permission card to its pending request.
 - 2026-12-27 (codex): [HF-07](docs/huo-fork/frame.md) opens Projects with one adjustable sidebar. [AO-23](docs/agents-plan.md#ao-23) holds stacked notices under the pointer. The terminal search test counts output independently of shell echo.
-- 2026-12-27 (codex): [HF-06](docs/huo-fork/controls.md) brings shared controls to the isolated client. [The chat counter](docs/design.md#reading-and-navigating-the-workspace-hx-142-2026-12-26) waits for folder restoration to avoid a duplicate read.

@@ -1385,6 +1385,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-24: LE-31, LE-17: the first five exercises with code in his course (NumPy), and the image that runs them, built and checked ([what was tried](docs/learning.md#where-python-run-code-executes-le-06-decided-2026-12-13))
 
 ### Log
+- 2026-12-27 (codex): [HF-06](huo-fork/controls.md) brings shared controls to the isolated client. [The chat counter](design.md#reading-and-navigating-the-workspace-hx-142-2026-12-26) waits for folder restoration to avoid a duplicate read.
 - 2026-12-27 (codex): [HF-05](huo-fork/appearance.md) brings original colour, type and glass rules to the pilot and verifies the storage notice while a chat loads.
 - 2026-12-27 (codex): [HF-01 to HF-04](huo-fork/pilot.md) pin the isolated Huo fork, measure the existing UI, test read-only chat and fix stale focus on file links.
 - 2026-12-27 (codex): UX-01 to UX-06 keep drafts on switches, check PC and container, share selectors and navigate diffs. [Browser follow-up](huo-workspace.md#local-verification) keeps streamed updates local and checks all four looks.

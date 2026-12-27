@@ -1,4 +1,4 @@
-"""Run Huo's history, search and preview reads against a disposable, synthetic profile."""
+"""Exercise saved history and navigation against a disposable, synthetic profile."""
 
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -8,7 +8,8 @@ from tempfile import mkdtemp
 from threading import Thread
 from types import SimpleNamespace
 
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import FastAPI, HTTPException, Response
+from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 import uvicorn
 
@@ -20,6 +21,11 @@ from baton.task_store import Task, TaskStore
 
 _COPY = {"key": "sample/atlas@ab12cd34", "label": "Atlas", "branch": "layout", "fork": ""}
 _REFERENCE = 1_798_344_000
+_PAGES = (
+    "/", "/index.html", "/chat", "/chat/{id}", "/agents", "/workbench",
+    "/projects", "/projects/{id}", "/p/{id}", "/p/{owner}/{repo}",
+    "/tasks", "/tasks/{id}", "/files", "/files/{id}", "/settings", "/settings/{section}",
+)
 _ASSETS = {
     "index.html": "text/html",
     "assets/client.js": "text/javascript",
@@ -62,11 +68,19 @@ def _seed(data: Path) -> None:
         ]),
     ]
     projects.change(data, "sample/atlas", name="Atlas")
-    TaskStore(data).save_many([Task(
-        id="pilot-review", repo="sample/atlas", title="Align the workspace", details="", agent="codex",
-        where="local", status="done", created_at=_REFERENCE, finished_at=_REFERENCE + 10, chat_thread_id="pilot-a",
-        pr_url="https://github.com/sample/atlas/pull/42", merged=True,
-    )])
+    TaskStore(data).save_many([
+        Task(
+            id="pilot-review", repo="sample/atlas", title="Align the workspace", details="", agent="codex",
+            where="local", status="done", created_at=_REFERENCE, finished_at=_REFERENCE + 10, chat_thread_id="pilot-a",
+            summary="Aligned the conversation and draft area with the project header.",
+            pr_url="https://github.com/sample/atlas/pull/42", merged=True,
+        ),
+        Task(
+            id="pilot-notes", repo="sample/atlas", title="Prepare release notes", details="", agent="claude-code",
+            where="local", status="queued", created_at=_REFERENCE - 60, chat_thread_id="pilot-b",
+            summary="Describe the new shortcuts and saved reading position.",
+        ),
+    ])
     # A new profile would otherwise initialise its inbox timestamp on the first list GET.
     marks.seen(data, now=_REFERENCE)
     with db.connect(data) as conn:
@@ -113,6 +127,23 @@ def _pilot_app(data: Path, dist: Path | None) -> FastAPI:
     app.get("/api/chat-threads/{thread_id}/card")(chat.chat_thread_card)
     app.get("/api/chat-threads/{thread_id}")(chat.chat_threads_get)
 
+    @app.get("/api/pilot-resources")
+    def resources():
+        # Project only the synthetic tasks. File excerpts are fixed strings, never path lookups.
+        tasks = [
+            {"id": task.id, "title": task.title, "project": _COPY["label"], "status": task.status,
+             "summary": task.summary, "threadId": task.chat_thread_id}
+            for task in app.state.ctx.store.api_overview()
+            if task.repo == "sample/atlas" and task.id in {"pilot-review", "pilot-notes"}
+        ]
+        excerpts = [
+            {"id": "pilot-guide", "project": _COPY["label"], "path": "docs/navigation.md",
+             "excerpt": "# Navigation\n\nUse the project list to open a conversation. Go back to return to the same project."},
+            {"id": "pilot-keys", "project": _COPY["label"], "path": "src/shortcuts.ts",
+             "excerpt": 'export const shortcuts = {\n  search: "Ctrl+K",\n  focus: "F6",\n} as const;'},
+        ]
+        return JSONResponse({"tasks": tasks, "files": excerpts}, headers={"Cache-Control": "no-store"})
+
     if dist is not None:
         root = Path(dist).resolve(strict=True)
         files = {}
@@ -122,16 +153,26 @@ def _pilot_app(data: Path, dist: Path | None) -> FastAPI:
                 raise ValueError(f"Pilot file outside build directory: {name}")
             files[name] = path.read_bytes()
 
-        @app.get("/")
-        @app.get("/index.html")
-        @app.get("/assets/{name}")
-        async def asset(request: Request):
-            name = request.url.path.removeprefix("/") or "index.html"
-            if name not in files:
-                raise HTTPException(404)
+        # Nested entry URLs need root-relative assets. The standalone sample keeps its own URLs.
+        files["index.html"] = files["index.html"].replace(b'="./assets/', b'="/assets/')
+
+        def serve(name: str):
             return Response(files[name], media_type=_ASSETS[name], headers={
                 "Content-Security-Policy": _POLICY, "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store",
             })
+
+        async def index():
+            return serve("index.html")
+
+        for page in _PAGES:
+            app.get(page)(index)
+
+        @app.get("/assets/{name}")
+        async def asset(name: str):
+            key = "assets/" + name
+            if key not in files:
+                raise HTTPException(404)
+            return serve(key)
 
     return app
 

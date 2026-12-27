@@ -611,3 +611,4 @@ to these IDs; agents do not need to read it.
 - [x] [HF-06] 2026-12-27 Port shared controls and compare visual states (after: HF-05)
 - [x] [HF-07] 2026-12-27 Build the [single workspace frame](huo-fork/frame.md) in the read-only pilot (after: HF-06)
 - [x] [HF-08] 2026-12-27 Port history rows and previews in the [read-only pilot](huo-fork/history.md) (after: HF-07)
+- [x] [HF-09] 2026-12-27 Port workspace commands and routes (after: HF-07)

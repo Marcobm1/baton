@@ -7,6 +7,7 @@ on:
       - "tests/hf06_browser.py"
       - "tests/hf07_browser.py"
       - "tests/hf08_browser.py"
+      - "tests/hf09_browser.py"
       - "tests/test_hf04_contract.py"
       - "baton/i18n.py"
       - "baton/static/huo-icon.svg"
@@ -32,7 +33,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Marcobm1/huo-client
-          ref: 94a46e25134542d954a183fa93fc12410a19f4ba
+          ref: a294da4472894a4420c59b60f08e5c554c678649
           path: .hf-source
           persist-credentials: false
           sparse-checkout-cone-mode: false
@@ -89,6 +90,12 @@ jobs:
             /apps/web/src/components/Icons.tsx
             /apps/web/src/components/logoPaths.ts
             /packages/provider-opencode/src/client.ts
+            /apps/web/src/lib/workspaceFocus.ts
+            /apps/web/src/components/CommandPaletteContent.tsx
+            /apps/web/src/components/CommandPalette.logic.ts
+            /apps/web/src/navigationHistory.ts
+            /apps/web/src/components/ui/picker-row-content.tsx
+            /packages/shared/src/paletteSearch.ts
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24.21.0"
@@ -98,7 +105,7 @@ jobs:
           python-version: "3.13"
       - name: Prepare isolated fixtures and build inputs
         run: |
-          test "$(git -C .hf-source rev-parse HEAD)" = 94a46e25134542d954a183fa93fc12410a19f4ba
+          test "$(git -C .hf-source rev-parse HEAD)" = a294da4472894a4420c59b60f08e5c554c678649
           pip install -e ".[dev]"
           python tests/hf04_export.py .hf-source/huo
           git -C .hf-source diff --exit-code -- huo/src/catalogue.json huo/src/huo.svg huo/src/gemini.svg huo/src/lobe-icons-LICENSE.txt huo/src/looks.css huo/fonts
@@ -117,7 +124,7 @@ jobs:
           HF04_OUTPUT: .baton-artifacts/pilot
           BATON_REQUIRE_BROWSER: "1"
           BATON_VISUAL_SMOKE: "1"
-        run: python -m pytest -n0 -q tests/test_hf04_contract.py tests/hf04_browser.py tests/hf06_browser.py tests/hf07_browser.py tests/hf08_browser.py
+        run: python -m pytest -n0 -q tests/test_hf04_contract.py tests/hf04_browser.py tests/hf06_browser.py tests/hf07_browser.py tests/hf08_browser.py tests/hf09_browser.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: huo-read-only-preview

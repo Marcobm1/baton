@@ -2140,6 +2140,21 @@ No permission rules changed.
 Check all five jobs on the Baton revision before merging. Visual approval and native device
 tests remain open. Next is HF-09, commands and routes. Keep project identity for HF-29.
 
+## HF-09 | Workspace commands and routes (2026-12-27)
+
+Baton [#602](https://github.com/Marcobm1/baton/pull/602) merged as `182f34b3` after
+all five checks passed on `934990c`. Both HF-09 branches use `codex/hf09-commands`.
+[Client PR #6](https://github.com/Marcobm1/huo-client/pull/6) builds on client PR #5.
+The Baton workflow pins [the client revision](https://github.com/Marcobm1/huo-client/commit/a294da4472894a4420c59b60f08e5c554c678649).
+The client stack stays open with inherited Actions disabled.
+
+The [command record](huo-fork/commands.md) explains the original palette, local ranking,
+F6 focus model, browser history and legacy entry links. Tasks and files are fixtures.
+The live application, updater and account boundaries are unchanged. The local build,
+17 Node tests and 154 focused Python checks passed, including 17 new browser cases.
+Check the five Baton jobs before merging. Matched visual approval and device checks
+remain open. HF-10 follows with adaptive details, child views and checks for stale PR data.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

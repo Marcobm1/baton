@@ -39,6 +39,32 @@ def test_only_read_saved_chats(tmp_path):
         assert _get(base, "/")[0] == 404
 
 
+def test_account_samples_keep_pc_and_sandbox_independent(tmp_path):
+    with pilot_server(tmp_path) as base:
+        path = "/api/pilot-accounts"
+        for agent, pc, sandbox, quota in (
+            ("codex", "ready", "ready", {"remaining": 72, "resetMinutes": 130}),
+            ("claude-code", "ready", "signed-out", {"remaining": 5, "resetMinutes": 35}),
+            ("gemini", "unknown", "unavailable", None),
+        ):
+            for target, state in (("pc", pc), ("sandbox", sandbox)):
+                status, body = _get(base, f"{path}?agent={agent}&target={target}")
+                expected = {"agent": agent, "target": target, "state": state}
+                if target == "pc" and quota is not None:
+                    expected["quota"] = quota
+                assert status == 200 and json.loads(body) == expected
+        for query in ("", "agent=codex", "target=pc", "target=pc&agent=codex",
+                      "agent=codex&target=pc&target=sandbox", "agent=codex&target=pc&extra=1"):
+            assert _get(base, f"{path}?{query}")[0] == 422
+        for query in ("agent=local&target=pc", "agent=opencode&target=pc", "agent=codex&target=host"):
+            assert _get(base, f"{path}?{query}")[0] == 404
+        sample = path + "?agent=codex&target=pc"
+        assert _get(base, sample, headers={"Host": "invalid.example"})[0] == 400
+        for method in ("POST", "PUT", "PATCH", "DELETE"):
+            assert _get(base, sample, method=method)[0] == 405
+        assert _get(base, "/api/agent-accounts", method="POST")[0] == 404
+
+
 def test_model_catalogues_are_fixed_read_only_composer_projections(tmp_path):
     with pilot_server(tmp_path) as base:
         path = "/api/agent-models"

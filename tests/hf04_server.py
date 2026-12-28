@@ -42,6 +42,16 @@ _ASSETS = {
 _POLICY = ("default-src 'none'; script-src 'self'; style-src 'self'; font-src data:; img-src 'self' data:; frame-src 'self'; "
            "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 
+# Each environment answers independently. No production account route, quota file or CLI is used.
+_ACCOUNT_SAMPLES = {
+    ("codex", "pc"): {"state": "ready", "quota": {"remaining": 72, "resetMinutes": 130}},
+    ("codex", "sandbox"): {"state": "ready"},
+    ("claude-code", "pc"): {"state": "ready", "quota": {"remaining": 5, "resetMinutes": 35}},
+    ("claude-code", "sandbox"): {"state": "signed-out"},
+    ("gemini", "pc"): {"state": "unknown"},
+    ("gemini", "sandbox"): {"state": "unavailable"},
+}
+
 # Project only the composer fields used by the picker. Calling the live groups helper
 # could discover CLIs and record newly seen models, even on a GET.
 _STANDARD = ["low", "medium", "high"]
@@ -305,6 +315,15 @@ def _pilot_app(data: Path, dist: Path | None) -> FastAPI:
     app.get("/api/chat-threads")(chat.chat_threads_list)
     app.get("/api/chat-threads/{thread_id}/card")(chat.chat_thread_card)
     app.get("/api/chat-threads/{thread_id}")(chat.chat_threads_get)
+
+    @app.get("/api/pilot-accounts")
+    def account(request: Request, agent: str, target: str):
+        if request.query_params.multi_items() != [("agent", agent), ("target", target)]:
+            raise HTTPException(422, "Expected agent and target")
+        session = _ACCOUNT_SAMPLES.get((agent, target))
+        if session is None:
+            raise HTTPException(404, "Unknown account sample")
+        return JSONResponse({"agent": agent, "target": target, **session}, headers={"Cache-Control": "no-store"})
 
     @app.get("/api/agent-models")
     def models(request: Request, agent: str, composer: str):

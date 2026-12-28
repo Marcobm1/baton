@@ -37,6 +37,9 @@ def controls(request, origin, chromium, viewport):  # noqa: F811
     allowed.update(origin + f"/api/agent-models?agent={agent}&composer=1"
                    for agent in ("codex", "claude-code", "gemini", "opencode"))
 
+    allowed.update(origin + f"/api/pilot-accounts?agent={agent}&target={target}"
+                   for agent in ("codex", "claude-code", "gemini") for target in ("pc", "sandbox"))
+
     def local_read(route):
         req = route.request
         if req.method == "GET" and req.url in allowed:

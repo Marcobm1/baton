@@ -4,6 +4,9 @@ Only the test may advance an answer. No route accepts a command, folder, model
 configuration or permission override. No CLI, agent thread or provider runs.
 """
 
+import base64
+import binascii
+from hashlib import sha256
 from itertools import count
 import json
 import re
@@ -36,7 +39,26 @@ def _check(condition, status=400):
 
 
 def _validate(body, local):
-    _check(isinstance(body, dict) and body.keys() == {"revision", "once", "action", "text", "target"})
+    _check(isinstance(body, dict))
+    if "files" in body:
+        _check(body.get("action") in ("send", "queue"))
+        _check(isinstance(body["files"], list) and 1 <= len(body["files"]) <= 10)
+        total = 0
+        for item in body["files"]:
+            _check(isinstance(item, dict) and item.keys() == {"name", "data"})
+            name = item["name"]
+            _check(isinstance(name, str) and 0 < len(name) <= 255 and name not in (".", ".."))
+            _check(not re.search(r"[\\/\x00-\x1f\ud800-\udfff]", name))
+            _check(isinstance(item["data"], str))
+            try:
+                payload = base64.b64decode(item.pop("data"), validate=True)
+            except (ValueError, binascii.Error) as exc:
+                raise HTTPException(400, "Invalid file") from exc
+            total += len(payload)
+            _check(total <= 4 * 1024 * 1024)
+            # A disposable sink. Keep only the name and digest for exact retries.
+            item["digest"] = sha256(payload).hexdigest()
+    _check(body.keys() - {"files"} == {"revision", "once", "action", "text", "target"})
     _check(type(body["revision"]) is int and body["revision"] >= 0)
     _check(all(isinstance(body[key], str) for key in ("once", "action", "text", "target")))
     action, text, target = body["action"], body["text"], body["target"]
@@ -86,19 +108,24 @@ class _Branch(PromptQueue, Helpers):
         # The workspace invalidation publishes helper and queue changes. A
         # steering event, unlike a pending queue item, also joins history.
         if event == "user":
-            self.live.append_user(self.thread, fields["note"])
+            self._user(fields["note"], fields.get("attachment_id"))
 
     def steer(self, text):
         return self.can_steer()
 
-    def prompt(self, text, *, note):
+    def _user(self, note, attachment_id):
         self.live.append_user(self.thread, note)
+        if attachment_id:
+            self.added[-1]["attachment_id"] = attachment_id
+
+    def prompt(self, text, *, note, attachment_id=None):
+        self._user(note, attachment_id)
         self.live.start(self.thread)
         self.busy, self.stopped = True, False
 
     def _deliver(self, item):
         # PromptQueue's default implementation would start a real worker thread.
-        self.prompt(item["text"], note=item["note"])
+        self.prompt(item["text"], note=item["note"], **item.get("flags", {}))
 
     def cancel(self):
         self.complete(cancelled=True)
@@ -187,7 +214,7 @@ class TurnReplay:
             "branch": self._selected[thread], "canResume": branch.stopped, "canSteer": branch.can_steer(),
             "canFork": idle and any(m["role"] == "assistant" for m in messages),
             "canRewind": idle and any(m["role"] == "user" for m in messages),
-            "queue": [{"id": q["id"], "text": q["note"]} for q in branch.queue],
+            "queue": [{"id": q["id"], "text": q["note"], **q.get("flags", {})} for q in branch.queue],
             "helpers": [{"id": ident, "text": h["prompt"]} for ident, h in branch.helpers.items()
                         if h["status"] == "running"],
             "branches": [{"id": ident, "agent": b.owner, "action": b.action}
@@ -246,7 +273,9 @@ class TurnReplay:
                 branch.agent = "local" if target else branch.owner
             else:
                 _check(self._permitted(), 403)
-            branch.submit(text, item_id=f"queued-{next(self._ids)}")
+            files = body.get("files", [])
+            flags = {"attachment_id": body["once"]} if files else None
+            branch.submit(text, attachments=len(files), flags=flags, item_id=f"queued-{next(self._ids)}")
         elif action == "steer":
             _check(self._permitted(), 403)
             _check(branch.steer(text), 409)
@@ -305,12 +334,15 @@ class TurnReplay:
             _check(self.supports(thread), 404)
             _check(not request.query_params)
             _check(request.headers.get("content-type", "").split(";")[0].strip() == "application/json")
-            raw = await request.body()
-            _check(len(raw) <= 100_000)
+            raw = bytearray()
+            async for chunk in request.stream():
+                _check(len(raw) + len(chunk) <= 6_000_000)
+                raw.extend(chunk)
             try:
                 body = json.loads(raw)
             except (ValueError, RecursionError) as error:
                 raise HTTPException(400, "Invalid JSON") from error
+            _check(len(raw) <= 100_000 or isinstance(body, dict) and "files" in body)
             _validate(body, local)
             key = once.message_key(thread, body["once"])
             _check(key)

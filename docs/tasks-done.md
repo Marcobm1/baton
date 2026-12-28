@@ -621,3 +621,4 @@ to these IDs; agents do not need to read it.
 - [x] [HF-16] 2026-12-28 Port live reads and recovery (after: HF-12, HF-13, HF-15)
 - [x] [HF-17] 2026-12-28 [Review requests and stop replies in the pilot](huo-fork/decisions.md) (after: HF-16)
 - [x] [HF-18] 2026-12-28 [Send, queue and resume](huo-fork/turns.md) in the isolated client (after: HF-17)
+- [x] [HF-19] 2026-12-29 [Files, voice and sharing](huo-fork/media.md) in the client pilot (after: HF-18)

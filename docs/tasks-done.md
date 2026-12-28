@@ -618,3 +618,4 @@ to these IDs; agents do not need to read it.
 - [x] [HF-13] 2026-12-28 Port the composer and drafts (after: HF-10)
 - [x] [HF-14] 2026-12-28 Port models and reasoning (after: HF-13)
 - [x] [HF-15] 2026-12-28 Port account readiness (after: HF-14)
+- [x] [HF-16] 2026-12-28 Port live reads and recovery (after: HF-12, HF-13, HF-15)

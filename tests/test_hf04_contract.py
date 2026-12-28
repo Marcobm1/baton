@@ -1,12 +1,13 @@
 """The isolated prototype may only read a synthetic Huo profile over loopback."""
 
-from contextlib import closing
+from contextlib import closing, contextmanager
 from http.client import HTTPConnection
 from itertools import pairwise
 import json
 from urllib.parse import urlsplit
 
 from hf04_server import pilot_server
+from hf16_fixture import LiveReplay
 
 
 def _get(base, path, *, method="GET", headers=None):
@@ -37,6 +38,120 @@ def test_only_read_saved_chats(tmp_path):
         assert _get(base, "/openapi.json")[0] == 404
         assert _get(base, "/api/chat-threads", headers={"Host": "invalid.example"})[0] == 400
         assert _get(base, "/")[0] == 404
+
+
+@contextmanager
+def _stream(base, path):
+    with closing(HTTPConnection("127.0.0.1", urlsplit(base).port, timeout=10)) as client:
+        client.request("GET", path)
+        with client.getresponse() as response:
+            assert response.status == 200 and response.headers["Content-Type"].startswith("text/event-stream")
+            assert "no-store" in response.headers["Cache-Control"]
+
+            def frame():
+                while True:
+                    lines = []
+                    while line := response.readline().rstrip():
+                        lines.append(line.decode())
+                    if lines not in (["data: pulse"], ["event: ping", "data: {}"]):
+                        return lines
+
+            yield frame
+
+
+def test_replay_is_opt_in_and_disconnected_watchers_are_released(tmp_path):
+    with pilot_server(tmp_path) as base:
+        assert _get(base, "/api/workspace/events")[0] == 404
+        assert _get(base, "/api/agents/replay-1/events")[0] == 404
+        with closing(HTTPConnection("127.0.0.1", urlsplit(base).port, timeout=10)) as client:
+            client.request("GET", "/api/chat-threads")
+            with client.getresponse() as response:
+                assert "X-Huo-Pilot-Live" not in response.headers
+
+    live = LiveReplay()
+    with pilot_server(tmp_path, live=live) as base:
+        with closing(HTTPConnection("127.0.0.1", urlsplit(base).port, timeout=10)) as client:
+            client.request("GET", "/api/chat-threads")
+            with client.getresponse() as response:
+                assert response.headers["X-Huo-Pilot-Live"] == "1"
+        with _stream(base, "/api/workspace/events") as workspace:
+            assert workspace() == ["data: ready"]
+            live.wait_active("workspace", 1)
+            live.invalidate("tasks")
+            assert workspace() == ["data: tasks"]
+            chat = live.start("pilot-b")
+            assert workspace() == ["data: chats"]
+            path = f"/api/agents/{chat}/events"
+            with _stream(base, path) as event:
+                live.wait_active(chat, 1)
+                live.emit(chat, "text", text="First", copies=2)
+                first = event()
+                assert first[0] == "id: 0" and first == event()
+                live.emit(chat, "text", text=" missing", skip=True)
+                live.emit(chat, "text", text=" last")
+                assert event()[0] == "id: 2"
+                live.drop(chat)
+                assert event() == []
+            live.wait_active(chat, 0)
+            live.finish(chat)
+            assert workspace() == ["data: chats"]
+            status, records = _get(base, path + "?after=3", headers={"Last-Event-ID": "0"})
+            assert status == 200 and records.endswith(b"event: idle\ndata: {}\n\n")
+            frames = [json.loads(row[6:]) for row in records.splitlines() if row.startswith(b"data: {")][:-1]
+            assert [f["seq"] for f in frames] == [1, 2, 3]
+            assert frames[0]["text"] == " missing" and frames[2]["type"] == "done"
+            assert live.cursors(chat) == [0, 1] and live.last_ids(chat) == [None, "0"]
+            assert live.peak(chat) == 1
+        live.wait_active("workspace", 0)
+        for endpoint in ("/api/workspace/events", path):
+            assert _get(base, endpoint, headers={"Host": "invalid.example"})[0] == 400
+            assert _get(base, endpoint, method="POST")[0] == 405
+        assert _get(base, path + "?after=-1")[0] == 422
+        assert _get(base, f"/api/agents/{chat}/prompt", method="POST")[0] == 404
+
+
+def test_replay_restart_preserves_only_committed_messages_and_older_pages(tmp_path):
+    live = LiveReplay()
+    with pilot_server(tmp_path, live=live) as base:
+        def read(suffix=""):
+            status, body = _get(base, "/api/chat-threads" + suffix)
+            assert status == 200
+            return json.loads(body)
+
+        chat = live.start("pilot-a")
+        live.emit(chat, "text", text="Saved ")
+        live.emit(chat, "text", text="reply")
+        assert read()["threads"][0]["state"] == "running"
+        assert read("/pilot-a")["live"] == {
+            "id": chat, "thread_id": "pilot-a", "busy": True, "alive": True, "events": 2, "after": 0,
+        }
+        live.finish(chat)
+        saved = read("/pilot-a")
+        assert saved["live"]["after"] == 3 and not saved["live"]["busy"]
+        assert saved["msg_count"] == read()["threads"][0]["msg_count"] == 1249
+        assert len(saved["messages"]) == 48 and saved["messages"][-1]["content"] == "Saved reply"
+        first = saved["messages"][0]["id"]
+        assert read(f"/pilot-a/messages?before={first}")["messages"][-1]["id"] == 1201
+        live.resume(chat)
+        live.emit(chat, "text", text="Next draft")
+        assert read("/pilot-a")["live"]["after"] == 3
+        live.emit(chat, "text", text="turn", undo=5)
+        live.finish(chat)
+        saved = read("/pilot-a")
+        assert saved["live"]["after"] == 6 and saved["msg_count"] == 1250
+        assert [m["content"] for m in saved["messages"][-2:]] == ["Saved reply", "Next turn"]
+        next_chat = live.start("pilot-a")
+        live.emit(next_chat, "text", text="Unsaved")
+        with _stream(base, f"/api/agents/{next_chat}/events") as event:
+            assert event()[0] == "id: 0"
+        live.wait_active(next_chat, 0)
+        replacement = live.restart(next_chat)
+        assert _get(base, f"/api/agents/{next_chat}/events")[0] == 404
+        assert read("/pilot-a")["live"]["id"] == replacement
+        live.restart(replacement, active=False)
+        reopened = read("/pilot-a")
+        assert "live" not in reopened and reopened["messages"] == saved["messages"]
+        assert "live" not in read("/pilot-b") and read("/pilot-b")["msg_count"] == 2
 
 
 def test_account_samples_keep_pc_and_sandbox_independent(tmp_path):

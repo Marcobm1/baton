@@ -21,6 +21,7 @@ The [work log and output pilot](huo-fork/output.md) adapts the work rows, comman
 The [composer pilot](huo-fork/composer.md) adapts the rich editor, Markdown conversion, undo and attachment input. Draft recovery is opt-in. The offline sample accepts local turns.
 The [model picker](huo-fork/models.md) adapts the provider rail, search, rows and supported reasoning and speed choices. Models and favourites stay in the tab. Catalogues are synthetic.
 The [account pilot](huo-fork/accounts.md) adapts the provider list, session status, progress and quota components. It uses Huo's separate PC and container results, with synthetic data and fixed setup commands.
+The [live pilot](huo-fork/live.md) reuses the connection status dot and existing timeline controls. Its Huo event reader resumes interrupted turns and coordinates visible tabs. Both transports use synthetic data.
 The installed app and full visual review remain separate. The [inventory](huo-fork/coverage.md) assigns
 the historical sections to future verification without treating them as current results.
 

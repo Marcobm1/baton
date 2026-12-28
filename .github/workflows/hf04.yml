@@ -17,6 +17,8 @@ on:
       - "tests/hf14_browser.py"
       - "tests/hf14_workspace_browser.py"
       - "tests/hf15_browser.py"
+      - "tests/hf16_browser.py"
+      - "tests/hf16_fixture.py"
       - "baton/static/mermaid-13.0.0.min.js"
       - "baton/static/mermaid-LICENSE.txt"
       - "baton/static/diagram-frame.js"
@@ -45,7 +47,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Marcobm1/huo-client
-          ref: eeda00b75cacba3b725b9a24e03dd2461c8b3f7f
+          ref: 6e8066b3bf379e92366c1bd014f04b7a538e58f9
           path: .hf-source
           persist-credentials: false
           sparse-checkout-cone-mode: false
@@ -53,6 +55,7 @@ jobs:
             /huo/
             /LICENSE
             /TRADEMARK.md
+            /apps/web/src/components/ConnectionStatusDot.tsx
             /apps/web/src/components/settings/ProviderInstanceRow.tsx
             /apps/web/src/components/settings/ProviderAuthenticationSection.tsx
             /apps/web/src/components/settings/ProviderSetupSection.tsx
@@ -174,7 +177,7 @@ jobs:
           python-version: "3.13"
       - name: Prepare isolated fixtures and build inputs
         run: |
-          test "$(git -C .hf-source rev-parse HEAD)" = eeda00b75cacba3b725b9a24e03dd2461c8b3f7f
+          test "$(git -C .hf-source rev-parse HEAD)" = 6e8066b3bf379e92366c1bd014f04b7a538e58f9
           pip install -e ".[dev]"
           python tests/hf04_export.py .hf-source/huo
           git -C .hf-source diff --exit-code -- huo/src/catalogue.json huo/src/huo.svg huo/src/gemini.svg huo/src/lobe-icons-LICENSE.txt huo/src/looks.css huo/fonts
@@ -193,7 +196,7 @@ jobs:
           HF04_OUTPUT: .baton-artifacts/pilot
           BATON_REQUIRE_BROWSER: "1"
           BATON_VISUAL_SMOKE: "1"
-        run: python -m pytest -n0 -q tests/test_hf04_contract.py tests/hf04_browser.py tests/hf06_browser.py tests/hf07_browser.py tests/hf08_browser.py tests/hf09_browser.py tests/hf10_browser.py tests/hf11_browser.py tests/hf12_browser.py tests/hf12_output_browser.py tests/hf13_browser.py tests/hf14_browser.py tests/hf14_workspace_browser.py tests/hf15_browser.py
+        run: python -m pytest -n0 -q tests/test_hf04_contract.py tests/hf04_browser.py tests/hf06_browser.py tests/hf07_browser.py tests/hf08_browser.py tests/hf09_browser.py tests/hf10_browser.py tests/hf11_browser.py tests/hf12_browser.py tests/hf12_output_browser.py tests/hf13_browser.py tests/hf14_browser.py tests/hf14_workspace_browser.py tests/hf15_browser.py tests/hf16_browser.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: huo-read-only-preview

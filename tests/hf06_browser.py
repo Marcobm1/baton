@@ -114,9 +114,15 @@ def test_switch_shortcut_and_focus(controls):
     expect(dialog).to_be_hidden()
     expect(page.locator("article")).to_have_count(2)
     expect(page.locator("h1")).to_have_text("Release notes")
+    # Wait for the palette to focus the new composer. The heading can render
+    # first, letting focus move between Playwright targeting the button and sending Enter.
+    expect(draft).to_be_focused()
     switch.press("Enter")
+    expect(field).to_be_focused()
     field.fill("Astra")
     field.press("Enter")
+    expect(dialog).to_be_hidden()
+    expect(draft).to_be_focused()
     expect_draft(draft, "Stay here")
 
 

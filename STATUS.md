@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Port live reads and recovery (HF-16)"
+next: "Port approvals before sends (HF-17)"
 updated: 2026-12-28
 updated_by: codex
 open_source: true
@@ -27,8 +27,8 @@ links:
 
 ## Next
 ### Client pilot (HF)
-- [ ] [HF-16] Port live reads and recovery (after: HF-12, HF-13, HF-15)
-  [Plan](docs/huo-fork.md). Connect workspace and chat updates, tab ownership, idle state and older history. Replay an interruption, a restart and late events after switching threads. Check for missing text, crossed events and duplicate subscriptions.
+- [ ] [HF-17] Port approvals before sends (after: HF-16)
+  [Plan](docs/huo-fork.md). Port pending questions, plan review, permission choices, modes, goals, worker requests and Stop. Verify read-only denials, server checks and visible decisions while switching panels during a replay.
   Repo: Marcobm1/huo-client
   Recommended: codex, gpt-6.2-sol, high
 ### Huo 2.0 (HX)
@@ -146,9 +146,9 @@ links:
 - 2026-12-22 (Marco): a desktop app and an Android app, told of each change; they are a shell (Electron, Kotlin) around the same pages ([contract](docs/apps.md)).
 
 ## Log
+- 2026-12-28 (codex): [HF-16](docs/huo-fork/live.md) replays workspace and chat updates in the isolated pilot. Visible tabs share stream ownership. A recovered answer joins saved history without resending the draft. Tests check focus and draft contents across chat and editor switches.
 - 2026-12-28 (codex): [HF-15](docs/huo-fork/accounts.md) adds explicit session checks to the pilot. PC and container states, setup and PC quota use synthetic data. Confirm stays in the container.
 - 2026-12-28 (codex): [HF-14](docs/huo-fork/models.md) shares model search, favourites, reasoning and speed across the pilot. Changing a model in an existing chat asks for confirmation. Choices stay in the tab.
 - 2026-12-28 (codex): [HF-13](docs/huo-fork/composer.md) adapts the rich composer, file mentions, attachments and optional text recovery. The offline sample accepts local turns. The loopback server stays read-only.
 - 2026-12-27 (codex): [HF-12](docs/huo-fork/output.md) adds grouped reads, command playback, formatted answers, local file previews and isolated diagrams and HTML to the read-only pilot.
 - 2026-12-27 (codex): [HF-11](docs/huo-fork/timeline.md) adds a virtual timeline, older pages on demand and search, selection, copy and local read-aloud across the whole conversation in the pilot.
-- 2026-12-27 (codex): [HF-10](docs/huo-fork/details.md) adds adaptive details, pull request checks, changes and linked worker tabs to the read-only pilot. The parent keeps its draft and reading position.

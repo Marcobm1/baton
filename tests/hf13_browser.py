@@ -137,20 +137,36 @@ def test_failed_send_ime_retry_and_file_ownership(offline):
     expect(page.locator("article")).to_have_count(0)
 
 
+@pytest.mark.parametrize("offline", [(390, 844, "light"), (1440, 900, "dark")], indirect=True)
 def test_plain_fallback_and_paste_files(offline):
     page, expect = offline
     field = composer(page)
-    _paste(field, 'Use @"docs/file name.md" and **bold** text')
-    _options(page)
-    page.get_by_role("checkbox", name="Plain text editor").check()
+    source = 'Use @"docs/file name.md" and **bold** text'
+    _paste(field, source)
     plain = page.locator("textarea")
-    expect(plain).to_have_value('Use @"docs/file name.md" and **bold** text')
+    toggle = page.get_by_role("checkbox", name="Plain text editor")
+    # Switching editors closes the popover and removes the checkbox. Check
+    # the editor immediately and the saved toggle state on the next open.
+    _options(page)
+    expect(toggle).to_be_checked(checked=False)
+    toggle.click()
+    expect(toggle).to_be_hidden()
+    expect(field).to_have_count(0)
+    expect(plain).to_have_value(source)
     plain.press("End")
     _paste(plain, "\nnext")
+    expect(plain).to_have_value(source + "\nnext")
     _options(page)
-    page.get_by_role("checkbox", name="Plain text editor").uncheck()
+    expect(toggle).to_be_checked()
+    toggle.click()
+    expect(toggle).to_be_hidden()
+    expect(plain).to_have_count(0)
     expect(field.locator("strong")).to_contain_text("bold")
-    expect(field).to_contain_text("next")
+    expect_draft(field, source.replace("**", "") + "\nnext")
+    _options(page)
+    expect(toggle).to_be_checked(checked=False)
+    page.keyboard.press("Escape")
+    expect(toggle).to_be_hidden()
     for kind in ("paste", "drop"):
         field.evaluate("""(e,kind)=>{
             const data=new DataTransfer();
@@ -161,6 +177,8 @@ def test_plain_fallback_and_paste_files(offline):
         expect(page.locator(".draft-files")).to_contain_text(kind+".txt")
     _button(page, "Remove paste.txt").click()
     expect(page.locator(".draft-files")).to_have_text("drop.txt")
+    if page.viewport_size["width"] == 390:
+        _options(page)
     _button(page, "Clear draft").click()
     expect_draft(field, "")
     expect(page.locator(".draft-files")).to_have_count(0)

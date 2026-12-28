@@ -2302,6 +2302,42 @@ and matched visual approval remain open. HF-16 depends on HF-12, HF-13 and HF-15
 Replay a dropped turn, a server restart and late events after switching threads.
 Check for lost text, crossed updates and duplicate subscriptions.
 
+## HF-16 | Live reads and recovery (2026-12-28)
+
+Baton [#609](https://github.com/Marcobm1/baton/pull/609) merged as `2d897e39` after
+all five checks passed on `08c9535`. Both HF-16 branches use `codex/hf16-live`.
+[Client PR #13](https://github.com/Marcobm1/huo-client/pull/13) builds on client PR #12.
+The Baton workflow pins [the client revision](https://github.com/Marcobm1/huo-client/commit/6e8066b3bf379e92366c1bd014f04b7a538e58f9).
+Keep the client stack open with inherited Actions disabled.
+
+The [recovery record](huo-fork/live.md) covers the opt-in loopback streams and
+the portable example. Open the first Atlas conversation, leave a draft and choose
+Replay a disconnection. Watch the partial answer become a single saved message.
+Visible tabs share ownership and only exchange change names. The owner shows
+partial replies. Each tab reads its own committed data. Hidden pages release
+their watchers. No live agent, provider session, Telegram delivery or writes.
+
+TypeScript, 115 input checks, 53 package notices and 73 Node tests passed.
+All 273 pilot and UI checks passed, including 16 HF-16 Chromium cases.
+The local gallery covers seven states, three widths and two themes.
+On [#610](https://github.com/Marcobm1/baton/pull/610), the pilot at `75535f57`
+timed out reopening Quick switch. A slow-frame replay showed Enter reaching
+the new composer. The keyboard test now verifies focus after each navigation
+and when the search reopens. All 61 focused checks passed locally.
+At `8ea18b9a` that case passed, but the plain editor check timed out after the
+toggle closed its own menu. Verify the Markdown and rich text in their editors
+and inspect the checkbox on reopening, including the phone layout. The 43
+editor, keyboard, replay and width checks passed together locally.
+
+A mobile regression showed why the footer must follow a growing live answer
+only when the reader was already at the bottom. Keep the saved view and the
+editor mounted through refresh failures.
+
+Require all five Baton checks before merging. Physical devices, production traffic
+and matched visual approval remain open. HF-17 depends on HF-16. Check pending
+decisions across panel changes and phone widths, read-only denials and Stop
+while a reply is arriving. Keep sends for HF-18.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

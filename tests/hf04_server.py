@@ -20,6 +20,7 @@ from baton.chat_history import ChatHistory
 from baton.machines import MachineStore
 from baton.routes import chat
 from baton.task_store import Task, TaskStore, pr_number
+from hf16_fixture import LiveReplay
 
 _COPY = {"key": "sample/atlas@ab12cd34", "label": "Atlas", "branch": "layout", "fork": ""}
 _REFERENCE = 1_798_344_000
@@ -303,7 +304,7 @@ class _PilotHistory(ChatHistory):
         return rows
 
 
-def _pilot_app(data: Path, dist: Path | None) -> FastAPI:
+def _pilot_app(data: Path, dist: Path | None, live: LiveReplay | None = None) -> FastAPI:
     # Register the production handlers directly. No application startup, CLI probes, live agents or write routes.
     app = FastAPI(openapi_url=None, redirect_slashes=False)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1"])
@@ -312,9 +313,11 @@ def _pilot_app(data: Path, dist: Path | None) -> FastAPI:
         store=TaskStore(data), machines=MachineStore(data), looks=SimpleNamespace(now=set()),
         agent_chats=SimpleNamespace(for_thread=lambda _tid: None), chat_keeper=None, chat_folders=lambda: [_COPY],
     )
-    app.get("/api/chat-threads")(chat.chat_threads_list)
+    if live:
+        live.register(app, data)
+    app.get("/api/chat-threads")(live.project(chat.chat_threads_list) if live else chat.chat_threads_list)
     app.get("/api/chat-threads/{thread_id}/card")(chat.chat_thread_card)
-    app.get("/api/chat-threads/{thread_id}")(chat.chat_threads_get)
+    app.get("/api/chat-threads/{thread_id}")(live.project(chat.chat_threads_get) if live else chat.chat_threads_get)
 
     @app.get("/api/pilot-accounts")
     def account(request: Request, agent: str, target: str):
@@ -336,10 +339,14 @@ def _pilot_app(data: Path, dist: Path | None) -> FastAPI:
     @app.get("/api/chat-threads/{thread_id}/messages")
     def older(thread_id: str, before: int = Query(gt=0, le=_MAX_MESSAGE_ID)):
         with db.connect(data) as conn:
-            if not conn.execute("SELECT 1 FROM chat_messages WHERE id = ? AND thread_id = ?",
-                                (before, thread_id)).fetchone():
+            extra = live.extra(thread_id) if live else []
+            if not any(m["id"] == before for m in extra) and not conn.execute(
+                "SELECT 1 FROM chat_messages WHERE id = ? AND thread_id = ?", (before, thread_id)
+            ).fetchone():
                 raise HTTPException(404, "Unknown message cursor")
             page = _message_page(conn, thread_id, before=before, limit=100)
+            if extra:
+                page = (page + [m for m in extra if m["id"] < before])[-100:]
         return JSONResponse({"id": thread_id, "before": before, "messages": page},
                             headers={"Cache-Control": "no-store"})
 
@@ -413,13 +420,13 @@ def _pilot_app(data: Path, dist: Path | None) -> FastAPI:
 
 
 @contextmanager
-def pilot_server(tmp_path: Path, dist: Path | None = None) -> Iterator[str]:
+def pilot_server(tmp_path: Path, dist: Path | None = None, *, live: LiveReplay | None = None) -> Iterator[str]:
     """Yield the loopback origin, optionally serving the reviewed web pilot on that same origin."""
     # pytest holds database connections until fixture teardown. It also owns profile cleanup.
     directory = Path(mkdtemp(prefix="hf04-", dir=tmp_path))
     with db.held_open(directory):
         _seed(directory)
-        app = _pilot_app(directory, dist)
+        app = _pilot_app(directory, dist, live)
         server = uvicorn.Server(uvicorn.Config(app, lifespan="off", log_config=None, access_log=False,
                                                 timeout_graceful_shutdown=1))
         with socket.create_server(("127.0.0.1", 0)) as listener, db.connect(directory) as observer:
@@ -431,6 +438,8 @@ def pilot_server(tmp_path: Path, dist: Path | None = None) -> Iterator[str]:
             try:
                 yield f"http://127.0.0.1:{port}"
             finally:
+                if live:
+                    live.close()
                 server.should_exit = True
                 worker.join(timeout=10)
                 assert not worker.is_alive(), "The pilot server did not shut down"

@@ -11,6 +11,9 @@ from design_tokens import MODES, tokens
 # Reuse the installed sidebar labels without maintaining a second translation.
 _SHARED_LABELS = {
     "searchShort": "jump",
+    "connectAccounts": "ac_open", "accountContainer": "ac_container", "accountWait": "ac_wait",
+    "signedIn": "ac_ready", "signedOut": "ac_signed_out", "notVerified": "ac_unknown",
+    "agentOff": "ac_off", "programMissing": "ac_missing", "targetUnavailable": "ac_unavailable",
     "inbox": "ib_title", "tasks": "tasks_nav", "helpers": "hp_title", "pulls": "gh_nav",
     "townhall": "townhall_nav", "learn": "learn_nav", "quotas": "quotas", "models": "models_nav",
     "machines": "machines_nav", "ranking": "ranking", "recurring": "rt_nav", "settings": "st_title",

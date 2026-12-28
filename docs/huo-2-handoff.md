@@ -2275,6 +2275,33 @@ Require all five Baton checks before merging. Physical devices, production traff
 and matched visual approval remain open. HF-15 covers explicit account readiness.
 Keep the host and container separate and preserve Confirm.
 
+## HF-15 | Account readiness (2026-12-28)
+
+Baton [#608](https://github.com/Marcobm1/baton/pull/608) merged as `c7900692` after
+all five checks passed on `e5b8e41`. Both HF-15 branches use `codex/hf15-accounts`.
+[Client PR #12](https://github.com/Marcobm1/huo-client/pull/12) builds on client PR #11.
+The Baton workflow pins [the client revision](https://github.com/Marcobm1/huo-client/commit/eeda00b75cacba3b725b9a24e03dd2461c8b3f7f).
+Keep the client stack open with inherited Actions disabled.
+
+The [account record](huo-fork/accounts.md) covers the provider panel, independent
+session checks, setup and PC quota. Try Connect accounts in Projects and in a
+chat with a draft and an attachment. Check Claude Code's signed-in PC and
+signed-out container. Return to the draft. Settings, command search and reload
+never trigger checks. Confirm stays in the container. Both sample transports use
+fixed data. No provider tools, credentials, installation or host fallback.
+
+Local TypeScript, bundle and 63 Node checks passed, as did all 255 focused tests.
+The general Windows suite passed 4,667 tests with 703 skips and six warnings.
+The 18 new Chromium cases cover explicit checks, retry, cancellation, delayed
+replies, touch, keyboard and larger type. On phones Clear draft moved into
+Draft options to preserve full-size controls at 320 px with XL text.
+The local gallery covers 48 combinations.
+
+Require all five Baton checks before merging. Physical devices, production traffic
+and matched visual approval remain open. HF-16 depends on HF-12, HF-13 and HF-15.
+Replay a dropped turn, a server restart and late events after switching threads.
+Check for lost text, crossed updates and duplicate subscriptions.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

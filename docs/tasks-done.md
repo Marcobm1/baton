@@ -617,3 +617,4 @@ to these IDs; agents do not need to read it.
 - [x] [HF-12] 2026-12-27 Port the work log and rich output (after: HF-11)
 - [x] [HF-13] 2026-12-28 Port the composer and drafts (after: HF-10)
 - [x] [HF-14] 2026-12-28 Port models and reasoning (after: HF-13)
+- [x] [HF-15] 2026-12-28 Port account readiness (after: HF-14)

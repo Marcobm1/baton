@@ -1,6 +1,6 @@
 # Huo 2.0 | Resume work here
 
-Last edited 2026-12-28 by Codex. Read AGENTS.md and STATUS.md first.
+Last edited 2026-12-29 by Codex. Read AGENTS.md and STATUS.md first.
 STATUS.md owns priorities. This file records the state of the UI work at
 the last edit. Check the actual branch heads, reviews and CI before acting.
 
@@ -2409,6 +2409,35 @@ approval remain open.
 HF-19 follows HF-18. Check thread isolation, cancelled paste, denied device
 access and unsent files. Keep downloads, capture, uploads and delivery explicit.
 The production session rehearsal belongs to HF-22.
+
+## HF-19 | Files, voice and sharing (2026-12-29)
+
+Baton [#612](https://github.com/Marcobm1/baton/pull/612) merged as `9b528904`
+after all five checks passed on `5abf645`. HF-19 uses `codex/hf19-media` in
+both repositories. [Client PR #16](https://github.com/Marcobm1/huo-client/pull/16)
+builds on #15. Baton pins `1a8c66a44aea216714e8b1ecaa89a6672844e1e5`
+for review. Keep the client stack open. Require all five checks in Baton.
+
+Try Beacon → Flight board → Draft options → Try receiving a share.
+The [media pilot](huo-fork/media.md) adds file viewing, slash suggestions,
+paste review, one-shot share intake, local speech and screenshot capture.
+Only explicit Send and Queue can carry files to the disposable test server.
+It drops bytes after verification and binds the receipt to the conversation.
+The portable build keeps files in the tab. Dictation requires installed
+on-device browser recognition. No provider, real microphone, external share,
+device download or production session was used during validation.
+
+The full local suite passed with 4,696 tests and 703 skips. The first pilot
+and UI run passed 328 checks. On the final build 82 focused checks passed,
+including seven new file contract cases and eleven new browser cases.
+TypeScript, 126 pinned inputs, 53 package notices, 106 Node tests, Ruff and
+STATUS passed. Checked keyboard and 390 and 1440 px in both themes. The
+48 local previews include 1920 px and XL. Physical devices, production
+integration and matched visual approval remain open.
+
+HF-20 depends on HF-18. Continue on top of the latest client revision.
+Verify complete and partial debate requests, distinct models, cancellation,
+synthesis retry and access to results after the panel closes.
 
 ## Update protocol
 

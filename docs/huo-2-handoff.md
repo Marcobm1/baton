@@ -2338,6 +2338,47 @@ and matched visual approval remain open. HF-17 depends on HF-16. Check pending
 decisions across panel changes and phone widths, read-only denials and Stop
 while a reply is arriving. Keep sends for HF-18.
 
+## HF-17 | Review requests before sending (2026-12-28)
+
+Baton [#610](https://github.com/Marcobm1/baton/pull/610) merged as `c44e88e8` after
+all five checks passed on `6fec257`. HF-17 uses `codex/hf17-decisions` in both
+repositories. [Client PR #14](https://github.com/Marcobm1/huo-client/pull/14)
+builds on client PR #13. The Baton workflow pins
+[the client revision](https://github.com/Marcobm1/huo-client/commit/812c1c58a87ee315814e1ad71e6699937ab52ecb).
+Keep the client stack open with inherited Actions disabled.
+
+The [decision record](huo-fork/decisions.md) maps each control to its production
+checks. In Atlas → Release notes, choose Review sample requests. Keep a draft
+while reviewing a command, answering a question, checking a plan or choosing a
+worker. Mode changes require an idle turn. End a goal independently of Stop.
+A covering panel identifies the parent conversation and can stop its reply.
+The first Atlas chat also retains partial answers when a replay is stopped.
+
+Only an explicit loopback test profile can accept decisions. It defaults to a
+read-only device. The exercise rechecks the token, device, turn, request, offer
+and revision on the server. Losing a confirmation triggers a read and never a
+second POST. Keep the offline build free of transports. Real sends, agents,
+credentials, device permissions and self-update stay outside this exercise.
+
+TypeScript, 122 pinned source checks, 53 package notices and 81 Node tests passed.
+Seven contract tests and 14 browser cases cover decisions, including old turns,
+lost receipts, a revoked device, simultaneous answers and a late denial after
+Stop. The offline comparison covers 390, 1440 and 1920 px in both themes and
+the Huo palette at XL size. The 320 px check covers the compact request header
+and a wrapping model name. Long drafts leave the last reply in view. Keep the
+synthetic example in the selected language.
+
+All 294 pilot and UI checks passed before the final long-draft adjustment.
+The 71 focused checks then passed on the pinned build, including the added
+XL draft case. The full local run had 4,675 passes, 703 skips and one timeout
+in HX-70 on Chromium's cache clear. Its module passed on retry (13 passed,
+two skipped) and the affected case passed again alone. Ruff and STATUS passed.
+
+Require all five Baton checks before merging. Physical devices and matched
+visual approval remain open. HF-18 follows HF-17. Verify one turn per user
+action across retries, disconnections, rejection and failed launch, including
+local models, helper threads, worktrees and host mode.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

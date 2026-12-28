@@ -2,6 +2,7 @@
 
 import asyncio
 from collections import defaultdict
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from functools import wraps
 import json
@@ -26,6 +27,7 @@ class _Turn:
     events: list[dict] = field(default_factory=list)
     busy: bool = True
     after: int = 0
+    generation: int = 1
 
 
 def _frame(event):
@@ -37,7 +39,7 @@ class LiveReplay:
 
     The test controls input from its own thread. The server registers a queue
     and takes its replay snapshot under the same lock, so no frame can fall
-    between the initial read and a subscription. No route accepts writes.
+    between the initial read and a subscription. Its event routes only read the replay.
     """
 
     def __init__(self):
@@ -105,8 +107,15 @@ class LiveReplay:
             turn = self._turn(chat)
             assert turn and not turn.busy
             turn.busy = True
+            turn.generation += 1
             self.invalidate("chats")
             return chat
+
+    @contextmanager
+    def locked_turn(self, thread):
+        """Keep a pilot decision and a concurrent stop, resume or restart in order."""
+        with self._changed:
+            yield self._turns.get(thread)
 
     def _turn(self, chat):
         return next((t for t in self._turns.values() if t.chat == chat), None)
@@ -159,7 +168,7 @@ class LiveReplay:
         with self._changed:
             return list(self._extra[thread])
 
-    def project(self, handler):
+    def project(self, handler, *, decisions=False):
         """Overlay live fields on the real read handlers without simulating an agent process."""
         @wraps(handler)
         async def read(*args, **kwargs):
@@ -169,6 +178,8 @@ class LiveReplay:
             with self._changed:
                 if "threads" in data:
                     headers["X-Huo-Pilot-Live"] = "1"
+                    if decisions:
+                        headers["X-Huo-Pilot-Decisions"] = "1"
                     for row in data["threads"]:
                         thread = row["id"]
                         extra = self._extra[thread]

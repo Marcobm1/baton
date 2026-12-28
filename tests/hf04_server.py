@@ -21,6 +21,7 @@ from baton.machines import MachineStore
 from baton.routes import chat
 from baton.task_store import Task, TaskStore, pr_number
 from hf16_fixture import LiveReplay
+from hf17_fixture import DecisionReplay
 
 _COPY = {"key": "sample/atlas@ab12cd34", "label": "Atlas", "branch": "layout", "fork": ""}
 _REFERENCE = 1_798_344_000
@@ -304,8 +305,9 @@ class _PilotHistory(ChatHistory):
         return rows
 
 
-def _pilot_app(data: Path, dist: Path | None, live: LiveReplay | None = None) -> FastAPI:
-    # Register the production handlers directly. No application startup, CLI probes, live agents or write routes.
+def _pilot_app(data: Path, dist: Path | None, live: LiveReplay | None = None,
+               decisions: DecisionReplay | None = None) -> FastAPI:
+    # No application startup, CLI probes, live agents or production write routes.
     app = FastAPI(openapi_url=None, redirect_slashes=False)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1"])
     app.state.ctx = SimpleNamespace(
@@ -315,7 +317,12 @@ def _pilot_app(data: Path, dist: Path | None, live: LiveReplay | None = None) ->
     )
     if live:
         live.register(app, data)
-    app.get("/api/chat-threads")(live.project(chat.chat_threads_list) if live else chat.chat_threads_list)
+    if decisions:
+        if live is None:
+            raise ValueError("Decision replay requires live sessions")
+        decisions.register(app, live)
+    listing = live.project(chat.chat_threads_list, decisions=bool(decisions)) if live else chat.chat_threads_list
+    app.get("/api/chat-threads")(listing)
     app.get("/api/chat-threads/{thread_id}/card")(chat.chat_thread_card)
     app.get("/api/chat-threads/{thread_id}")(live.project(chat.chat_threads_get) if live else chat.chat_threads_get)
 
@@ -420,13 +427,14 @@ def _pilot_app(data: Path, dist: Path | None, live: LiveReplay | None = None) ->
 
 
 @contextmanager
-def pilot_server(tmp_path: Path, dist: Path | None = None, *, live: LiveReplay | None = None) -> Iterator[str]:
+def pilot_server(tmp_path: Path, dist: Path | None = None, *, live: LiveReplay | None = None,
+                 decisions: DecisionReplay | None = None) -> Iterator[str]:
     """Yield the loopback origin, optionally serving the reviewed web pilot on that same origin."""
     # pytest holds database connections until fixture teardown. It also owns profile cleanup.
     directory = Path(mkdtemp(prefix="hf04-", dir=tmp_path))
     with db.held_open(directory):
         _seed(directory)
-        app = _pilot_app(directory, dist, live)
+        app = _pilot_app(directory, dist, live, decisions)
         server = uvicorn.Server(uvicorn.Config(app, lifespan="off", log_config=None, access_log=False,
                                                 timeout_graceful_shutdown=1))
         with socket.create_server(("127.0.0.1", 0)) as listener, db.connect(directory) as observer:

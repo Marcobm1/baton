@@ -2324,6 +2324,10 @@ On [#610](https://github.com/Marcobm1/baton/pull/610), the pilot at `75535f57`
 timed out reopening Quick switch. A slow-frame replay showed Enter reaching
 the new composer. The keyboard test now verifies focus after each navigation
 and when the search reopens. All 61 focused checks passed locally.
+At `8ea18b9a` that case passed, but the plain editor check timed out after the
+toggle closed its own menu. Verify the Markdown and rich text in their editors
+and inspect the checkbox on reopening, including the phone layout. The 43
+editor, keyboard, replay and width checks passed together locally.
 
 A mobile regression showed why the footer must follow a growing live answer
 only when the reader was already at the bottom. Keep the saved view and the

@@ -146,7 +146,7 @@ links:
 - 2026-12-22 (Marco): a desktop app and an Android app, told of each change; they are a shell (Electron, Kotlin) around the same pages ([contract](docs/apps.md)).
 
 ## Log
-- 2026-12-28 (codex): [HF-16](docs/huo-fork/live.md) replays workspace and chat updates in the isolated pilot. Visible tabs share stream ownership. A recovered answer joins saved history without resending the draft.
+- 2026-12-28 (codex): [HF-16](docs/huo-fork/live.md) replays workspace and chat updates in the isolated pilot. Visible tabs share stream ownership. A recovered answer joins saved history without resending the draft. The keyboard test checks focus after switching chats.
 - 2026-12-28 (codex): [HF-15](docs/huo-fork/accounts.md) adds explicit session checks to the pilot. PC and container states, setup and PC quota use synthetic data. Confirm stays in the container.
 - 2026-12-28 (codex): [HF-14](docs/huo-fork/models.md) shares model search, favourites, reasoning and speed across the pilot. Changing a model in an existing chat asks for confirmation. Choices stay in the tab.
 - 2026-12-28 (codex): [HF-13](docs/huo-fork/composer.md) adapts the rich composer, file mentions, attachments and optional text recovery. The offline sample accepts local turns. The loopback server stays read-only.

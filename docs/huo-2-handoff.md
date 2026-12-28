@@ -2319,8 +2319,12 @@ their watchers. No live agent, provider session, Telegram delivery or writes.
 
 TypeScript, 115 input checks, 53 package notices and 73 Node tests passed.
 All 273 pilot and UI checks passed, including 16 HF-16 Chromium cases.
-The local gallery covers seven states, three
-widths and two themes. The focused run exercises touch and keyboard controls.
+The local gallery covers seven states, three widths and two themes.
+On [#610](https://github.com/Marcobm1/baton/pull/610), the pilot at `75535f57`
+timed out reopening Quick switch. A slow-frame replay showed Enter reaching
+the new composer. The keyboard test now verifies focus after each navigation
+and when the search reopens. All 61 focused checks passed locally.
+
 A mobile regression showed why the footer must follow a growing live answer
 only when the reader was already at the bottom. Keep the saved view and the
 editor mounted through refresh failures.

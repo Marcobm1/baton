@@ -22,6 +22,7 @@ from baton.routes import chat
 from baton.task_store import Task, TaskStore, pr_number
 from hf16_fixture import LiveReplay
 from hf17_fixture import DecisionReplay
+from hf18_fixture import TurnReplay
 
 _COPY = {"key": "sample/atlas@ab12cd34", "label": "Atlas", "branch": "layout", "fork": ""}
 _REFERENCE = 1_798_344_000
@@ -306,7 +307,7 @@ class _PilotHistory(ChatHistory):
 
 
 def _pilot_app(data: Path, dist: Path | None, live: LiveReplay | None = None,
-               decisions: DecisionReplay | None = None) -> FastAPI:
+               decisions: DecisionReplay | None = None, turns: TurnReplay | None = None) -> FastAPI:
     # No application startup, CLI probes, live agents or production write routes.
     app = FastAPI(openapi_url=None, redirect_slashes=False)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1"])
@@ -321,10 +322,14 @@ def _pilot_app(data: Path, dist: Path | None, live: LiveReplay | None = None,
         if live is None:
             raise ValueError("Decision replay requires live sessions")
         decisions.register(app, live)
-    listing = live.project(chat.chat_threads_list, decisions=bool(decisions)) if live else chat.chat_threads_list
+    if turns:
+        if live is None or decisions is not None:
+            raise ValueError("Turn replay needs a dedicated live session")
+        turns.register(app, live, _message_page)
+    listing = live.project(chat.chat_threads_list, decisions=bool(decisions), turns=turns) if live else chat.chat_threads_list
     app.get("/api/chat-threads")(listing)
     app.get("/api/chat-threads/{thread_id}/card")(chat.chat_thread_card)
-    app.get("/api/chat-threads/{thread_id}")(live.project(chat.chat_threads_get) if live else chat.chat_threads_get)
+    app.get("/api/chat-threads/{thread_id}")(live.project(chat.chat_threads_get, turns=turns) if live else chat.chat_threads_get)
 
     @app.get("/api/pilot-accounts")
     def account(request: Request, agent: str, target: str):
@@ -345,6 +350,9 @@ def _pilot_app(data: Path, dist: Path | None, live: LiveReplay | None = None,
 
     @app.get("/api/chat-threads/{thread_id}/messages")
     def older(thread_id: str, before: int = Query(gt=0, le=_MAX_MESSAGE_ID)):
+        if turns and turns.supports(thread_id):
+            return JSONResponse({"id": thread_id, "before": before, "messages": turns.older(thread_id, before)},
+                                headers={"Cache-Control": "private, no-store"})
         with db.connect(data) as conn:
             extra = live.extra(thread_id) if live else []
             if not any(m["id"] == before for m in extra) and not conn.execute(
@@ -428,13 +436,13 @@ def _pilot_app(data: Path, dist: Path | None, live: LiveReplay | None = None,
 
 @contextmanager
 def pilot_server(tmp_path: Path, dist: Path | None = None, *, live: LiveReplay | None = None,
-                 decisions: DecisionReplay | None = None) -> Iterator[str]:
+                 decisions: DecisionReplay | None = None, turns: TurnReplay | None = None) -> Iterator[str]:
     """Yield the loopback origin, optionally serving the reviewed web pilot on that same origin."""
     # pytest holds database connections until fixture teardown. It also owns profile cleanup.
     directory = Path(mkdtemp(prefix="hf04-", dir=tmp_path))
     with db.held_open(directory):
         _seed(directory)
-        app = _pilot_app(directory, dist, live, decisions)
+        app = _pilot_app(directory, dist, live, decisions, turns)
         server = uvicorn.Server(uvicorn.Config(app, lifespan="off", log_config=None, access_log=False,
                                                 timeout_graceful_shutdown=1))
         with socket.create_server(("127.0.0.1", 0)) as listener, db.connect(directory) as observer:

@@ -2379,6 +2379,37 @@ visual approval remain open. HF-18 follows HF-17. Verify one turn per user
 action across retries, disconnections, rejection and failed launch, including
 local models, helper threads, worktrees and host mode.
 
+## HF-18 | Send, queue and resume (2026-12-28)
+
+Baton [#611](https://github.com/Marcobm1/baton/pull/611) merged as `d381bcb4`
+after all five checks passed on `c2d2a6f`. HF-18 uses `codex/hf18-turns` in both
+repositories. [Client PR #15](https://github.com/Marcobm1/huo-client/pull/15)
+builds on #14. The Baton branch pins `f054bd4651056fc74f636cdbcd6ac7e4b4bb6331`
+for review. Keep the client stack open. Require all five Baton checks.
+
+In Beacon → Flight board, choose Try sending and queuing. The [turn pilot](huo-fork/turns.md)
+adapts the primary action and queue rows. Stop holds pending messages even
+after Resume. Send now releases a message. The sidebar follows the exercise.
+Try steering, a helper and local delivery. Fork and rewind preserve the
+original. A handoff carries just the reviewed note. Each version owns its draft.
+The dedicated loopback profile checks device and launch policy, message
+identity and revision. A lost acknowledgement triggers a read before manual
+retry. Only the matching draft version may clear. Both exercises are synthetic
+and text-only. Production delivery and the installed app remain unchanged.
+
+Local checks passed for the build, 123 pinned inputs, 53 package notices,
+89 Node tests and 320 pilot and UI checks. After the sidebar and quote fixes,
+70 focused checks passed on the pinned build including 13 HF-18 contract and
+13 HF-18 Chromium cases. The full Python run had 4,676 passes and 703 skips.
+Ruff and STATUS passed. Reviewed 390 and 1440 px in both themes and checked
+keyboard submission and 320 px XL. The offline gallery has 48 examples
+across three widths and two themes. Physical devices and matched visual
+approval remain open.
+
+HF-19 follows HF-18. Check thread isolation, cancelled paste, denied device
+access and unsent files. Keep downloads, capture, uploads and delivery explicit.
+The production session rehearsal belongs to HF-22.
+
 ## Update protocol
 
 At each work stop update this file in the same PR as STATUS.md. Record the

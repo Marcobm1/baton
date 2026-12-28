@@ -1401,6 +1401,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-28 (baton status compact)
 
 ### Log
+- 2026-12-27 (codex): [HF-12](huo-fork/output.md) adds grouped reads, command playback, formatted answers, local file previews and isolated diagrams and HTML to the read-only pilot.
 - 2026-12-27 (codex): [HF-11](huo-fork/timeline.md) adds a virtual timeline, older pages on demand and search, selection, copy and local read-aloud across the whole conversation in the pilot.
 - 2026-12-27 (codex): [HF-10](huo-fork/details.md) adds adaptive details, pull request checks, changes and linked worker tabs to the read-only pilot. The parent keeps its draft and reading position.
 - 2026-12-27 (codex): [HF-09](huo-fork/commands.md) adds command search, keyboard focus and deep links to the read-only pilot. The UX-02 test now covers disabling a queued or running account check.

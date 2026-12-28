@@ -168,7 +168,20 @@ class LiveReplay:
         with self._changed:
             return list(self._extra[thread])
 
-    def project(self, handler, *, decisions=False):
+    def select(self, thread, messages):
+        """Switch disposable tails only while the current session is idle."""
+        with self.locked_turn(thread) as turn:
+            assert not turn or not turn.busy
+            self._turns.pop(thread, None)
+            self._extra[thread] = messages
+
+    def append_user(self, thread, text):
+        with self._changed:
+            self._message_id += 1
+            self._extra[thread].append({"id": self._message_id, "role": "user", "content": text,
+                                        "created_at": 1_798_344_000 + self._next})
+
+    def project(self, handler, *, decisions=False, turns=None):
         """Overlay live fields on the real read handlers without simulating an agent process."""
         @wraps(handler)
         async def read(*args, **kwargs):
@@ -180,18 +193,26 @@ class LiveReplay:
                     headers["X-Huo-Pilot-Live"] = "1"
                     if decisions:
                         headers["X-Huo-Pilot-Decisions"] = "1"
+                    if turns:
+                        headers["X-Huo-Pilot-Turns"] = "1"
                     for row in data["threads"]:
                         thread = row["id"]
                         extra = self._extra[thread]
-                        row["msg_count"] += len(extra)
+                        if turns and turns.supports(thread):
+                            turns.project(row)
+                        else:
+                            row["msg_count"] += len(extra)
                         if extra:
                             row["updated_at"] = extra[-1]["created_at"]
                         if (turn := self._turns.get(thread)) and turn.busy:
                             row.update(state="running", at_work=True)
                 else:
                     thread = data["id"]
-                    data["messages"] = (data["messages"] + self._extra[thread])[-48:]
-                    data["msg_count"] = self._counts[thread] + len(self._extra[thread])
+                    if turns and turns.supports(thread):
+                        turns.project(data, history=True)
+                    else:
+                        data["messages"] = (data["messages"] + self._extra[thread])[-48:]
+                        data["msg_count"] = self._counts[thread] + len(self._extra[thread])
                     if turn := self._turns.get(thread):
                         size = len(turn.events)
                         data["live"] = {"id": turn.chat, "thread_id": thread, "alive": True, "busy": turn.busy,

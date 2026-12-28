@@ -23,6 +23,7 @@ The [model picker](huo-fork/models.md) adapts the provider rail, search, rows an
 The [account pilot](huo-fork/accounts.md) adapts the provider list, session status, progress and quota components. It uses Huo's separate PC and container results, with synthetic data and fixed setup commands.
 The [live pilot](huo-fork/live.md) reuses the connection status dot and existing timeline controls. Its Huo event reader resumes interrupted turns and coordinates visible tabs. Both transports use synthetic data.
 The [decision pilot](huo-fork/decisions.md) adapts the attached banner, approval choices, question controls, plan frame and Stop button. Huo checks simulated requests on the server and keeps Stop available in covering panels.
+The [turn pilot](huo-fork/turns.md) adapts the primary send control and queued message rows. Huo rehearses held queues, steering, helpers, local delivery and conversation versions against disposable data.
 The installed app and full visual review remain separate. The [inventory](huo-fork/coverage.md) assigns
 the historical sections to future verification without treating them as current results.
 

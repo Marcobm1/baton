@@ -10,7 +10,7 @@ from tempfile import mkdtemp
 from threading import Thread
 from types import SimpleNamespace
 
-from fastapi import FastAPI, HTTPException, Query, Response
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 import uvicorn
@@ -41,6 +41,36 @@ _ASSETS = {
 }
 _POLICY = ("default-src 'none'; script-src 'self'; style-src 'self'; font-src data:; img-src 'self' data:; frame-src 'self'; "
            "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+
+# Project only the composer fields used by the picker. Calling the live groups helper
+# could discover CLIs and record newly seen models, even on a GET.
+_STANDARD = ["low", "medium", "high"]
+_CATALOGUES = {
+    "codex": {
+        "groups": [{"provider": "fav", "models": ["Astra"]},
+                   {"provider": "codex", "models": ["Astra-mini", "Astra-preview"]}],
+        "labels": {"Astra": "Astra", "Astra-mini": "Astra Mini", "Astra-preview": "Astra Preview"},
+        "efforts": {"Astra": [*_STANDARD, "xhigh"], "Astra-mini": [], "Astra-preview": []},
+        "fast": ["Astra"], "fav": ["Astra"], "disabled": ["Astra-preview"],
+    },
+    "claude-code": {
+        "groups": [{"provider": "claude-code", "models": ["Opus", "Sonnet"]}],
+        "labels": {"Opus": "Opus", "Sonnet": "Sonnet"},
+        "efforts": {"Opus": [*_STANDARD, "max"], "Sonnet": _STANDARD},
+        "fast": ["Opus"], "fav": [],
+    },
+    "gemini": {
+        "groups": [{"provider": "gemini", "models": ["Neon", "Flash"]}],
+        "labels": {"Neon": "Neon", "Flash": "Flash"}, "efforts": {"Neon": _STANDARD, "Flash": []},
+        "fast": [], "fav": [],
+    },
+    "opencode": {
+        "groups": [{"provider": "ollama", "models": ["ollama/local"]},
+                   {"provider": "opencode-go", "models": ["opencode-go/orbit"]}],
+        "labels": {"ollama/local": "Local", "opencode-go/orbit": "Orbit"}, "efforts": None,
+        "fast": [], "fav": [],
+    },
+}
 
 
 def _earlier_messages() -> Iterator[str]:
@@ -275,6 +305,14 @@ def _pilot_app(data: Path, dist: Path | None) -> FastAPI:
     app.get("/api/chat-threads")(chat.chat_threads_list)
     app.get("/api/chat-threads/{thread_id}/card")(chat.chat_thread_card)
     app.get("/api/chat-threads/{thread_id}")(chat.chat_threads_get)
+
+    @app.get("/api/agent-models")
+    def models(request: Request, agent: str, composer: str):
+        if composer != "1" or len(request.query_params.multi_items()) != 2:
+            raise HTTPException(422, "Only composer catalogues are available")
+        if agent not in _CATALOGUES:
+            raise HTTPException(404, "Unknown agent")
+        return JSONResponse({**_CATALOGUES[agent], "profile": {"agent": agent}}, headers={"Cache-Control": "no-store"})
 
     @app.get("/api/chat-threads/{thread_id}/messages")
     def older(thread_id: str, before: int = Query(gt=0, le=_MAX_MESSAGE_ID)):

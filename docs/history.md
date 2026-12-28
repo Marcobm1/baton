@@ -1401,4 +1401,5 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-28 (baton status compact)
 
 ### Log
+- 2026-12-27 (codex): [HF-08](huo-fork/history.md) adds history, previews, search and in-tab organisation to the pilot. HX-62 and HX-69 tests now match each permission card to its pending request.
 - 2026-12-27 (codex): [HF-07](huo-fork/frame.md) opens Projects with one adjustable sidebar. [AO-23](agents-plan.md#ao-23) holds stacked notices under the pointer. The terminal search test counts output independently of shell echo.

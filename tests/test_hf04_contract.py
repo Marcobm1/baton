@@ -39,6 +39,40 @@ def test_only_read_saved_chats(tmp_path):
         assert _get(base, "/")[0] == 404
 
 
+def test_model_catalogues_are_fixed_read_only_composer_projections(tmp_path):
+    with pilot_server(tmp_path) as base:
+        path = "/api/agent-models"
+        expected = {
+            "codex": (["Astra", "Astra Mini", "Astra Preview"], ["Astra"], "xhigh"),
+            "claude-code": (["Opus", "Sonnet"], ["Opus"], "max"),
+            "gemini": (["Neon", "Flash"], [], "high"),
+            "opencode": (["Local", "Orbit"], [], None),
+        }
+        for agent, (names, fast, highest) in expected.items():
+            status, body = _get(base, f"{path}?agent={agent}&composer=1")
+            assert status == 200
+            data = json.loads(body)
+            assert data["profile"] == {"agent": agent}
+            ids = [model for group in data["groups"] for model in group["models"]]
+            assert [data["labels"][model] for model in ids] == names
+            assert data["fast"] == fast
+            assert data["fav"] == (["Astra"] if agent == "codex" else [])
+            assert data.get("disabled", []) == (["Astra-preview"] if agent == "codex" else [])
+            if highest:
+                assert data["efforts"][ids[0]][-1] == highest
+            else:
+                assert data["efforts"] is None and ids == ["ollama/local", "opencode-go/orbit"]
+        for invalid in ("", "agent=codex", "agent=codex&composer=0", "composer=1",
+                        "agent=codex&composer=1&keep=other", "agent=codex&agent=gemini&composer=1"):
+            assert _get(base, path + "?" + invalid)[0] == 422
+        for unavailable in ("local", "unknown"):
+            assert _get(base, f"{path}?agent={unavailable}&composer=1")[0] == 404
+        query = path + "?agent=codex&composer=1"
+        assert _get(base, query, headers={"Host": "invalid.example"})[0] == 400
+        for method in ("POST", "PUT", "PATCH", "DELETE"):
+            assert _get(base, query, method=method)[0] == 405
+
+
 def test_older_messages_are_bounded_chronological_and_scoped_to_the_thread(tmp_path):
     with pilot_server(tmp_path) as base:
         path = "/api/chat-threads/pilot-a"

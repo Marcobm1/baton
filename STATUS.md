@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Port models and reasoning (HF-14)"
+next: "Port account readiness (HF-15)"
 updated: 2026-12-28
 updated_by: codex
 open_source: true
@@ -27,8 +27,8 @@ links:
 
 ## Next
 ### Client pilot (HF)
-- [ ] [HF-14] Port models and reasoning (after: HF-13)
-  [Plan](docs/huo-fork.md). Adapt the provider rail, search, favourites and supported reasoning and speed choices. Check four providers with one draft, stale replies, local and disabled models, session confirmation, keyboard and touch.
+- [ ] [HF-15] Port account readiness (after: HF-14)
+  [Plan](docs/huo-fork.md). Show explicit account checks, setup, quota and session health. Keep host and container separate. Test progress, unknown results and retry per provider. Preserve Confirm. Avoid credentials, automatic installs and host fallback.
   Repo: Marcobm1/huo-client
   Recommended: codex, gpt-6.2-sol, high
 ### Huo 2.0 (HX)
@@ -146,9 +146,9 @@ links:
 - 2026-12-22 (Marco): a desktop app and an Android app, told of each change; they are a shell (Electron, Kotlin) around the same pages ([contract](docs/apps.md)).
 
 ## Log
+- 2026-12-28 (codex): [HF-14](docs/huo-fork/models.md) shares model search, favourites, reasoning and speed across the pilot. Changing a model in an existing chat asks for confirmation. Choices stay in the tab.
 - 2026-12-28 (codex): [HF-13](docs/huo-fork/composer.md) adapts the rich composer, file mentions, attachments and optional text recovery. The offline sample accepts local turns. The loopback server stays read-only.
 - 2026-12-27 (codex): [HF-12](docs/huo-fork/output.md) adds grouped reads, command playback, formatted answers, local file previews and isolated diagrams and HTML to the read-only pilot.
 - 2026-12-27 (codex): [HF-11](docs/huo-fork/timeline.md) adds a virtual timeline, older pages on demand and search, selection, copy and local read-aloud across the whole conversation in the pilot.
 - 2026-12-27 (codex): [HF-10](docs/huo-fork/details.md) adds adaptive details, pull request checks, changes and linked worker tabs to the read-only pilot. The parent keeps its draft and reading position.
 - 2026-12-27 (codex): [HF-09](docs/huo-fork/commands.md) adds command search, keyboard focus and deep links to the read-only pilot. The UX-02 test now covers disabling a queued or running account check.
-- 2026-12-27 (codex): [HF-08](docs/huo-fork/history.md) adds history, previews, search and in-tab organisation to the pilot. HX-62 and HX-69 tests now match each permission card to its pending request.

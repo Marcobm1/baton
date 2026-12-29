@@ -39,6 +39,8 @@ The [browser pilot](huo-fork/browser.md) adapts the upstream address and device 
 
 The [Projects pilot](huo-fork/projects.md) reuses the upstream pin button, table, inspector and settings groups. Huo adds a STATUS dependency graph and a rehearsal for repository defaults and generated key controls. Live repositories remain in the existing client.
 
+The [Inbox pilot](huo-fork/inbox.md) extracts the upstream workflow list layout, keyboard selection and notification gate. Huo adds pending decisions, helper proposals, read state and one-hour snooze. The signed-in rehearsal shares one alert across tabs. Native delivery stays with the installed client.
+
 Full visual review remains open. The [inventory](huo-fork/coverage.md) assigns
 the historical sections to future verification without treating them as current results.
 

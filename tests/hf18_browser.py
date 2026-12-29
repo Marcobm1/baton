@@ -223,8 +223,17 @@ def test_device_loses_access_before_delivery(workspace):
     enter(page, expect, base)
     field = composer(page)
     fill_draft(field, "Must not run")
-    turns.write = False
-    button(page, "Send message").click()
+    # Revoke while this POST is in flight. A background refresh before the
+    # click would otherwise hide Send and exercise a different scenario.
+    def revoke(route):
+        if route.request.method == "POST":
+            turns.write = False
+        route.continue_()
+
+    page.route(base + "/api/pilot-turns/pilot-a", revoke)
+    with page.expect_response(lambda r: r.request.method == "POST" and r.url == base + "/api/pilot-turns/pilot-a") as result:
+        button(page, "Send message").click()
+    assert result.value.status == 403
     expect(page.locator(".review-notice")).to_contain_text("cannot do that")
     expect(button(page, "Send message")).to_have_count(0)
     expect_draft(field, "Must not run")

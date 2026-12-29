@@ -2639,9 +2639,34 @@ terminal checks and four sidebar cases passed on the final client.
 The full rerun passed all 448 pilot tests. The private gallery covers
 eight views, two widths and both themes.
 
-HF-28 follows HF-23. Stack on the latest client and adapt the browser
-toolbar, selection, console and viewport controls. Verify blocked URLs,
-focus and close with isolated previews and no new public access.
+## HF-28 | Browser previews (2026-12-29)
+
+[Baton #621](https://github.com/Marcobm1/baton/pull/621) merged as `9686ba93`
+after all five checks passed on `18b466bf`. HF-28 uses `codex/hf28-browser`
+in both repositories. [Client PR #25](https://github.com/Marcobm1/huo-client/pull/25)
+builds on #24. Baton pins `a4ee740b7df2915283bd0061129d482e647779f3`.
+Keep the client stack open and require all five checks in Baton.
+
+The [browser rehearsal](huo-fork/browser.md) ports navigation, device
+controls, scaling and focus return. Signed-in tests use Huo's WebViews
+for an isolated snapshot of either Atlas example. No arbitrary address,
+shell or agent action reaches the guest. The portable file has script-free
+sandboxed frames, fixed selection regions and simulated logs. Session
+streaming, physical devices and matched visual approval remain open.
+
+Local checks covered TypeScript, 234 Node tests, 173 pinned inputs and
+53 package notices. The general run passed 4,818 and skipped 703. All
+21 focused checks passed after correcting the 320 px header and focus
+return. Opening the console keeps the selection and reuses the capture.
+The pinned client passed all 469 pilot checks. The private gallery spans
+eight states, two widths and both themes. The separate [browser job](testing.md#browser-tests-in-ci)
+now has 30 minutes including setup after a cancellation at 94% progress.
+The 180-second limit on each test stays in place.
+
+HF-29 follows HF-22. Stack on the latest client and bring Projects,
+project detail, the map, repository defaults and project key controls
+to the pilot. Respect STATUS links. Verify project isolation and keep
+keys out of screenshots, logs and chat.
 
 ## Update protocol
 

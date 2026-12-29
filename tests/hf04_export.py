@@ -6,6 +6,7 @@ import sys
 
 from baton.i18n import STRINGS
 from design_tokens import MODES, tokens
+from hf28_pages import HOME, REPORTS, document
 
 
 # Reuse the installed sidebar labels without maintaining a second translation.
@@ -61,6 +62,10 @@ if __name__ == "__main__":
         raise SystemExit("Expected the read-only pilot directory.")
     (target / "src/catalogue.json").write_text(
         json.dumps(pilot_strings(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n",
+    )
+    (target / "src/atlasPreview.json").write_text(
+        json.dumps({url: document(url) for url in (HOME, REPORTS)}, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8", newline="\n",
     )
     icon = Path(__file__).resolve().parents[1] / "baton/static/huo-icon.svg"
     (target / "src/huo.svg").write_text(icon.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")

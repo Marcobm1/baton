@@ -630,3 +630,4 @@ to these IDs; agents do not need to read it.
 - [x] [HF-25] 2026-12-29 Bring [Git and worktrees](huo-fork/git.md) to the pilot
 - [x] [HF-26] 2026-12-29 Bring [pull requests and issues](huo-fork/pulls.md) to the pilot
 - [x] [HF-27] 2026-12-29 Bring the [terminal drawer](huo-fork/terminal.md) to the pilot
+- [x] [HF-28] 2026-12-29 Bring [browser previews](huo-fork/browser.md) to the pilot

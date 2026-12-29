@@ -309,6 +309,84 @@ class _PilotHistory(ChatHistory):
         return rows
 
 
+def add_read_routes(app: FastAPI, data: Path, live=None, turns=None, *, prefix=""):
+    @app.get(prefix + "/api/pilot-accounts")
+    def account(request: Request, agent: str, target: str):
+        if request.query_params.multi_items() != [("agent", agent), ("target", target)]:
+            raise HTTPException(422, "Expected agent and target")
+        session = _ACCOUNT_SAMPLES.get((agent, target))
+        if session is None:
+            raise HTTPException(404, "Unknown account sample")
+        return JSONResponse({"agent": agent, "target": target, **session}, headers={"Cache-Control": "no-store"})
+
+    @app.get(prefix + "/api/agent-models")
+    def models(request: Request, agent: str, composer: str):
+        if composer != "1" or len(request.query_params.multi_items()) != 2:
+            raise HTTPException(422, "Only composer catalogues are available")
+        if agent not in _CATALOGUES:
+            raise HTTPException(404, "Unknown agent")
+        return JSONResponse({**_CATALOGUES[agent], "profile": {"agent": agent}}, headers={"Cache-Control": "no-store"})
+
+    @app.get(prefix + "/api/chat-threads/{thread_id}/messages")
+    def older(thread_id: str, before: int = Query(gt=0, le=_MAX_MESSAGE_ID)):
+        if turns and turns.supports(thread_id):
+            return JSONResponse({"id": thread_id, "before": before, "messages": turns.older(thread_id, before)},
+                                headers={"Cache-Control": "private, no-store"})
+        with db.connect(data) as conn:
+            extra = live.extra(thread_id) if live else []
+            if not any(m["id"] == before for m in extra) and not conn.execute(
+                "SELECT 1 FROM chat_messages WHERE id = ? AND thread_id = ?", (before, thread_id)
+            ).fetchone():
+                raise HTTPException(404, "Unknown message cursor")
+            page = _message_page(conn, thread_id, before=before, limit=100)
+            if extra:
+                page = (page + [m for m in extra if m["id"] < before])[-100:]
+        return JSONResponse({"id": thread_id, "before": before, "messages": page},
+                            headers={"Cache-Control": "no-store"})
+
+    @app.get(prefix + "/api/pilot-details/{thread_id}")
+    def details(thread_id: str):
+        ctx = app.state.ctx
+        if not ctx.chat_history.who(thread_id):
+            raise HTTPException(404)
+        workers = [_worker(task) for task in ctx.store.for_thread(thread_id)]
+        return JSONResponse({
+            "id": thread_id, "workers": workers,
+            "pulls": [worker["pull"] for worker in workers if worker["pull"]],
+            "added": sum(worker["added"] for worker in workers),
+            "removed": sum(worker["removed"] for worker in workers),
+        }, headers={"Cache-Control": "no-store"})
+
+    @app.get(prefix + "/api/pilot-resources")
+    def resources():
+        # Project only the synthetic tasks. File excerpts are fixed strings, never path lookups.
+        tasks = [
+            {"id": task.id, "title": task.title, "project": _COPY["label"], "status": task.status,
+             "summary": task.summary, "threadId": task.chat_thread_id}
+            for task in app.state.ctx.store.api_overview()
+            if task.repo == "sample/atlas" and task.id in {"pilot-review", "pilot-notes"}
+        ]
+        excerpts = [
+            {"id": "pilot-guide", "project": _COPY["label"], "path": "docs/navigation.md",
+             "excerpt": "# Navigation\n\nUse the project list to open a conversation. Go back to return to the same project."},
+            {"id": "pilot-keys", "project": _COPY["label"], "path": "src/shortcuts.ts",
+             "excerpt": 'export const shortcuts = {\n  search: "Ctrl+K",\n  focus: "F6",\n} as const;'},
+        ]
+        return JSONResponse({"tasks": tasks, "files": excerpts}, headers={"Cache-Control": "no-store"})
+
+
+def serve(files: dict[str, bytes], name: str):
+    policy = _POLICY
+    if name == "assets/diagram.html":
+        script = files[name].partition(b"<script>")[2].partition(b"</script>")[0]
+        digest = base64.b64encode(hashlib.sha256(script).digest()).decode("ascii")
+        policy = ("sandbox allow-scripts; frame-ancestors 'self'; default-src 'none'; "
+                  f"script-src 'sha256-{digest}'; style-src 'unsafe-inline'; img-src data:")
+    return Response(files[name], media_type=_ASSETS[name], headers={
+        "Content-Security-Policy": policy, "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store",
+    })
+
+
 def _pilot_app(data: Path, dist: Path | None, live: LiveReplay | None = None,
                decisions: DecisionReplay | None = None, turns: TurnReplay | None = None,
                debates: DebateReplay | None = None) -> FastAPI:
@@ -340,69 +418,7 @@ def _pilot_app(data: Path, dist: Path | None, live: LiveReplay | None = None,
     app.get("/api/chat-threads/{thread_id}/card")(chat.chat_thread_card)
     app.get("/api/chat-threads/{thread_id}")(live.project(chat.chat_threads_get, turns=turns) if live else chat.chat_threads_get)
 
-    @app.get("/api/pilot-accounts")
-    def account(request: Request, agent: str, target: str):
-        if request.query_params.multi_items() != [("agent", agent), ("target", target)]:
-            raise HTTPException(422, "Expected agent and target")
-        session = _ACCOUNT_SAMPLES.get((agent, target))
-        if session is None:
-            raise HTTPException(404, "Unknown account sample")
-        return JSONResponse({"agent": agent, "target": target, **session}, headers={"Cache-Control": "no-store"})
-
-    @app.get("/api/agent-models")
-    def models(request: Request, agent: str, composer: str):
-        if composer != "1" or len(request.query_params.multi_items()) != 2:
-            raise HTTPException(422, "Only composer catalogues are available")
-        if agent not in _CATALOGUES:
-            raise HTTPException(404, "Unknown agent")
-        return JSONResponse({**_CATALOGUES[agent], "profile": {"agent": agent}}, headers={"Cache-Control": "no-store"})
-
-    @app.get("/api/chat-threads/{thread_id}/messages")
-    def older(thread_id: str, before: int = Query(gt=0, le=_MAX_MESSAGE_ID)):
-        if turns and turns.supports(thread_id):
-            return JSONResponse({"id": thread_id, "before": before, "messages": turns.older(thread_id, before)},
-                                headers={"Cache-Control": "private, no-store"})
-        with db.connect(data) as conn:
-            extra = live.extra(thread_id) if live else []
-            if not any(m["id"] == before for m in extra) and not conn.execute(
-                "SELECT 1 FROM chat_messages WHERE id = ? AND thread_id = ?", (before, thread_id)
-            ).fetchone():
-                raise HTTPException(404, "Unknown message cursor")
-            page = _message_page(conn, thread_id, before=before, limit=100)
-            if extra:
-                page = (page + [m for m in extra if m["id"] < before])[-100:]
-        return JSONResponse({"id": thread_id, "before": before, "messages": page},
-                            headers={"Cache-Control": "no-store"})
-
-    @app.get("/api/pilot-details/{thread_id}")
-    def details(thread_id: str):
-        ctx = app.state.ctx
-        if not ctx.chat_history.who(thread_id):
-            raise HTTPException(404)
-        workers = [_worker(task) for task in ctx.store.for_thread(thread_id)]
-        return JSONResponse({
-            "id": thread_id, "workers": workers,
-            "pulls": [worker["pull"] for worker in workers if worker["pull"]],
-            "added": sum(worker["added"] for worker in workers),
-            "removed": sum(worker["removed"] for worker in workers),
-        }, headers={"Cache-Control": "no-store"})
-
-    @app.get("/api/pilot-resources")
-    def resources():
-        # Project only the synthetic tasks. File excerpts are fixed strings, never path lookups.
-        tasks = [
-            {"id": task.id, "title": task.title, "project": _COPY["label"], "status": task.status,
-             "summary": task.summary, "threadId": task.chat_thread_id}
-            for task in app.state.ctx.store.api_overview()
-            if task.repo == "sample/atlas" and task.id in {"pilot-review", "pilot-notes"}
-        ]
-        excerpts = [
-            {"id": "pilot-guide", "project": _COPY["label"], "path": "docs/navigation.md",
-             "excerpt": "# Navigation\n\nUse the project list to open a conversation. Go back to return to the same project."},
-            {"id": "pilot-keys", "project": _COPY["label"], "path": "src/shortcuts.ts",
-             "excerpt": 'export const shortcuts = {\n  search: "Ctrl+K",\n  focus: "F6",\n} as const;'},
-        ]
-        return JSONResponse({"tasks": tasks, "files": excerpts}, headers={"Cache-Control": "no-store"})
+    add_read_routes(app, data, live, turns)
 
     if dist is not None:
         root = Path(dist).resolve(strict=True)
@@ -416,19 +432,8 @@ def _pilot_app(data: Path, dist: Path | None, live: LiveReplay | None = None,
         # Nested entry URLs need root-relative assets. The standalone sample keeps its own URLs.
         files["index.html"] = files["index.html"].replace(b'="./assets/', b'="/assets/')
 
-        def serve(name: str):
-            policy = _POLICY
-            if name == "assets/diagram.html":
-                script = files[name].partition(b"<script>")[2].partition(b"</script>")[0]
-                digest = base64.b64encode(hashlib.sha256(script).digest()).decode("ascii")
-                policy = ("sandbox allow-scripts; frame-ancestors 'self'; default-src 'none'; "
-                          f"script-src 'sha256-{digest}'; style-src 'unsafe-inline'; img-src data:")
-            return Response(files[name], media_type=_ASSETS[name], headers={
-                "Content-Security-Policy": policy, "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store",
-            })
-
         async def index():
-            return serve("index.html")
+            return serve(files, "index.html")
 
         for page in _PAGES:
             app.get(page)(index)
@@ -438,7 +443,7 @@ def _pilot_app(data: Path, dist: Path | None, live: LiveReplay | None = None,
             key = "assets/" + name
             if key not in files:
                 raise HTTPException(404)
-            return serve(key)
+            return serve(files, key)
 
     return app
 

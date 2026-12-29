@@ -47,6 +47,11 @@ The [Helpers pilot](huo-fork/helpers.md) reuses the upstream subagent row, guide
 
 The [Town Hall pilot](huo-fork/town-hall.md) adapts the upstream automation row, plan card, timeline, task list and thread details sections. It shares the chat reader for debate turns, distinguishes partial results from final recommendations and keeps team goals separate. Schedule actions use the rehearsal only.
 
+The [scheduling pilot](huo-fork/schedules.md) uses the upstream automation row,
+workflow run feed marks, header and filter controls. Scheduled tasks, chat
+reminders and workflows have separate routes. A simulated webhook failure
+can be retried once. Live scheduling and the HX-129 decision remain open.
+
 Full visual review remains open. The [inventory](huo-fork/coverage.md) assigns
 the historical sections to future verification without treating them as current results.
 

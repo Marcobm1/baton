@@ -63,7 +63,7 @@ class Preview:
 
 def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=False, pulls=False,
               terminal=False, browser=False, projects=False, inbox=False, inbox_clock=None, tasks=False,
-              helpers=False, schedules=False):
+              helpers=False, schedules=False, automations=False):
     """Run only under the test harness with lifespan off, bound to loopback."""
     root = Path(mkdtemp(prefix="hf22-", dir=tmp_path))
     settings = Settings(data_dir=root / "data", self_update=False, lang=language, terminal=False,
@@ -71,10 +71,11 @@ def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=F
                         chat_scratch=str(root / "scratch"),
                         access_key=secrets.token_urlsafe(32))
     # Even a disabled updater normally asks Git for the server build at startup.
+    disable_sealer = projects or inbox or tasks or helpers or schedules or automations
     with ExitStack() as stack:
-        if review or git or pulls or terminal or browser or projects or inbox or tasks or helpers or schedules:
+        if review or git or pulls or terminal or browser or disable_sealer:
             stack.enter_context(patch.object(web.SelfUpdate, "git", return_value=""))
-        if projects or inbox or tasks or helpers or schedules:
+        if disable_sealer:
             # The runner has no sealer. Only the opt-in route can open its invented keys.
             stack.enter_context(patch.object(web.project_secrets, "windows", return_value=None))
         app = web.create_app(settings)
@@ -135,6 +136,10 @@ def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=F
         from hf33_fixture import add_schedules
 
         add_schedules(app, preview)
+    if automations:
+        from hf34_fixture import add_automations
+
+        add_automations(app, preview)
 
     @app.get("/pilot/")
     async def entry(thread: str = ""):
@@ -176,6 +181,9 @@ def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=F
         if schedules:
             meta = f'<meta name="huo-debate-schedules" content="{escape(ctx.csrf_token)}">'
             index = index.replace(b"</head>", meta.encode() + b"</head>")
+        if automations:
+            meta = f'<meta name="huo-automations" content="{escape(ctx.csrf_token)}">'
+            index = index.replace(b"</head>", meta.encode() + b"</head>")
         return serve({"index.html": index}, "index.html")
 
     @app.get("/pilot/{release}/assets/{name}")
@@ -208,12 +216,13 @@ def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=F
         task_action = tasks and request.method == "POST" and path == "/pilot/api/tasks"
         helper_action = helpers and request.method == "POST" and path == "/pilot/api/helpers"
         schedule_action = schedules and request.method == "POST" and path == "/pilot/api/debate-schedules"
+        automation_action = automations and request.method == "POST" and path == "/pilot/api/automations"
         pull_action = pulls and request.method == "POST" and re.fullmatch(
             r"/pilot/api/pulls/[1-9][0-9]{0,7}/do/[a-z]+", path
         )
         if request.method not in {"GET", "HEAD"} and not (
             save or git_action or pull_action or terminal_action or render or project_action
-            or inbox_action or task_action or helper_action or schedule_action
+            or inbox_action or task_action or helper_action or schedule_action or automation_action
         ):
             return Response(status_code=405)
         history = re.fullmatch(r"/api/chat-threads(?:/[\w-]+(?:/card)?)?", path)

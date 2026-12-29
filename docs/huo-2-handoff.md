@@ -2615,10 +2615,33 @@ Private comparisons cover eight views, two widths and both themes.
 Additional Spanish checks cover 320, 820 and 1920 px. Physical devices,
 matched visual approval, persistent watches and live adoption remain open.
 
-HF-27 follows HF-23. Stack on the latest client and adapt the terminal
-drawer, splits, history and keyboard routing. Evaluate the renderer
-separately. Verify authorization before launch, resize, copy, background,
-reconnect and close without duplicating a shell.
+## HF-27 | Terminal drawer (2026-12-29)
+
+[Baton #620](https://github.com/Marcobm1/baton/pull/620) merged as `de20b99c`
+after all five checks passed on `c40950c`. HF-27 uses `codex/hf27-terminal`
+in both repositories. [Client PR #24](https://github.com/Marcobm1/huo-client/pull/24)
+builds on #23. Baton pins `db277c29a7d15050cf43393d73ed2e6872d6fece`.
+Keep the client stack open and require all five checks in Baton.
+
+The [terminal rehearsal](huo-fork/terminal.md) adapts drawer controls,
+group navigation, splits and focus. Each chat keeps its own drafts.
+Opening only reads sessions. Reconnect recovers a lost reply by reading
+the latest state. The signed-in fixture requires explicit opt-in and
+uses Huo's terminal with a simulated device. The portable sample stays
+in memory. Neither starts a shell. Live streams, interactive rendering,
+physical devices and matched visual approval remain open.
+
+Local checks covered TypeScript, 216 Node tests, 166 pinned inputs and
+53 package notices. The general run passed 4,808 and skipped 703. A
+sidebar test now verifies focus after modal dismissal. A mobile split
+keeps the latest output visible unless the user scrolled up. All 19
+terminal checks and four sidebar cases passed on the final client.
+The full rerun passed all 448 pilot tests. The private gallery covers
+eight views, two widths and both themes.
+
+HF-28 follows HF-23. Stack on the latest client and adapt the browser
+toolbar, selection, console and viewport controls. Verify blocked URLs,
+focus and close with isolated previews and no new public access.
 
 ## Update protocol
 

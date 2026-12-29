@@ -1426,3 +1426,8 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 - 2026-12-28 (codex): [HF-15](huo-fork/accounts.md) adds explicit session checks to the pilot. PC and container states, setup and PC quota use synthetic data. Confirm stays in the container.
 - 2026-12-28 (codex): [HF-14](huo-fork/models.md) shares model search, favourites, reasoning and speed across the pilot. Changing a model in an existing chat asks for confirmation. Choices stay in the tab.
 - 2026-12-28 (codex): [HF-13](huo-fork/composer.md) adapts the rich composer, file mentions, attachments and optional text recovery. The offline sample accepts local turns. The loopback server stays read-only.
+
+## Archived from STATUS.md on 2026-12-30 (baton status compact)
+
+### Log
+- 2026-12-29 (codex): [HF-28](huo-fork/browser.md) adds isolated Atlas previews, selection, console and device controls in chat. The rehearsal uses Huo's web view. The offline sample has script-free frames. [Browser CI](testing.md#browser-tests-in-ci) gets 30 minutes.

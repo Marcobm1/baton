@@ -2785,10 +2785,28 @@ themes plus XL text at three widths. The narrow reader keeps focus after
 Enter and wraps long questions. Live agents, timers, physical devices
 and final visual acceptance remain open. The TC roadmap is independent.
 
-HF-34 follows HF-31. Share schedule fields and the run feed for recurring
-tasks, reminders, workflows and webhook status. Keep separate entry
-points pending HX-129. Use a fixed clock for time zones, cancellation,
-missed runs and retries.
+## HF-34 | Scheduled tasks, chat reminders and workflows (2026-12-30)
+
+[Baton #627](https://github.com/Marcobm1/baton/pull/627) merged HF-33 at
+`b5b45f10`. Both HF-34 branches use `codex/hf34-schedules`.
+[Client #31](https://github.com/Marcobm1/huo-client/pull/31) builds on #30.
+Baton pins `d90e1aeb6adce809bac59a7aadb27e8f81bf0538`. Keep the fork stack
+open and merge Baton only after all five checks pass.
+
+[Schedules](huo-fork/schedules.md) share the form, test clock and run
+feed across three separate routes. From 08:00 UTC on 28 March 2026,
+advance an hour and check that tomorrow's Madrid run stays at 10:00
+local time. Cancel the reminder, retry the failed webhook and inspect
+both attempts. The sample and opt-in rehearsal use invented data only.
+Leave the real scheduler, updater, Town Hall and helper entry points
+alone. HX-129 and a live cutover remain open. Verified the build,
+334 Node tests, 21 contract cases, nine dedicated browser cases and
+the local 53-image gallery including both themes and XL text. The
+full pilot suite passed all 649 cases.
+
+HF-35 follows HF-29. Bring Learn and Readings to the pilot. Verify
+progress, keyboard navigation, isolated widgets and Python exercises
+with fakes. Keep project linking deferred.
 
 ## Update protocol
 

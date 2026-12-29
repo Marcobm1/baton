@@ -2764,10 +2764,31 @@ widths. An extra 7 px of overflow at 320 px went away when the note row
 reserved space for its touch target. Live integration, physical devices
 and final visual acceptance remain open.
 
-HF-33 follows HF-20 and HF-31. Bring debate history, details, schedules
-and existing team views to the transcript and inspector. Keep partial
-answers and dissent visible. Verify that a recommendation cannot start
-a task. Keep the TC roadmap independent.
+## HF-33 | Town Hall, schedules and teams (2026-12-29)
+
+[Baton #626](https://github.com/Marcobm1/baton/pull/626) merged HF-32 at
+`6e74d65f`. Both HF-33 branches use `codex/hf33-debates`. [Client #30](https://github.com/Marcobm1/huo-client/pull/30)
+builds on #29. Baton pins `57f162762b1343f4ceb853eff5d856f675c9576d`.
+Keep the fork stack open and merge Baton only after all five checks pass.
+
+[Town Hall](huo-fork/town-hall.md) shares turn rendering with the chat.
+Search for a sentence in the transcript. Compare the completed discussion
+with the stopped debate and failed synthesis. Check the original turns
+and dissent, then open a separate team goal. Recommendations have no
+action. New debate can stage a command in an empty draft. A simulated
+run survives deletion of its schedule. Only the opted-in test server
+shares schedule changes across tabs.
+
+Local checks covered the build, 318 Node tests, 4,914 general tests and
+619 pilot cases. The 53-image gallery includes 390 and 1440 px in both
+themes plus XL text at three widths. The narrow reader keeps focus after
+Enter and wraps long questions. Live agents, timers, physical devices
+and final visual acceptance remain open. The TC roadmap is independent.
+
+HF-34 follows HF-31. Share schedule fields and the run feed for recurring
+tasks, reminders, workflows and webhook status. Keep separate entry
+points pending HX-129. Use a fixed clock for time zones, cancellation,
+missed runs and retries.
 
 ## Update protocol
 

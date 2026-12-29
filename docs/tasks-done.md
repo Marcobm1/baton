@@ -635,3 +635,4 @@ to these IDs; agents do not need to read it.
 - [x] [HF-30] 2026-12-29 [Inbox, shared decisions and notification links](huo-fork/inbox.md)
 - [x] [HF-31] 2026-12-29 [Task history, queue ordering and replay](huo-fork/tasks.md)
 - [x] [HF-32] 2026-12-29 Bring [helpers and notes](huo-fork/helpers.md) to the pilot (after: HF-30, HF-31)
+- [x] [HF-33] 2026-12-29 Bring [debate history and teams](huo-fork/town-hall.md) to the pilot (after: HF-20, HF-31)

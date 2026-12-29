@@ -1411,6 +1411,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-29 (baton status compact)
 
 ### Log
+- 2026-12-29 (codex): [HF-23](huo-fork/files.md) adds a lazy explorer, project search, tabs, source and Markdown previews, and guarded saves in a disposable project. The portable example keeps edits in memory.
 - 2026-12-29 (codex): [HF-22](huo-fork/integration.md) packages the client and tests login, navigation, draft protection and rollback in an isolated profile. Initial transfer grew while input and conversation changes were faster.
 - 2026-12-29 (codex): [HF-21](huo-fork/lineage.md) adds related agent tabs, independent execution and report states, helper controls and separate version histories. The pilot preserves the parent draft and selection.
 - 2026-12-29 (codex): [HF-20](huo-fork/debates.md) adds simulated debates from chat, missing model choices, live progress, Stop, persistent results within the tab and synthesis retry. The test server checks ownership, duplicate starts and costs.

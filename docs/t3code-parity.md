@@ -37,6 +37,8 @@ The [terminal pilot](huo-fork/terminal.md) uses upstream drawer controls, split 
 
 The [browser pilot](huo-fork/browser.md) adapts the upstream address and device controls to Huo's WebViews. It isolates two Atlas pages, displays a console and selects elements in fitted or rotated viewports. General browsing remains in the existing client.
 
+The [Projects pilot](huo-fork/projects.md) reuses the upstream pin button, table, inspector and settings groups. Huo adds a STATUS dependency graph and a rehearsal for repository defaults and generated key controls. Live repositories remain in the existing client.
+
 Full visual review remains open. The [inventory](huo-fork/coverage.md) assigns
 the historical sections to future verification without treating them as current results.
 

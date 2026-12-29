@@ -2663,10 +2663,30 @@ eight states, two widths and both themes. The separate [browser job](testing.md#
 now has 30 minutes including setup after a cancellation at 94% progress.
 The 180-second limit on each test stays in place.
 
-HF-29 follows HF-22. Stack on the latest client and bring Projects,
-project detail, the map, repository defaults and project key controls
-to the pilot. Respect STATUS links. Verify project isolation and keep
-keys out of screenshots, logs and chat.
+## HF-29 | Projects and task maps (2026-12-29)
+
+[Client PR #26](https://github.com/Marcobm1/huo-client/pull/26) stacks
+on #25. Both repositories use `codex/hf29-projects`. Baton pins
+`f9fda63ea66dfc74674c753ea85924da1e9dcb6b`. Keep the fork stack
+open. Require all five checks before merging the Baton branch.
+
+The [Projects rehearsal](huo-fork/projects.md) reuses the table, pin button,
+settings and inspector. Two sample STATUS plans feed an editable graph,
+a grouped list, owner actions and task drafts. Only an explicit action
+can fill an empty Atlas chat. The signed-in rehearsal stores defaults by
+repository and generates demonstration keys behind a metadata-only API.
+The portable HTML uses in-memory examples. Real projects and keys stay
+in the existing app. Physical checks and visual sign-off remain open.
+
+Verified 175 source pins, 53 package notices, 252 Node tests and 4,828
+general Python tests with 703 skipped and all 492 pilot checks against
+the pinned package. The targeted checks cover project
+isolation, stale revisions, focus return and retained drafts. The private
+gallery covers 48 screenshots. See the project notes for limits.
+
+HF-30 follows HF-29. Bring the inbox and notification paths to the pilot.
+Exercise two tabs, read and snooze, foreground and background, helper
+proposals and duplicate alerts. Preserve existing voice and Telegram links.
 
 ## Update protocol
 

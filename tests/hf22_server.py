@@ -61,14 +61,14 @@ class Preview:
         self.active = None
 
 
-def rehearsal(tmp_path: Path, *, language="en", files=False, review=False):
+def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=False):
     """Run only under the test harness with lifespan off, bound to loopback."""
     root = Path(mkdtemp(prefix="hf22-", dir=tmp_path))
     settings = Settings(data_dir=root / "data", self_update=False, lang=language, terminal=False,
                         codex_home=root / "codex", chat_scratch=str(root / "scratch"),
                         access_key=secrets.token_urlsafe(32))
     # Even a disabled updater normally asks Git for the server build at startup.
-    with patch.object(web.SelfUpdate, "git", return_value="") if review else nullcontext():
+    with patch.object(web.SelfUpdate, "git", return_value="") if review or git else nullcontext():
         app = web.create_app(settings)
     ctx = app.state.ctx
     _seed(settings.data_dir)
@@ -91,6 +91,10 @@ def rehearsal(tmp_path: Path, *, language="en", files=False, review=False):
         from hf24_fixture import add_review
 
         add_review(app, preview)
+    if git:
+        from hf25_fixture import add_git
+
+        add_git(app, root / "git", preview)
 
     @app.get("/pilot/")
     async def entry(thread: str = ""):
@@ -105,6 +109,9 @@ def rehearsal(tmp_path: Path, *, language="en", files=False, review=False):
             index = index.replace(b"</head>", meta.encode() + b"</head>")
         if review:
             index = index.replace(b"</head>", b'<meta name="huo-review" content="1"></head>')
+        if git:
+            meta = f'<meta name="huo-git" content="{escape(ctx.csrf_token)}">'
+            index = index.replace(b"</head>", meta.encode() + b"</head>")
         return serve({"index.html": index}, "index.html")
 
     @app.get("/pilot/{release}/assets/{name}")
@@ -129,7 +136,8 @@ def rehearsal(tmp_path: Path, *, language="en", files=False, review=False):
         if request.method == "POST" and path in ("/login", "/logout"):
             return await call_next(request)
         save = files and request.method == "POST" and path == "/pilot/api/files/save"
-        if request.method not in {"GET", "HEAD"} and not save:
+        git_action = git and request.method == "POST" and path == "/pilot/api/git"
+        if request.method not in {"GET", "HEAD"} and not (save or git_action):
             return Response(status_code=405)
         history = re.fullmatch(r"/api/chat-threads(?:/[\w-]+(?:/card)?)?", path)
         if not (history or path.startswith(("/pilot/", "/static/"))

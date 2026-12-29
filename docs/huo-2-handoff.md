@@ -2558,9 +2558,38 @@ serial rerun passed, including the full queue module. No queue code changed.
 Private comparisons cover 390 and 1440 px in both themes. Spanish offline
 checks also cover 320, 820 and 1920 px, with XL at 320 and 820.
 
-HF-25 follows HF-24 in the client. Exercise a dirty branch, failed setup,
-separate project keys and folders without Git. Keep Git and cleanup policy
-in Huo and never run repository scripts implicitly.
+## HF-25 | Git and worktrees (2026-12-29)
+
+[Baton #618](https://github.com/Marcobm1/baton/pull/618) merged as `1bcceb59`
+after all five checks passed on `c0cffa8`. HF-25 uses `codex/hf25-git`
+in both repositories. [Client PR #22](https://github.com/Marcobm1/huo-client/pull/22)
+builds on #21. Baton pins `afacc7ad26036e159093d53aa3e8f265510c0d8b`.
+Keep the client stack open and require all five checks in Baton.
+
+The [Git rehearsal](huo-fork/git.md) adds branch search and change counts
+under chat, worktrees from a chosen base and commits of selected files.
+The portable sample keeps state in memory. The opt-in server uses real Git
+in two temporary repositories plus a plain folder. Setup and checks are
+simulated and require confirmation. Cleanup preserves the branch and
+refuses dirty or redirected copies. A conflict keeps the draft and clears
+the selection. Returning during an interrupted refresh resumes only the read.
+
+Local checks covered TypeScript, 174 Node cases, 149 pinned sources and
+53 package notices. The general Python run passed 4,788 and skipped 703.
+The pilot run passed 409 cases including all nine new Git contract and
+six browser tests. One short history fixture crossed two viewports with
+the Git row. The scrolling test now covers both the original 900 px window
+and a short history at 980 px. All 11 history cases passed on rerun.
+A separate package and Git run passed 94 cases and skipped nine. All
+eight classic browser cases then passed with visual testing enabled.
+The POSIX hook test is platform-specific.
+Private comparisons cover eight states, 390 and 1440 px, both themes,
+and additional Spanish checks at 320, 820 and 1920 px. Physical devices,
+matched visual approval, live projects and production activation remain open.
+
+HF-26 follows HF-24 in the plan. Stack on the latest client and exercise
+pull requests and issues with fake comments, conflicts, failed checks,
+linked threads and a moved head. Keep permissions and head checks in Huo.
 
 ## Update protocol
 

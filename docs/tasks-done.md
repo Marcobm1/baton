@@ -627,3 +627,4 @@ to these IDs; agents do not need to read it.
 - [x] [HF-22] 2026-12-29 Rehearse [signed-in chat and rollback](huo-fork/integration.md) in a disposable copy
 - [x] [HF-23] 2026-12-29 Bring [files and search](huo-fork/files.md) to the pilot
 - [x] [HF-24] 2026-12-29 Bring [changes and review](huo-fork/review.md) to the pilot
+- [x] [HF-25] 2026-12-29 Bring [Git and worktrees](huo-fork/git.md) to the pilot

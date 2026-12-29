@@ -2531,9 +2531,36 @@ passed, including ten new contract and seven browser cases. Private comparisons
 cover 390 and 1440 px in both themes. Spanish offline checks also cover
 320, 820 and 1920 px, with XL at 320 and 820.
 
-HF-24 follows HF-23 in the client. Test a 100-file review with lazy patches,
-annotations, previous and next navigation, stale line references, keyboard
-access and whitespace changes.
+## HF-24 | Changes and review (2026-12-29)
+
+[Baton #617](https://github.com/Marcobm1/baton/pull/617) merged as `089166ee`
+after all five checks passed on `c2c95704`. HF-24 uses `codex/hf24-review`
+in both repositories. [Client PR #21](https://github.com/Marcobm1/huo-client/pull/21)
+builds on #20. Baton pins `e31074705ec7db6fc03c746a96005318d1697efc`.
+Keep the client stack open and require all five checks in Baton.
+
+[Review](huo-fork/review.md) compares a 100-file task or a three-file turn.
+The first read fetches the inventory and one patch. Use Alt+Down to skip to
+the next change, hide whitespace and add a local comment. Change the test
+revision before confirming another note. Both notes must stay readable
+without linking to the replacement lines. Check Back with an unsent draft.
+Only the opt-in test profile and the offline example expose this viewer.
+Live repositories, physical devices, matched visual approval and production
+activation remain open.
+
+Local checks covered 156 Node tests, TypeScript, 140 pinned sources and 53
+package notices. All 395 pilot checks and 78 related UI checks passed.
+Ten new contract and seven browser cases cover review. The extra Back
+and comment focus assertions also passed on the packaged portable file.
+The general Python run passed 4,778 tests and skipped 703. A temporary
+worktree verification failed during one queue test. All 81 cases in the
+serial rerun passed, including the full queue module. No queue code changed.
+Private comparisons cover 390 and 1440 px in both themes. Spanish offline
+checks also cover 320, 820 and 1920 px, with XL at 320 and 820.
+
+HF-25 follows HF-24 in the client. Exercise a dirty branch, failed setup,
+separate project keys and folders without Git. Keep Git and cleanup policy
+in Huo and never run repository scripts implicitly.
 
 ## Update protocol
 

@@ -1,5 +1,6 @@
 """HF-22. Opt-in, signed-in rehearsal in a fresh Baton application, never on a user's profile."""
 
+from contextlib import nullcontext
 from dataclasses import dataclass
 from html import escape
 import logging
@@ -7,6 +8,7 @@ from pathlib import Path
 import re
 import secrets
 from tempfile import mkdtemp
+from unittest.mock import patch
 
 from fastapi import Request, Response
 from fastapi.responses import RedirectResponse
@@ -59,13 +61,15 @@ class Preview:
         self.active = None
 
 
-def rehearsal(tmp_path: Path, *, language="en", files=False):
+def rehearsal(tmp_path: Path, *, language="en", files=False, review=False):
     """Run only under the test harness with lifespan off, bound to loopback."""
     root = Path(mkdtemp(prefix="hf22-", dir=tmp_path))
     settings = Settings(data_dir=root / "data", self_update=False, lang=language, terminal=False,
                         codex_home=root / "codex", chat_scratch=str(root / "scratch"),
                         access_key=secrets.token_urlsafe(32))
-    app = web.create_app(settings)
+    # Even a disabled updater normally asks Git for the server build at startup.
+    with patch.object(web.SelfUpdate, "git", return_value="") if review else nullcontext():
+        app = web.create_app(settings)
     ctx = app.state.ctx
     _seed(settings.data_dir)
     # Jinja can render both providers without a sandbox, CLI or host catalogue.
@@ -83,6 +87,10 @@ def rehearsal(tmp_path: Path, *, language="en", files=False):
         from hf23_fixture import add_files
 
         add_files(app, root / "atlas", preview)
+    if review:
+        from hf24_fixture import add_review
+
+        add_review(app, preview)
 
     @app.get("/pilot/")
     async def entry(thread: str = ""):
@@ -95,6 +103,8 @@ def rehearsal(tmp_path: Path, *, language="en", files=False):
         if files:
             meta = f'<meta name="huo-files" content="{escape(ctx.csrf_token)}">'
             index = index.replace(b"</head>", meta.encode() + b"</head>")
+        if review:
+            index = index.replace(b"</head>", b'<meta name="huo-review" content="1"></head>')
         return serve({"index.html": index}, "index.html")
 
     @app.get("/pilot/{release}/assets/{name}")

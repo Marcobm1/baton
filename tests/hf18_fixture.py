@@ -21,6 +21,7 @@ from baton.chat_helpers import Helpers
 from baton.chat_queue import PromptQueue, QueueError
 from baton.routes import once
 from hf17_fixture import _Guard
+from hf21_fixture import relations
 
 
 _HEADERS = {"Cache-Control": "private, no-store"}
@@ -96,6 +97,9 @@ class _Branch(PromptQueue, Helpers):
             self.seed = replay.page(conn, thread, before=before, limit=48)
         if self.seed and before == _END:
             self.seed[-1]["tools"] = replay.tools[thread]
+
+    def recent(self):
+        return (self.seed + self.added)[-48:]
 
     def source(self):
         return {"agent": self.owner, "folder_key": "sample/atlas@ab12cd34",
@@ -173,7 +177,7 @@ class TurnReplay:
         row.update(pilot_branch=self._selected[thread], agent=branch.agent, model=_MODELS[branch.agent],
                    msg_count=branch.count + len(branch.added))
         if history:
-            row["messages"] = (branch.seed + branch.added)[-48:]
+            row["messages"] = branch.recent()
 
     def older(self, thread, before):
         with self.live.locked_turn(thread), db.connect(self.directory) as conn:
@@ -201,6 +205,15 @@ class TurnReplay:
             branch.complete()
             self._changed(thread)
 
+    def finish_helper(self, thread, ident, status, result=""):
+        """Only the test can simulate a helper returning a report or failing."""
+        with self.live.locked_turn(thread):
+            branch = self._current(thread)
+            assert branch.helpers[ident]["status"] == "running"
+            assert status in ("completed", "failed", "stopped")
+            branch.helper_end(ident, status, result)
+            self._changed(thread)
+
     def _permitted(self):
         return self.write and not self.host and self.worktree
 
@@ -217,6 +230,7 @@ class TurnReplay:
             "queue": [{"id": q["id"], "text": q["note"], **q.get("flags", {})} for q in branch.queue],
             "helpers": [{"id": ident, "text": h["prompt"]} for ident, h in branch.helpers.items()
                         if h["status"] == "running"],
+            "relations": relations(self._branches[thread], self._selected[thread], _MODELS),
             "branches": [{"id": ident, "agent": b.owner, "action": b.action}
                          for ident, b in self._branches[thread].items() if ident != "main"],
         }
@@ -247,6 +261,7 @@ class TurnReplay:
                 before = rows[end]["id"] if end < len(current.seed) else current.before
                 added = current.added[:max(0, end - len(current.seed))]
                 branch = _Branch(self, thread, current.owner, action, before=before, added=added)
+            branch.source_owner = current.owner
             ident = f"branch-{next(self._ids)}"
             branches[ident] = branch
         self._selected[thread] = ident

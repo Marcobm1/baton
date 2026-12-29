@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Connect workers and lineage in the pilot (HF-21)"
+next: "Rehearse the first integrated pilot in a disposable copy (HF-22)"
 updated: 2026-12-29
 updated_by: codex
 open_source: true
@@ -27,9 +27,8 @@ links:
 
 ## Next
 ### Client pilot (HF)
-- [ ] [HF-21] Connect workers and lineage in the pilot (after: HF-18)
-  [Plan](docs/huo-fork.md). Show child chats, handoffs, history and pending decisions in the related tabs and details. Switch between children without losing the parent draft. Distinguish execution from reporting and check both themes, keyboard and phone.
-  Repo: Marcobm1/huo-client
+- [ ] [HF-22] Rehearse the first integrated pilot in a disposable copy (after: HF-19, HF-20, HF-21)
+  [Plan](docs/huo-fork.md). Package a reviewed client with a manifest and fallback. Test opt-in chat with the app session, navigation back, rollback and cold and warm budgets. Keep production off and require no extra runtime.
   Recommended: codex, gpt-6.2-sol, high
 ### Huo 2.0 (HX)
 - [ ] [HX-34] (Marco) Live check of the night of 2026-12-22, with the real Claude Code and Codex
@@ -146,9 +145,9 @@ links:
 - 2026-12-22 (Marco): a desktop app and an Android app, told of each change; they are a shell (Electron, Kotlin) around the same pages ([contract](docs/apps.md)).
 
 ## Log
+- 2026-12-29 (codex): [HF-21](docs/huo-fork/lineage.md) adds related agent tabs, independent execution and report states, helper controls and separate version histories. The pilot preserves the parent draft and selection.
 - 2026-12-29 (codex): [HF-20](docs/huo-fork/debates.md) adds simulated debates from chat, missing model choices, live progress, Stop, persistent results within the tab and synthesis retry. The test server checks ownership, duplicate starts and costs.
 - 2026-12-29 (codex): [HF-19](docs/huo-fork/media.md) adds attachment previews, reviewed pastes and shares, command suggestions, on-device dictation, single-frame capture and per-answer speech. The isolated server checks file delivery and exact retries.
 - 2026-12-28 (codex): [HF-18](docs/huo-fork/turns.md) rehearses text turns, held queues, local models, helpers and separate conversation versions. A lost acknowledgement preserves the request ID and newer drafts.
 - 2026-12-28 (codex): [HF-17](docs/huo-fork/decisions.md) adds simulated approvals, questions, plans, workers, goals and modes. Stop stays available in a covering panel. The test server checks each decision and rejects read-only devices.
 - 2026-12-28 (codex): [HF-16](docs/huo-fork/live.md) replays workspace and chat updates in the isolated pilot. Visible tabs share stream ownership. A recovered answer joins saved history without resending the draft. Tests check focus and draft contents across chat and editor switches.
-- 2026-12-28 (codex): [HF-15](docs/huo-fork/accounts.md) adds explicit session checks to the pilot. PC and container states, setup and PC quota use synthetic data. Confirm stays in the container.

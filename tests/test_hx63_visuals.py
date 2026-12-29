@@ -202,6 +202,9 @@ def test_a_visual_is_drawn_where_it_was_written(chromium, server, width):  # noq
         expect(page.get_by_role("button", name="Verlo dibujado")).to_be_focused()
         page.keyboard.press("Enter")
         expect(_inner(one).locator("h2")).to_have_text("Semana 3")
+        # The new frame can have text before the chat applies its height.
+        # On a phone that last scroll can move the toolbar out from under the pointer.
+        expect(one.locator(".visual-stage")).not_to_have_class(re.compile("is-coming"))
 
         # Large: Escape closes it from the page and from inside the frame.
         for inside in (False, True):

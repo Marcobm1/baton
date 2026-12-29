@@ -146,7 +146,7 @@ links:
 - 2026-12-22 (Marco): a desktop app and an Android app, told of each change; they are a shell (Electron, Kotlin) around the same pages ([contract](docs/apps.md)).
 
 ## Log
-- 2026-12-29 (codex): [HF-31](docs/huo-fork/tasks.md) adds task history, queue ordering, new tasks, retries and replay to the pilot. The signed-in rehearsal checks each write against the shared queue revision.
+- 2026-12-29 (codex): [HF-31](docs/huo-fork/tasks.md) adds task history, queue ordering, new tasks, retries and replay to the pilot. Rehearsal writes check the queue revision. The HX-63 browser test waits for the redrawn chart to report its height before opening full screen.
 - 2026-12-29 (codex): [HF-30](docs/huo-fork/inbox.md) brings decisions, proposals, read marks, snooze and notification links to the pilot. Tabs share a single alert in the signed-in rehearsal.
 - 2026-12-29 (codex): [HF-29](docs/huo-fork/projects.md) adds Projects, dependency maps, guarded chat drafts and repository defaults. The pilot rehearses generated keys without exposing values.
 - 2026-12-29 (codex): [HF-28](docs/huo-fork/browser.md) adds isolated Atlas previews, selection, console and device controls in chat. The rehearsal uses Huo's web view. The offline sample has script-free frames. [Browser CI](docs/testing.md#browser-tests-in-ci) gets 30 minutes.

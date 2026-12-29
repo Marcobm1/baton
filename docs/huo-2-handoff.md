@@ -2731,6 +2731,15 @@ Local verification covered the build, 286 Node tests, 4,880 general tests,
 three XL widths. Real execution, device tests and final visual approval
 remain open.
 
+During [Baton #625](https://github.com/Marcobm1/baton/pull/625) the
+[390 px browser case](https://github.com/Marcobm1/baton/actions/runs/52614312568/job/162812293981)
+failed when reopening a chart after viewing its code. Delaying the height
+report locally reproduced the miss. The toolbar moved 22 px between aiming
+and pressing. The [HX-63 test](../tests/test_hx63_visuals.py) now waits for
+the same layout signal on both mounts. All three delayed runs and 58 local
+HX-63 and HF-31 cases passed with the original click and timeout. Production
+chat behavior is unchanged.
+
 HF-32 follows HF-30 and HF-31. Bring helper homes, memory, skills,
 proposals, notifications, notes and Shift Left into shared panels. Check
 scope isolation, optional proposals, dismissal, undo and XL text in a

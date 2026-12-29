@@ -91,6 +91,12 @@ A render already accepted on the server can still finish and clean up.
   widths and both themes. Additional checks used high contrast with XL
   text at 320, 820 and 1920 px. No private captures are checked in.
 
+The first hosted run hit the old 12-minute job limit before pytest could
+report a failure near the access-revocation test. The serial job now prints
+case names and slowest durations and has 25 minutes. The test revokes
+access at the intercepted POST so an earlier refresh cannot race the click.
+It also verifies the 403 response alongside the retained draft.
+
 The preview is a snapshot rehearsal. Arbitrary sites, persistent sessions,
 live interaction with external pages, physical devices, matched reference
 approval and production adoption remain open. HF-29 covers Projects and

@@ -2740,10 +2740,34 @@ the same layout signal on both mounts. All three delayed runs and 58 local
 HX-63 and HF-31 cases passed with the original click and timeout. Production
 chat behavior is unchanged.
 
-HF-32 follows HF-30 and HF-31. Bring helper homes, memory, skills,
-proposals, notifications, notes and Shift Left into shared panels. Check
-scope isolation, optional proposals, dismissal, undo and XL text in a
-narrow pane.
+## HF-32 | Helpers and notes (2026-12-29)
+
+[Baton #625](https://github.com/Marcobm1/baton/pull/625) merged HF-31 into
+main at `bf14da0f` after five green checks. Both HF-32 branches use
+`codex/hf32-helpers`. [Client #29](https://github.com/Marcobm1/huo-client/pull/29)
+builds on #28. Baton pins `fa378cc347a801cda85a1dc673e4aa2cb3806c68`.
+Keep the fork stack open and merge Baton only after all five checks pass.
+
+[Helpers](huo-fork/helpers.md) opens from the Huo menu, quick switch or
+Alt + H. Dismiss the reviewer's proposal and undo it in Inbox. Save a
+suggestion, toggle a skill and try an in-app reminder. Check that the
+editor has a separate draft, memory, skills and alerts. Shift Left shows
+a recorded check and a reversible memory choice. Only the opted-in
+rehearsal shares helper data across tabs. Live helpers, notifications,
+global rules and the installed app are unchanged.
+
+The build, 301 Node tests and 4,900 general tests passed. The 594 pilot
+cases passed across runs after correcting a conflict test that omitted
+build headers. The final test uses the real rehearsal response.
+The 50-image gallery includes 390 and 1440 px in both themes and three XL
+widths. An extra 7 px of overflow at 320 px went away when the note row
+reserved space for its touch target. Live integration, physical devices
+and final visual acceptance remain open.
+
+HF-33 follows HF-20 and HF-31. Bring debate history, details, schedules
+and existing team views to the transcript and inspector. Keep partial
+answers and dissent visible. Verify that a recommendation cannot start
+a task. Keep the TC roadmap independent.
 
 ## Update protocol
 

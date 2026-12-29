@@ -634,3 +634,4 @@ to these IDs; agents do not need to read it.
 - [x] [HF-29] 2026-12-29 [Project home, task maps, repository defaults and key controls](huo-fork/projects.md)
 - [x] [HF-30] 2026-12-29 [Inbox, shared decisions and notification links](huo-fork/inbox.md)
 - [x] [HF-31] 2026-12-29 [Task history, queue ordering and replay](huo-fork/tasks.md)
+- [x] [HF-32] 2026-12-29 Bring [helpers and notes](huo-fork/helpers.md) to the pilot (after: HF-30, HF-31)

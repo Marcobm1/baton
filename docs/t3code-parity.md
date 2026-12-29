@@ -25,6 +25,7 @@ The [live pilot](huo-fork/live.md) reuses the connection status dot and existing
 The [decision pilot](huo-fork/decisions.md) adapts the attached banner, approval choices, question controls, plan frame and Stop button. Huo checks simulated requests on the server and keeps Stop available in covering panels.
 The [turn pilot](huo-fork/turns.md) adapts the primary send control and queued message rows. Huo rehearses held queues, steering, helpers, local delivery and conversation versions against disposable data.
 The [media pilot](huo-fork/media.md) adapts the voice pill, attachment identity and text decoding. Huo adds paste safeguards, explicit file delivery, a one-shot share receiver, local speech and a single-frame screenshot.
+The [debate pilot](huo-fork/debates.md) uses the fork's existing composer, model picker, dialog and timeline. Huo adds bilingual debate requests, distinct participants, progress, conclusions and synthesis retry in an isolated simulation.
 The installed app and full visual review remain separate. The [inventory](huo-fork/coverage.md) assigns
 the historical sections to future verification without treating them as current results.
 

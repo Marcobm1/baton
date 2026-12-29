@@ -2435,9 +2435,34 @@ STATUS passed. Checked keyboard and 390 and 1440 px in both themes. The
 48 local previews include 1920 px and XL. Physical devices, production
 integration and matched visual approval remain open.
 
-HF-20 depends on HF-18. Continue on top of the latest client revision.
-Verify complete and partial debate requests, distinct models, cancellation,
-synthesis retry and access to results after the panel closes.
+## HF-20 | Model debates from chat (2026-12-29)
+
+Baton [#613](https://github.com/Marcobm1/baton/pull/613) merged as `7f604a6a`
+after all five checks passed on `25efd43`. HF-20 uses `codex/hf20-debates` in
+both repositories. [Client PR #17](https://github.com/Marcobm1/huo-client/pull/17)
+builds on #16. Baton pins `eee65482122b124aa3607fe66de4e731b44dfd02`
+for review. Keep the client stack open and require all five checks in Baton.
+
+Try the [debate examples](huo-fork/debates.md) in New conversation.
+A complete request can start immediately. Incomplete requests keep the
+matched choices and use the shared model picker. The card keeps progress
+and the conclusion available outside the transcript. Town Hall links back
+to visited chats. The disposable fixture checks live turns, synthesis failure,
+retry, Stop and recovery by request ID. Files, quotes and later edits stay
+in the chat. The portable file uses scripted replies and forgets debates
+on reload. There is no production connection or change to the installed app.
+
+Local checks covered the Python suite (4,703 passed, 703 skipped), 119 Node
+tests, TypeScript, 126 pinned inputs and 53 package notices. All 355 pilot
+and UI checks passed after correcting the mobile width assertion. A final
+22 focused checks passed, including edits during both server requests.
+The 18 debate cases cover keyboard, 320 px XL, phone and desktop in both themes.
+The 48 local gallery captures include 1920 px. Physical devices, production
+sessions and matched visual acceptance remain open.
+
+HF-21 depends on HF-18. Continue on top of the latest client revision.
+Check a waiting child with a pending decision, switch children and preserve
+the parent draft. Separate worker execution from its last reported status.
 
 ## Update protocol
 

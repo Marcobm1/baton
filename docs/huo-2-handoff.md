@@ -2509,9 +2509,31 @@ from 326.65 to 49.55 ms. Investigate the 30.4% cold transfer increase before
 deployment. Private captures cover 390 and 1440 px in both themes.
 Matched visual approval and device checks remain open.
 
-HF-23 follows HF-22 in the client. Verify lazy files, project search, open,
-preview and save under Huo path and file-type restrictions, including
-large files, stale saves, unsaved edits, focus and scroll retention.
+## HF-23 | Files and project search (2026-12-29)
+
+[Baton #616](https://github.com/Marcobm1/baton/pull/616) merged as `fe10326f`
+after all five checks passed on `727c8ce`. HF-23 uses `codex/hf23-files`
+in both repositories. [Client PR #20](https://github.com/Marcobm1/huo-client/pull/20)
+builds on #19. Baton pins `6bfa585baf004057969d62b108f183262dec5c8a`.
+Keep the client stack open and require all five checks in Baton.
+
+[Files and search](huo-fork/files.md) covers the lazy explorer, line jumps,
+tabs, editing and previews. Search for Waypoint 180. Edit the line, switch
+tabs and return to check the draft, caret and scroll. Change the same file
+from a second tab before saving to verify the conflict keeps both versions.
+Only the opt-in signed-in rehearsal writes to disk, inside a temporary project
+with seven invented files. The portable example resets edits on reload.
+Live projects, device checks, visual acceptance and production remain open.
+
+Local checks covered 4,769 Python passes and 703 skips, 141 Node tests,
+TypeScript, 133 pinned sources and 53 package notices. All 450 pilot checks
+passed, including ten new contract and seven browser cases. Private comparisons
+cover 390 and 1440 px in both themes. Spanish offline checks also cover
+320, 820 and 1920 px, with XL at 320 and 820.
+
+HF-24 follows HF-23 in the client. Test a 100-file review with lazy patches,
+annotations, previous and next navigation, stale line references, keyboard
+access and whitespace changes.
 
 ## Update protocol
 

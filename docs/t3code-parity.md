@@ -45,6 +45,8 @@ The [task pilot](huo-fork/tasks.md) adapts the upstream issue filters, workflow 
 
 The [Helpers pilot](huo-fork/helpers.md) reuses the upstream subagent row, guide note markers, switch and thread inspector. Each helper has its own memory, skills and reminder settings. The reviewer shares an optional proposal with Inbox. Shift Left records an example that can be kept as a note.
 
+The [Town Hall pilot](huo-fork/town-hall.md) adapts the upstream automation row, plan card, timeline, task list and thread details sections. It shares the chat reader for debate turns, distinguishes partial results from final recommendations and keeps team goals separate. Schedule actions use the rehearsal only.
+
 Full visual review remains open. The [inventory](huo-fork/coverage.md) assigns
 the historical sections to future verification without treating them as current results.
 

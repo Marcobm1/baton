@@ -181,7 +181,7 @@ class LiveReplay:
             self._extra[thread].append({"id": self._message_id, "role": "user", "content": text,
                                         "created_at": 1_798_344_000 + self._next})
 
-    def project(self, handler, *, decisions=False, turns=None):
+    def project(self, handler, *, decisions=False, turns=None, debates=False):
         """Overlay live fields on the real read handlers without simulating an agent process."""
         @wraps(handler)
         async def read(*args, **kwargs):
@@ -195,6 +195,8 @@ class LiveReplay:
                         headers["X-Huo-Pilot-Decisions"] = "1"
                     if turns:
                         headers["X-Huo-Pilot-Turns"] = "1"
+                    if debates:
+                        headers["X-Huo-Pilot-Debates"] = "1"
                     for row in data["threads"]:
                         thread = row["id"]
                         extra = self._extra[thread]

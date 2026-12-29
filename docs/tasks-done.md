@@ -622,3 +622,4 @@ to these IDs; agents do not need to read it.
 - [x] [HF-17] 2026-12-28 [Review requests and stop replies in the pilot](huo-fork/decisions.md) (after: HF-16)
 - [x] [HF-18] 2026-12-28 [Send, queue and resume](huo-fork/turns.md) in the isolated client (after: HF-17)
 - [x] [HF-19] 2026-12-29 [Files, voice and sharing](huo-fork/media.md) in the client pilot (after: HF-18)
+- [x] [HF-20] 2026-12-29 [Start a debate from chat in the pilot](huo-fork/debates.md)

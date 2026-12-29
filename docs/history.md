@@ -1411,6 +1411,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-29 (baton status compact)
 
 ### Log
+- 2026-12-29 (codex): [HF-25](huo-fork/git.md) adds branches under chat, isolated worktrees, explicit setup and selected commits. Git runs in disposable repositories. Checks and setup are simulated.
 - 2026-12-29 (codex): [HF-24](docs/huo-fork/review.md) compares a task or turn, loads one patch at a time and detaches local notes when the revision changes. The test profile uses invented snapshots.
 - 2026-12-29 (codex): [HF-23](huo-fork/files.md) adds a lazy explorer, project search, tabs, source and Markdown previews, and guarded saves in a disposable project. The portable example keeps edits in memory.
 - 2026-12-29 (codex): [HF-22](huo-fork/integration.md) packages the client and tests login, navigation, draft protection and rollback in an isolated profile. Initial transfer grew while input and conversation changes were faster.

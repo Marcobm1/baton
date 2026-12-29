@@ -2710,8 +2710,31 @@ keyboard, touch and a 67-image gallery at 390 and 1440 px, with additional
 XL and contrast cases.
 Physical device checks, native delivery and final visual sign-off remain open.
 
-HF-31 follows with tasks and the queue. Test 381 sample records, 13 queued
-rows, Spanish labels, alignment, pagination, reordering and duplicate actions.
+## HF-31 | Task history and queue (2026-12-29)
+
+[Baton #624](https://github.com/Marcobm1/baton/pull/624) merged HF-30 into
+main at `de5ddf31`. Both HF-31 branches use `codex/hf31-tasks`.
+[Client #28](https://github.com/Marcobm1/huo-client/pull/28) builds on #27.
+Baton pins `df2928b0daab6ff7ef6496ff927d0a31e3633814`. Keep the fork
+layers open and merge Baton only after all five checks pass.
+
+[Tasks](huo-fork/tasks.md) fills the available pane. The inspector switches
+to a single view on narrow screens. History has 381 sample records and
+the queue starts with 13 rows. Check a failed task, replay the last step,
+queue a retry, follow it to the original and move it using the keyboard.
+Filters disable reordering. A stale write triggers a fresh read and a lost
+create reply can be recovered without a second submission. Only the opted-in
+test server shares queue state across tabs. Production tasks are unchanged.
+
+Local verification covered the build, 286 Node tests, 4,880 general tests,
+565 pinned pilot cases and the 39-image gallery at two primary widths and
+three XL widths. Real execution, device tests and final visual approval
+remain open.
+
+HF-32 follows HF-30 and HF-31. Bring helper homes, memory, skills,
+proposals, notifications, notes and Shift Left into shared panels. Check
+scope isolation, optional proposals, dismissal, undo and XL text in a
+narrow pane.
 
 ## Update protocol
 

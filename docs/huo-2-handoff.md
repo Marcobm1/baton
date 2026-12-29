@@ -2684,9 +2684,34 @@ the pinned package. The targeted checks cover project
 isolation, stale revisions, focus return and retained drafts. The private
 gallery covers 48 screenshots. See the project notes for limits.
 
-HF-30 follows HF-29. Bring the inbox and notification paths to the pilot.
-Exercise two tabs, read and snooze, foreground and background, helper
-proposals and duplicate alerts. Preserve existing voice and Telegram links.
+[Baton #622](https://github.com/Marcobm1/baton/pull/622) and
+[#623](https://github.com/Marcobm1/baton/pull/623) merged in order as
+`d1e96c2f` and `a72f7b92`. Both passed all five checks. The final tree
+matched the tested HF-29 tree.
+
+## HF-30 | Inbox and notifications (2026-12-29)
+
+Both repositories use `codex/hf30-inbox`.
+[Client #27](https://github.com/Marcobm1/huo-client/pull/27) builds on #26.
+Baton pins `39854c5aabdec87afb1e0198092f101adce298b6`. Keep the fork
+stack open and wait for all five checks before merging Baton.
+
+The [inbox rehearsal](huo-fork/inbox.md) adapts the workflow list, keyboard
+navigation and notification gate. A visible tab can claim one synthetic
+alert. Following a link, reading and snoozing never answer a request.
+The sample is tab-local. The signed-in rehearsal synchronizes decisions,
+read marks and snooze across tabs. The existing inbox, Telegram, voice,
+desktop and mobile integrations and automatic updates remain in service.
+
+Verified 178 pinned inputs, 53 package notices, 267 Node tests, 21 new
+contract cases and 12 new browser cases. The general suite passed 4,849
+tests with 703 skipped. All 525 automated pilot cases passed. Checked
+keyboard, touch and a 67-image gallery at 390 and 1440 px, with additional
+XL and contrast cases.
+Physical device checks, native delivery and final visual sign-off remain open.
+
+HF-31 follows with tasks and the queue. Test 381 sample records, 13 queued
+rows, Spanish labels, alignment, pagination, reordering and duplicate actions.
 
 ## Update protocol
 

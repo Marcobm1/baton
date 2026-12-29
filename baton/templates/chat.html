@@ -64,6 +64,9 @@
             <div id="chat-menu-pop" class="chat-menu-pop" role="menu">
               <div class="chat-menu-group" role="group" aria-label="{{ t.chat_more_actions }}">
                 {{ item('search', t.find_label, 'data-chat-find', key='Ctrl F') }}
+                {% if request is defined and request.state.chat_preview is defined and request.state.chat_preview %}
+                <a class="chat-menu-item" role="menuitem" href="/pilot/{% if active_thread %}?thread={{ active_thread.id|urlencode }}{% endif %}" target="_blank" rel="noopener noreferrer">{{ icon('columns') }}<span>{{ t.pilot_tryChat }}</span></a>
+                {% endif %}
                 {% if is_agent and can_chat and terminal_ready %}{{ item('play', t.wb_run, 'data-run-item') }}{% endif %}
                 {{ item('edit', t.chat_rename, 'data-thread-rename disabled') }}
                 {{ item('spark', t.chat_name_again, 'data-thread-name disabled') }}

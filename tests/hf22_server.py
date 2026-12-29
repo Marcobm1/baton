@@ -1,0 +1,138 @@
+"""HF-22. Opt-in, signed-in rehearsal in a fresh Baton application, never on a user's profile."""
+
+from dataclasses import dataclass
+from html import escape
+import logging
+from pathlib import Path
+import re
+import secrets
+from tempfile import mkdtemp
+
+from fastapi import Request, Response
+from fastapi.responses import RedirectResponse
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from baton import web
+from baton.config import Settings
+from hf04_server import _ASSETS, _COPY, _seed, add_read_routes, serve
+from hf22_package import CONTRACT, load_bundle
+
+
+@dataclass(frozen=True)
+class Snapshot:
+    digest: str
+    files: dict[str, bytes]
+
+
+class Preview:
+    """Replace a complete immutable release at once. The previous UI here is always Jinja."""
+
+    def __init__(self, build: str, label: str):
+        self.baseline = {"client": "jinja", "entry": "/chat", "server": build}
+        self.label = label
+        self.active: Snapshot | None = None
+
+    def activate(self, directory: Path, digest: str) -> bool:
+        try:
+            files = load_bundle(directory, digest)
+            index = files["index.html"]
+            root = b'<div id="root"></div>'
+            if (index.count(root) != 1 or index.count(b"</head>") != 1
+                    or any(index.count(f'"./assets/{name}"'.encode()) != 1
+                           for name in ("client.js", "client.css", "appearance.js", "huo.svg"))):
+                raise ValueError("Incompatible HTML entry")
+            # Mark this one entry only. Keep an ordinary escape link until React mounts,
+            # including when the script is blocked or cannot be downloaded.
+            meta = (f'<meta name="huo-build" content="{escape(self.baseline["server"])}">'
+                    f'<meta name="huo-pilot" content="{CONTRACT}:{digest}">')
+            link = f'<div id="root"><a href="/chat">{escape(self.label)}</a></div>'
+            files["index.html"] = (index.replace(b'="./assets/', f'="/pilot/{digest}/assets/'.encode())
+                                   .replace(b"</head>", meta.encode() + b"</head>").replace(root, link.encode()))
+        except (OSError, ValueError) as error:
+            self.rollback()
+            logging.warning("Rejected web preview (%s)", type(error).__name__)
+            return False
+        self.active = Snapshot(digest, files)
+        return True
+
+    def rollback(self):
+        self.active = None
+
+
+def rehearsal(tmp_path: Path, *, language="en"):
+    """Run only under the test harness with lifespan off, bound to loopback."""
+    root = Path(mkdtemp(prefix="hf22-", dir=tmp_path))
+    settings = Settings(data_dir=root / "data", self_update=False, lang=language, terminal=False,
+                        codex_home=root / "codex", chat_scratch=str(root / "scratch"),
+                        access_key=secrets.token_urlsafe(32))
+    app = web.create_app(settings)
+    ctx = app.state.ctx
+    _seed(settings.data_dir)
+    # Jinja can render both providers without a sandbox, CLI or host catalogue.
+    ctx.find_codex_fn = ctx.find_claude_fn = lambda: "fixture"
+    ctx.find_agy_fn = ctx.find_opencode_fn = lambda: None
+    ctx.agent_chats.sandbox_setup = lambda *args: []
+    ctx.agent_chats.sessions = lambda *args: []
+    ctx.catalog_fn = lambda agent: {("Astra" if agent == "codex" else "Opus"): {"efforts": ["high"]}}
+    ctx.chat_folders = lambda: [dict(_COPY, path=str(root / "atlas"))]
+    ctx.models.overview = lambda lang: {"models": [], "config": {"found": False, "path": "models.json"}}
+    ctx.models.active_families = lambda: []
+    preview = Preview(ctx.templates.env.globals["build_id"], ctx.t["pilot_openClassic"])
+    add_read_routes(app, settings.data_dir, prefix="/pilot")
+
+    @app.get("/pilot/")
+    async def entry(thread: str = ""):
+        snapshot = preview.active
+        path = "/chat?thread=" + thread if re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", thread) else "/chat"
+        if snapshot is None:
+            return RedirectResponse(path, status_code=303, headers={"Cache-Control": "no-store"})
+        # The same bounded return route must work if the browser blocks the script.
+        index = snapshot.files["index.html"].replace(b'<a href="/chat">', f'<a href="{path}">'.encode())
+        return serve({"index.html": index}, "index.html")
+
+    @app.get("/pilot/{release}/assets/{name}")
+    async def asset(release: str, name: str):
+        snapshot = preview.active
+        key = "assets/" + name
+        if not snapshot or release != snapshot.digest or key not in _ASSETS:
+            return Response(status_code=404)
+        response = serve(snapshot.files, key)
+        response.headers["Cache-Control"] = "private, max-age=31536000, immutable"
+        return response
+
+    @app.get("/pilot/status")
+    async def status():
+        return Response(status_code=204)
+
+    @app.middleware("http")
+    async def isolate(request: Request, call_next):
+        # A rehearsal cannot launch agents, start an updater or use any other write action.
+        # Authentication, cookie renewal, logout, CSRF and all history reads still go through Baton.
+        path = request.url.path
+        if request.method == "POST" and path in ("/login", "/logout"):
+            return await call_next(request)
+        if request.method not in {"GET", "HEAD"}:
+            return Response(status_code=405)
+        history = re.fullmatch(r"/api/chat-threads(?:/[\w-]+(?:/card)?)?", path)
+        if not (history or path.startswith(("/pilot/", "/static/"))
+                or path in ("/login", "/chat", "/healthz", "/manifest.webmanifest")):
+            return Response(status_code=404)
+        if path == "/chat":
+            if request.query_params.keys() - {"thread", "agent", "switch"}:
+                return Response(status_code=400)
+            request.state.chat_preview = preview.active is not None
+        pin = request.headers.get("X-Huo-Pilot")
+        if pin is not None or path == "/pilot/status" or path.startswith("/pilot/api/"):
+            snapshot = preview.active
+            if not snapshot or pin != snapshot.digest or not (
+                history or path == "/pilot/status" or path.startswith("/pilot/api/")
+            ):
+                return Response(status_code=409, headers={"Cache-Control": "no-store"})
+            response = await call_next(request)
+            response.headers["X-Huo-Pilot"] = snapshot.digest
+            response.headers["Cache-Control"] = "private, no-store"
+            return response
+        return await call_next(request)
+
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1"])
+    return app, preview

@@ -624,3 +624,4 @@ to these IDs; agents do not need to read it.
 - [x] [HF-19] 2026-12-29 [Files, voice and sharing](huo-fork/media.md) in the client pilot (after: HF-18)
 - [x] [HF-20] 2026-12-29 [Start a debate from chat in the pilot](huo-fork/debates.md)
 - [x] [HF-21] 2026-12-29 Connect [workers and lineage](huo-fork/lineage.md) in the pilot
+- [x] [HF-22] 2026-12-29 Rehearse [signed-in chat and rollback](huo-fork/integration.md) in a disposable copy

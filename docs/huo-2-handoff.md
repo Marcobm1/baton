@@ -2485,9 +2485,33 @@ version isolation and individual helper controls. Private comparisons cover
 390, 1440 and 1920 px in both themes and the narrow 320 px XL view.
 Real devices and matched visual approval remain open.
 
-HF-22 follows HF-19, HF-20 and HF-21. Rehearse a reviewed package with
-the application session in a disposable copy. Verify the manifest, fallback,
-navigation, rollback and performance budgets before proposing any rollout.
+## HF-22 | First signed-in chat rehearsal (2026-12-29)
+
+[Baton #615](https://github.com/Marcobm1/baton/pull/615) merged as `6a7d513d`
+after all five checks passed on `a2a820b`. HF-22 uses `codex/hf22-rehearsal`
+in both repositories. [Client PR #19](https://github.com/Marcobm1/huo-client/pull/19)
+builds on #18. Baton pins `185a7941f4070c80a48b03fa2f33102fb69f3a05`.
+Keep the client stack open and require all five checks in Baton.
+
+The [rehearsal](huo-fork/integration.md) packages the web client with its
+licences, lockfile and hash manifest. Test only in a fresh loopback profile.
+Both clients share the real Baton login and synthetic history. Return to the
+same chat by keyboard, disable the preview and check a stale tab containing
+a draft and a local file. The installed app has no preview route and needs
+no new runtime. No real accounts, agent writes or rollout are involved.
+
+Local checks passed for TypeScript, 130 Node tests, 433 pilot and UI cases,
+Ruff and the status map. The general Python run had 4,752 passes, 704 skips
+and one lost worker in an unrelated resume case. The serial rerun passed
+all 86 selected cases that ran, including that one, with three skips.
+The matched trial lowered the median across 90 cross-provider switches
+from 326.65 to 49.55 ms. Investigate the 30.4% cold transfer increase before
+deployment. Private captures cover 390 and 1440 px in both themes.
+Matched visual approval and device checks remain open.
+
+HF-23 follows HF-22 in the client. Verify lazy files, project search, open,
+preview and save under Huo path and file-type restrictions, including
+large files, stale saves, unsaved edits, focus and scroll retention.
 
 ## Update protocol
 

@@ -59,7 +59,7 @@ class Preview:
         self.active = None
 
 
-def rehearsal(tmp_path: Path, *, language="en"):
+def rehearsal(tmp_path: Path, *, language="en", files=False):
     """Run only under the test harness with lifespan off, bound to loopback."""
     root = Path(mkdtemp(prefix="hf22-", dir=tmp_path))
     settings = Settings(data_dir=root / "data", self_update=False, lang=language, terminal=False,
@@ -79,6 +79,10 @@ def rehearsal(tmp_path: Path, *, language="en"):
     ctx.models.active_families = lambda: []
     preview = Preview(ctx.templates.env.globals["build_id"], ctx.t["pilot_openClassic"])
     add_read_routes(app, settings.data_dir, prefix="/pilot")
+    if files:
+        from hf23_fixture import add_files
+
+        add_files(app, root / "atlas", preview)
 
     @app.get("/pilot/")
     async def entry(thread: str = ""):
@@ -88,6 +92,9 @@ def rehearsal(tmp_path: Path, *, language="en"):
             return RedirectResponse(path, status_code=303, headers={"Cache-Control": "no-store"})
         # The same bounded return route must work if the browser blocks the script.
         index = snapshot.files["index.html"].replace(b'<a href="/chat">', f'<a href="{path}">'.encode())
+        if files:
+            meta = f'<meta name="huo-files" content="{escape(ctx.csrf_token)}">'
+            index = index.replace(b"</head>", meta.encode() + b"</head>")
         return serve({"index.html": index}, "index.html")
 
     @app.get("/pilot/{release}/assets/{name}")
@@ -111,7 +118,8 @@ def rehearsal(tmp_path: Path, *, language="en"):
         path = request.url.path
         if request.method == "POST" and path in ("/login", "/logout"):
             return await call_next(request)
-        if request.method not in {"GET", "HEAD"}:
+        save = files and request.method == "POST" and path == "/pilot/api/files/save"
+        if request.method not in {"GET", "HEAD"} and not save:
             return Response(status_code=405)
         history = re.fullmatch(r"/api/chat-threads(?:/[\w-]+(?:/card)?)?", path)
         if not (history or path.startswith(("/pilot/", "/static/"))

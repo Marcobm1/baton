@@ -27,7 +27,8 @@ The [turn pilot](huo-fork/turns.md) adapts the primary send control and queued m
 The [media pilot](huo-fork/media.md) adapts the voice pill, attachment identity and text decoding. Huo adds paste safeguards, explicit file delivery, a one-shot share receiver, local speech and a single-frame screenshot.
 The [debate pilot](huo-fork/debates.md) uses the fork's existing composer, model picker, dialog and timeline. Huo adds bilingual debate requests, distinct participants, progress, conclusions and synthesis retry in an isolated simulation.
 The [lineage pilot](huo-fork/lineage.md) reuses the details section, child header, tab strip, composer surface and sheet. Huo adds a searchable list, independent execution and report states, helper controls and version isolation.
-The [integration rehearsal](huo-fork/integration.md) serves the fork from a temporary Baton application with its own login, history and rollback. It leaves the installed app on classic chat. Full visual review remains open. The [inventory](huo-fork/coverage.md) assigns
+The [integration rehearsal](huo-fork/integration.md) serves the fork from a temporary Baton application with its own login, history and rollback. It leaves the installed app on classic chat.
+The [files pilot](huo-fork/files.md) ports the file pane, search field and breadcrumb logic. It reads folders on demand and supports opening, editing and saving temporary project files. Full visual review remains open. The [inventory](huo-fork/coverage.md) assigns
 the historical sections to future verification without treating them as current results.
 
 ## Pieces, in order

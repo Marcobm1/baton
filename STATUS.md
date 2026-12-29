@@ -147,7 +147,7 @@ links:
 
 ## Log
 - 2026-12-29 (codex): [HF-29](docs/huo-fork/projects.md) adds Projects, dependency maps, guarded chat drafts and repository defaults. The pilot rehearses generated keys without exposing values.
-- 2026-12-29 (codex): [HF-28](docs/huo-fork/browser.md) adds isolated Atlas previews, selection, console and device controls in chat. The rehearsal uses Huo's web view. The offline sample has script-free frames.
+- 2026-12-29 (codex): [HF-28](docs/huo-fork/browser.md) adds isolated Atlas previews, selection, console and device controls in chat. The rehearsal uses Huo's web view. The offline sample has script-free frames. [Browser CI](docs/testing.md#browser-tests-in-ci) gets 30 minutes.
 - 2026-12-29 (codex): [HF-27](docs/huo-fork/terminal.md) adds split terminal panes, history and reconnect to the pilot. The signed-in rehearsal uses Huo's terminal with a simulated device.
 - 2026-12-29 (codex): [HF-26](docs/huo-fork/pulls.md) links pull requests and issues to chats. The pilot rehearses comments, exclusive watches, reviews and commit-bound merges with a fake GitHub transport.
 - 2026-12-29 (codex): [HF-25](docs/huo-fork/git.md) adds branches under chat, isolated worktrees, explicit setup and selected commits. Git runs in disposable repositories. Checks and setup are simulated.

@@ -35,6 +35,8 @@ The [PR and issue pilot](huo-fork/pulls.md) adapts list and detail controls, lin
 
 The [terminal pilot](huo-fork/terminal.md) uses upstream drawer controls, split groups and navigation with Huo's terminal lifecycle. Shells, streaming and the interactive renderer stay in the existing client.
 
+The [browser pilot](huo-fork/browser.md) adapts the upstream address and device controls to Huo's WebViews. It isolates two Atlas pages, displays a console and selects elements in fitted or rotated viewports. General browsing remains in the existing client.
+
 Full visual review remains open. The [inventory](huo-fork/coverage.md) assigns
 the historical sections to future verification without treating them as current results.
 

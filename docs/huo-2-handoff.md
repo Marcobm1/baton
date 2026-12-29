@@ -2587,9 +2587,38 @@ Private comparisons cover eight states, 390 and 1440 px, both themes,
 and additional Spanish checks at 320, 820 and 1920 px. Physical devices,
 matched visual approval, live projects and production activation remain open.
 
-HF-26 follows HF-24 in the plan. Stack on the latest client and exercise
-pull requests and issues with fake comments, conflicts, failed checks,
-linked threads and a moved head. Keep permissions and head checks in Huo.
+## HF-26 | Pull requests and issues (2026-12-29)
+
+[Baton #619](https://github.com/Marcobm1/baton/pull/619) merged as `4c192c59`
+after all five checks passed on `dbd6fbf`. HF-26 uses `codex/hf26-pulls`
+in both repositories. [Client PR #23](https://github.com/Marcobm1/huo-client/pull/23)
+builds on #22. Baton pins `3fcfbea66c6321dc5c7739e922d46f20ae02d970`.
+Keep the client stack open and require all five checks in Baton.
+
+The [PR and issue rehearsal](huo-fork/pulls.md) adapts list rows, filters,
+detail tabs, comments, checks and review choices to the existing GitHub
+policy. The original conversation can link to entries and follow one
+open PR at a time. Changing the link stops the watch. The signed-in
+fixture validates session, package, origin, CSRF, revision and commit
+against invented entries and a fake transport. A moved commit rejects the
+action and preserves the draft. The portable sample stays in memory.
+
+Local checks covered TypeScript, 194 Node tests, 162 pinned inputs and
+53 package notices. The general Python run passed 4,788 and skipped 703.
+Another 140 checks covered the existing PR and watch code, packaging and
+contracts. The first pilot run found that linked rows displaced the agent
+controls at 320 px with XL text. The upstream scrolling treatment fixed
+the regression and all 429 pilot cases passed on rerun. After the final
+narrow header adjustment, 93 checks passed against the pinned client,
+including the 18 HF-26 cases and a new check for split PR numbers.
+Private comparisons cover eight views, two widths and both themes.
+Additional Spanish checks cover 320, 820 and 1920 px. Physical devices,
+matched visual approval, persistent watches and live adoption remain open.
+
+HF-27 follows HF-23. Stack on the latest client and adapt the terminal
+drawer, splits, history and keyboard routing. Evaluate the renderer
+separately. Verify authorization before launch, resize, copy, background,
+reconnect and close without duplicating a shell.
 
 ## Update protocol
 

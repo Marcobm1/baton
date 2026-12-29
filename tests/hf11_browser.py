@@ -292,17 +292,21 @@ def test_paging_failure_retry_and_thread_change(origin, chromium):  # noqa: F811
         assert not errors
 
 
-def test_first_wheel_leaves_the_end_of_a_short_history(chromium):  # noqa: F811
+# The Git strip adds a row below the composer. Keep the original desktop
+# regression as well as a history shorter than two viewports.
+@pytest.mark.parametrize("height", [900, 980])
+def test_first_wheel_leaves_the_end_of_a_short_history(chromium, height):  # noqa: F811
     browser, expect = chromium
     sample = (Path(os.environ["HF04_DIST"]) / "Huo.html").resolve(strict=True).as_uri()
-    with closing(browser.new_context(offline=True, viewport={"width": 1440, "height": 900},
+    with closing(browser.new_context(offline=True, viewport={"width": 1440, "height": height},
                                      locale="es-ES", reduced_motion="reduce")) as context:
         page = context.new_page()
         page.goto(sample + "#chat")
         _at_end(page)
         page.evaluate("document.fonts.ready")
         area = page.locator(".timeline")
-        assert area.evaluate("e=>e.scrollHeight < 2 * e.clientHeight")
+        if height == 980:
+            assert area.evaluate("e=>e.scrollHeight < 2 * e.clientHeight")
         page.mouse.move(800, 300)
         page.mouse.wheel(0, -3000)
         expect(page.locator("[data-scroll-to-end]")).to_be_visible()
@@ -311,6 +315,6 @@ def test_first_wheel_leaves_the_end_of_a_short_history(chromium):  # noqa: F811
         assert area.evaluate("e=>e.scrollTop") == 0
         page.locator("[data-scroll-to-end]").click()
         _at_end(page)
-        page.set_viewport_size({"width": 960, "height": 900})
+        page.set_viewport_size({"width": 960, "height": height})
         _settle(page)
         _at_end(page)

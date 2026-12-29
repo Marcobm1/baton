@@ -35,7 +35,7 @@ def test_independent_defaults_follow_their_page(offline):  # noqa: F811
     _choose(page, expect, "Scheduled tasks", "local", "ember:7b", "Ember 7B")
     _go(page, "tasks")
     _choose(page, expect, "New tasks", "gemini", "Flash", "Flash")
-    expect(page.locator(".resource-row").first).to_be_visible()
+    expect(page.locator('[data-task-row="pilot-review"]')).to_be_visible()
     _go(page, "settings")
     _button(page, "Default models").click()
     for purpose, label in (("New tasks", "Flash"), ("Scheduled tasks", "Ember 7B"),

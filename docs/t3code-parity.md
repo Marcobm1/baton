@@ -41,6 +41,8 @@ The [Projects pilot](huo-fork/projects.md) reuses the upstream pin button, table
 
 The [Inbox pilot](huo-fork/inbox.md) extracts the upstream workflow list layout, keyboard selection and notification gate. Huo adds pending decisions, helper proposals, read state and one-hour snooze. The signed-in rehearsal shares one alert across tabs. Native delivery stays with the installed client.
 
+The [task pilot](huo-fork/tasks.md) adapts the upstream issue filters, workflow feed layout, queue moves and task steps. Huo adds a paginated history, a queue shared across rehearsal tabs, output, report previews and replay. Real scheduling and execution stay in the existing client.
+
 Full visual review remains open. The [inventory](huo-fork/coverage.md) assigns
 the historical sections to future verification without treating them as current results.
 

@@ -217,5 +217,6 @@ def test_spanish_sample_and_file_links_are_offline(chromium):  # noqa: F811
         page.reload()
         expect(page.locator('[data-project-thread="relay"]')).to_contain_text("Update shortcuts")
         page.goto(sample + "#tasks/pilot-review")
-        expect(page.locator("h1")).to_have_text("Align the workspace")
+        expect(page.locator("h1")).to_have_text("Alinear el espacio de trabajo")
+        expect(page.locator(".tk-detail h2")).to_have_text("Alinear el espacio de trabajo")
         assert not forbidden

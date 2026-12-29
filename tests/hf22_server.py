@@ -61,14 +61,15 @@ class Preview:
         self.active = None
 
 
-def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=False, pulls=False):
+def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=False, pulls=False, terminal=False):
     """Run only under the test harness with lifespan off, bound to loopback."""
     root = Path(mkdtemp(prefix="hf22-", dir=tmp_path))
     settings = Settings(data_dir=root / "data", self_update=False, lang=language, terminal=False,
-                        codex_home=root / "codex", chat_scratch=str(root / "scratch"),
+                        codex_home=root / "codex", claude_home=root / "claude", opencode_db=root / "opencode.db",
+                        chat_scratch=str(root / "scratch"),
                         access_key=secrets.token_urlsafe(32))
     # Even a disabled updater normally asks Git for the server build at startup.
-    with patch.object(web.SelfUpdate, "git", return_value="") if review or git or pulls else nullcontext():
+    with patch.object(web.SelfUpdate, "git", return_value="") if review or git or pulls or terminal else nullcontext():
         app = web.create_app(settings)
     ctx = app.state.ctx
     _seed(settings.data_dir)
@@ -99,6 +100,10 @@ def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=F
         from hf26_fixture import add_pulls
 
         add_pulls(app, preview)
+    if terminal:
+        from hf27_fixture import add_terminals
+
+        add_terminals(app, preview)
 
     @app.get("/pilot/")
     async def entry(thread: str = ""):
@@ -118,6 +123,9 @@ def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=F
             index = index.replace(b"</head>", meta.encode() + b"</head>")
         if pulls:
             meta = f'<meta name="huo-pulls" content="{escape(ctx.csrf_token)}">'
+            index = index.replace(b"</head>", meta.encode() + b"</head>")
+        if terminal:
+            meta = f'<meta name="huo-terminal" content="{escape(ctx.csrf_token)}">'
             index = index.replace(b"</head>", meta.encode() + b"</head>")
         return serve({"index.html": index}, "index.html")
 
@@ -144,10 +152,11 @@ def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=F
             return await call_next(request)
         save = files and request.method == "POST" and path == "/pilot/api/files/save"
         git_action = git and request.method == "POST" and path == "/pilot/api/git"
+        terminal_action = terminal and request.method == "POST" and path == "/pilot/api/terminals"
         pull_action = pulls and request.method == "POST" and re.fullmatch(
             r"/pilot/api/pulls/[1-9][0-9]{0,7}/do/[a-z]+", path
         )
-        if request.method not in {"GET", "HEAD"} and not (save or git_action or pull_action):
+        if request.method not in {"GET", "HEAD"} and not (save or git_action or pull_action or terminal_action):
             return Response(status_code=405)
         history = re.fullmatch(r"/api/chat-threads(?:/[\w-]+(?:/card)?)?", path)
         if not (history or path.startswith(("/pilot/", "/static/"))

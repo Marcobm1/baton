@@ -1411,6 +1411,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-29 (baton status compact)
 
 ### Log
+- 2026-12-29 (codex): [HF-21](huo-fork/lineage.md) adds related agent tabs, independent execution and report states, helper controls and separate version histories. The pilot preserves the parent draft and selection.
 - 2026-12-29 (codex): [HF-20](huo-fork/debates.md) adds simulated debates from chat, missing model choices, live progress, Stop, persistent results within the tab and synthesis retry. The test server checks ownership, duplicate starts and costs.
 - 2026-12-29 (codex): [HF-19](huo-fork/media.md) adds attachment previews, reviewed pastes and shares, command suggestions, on-device dictation, single-frame capture and per-answer speech. The isolated server checks file delivery and exact retries.
 - 2026-12-28 (codex): [HF-18](huo-fork/turns.md) rehearses text turns, held queues, local models, helpers and separate conversation versions. A lost acknowledgement preserves the request ID and newer drafts.

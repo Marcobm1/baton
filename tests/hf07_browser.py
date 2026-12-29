@@ -124,6 +124,10 @@ def test_sidebar_resize_fold_restore_and_reload(controls):  # noqa: F811
     _button(page, "Details").click()
     expect(page.get_by_role("dialog")).to_be_visible()
     page.keyboard.press("Escape")
+    # The modal owns focus until its exit completes. Home must reach the sidebar.
+    expect(page.get_by_role("dialog")).to_have_count(0)
+    rail.focus()
+    expect(rail).to_be_focused()
     rail.press("Home")
     expect(panel).to_have_css("width", "208px")
     rail.press("Shift+ArrowRight")

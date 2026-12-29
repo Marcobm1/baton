@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Bring the terminal drawer to the pilot (HF-27)"
+next: "Bring browser previews to the pilot (HF-28)"
 updated: 2026-12-29
 updated_by: codex
 open_source: true
@@ -27,8 +27,8 @@ links:
 
 ## Next
 ### Client pilot (HF)
-- [ ] [HF-27] Bring the terminal drawer to the pilot (after: HF-23)
-  [Plan](docs/huo-fork.md). Adapt drawers, splits, history and keyboard routing to Huo's terminal transport. Evaluate the renderer separately. Require authorization and verify resize, copy, background, reconnect and close without duplicate shells.
+- [ ] [HF-28] Bring browser previews to the pilot (after: HF-23)
+  [Plan](docs/huo-fork.md). Adapt the toolbar, selection, console and viewport controls to isolated previews. Verify blocked URLs, focus and close. Keep untrusted content away from shell and privileged commands. No new public access.
   Repo: Marcobm1/huo-client
   Recommended: codex, gpt-6.2-sol, high
 ### Huo 2.0 (HX)
@@ -146,9 +146,9 @@ links:
 - 2026-12-22 (Marco): a desktop app and an Android app, told of each change; they are a shell (Electron, Kotlin) around the same pages ([contract](docs/apps.md)).
 
 ## Log
+- 2026-12-29 (codex): [HF-27](docs/huo-fork/terminal.md) adds split terminal panes, history and reconnect to the pilot. The signed-in rehearsal uses Huo's terminal with a simulated device.
 - 2026-12-29 (codex): [HF-26](docs/huo-fork/pulls.md) links pull requests and issues to chats. The pilot rehearses comments, exclusive watches, reviews and commit-bound merges with a fake GitHub transport.
 - 2026-12-29 (codex): [HF-25](docs/huo-fork/git.md) adds branches under chat, isolated worktrees, explicit setup and selected commits. Git runs in disposable repositories. Checks and setup are simulated.
 - 2026-12-29 (codex): [HF-24](docs/huo-fork/review.md) compares a task or turn, loads one patch at a time and detaches local notes when the revision changes. The test profile uses invented snapshots.
 - 2026-12-29 (codex): [HF-23](docs/huo-fork/files.md) adds a lazy explorer, project search, tabs, source and Markdown previews, and guarded saves in a disposable project. The portable example keeps edits in memory.
 - 2026-12-29 (codex): [HF-22](docs/huo-fork/integration.md) packages the client and tests login, navigation, draft protection and rollback in an isolated profile. Initial transfer grew while input and conversation changes were faster.
-- 2026-12-29 (codex): [HF-21](docs/huo-fork/lineage.md) adds related agent tabs, independent execution and report states, helper controls and separate version histories. The pilot preserves the parent draft and selection.

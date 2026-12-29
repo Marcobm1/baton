@@ -318,7 +318,7 @@ def test_details_follow_only_workers_of_the_requested_thread(tmp_path):
         assert [worker["pull"] for worker in workers if worker["pull"]] == first["pulls"]
         for worker in workers:
             assert set(worker) == {"id", "title", "agent", "model", "request", "summary", "status",
-                                   "decision", "pull", "added", "removed"}
+                                   "decision", "pull", "added", "removed", "lineage"}
         assert workers[0]["id"] == "pilot-review" and workers[0]["status"] == "done"
         assert workers[0]["decision"] == "" and workers[0]["pull"]["merged"]
         assert workers[1]["id"] == "pilot-access" and workers[1]["status"] == "waiting"

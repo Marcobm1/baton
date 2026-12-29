@@ -24,6 +24,7 @@ from hf16_fixture import LiveReplay
 from hf17_fixture import DecisionReplay
 from hf18_fixture import TurnReplay
 from hf20_fixture import DebateReplay
+from hf21_fixture import worker_lineage
 
 _COPY = {"key": "sample/atlas@ab12cd34", "label": "Atlas", "branch": "layout", "fork": ""}
 _REFERENCE = 1_798_344_000
@@ -265,6 +266,7 @@ def _worker(task: Task) -> dict:
     return {
         "id": task.id, "title": task.title, "agent": task.agent, "model": task.model,
         "status": status, "summary": task.summary, "request": task.details,
+        "lineage": worker_lineage(status, task.details, task.summary),
         "decision": pending["text"] if pending else "", "pull": pull,
         "added": diff.get("insertions", 0), "removed": diff.get("deletions", 0),
     }

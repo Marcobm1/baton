@@ -178,7 +178,10 @@ def test_lost_confirmation_reuses_the_intent_and_preserves_a_new_edit(workspace,
           if (options.method==="POST" && first) {
             first=false;
             await original(url,options);
-            await new Promise(resolve=>window.releasePost=resolve);
+            await new Promise(resolve=>{
+              window.releasePost=resolve;
+              document.documentElement.dataset.responseHeld="true";
+            });
             throw new TypeError("lost confirmation");
           }
         }
@@ -189,7 +192,7 @@ def test_lost_confirmation_reuses_the_intent_and_preserves_a_new_edit(workspace,
     field = composer(page)
     fill_draft(field, "Received once")
     button(page, "Send message").click()
-    page.wait_for_function("typeof window.releasePost==='function'")
+    expect(page.locator("html")).to_have_attribute("data-response-held", "true")
     field.press("Control+Enter")
     if lookup == "quote":
         button(page, "Draft options").click()

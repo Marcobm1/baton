@@ -2460,9 +2460,34 @@ The 18 debate cases cover keyboard, 320 px XL, phone and desktop in both themes.
 The 48 local gallery captures include 1920 px. Physical devices, production
 sessions and matched visual acceptance remain open.
 
-HF-21 depends on HF-18. Continue on top of the latest client revision.
-Check a waiting child with a pending decision, switch children and preserve
-the parent draft. Separate worker execution from its last reported status.
+## HF-21 | Related agents and conversation versions (2026-12-29)
+
+[Baton #614](https://github.com/Marcobm1/baton/pull/614) merged as `f2685c3c`
+after all five checks passed on `573d0e9`. HF-21 uses `codex/hf21-lineage`
+in both repositories. [Client PR #18](https://github.com/Marcobm1/huo-client/pull/18)
+builds on #17. Baton pins `cdaae2961277ef0ece9ae84628c6e653c47ded43`
+for review. Keep the client stack open and require all five checks in Baton.
+
+Try the [related agents and handoffs](huo-fork/lineage.md) in Atlas and
+Beacon. Atlas has an agent with a report and a pending question. Switch to
+another tab and collapse to recover the draft and selection. In Beacon,
+stop one helper, create a handoff and return to it from the original chat.
+Only the selected version exposes recent messages. Original task reports
+and PRs stay with the original. The offline exercise has no real agents.
+The loopback fixture also simulates results and failures independently.
+There is no production route, account connection or installed client change.
+
+Local checks covered 4,710 Python passes and 703 skips, 127 Node tests,
+TypeScript, 126 pinned upstream sources and 53 package notices. All 373
+pilot and UI checks passed after synchronising the test responses. The nine
+new browser cases cover keyboard navigation, phone and desktop layouts,
+version isolation and individual helper controls. Private comparisons cover
+390, 1440 and 1920 px in both themes and the narrow 320 px XL view.
+Real devices and matched visual approval remain open.
+
+HF-22 follows HF-19, HF-20 and HF-21. Rehearse a reviewed package with
+the application session in a disposable copy. Verify the manifest, fallback,
+navigation, rollback and performance budgets before proposing any rollout.
 
 ## Update protocol
 

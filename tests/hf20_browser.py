@@ -256,14 +256,17 @@ def test_edit_while_waiting_for_server(workspace, pause):
         const result=await original(url,options);
         if(String(url).startsWith("/api/pilot-debates/") && options?.method==="POST" &&
            JSON.parse(options.body).action==="PAUSE") {
-          await new Promise(resolve=>window.releaseDebate=resolve);
+          await new Promise(resolve=>{
+            window.releaseDebate=resolve;
+            document.documentElement.dataset.responseHeld="true";
+          });
         }
         return result;
       };
     }""".replace("PAUSE", pause))
     enter(page, base, "pilot-empty")
     send(page, "/debate Astra, Sonnet: Original question")
-    page.wait_for_function("typeof window.releaseDebate==='function'")
+    expect(page.locator("html")).to_have_attribute("data-response-held", "true")
     fill_draft(composer(page), "/debate A new question")
     composer(page).press("ControlOrMeta+Enter")
     page.evaluate("window.releaseDebate()")

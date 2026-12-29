@@ -2659,7 +2659,9 @@ Local checks covered TypeScript, 234 Node tests, 173 pinned inputs and
 21 focused checks passed after correcting the 320 px header and focus
 return. Opening the console keeps the selection and reuses the capture.
 The pinned client passed all 469 pilot checks. The private gallery spans
-eight states, two widths and both themes.
+eight states, two widths and both themes. The separate [browser job](testing.md#browser-tests-in-ci)
+now has 30 minutes including setup after a cancellation at 94% progress.
+The 180-second limit on each test stays in place.
 
 HF-29 follows HF-22. Stack on the latest client and bring Projects,
 project detail, the map, repository defaults and project key controls

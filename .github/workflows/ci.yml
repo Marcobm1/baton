@@ -35,7 +35,7 @@ jobs:
   # it; BATON_REQUIRE_BROWSER=1 turns a "no browser" skip into a failure.
   browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30  # Includes Chromium setup. Each test still has a 180-second limit.
     permissions:
       contents: read
     steps:

@@ -196,6 +196,12 @@ really stopped with its stack.
 
 ## Browser tests in CI
 
+The job has 30 minutes for setup and the full four-worker suite. On
+[29 December](https://github.com/Marcobm1/baton/actions/runs/52593146896/job/162739559792)
+pytest had reported 94% progress when the previous 20-minute job limit
+cut off the run. The separate 180-second limit on each test still records
+the stack of a stuck worker. A successful job ends as soon as the suite finishes.
+
 The `test` job installs no browser, so every Playwright test skips there; Huo's
 update check was the only place they ran. The `browser` job in
 `.github/workflows/ci.yml` (Ubuntu) runs `python -m playwright install

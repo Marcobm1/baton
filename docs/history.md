@@ -1411,6 +1411,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-29 (baton status compact)
 
 ### Log
+- 2026-12-28 (codex): [HF-18](huo-fork/turns.md) rehearses text turns, held queues, local models, helpers and separate conversation versions. A lost acknowledgement preserves the request ID and newer drafts.
 - 2026-12-28 (codex): [HF-17](huo-fork/decisions.md) adds simulated approvals, questions, plans, workers, goals and modes. Stop stays available in a covering panel. The test server checks each decision and rejects read-only devices.
 - 2026-12-28 (codex): [HF-16](huo-fork/live.md) replays workspace and chat updates in the isolated pilot. Visible tabs share stream ownership. A recovered answer joins saved history without resending the draft. Tests check focus and draft contents across chat and editor switches.
 - 2026-12-28 (codex): [HF-15](huo-fork/accounts.md) adds explicit session checks to the pilot. PC and container states, setup and PC quota use synthetic data. Confirm stays in the container.

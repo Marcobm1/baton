@@ -31,6 +31,7 @@ The [integration rehearsal](huo-fork/integration.md) serves the fork from a temp
 The [files pilot](huo-fork/files.md) ports the file pane, search field and breadcrumb logic. It reads folders on demand and supports opening, editing and saving temporary project files.
 The [changes pilot](huo-fork/review.md) adapts the tree order, lazy queries, view controls and comment UI to task and turn snapshots. Annotations stay in the tab.
 The [Git pilot](huo-fork/git.md) brings the branch picker into chat, with isolated copies, simulated setup and project checks, and selective commits in disposable repositories.
+The [PR and issue pilot](huo-fork/pulls.md) adapts list and detail controls, links conversations and checks review and merge permissions on invented data. Live repository actions remain in the existing client.
 Full visual review remains open. The [inventory](huo-fork/coverage.md) assigns
 the historical sections to future verification without treating them as current results.
 

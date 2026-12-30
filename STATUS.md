@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Bring Learn and Readings to the pilot (HF-35)"
+next: "Bring settings and access to the pilot (HF-36)"
 updated: 2026-12-30
 updated_by: codex
 open_source: true
@@ -27,8 +27,8 @@ links:
 
 ## Next
 ### Client pilot (HF)
-- [ ] [HF-35] Bring Learn and Readings to the pilot (after: HF-29)
-  [Plan](docs/huo-fork.md). Port the library, subjects, lessons, review, exercises, reading log and helper with a reading-width layout. Verify progress, keyboard navigation, widget isolation and Python checks with fakes. Keep project linking deferred.
+- [ ] [HF-36] Bring settings and access to the pilot (after: HF-22)
+  [Plan](docs/huo-fork.md). Port search, sections, keyboard configuration, device pairing, read-only access and shell preferences. Hide unsupported controls. Test a direct link, lost access, revoke and high contrast. Exclude cloud enrolment, provider secrets and guest links.
   Repo: Marcobm1/huo-client
   Recommended: codex, gpt-6.2-sol, high
 ### Huo 2.0 (HX)
@@ -146,9 +146,9 @@ links:
 - 2026-12-22 (Marco): a desktop app and an Android app, told of each change; they are a shell (Electron, Kotlin) around the same pages ([contract](docs/apps.md)).
 
 ## Log
+- 2026-12-30 (codex): [HF-35](docs/huo-fork/learning.md) adds Learn, review, notes and Readings to the pilot. Reading and answering have separate counters. The isolated exercise, hints and Python check use samples.
 - 2026-12-30 (codex): [HF-34](docs/huo-fork/schedules.md) adds a shared schedule form, a fixed clock and run history to separate task, reminder and workflow pages. The rehearsal simulates webhook recovery.
 - 2026-12-29 (codex): [HF-33](docs/huo-fork/town-hall.md) brings debate history, partial replies, dissent, goals and simulated schedules to Town Hall. Recommendations cannot start work.
 - 2026-12-29 (codex): [HF-32](docs/huo-fork/helpers.md) adds helper homes, separate notes and drafts, skills, optional reminders and Shift Left to the pilot. Helpers and Inbox share a proposal and its undo action.
 - 2026-12-29 (codex): [HF-31](docs/huo-fork/tasks.md) adds task history, queue ordering, new tasks, retries and replay to the pilot. Rehearsal writes check the queue revision. The HX-63 browser test waits for the redrawn chart to report its height before opening full screen.
 - 2026-12-29 (codex): [HF-30](docs/huo-fork/inbox.md) brings decisions, proposals, read marks, snooze and notification links to the pilot. Tabs share a single alert in the signed-in rehearsal.
-- 2026-12-29 (codex): [HF-29](docs/huo-fork/projects.md) adds Projects, dependency maps, guarded chat drafts and repository defaults. The pilot rehearses generated keys without exposing values.

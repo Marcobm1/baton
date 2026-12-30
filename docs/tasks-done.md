@@ -637,3 +637,4 @@ to these IDs; agents do not need to read it.
 - [x] [HF-32] 2026-12-29 Bring [helpers and notes](huo-fork/helpers.md) to the pilot (after: HF-30, HF-31)
 - [x] [HF-33] 2026-12-29 Bring [debate history and teams](huo-fork/town-hall.md) to the pilot (after: HF-20, HF-31)
 - [x] [HF-34] 2026-12-30 Bring [schedules and workflows](huo-fork/schedules.md) to the pilot (after: HF-31)
+- [x] [HF-35] 2026-12-30 [Bring Learn and Readings to the pilot](huo-fork/learning.md) (after: HF-29)

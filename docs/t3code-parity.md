@@ -52,6 +52,11 @@ workflow run feed marks, header and filter controls. Scheduled tasks, chat
 reminders and workflows have separate routes. A simulated webhook failure
 can be retried once. Live scheduling and the HX-129 decision remain open.
 
+The [learning pilot](huo-fork/learning.md) uses upstream radio buttons,
+text areas, step marks and detail sections for Huo's lessons, reviews,
+notes and reading log. The reading column stays at most 46 rem wide.
+The pilot runs on examples. The live course and project links stay separate.
+
 Full visual review remains open. The [inventory](huo-fork/coverage.md) assigns
 the historical sections to future verification without treating them as current results.
 

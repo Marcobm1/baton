@@ -2804,9 +2804,29 @@ alone. HX-129 and a live cutover remain open. Verified the build,
 the local 53-image gallery including both themes and XL text. The
 full pilot suite passed all 649 cases.
 
-HF-35 follows HF-29. Bring Learn and Readings to the pilot. Verify
-progress, keyboard navigation, isolated widgets and Python exercises
-with fakes. Keep project linking deferred.
+## HF-35 | Learn and Readings (2026-12-30)
+
+[Baton #628](https://github.com/Marcobm1/baton/pull/628) merged HF-34 at
+`9ded15ba`. Both HF-35 branches use `codex/hf35-learning`.
+[Client #32](https://github.com/Marcobm1/huo-client/pull/32) builds on #31.
+Baton pins `9a6fcb0740040114b7e0635e1200f0eb14efdbaa`. Keep the fork stack
+open and merge Baton only after all five checks pass.
+
+[Learn and Readings](huo-fork/learning.md) cover subjects, lessons,
+a searchable library, review, notes and the reading log. Mark a lesson
+as read and verify the demonstrated count stays separate. Miss a question
+and find it in Review. Try editing the same note in two signed-in tabs.
+The isolated index exercise, hints and Python check use fixed examples.
+The live course, helper, runner and updater are unchanged. Keep project
+links deferred. Verified the build, 348 Node tests, 17 contract cases,
+nine dedicated browser cases and the local 60-image gallery at mobile
+and desktop widths including light, dark and large text in forced colors.
+All 675 pilot cases passed together.
+
+HF-36 follows HF-22. Port settings search, sections, keyboard configuration,
+device pairing, read-only access and shell preferences. Hide unsupported
+controls. Test deep links, lost access, revoke and high contrast. Keep
+cloud enrolment, provider secrets and guest links out of scope.
 
 ## Update protocol
 

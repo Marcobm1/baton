@@ -2873,10 +2873,27 @@ even-pace decision open and the existing app in place. Verified the build,
 381 Node tests, 13 contract cases, 12 dedicated browser cases and the
 local gallery with 71 images. All 729 pilot cases passed together.
 
-HF-38 follows HF-36. Move process inspection, diagnostics, tools, MCP,
-storage, cleaning and update status into shared panels. Explain unavailable
-actions, check fresh consent for risky operations and preserve the updater
-and key policies.
+## HF-38 | Machines and tools (2026-12-31)
+
+[Baton #633](https://github.com/Marcobm1/baton/pull/633) merged HF-37 at
+`378df3eb`. Both HF-38 branches use `codex/hf38-machines`.
+[Client #35](https://github.com/Marcobm1/huo-client/pull/35) builds on #34.
+Baton pins `1fe4c4bf1204f31deddf0b4fca9e04d35fe3ff32`. Keep the fork stack
+open and merge Baton only after all five checks pass.
+
+[Machines and tools](huo-fork/machines.md) adds six sections. Inspect and
+stop the indexer, filter the logs, review tool and MCP permissions, clear
+the sample cache and check the update status. The signed rehearsal needs
+`machines=True`. A confirmation expires after 60 seconds and can be used
+only once. No host action or key handling changed. Verified the build,
+395 Node tests, 14 contract cases, 10 browser cases and a local gallery
+of 133 images across both themes and the neutral and Huo palettes. The
+full rerun passed all 753 pilot cases after synchronizing the sidebar test
+with focus restoration when closing Details.
+
+HF-39 depends on HF-22 and HF-36. Check the existing Windows wrapper with
+both bridge versions, safe pop-out origins, tray, links and update entry.
+Keep desktop builds in GitHub Actions and leave the installed app in place.
 
 ## Update protocol
 

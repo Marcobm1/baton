@@ -57,6 +57,12 @@ text areas, step marks and detail sections for Huo's lessons, reviews,
 notes and reading log. The reading column stays at most 46 rem wide.
 The pilot runs on examples. The live course and project links stay separate.
 
+The [Machines pilot](huo-fork/machines.md) reuses the process tree,
+diagnostic table, resource history chart, tool controls and storage details.
+Huo adds a simulated worker, logs, local tool and MCP permissions, cache
+cleanup and read-only update status. Every change needs fresh consent.
+Live operations and full visual acceptance remain separate.
+
 The [usage pilot](huo-fork/usage.md) adapts the upstream daily provider
 chart, share bar, quota bars and tables to Huo's example reports.
 Model prices and human ratings can be edited in memory. Agents' scores,

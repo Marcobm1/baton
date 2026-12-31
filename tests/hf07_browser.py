@@ -124,8 +124,10 @@ def test_sidebar_resize_fold_restore_and_reload(controls):  # noqa: F811
     _button(page, "Details").click()
     expect(page.get_by_role("dialog")).to_be_visible()
     page.keyboard.press("Escape")
-    # The modal owns focus until its exit completes. Home must reach the sidebar.
+    # Dismissal restores composer focus on a later frame, after the sheet disappears.
+    # Wait for the handoff so it cannot redirect Home away from the separator.
     expect(page.get_by_role("dialog")).to_have_count(0)
+    expect(field).to_be_focused()
     rail.focus()
     expect(rail).to_be_focused()
     rail.press("Home")

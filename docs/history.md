@@ -1436,6 +1436,7 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-31 (baton status compact)
 
 ### Log
+- 2026-12-31 (codex): [HF-37](huo-fork/usage.md) adds daily usage, quota windows, model prices and evidence for ratings to the pilot. Sample overrides affect estimates only.
 - 2026-12-31 (codex): [HF-36](huo-fork/settings.md) adds settings search, keyboard and window preferences, and simulated device access with read-only pairing, expiry and revocation.
 - 2026-12-31 (codex): [HX-147](townhall.md#hx-147-live-check) passed all seven live turns and displayed the deadline. A separate simulated turn finished after 128 seconds.
 - 2026-12-31 (claude-code): HX-146 moves to the current Town Hall. Debates keep every round and long prompts arrive whole, also in the sandbox. Approvals need evidence seen whole. No model calls.

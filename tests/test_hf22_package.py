@@ -1,6 +1,7 @@
 """HF-22 package tests use a tiny synthetic client and no build tools."""
 
 import hashlib
+import io
 import json
 import stat
 import sys
@@ -9,6 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from baton import pilot_package
 from hf22_package import CLIENT_REVISION, CONTRACT, load_bundle, main, pack
 
 WEB = {
@@ -59,6 +61,16 @@ def build(tmp_path):
 def bundle(build):
     dist, root, lock = build
     return root, pack(dist, root, revision=CLIENT_REVISION, lockfile=lock)
+
+
+def test_packager_and_workflow_use_the_production_pins():
+    assert load_bundle is pilot_package.load_bundle
+    assert CONTRACT == pilot_package.CONTRACT == "huo-pilot-v1"
+    assert CLIENT_REVISION == pilot_package.CLIENT_REVISION
+    workflow = Path(__file__).parents[1] / ".github/workflows/hf04.yml"
+    lines = [line.strip() for line in workflow.read_text(encoding="utf-8").splitlines()]
+    assert f"ref: {CLIENT_REVISION}" in lines
+    assert f'test "$(git -C .hf-source rev-parse HEAD)" = {CLIENT_REVISION}' in lines
 
 
 def test_cli_pins_exact_build_and_exposes_only_web_bytes(build, monkeypatch, capsys):
@@ -201,3 +213,83 @@ def test_no_redirects_even_to_identical_files(bundle, relative, monkeypatch):
     monkeypatch.setattr(Path, "lstat", junction)
     with pytest.raises(ValueError, match="Reparse point"):
         load_bundle(root, digest)
+
+
+@pytest.mark.parametrize("relative", ["..", ".", "assets", "assets/client.js", "manifest.json"])
+def test_symlinks_are_rejected_even_in_parent_directories(bundle, relative, monkeypatch):
+    root, digest = bundle
+    target = root.parent if relative == ".." else root / relative
+    original = Path.lstat
+
+    def symlink(path):
+        if path == target:
+            return SimpleNamespace(st_mode=stat.S_IFLNK)
+        return original(path)
+
+    monkeypatch.setattr(Path, "lstat", symlink)
+    with pytest.raises(ValueError):
+        load_bundle(root, digest)
+
+
+@pytest.mark.parametrize("digest", [None, "", "0" * 63, "a" * 64 + "\n", "z" * 64, b"a" * 64])
+def test_invalid_digest_is_rejected_before_opening_the_directory(tmp_path, digest):
+    with pytest.raises(ValueError, match="digest"):
+        load_bundle(tmp_path / "missing", digest)
+
+
+@pytest.mark.parametrize("extra", ["debug.js", "assets/debug.js", "assets/nested"])
+def test_package_rejects_unlisted_entries(bundle, extra):
+    root, digest = bundle
+    if extra.endswith(".js"):
+        (root / extra).write_bytes(b"debug()")
+    else:
+        (root / extra).mkdir()
+    with pytest.raises(ValueError, match="Unexpected"):
+        load_bundle(root, digest)
+
+
+@pytest.mark.parametrize("size", [0, 8 * 1024 * 1024 + 1])
+def test_package_rejects_invalid_sizes_before_reading(bundle, size, monkeypatch):
+    root, digest = bundle
+    original = Path.lstat
+
+    def resized(path):
+        if path == root / "manifest.json":
+            return SimpleNamespace(st_mode=stat.S_IFREG, st_nlink=1, st_size=size)
+        return original(path)
+
+    monkeypatch.setattr(Path, "lstat", resized)
+    with pytest.raises(ValueError, match="Invalid file or size"):
+        load_bundle(root, digest)
+
+
+def test_file_growth_is_detected_with_a_bounded_read(bundle, monkeypatch):
+    root, digest = bundle
+    raw = (root / "manifest.json").read_bytes()
+
+    class GrowingFile(io.BytesIO):
+        def read(self, size=-1):
+            assert size == len(raw) + 1
+            return super().read(size)
+
+    monkeypatch.setattr(Path, "open", lambda path, mode: GrowingFile(raw + b"extra"))
+    with pytest.raises(ValueError, match="size changed"):
+        load_bundle(root, digest)
+
+
+@pytest.mark.parametrize("name,data", [
+    ("source-manifest.json", b"[]"),
+    ("package-lock.json", b"{"),
+    ("package-lock.json", b'{"lockfileVersion":3,"packages":{"node_modules/example":{"version":"2"}}}'),
+    ("package-lock.json", b'{"lockfileVersion":3,"packages":{},"packages":{"node_modules/example":{"version":"1.0.0"}}}'),
+    ("package-lock.json", b'{"lockfileVersion":3,"x":NaN,"packages":{"node_modules/example":{"version":"1.0.0"}}}'),
+    ("assets/client.js", b"changed()"),
+])
+def test_pinned_outer_manifest_cannot_hide_a_broken_inventory(bundle, name, data):
+    root, _ = bundle
+    path = root / "manifest.json"
+    manifest = json.loads(path.read_bytes())
+    (root / name).write_bytes(data)
+    manifest["sha256"][name] = sha(data)
+    with pytest.raises(ValueError):
+        load_bundle(root, write_json(path, manifest))

@@ -7,6 +7,7 @@ The [fork plan](../huo-fork.md) keeps production activation and visual approval 
 
 ## Where the boundary is
 
+The [HF-43 review](owner.md) launches this rehearsal on demand.
 Only [the test harness](../../tests/hf22_server.py) adds the preview routes.
 It constructs a fresh Baton application with a temporary profile, an invented
 access key, seeded history, loopback binding and no startup workers. The usual

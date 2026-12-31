@@ -76,7 +76,7 @@ def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=F
               terminal=False, browser=False, projects=False, inbox=False, inbox_clock=None, tasks=False,
               helpers=False, schedules=False, automations=False, learning=False, access=False, usage=False,
               machines=False, machines_clock=None, desktop=False, mobile=False,
-              profile: Profile | None = None, revision: str | None = None):
+              profile: Profile | None = None, revision: str | None = None, owner=False):
     """Run only under the test harness with lifespan off, bound to loopback."""
     profile = profile or Profile(tmp_path)
     root = profile.root
@@ -91,7 +91,7 @@ def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=F
     with ExitStack() as stack:
         if revision is not None or review or git or pulls or terminal or browser or disable_sealer:
             stack.enter_context(patch.object(web.SelfUpdate, "git", return_value=revision or ""))
-        if disable_sealer:
+        if disable_sealer or owner:
             # The runner has no sealer. Only the opt-in route can open its invented keys.
             stack.enter_context(patch.object(web.project_secrets, "windows", return_value=None))
         app = web.create_app(settings)
@@ -104,6 +104,9 @@ def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=F
     ctx.find_agy_fn = ctx.find_opencode_fn = lambda: None
     ctx.agent_chats.sandbox_setup = lambda *args: []
     ctx.agent_chats.sessions = lambda *args: []
+    if owner:
+        ctx.agent_chats.confirm_setup = lambda *args: []
+        ctx.opencode_models_fn = lambda: []
     ctx.catalog_fn = lambda agent: {("Astra" if agent == "codex" else "Opus"): {"efforts": ["high"]}}
     ctx.chat_folders = lambda: [dict(_COPY, path=str(root / "atlas"))]
     ctx.models.overview = lambda lang: {"models": [], "config": {"found": False, "path": "models.json"}}
@@ -194,6 +197,12 @@ def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=F
             path += "&amp;classic=1"
         # The same bounded return route must work if the browser blocks the script.
         index = snapshot.files["index.html"].replace(b'<a href="/chat">', f'<a href="{path}">'.encode())
+        if owner:
+            index = index.replace(b"<title>Huo</title>", (
+                f'<title>Huo · {escape(ctx.t["owner_data"])}</title>'
+                '<link rel="stylesheet" href="/review/badge.css">'
+                '<script defer src="/review/started.js"></script>'
+            ).encode())
         if files:
             meta = f'<meta name="huo-files" content="{escape(ctx.csrf_token)}">'
             index = index.replace(b"</head>", meta.encode() + b"</head>")
@@ -279,6 +288,12 @@ def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=F
         # A rehearsal cannot launch agents, start an updater or use any other write action.
         # Authentication, cookie renewal, logout, CSRF and all history reads still go through Baton.
         path = request.url.path
+        if owner:
+            if path == "/review" or path.startswith("/review/"):
+                method = "POST" if path in {"/review/start", "/review/stop"} else "GET"
+                return await call_next(request) if request.method == method else Response(status_code=405)
+            if path == "/chat":
+                request.state.owner_review = True
         if mobile and not preview.active and request.method == "GET" and path == "/" and not request.url.query:
             # The installed manifest always launches at /, even after rollback.
             return RedirectResponse("/chat", status_code=303, headers={"Cache-Control": "no-store"})

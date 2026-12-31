@@ -41,6 +41,9 @@
         <div class="chat-topbar-main">
           <button type="button" class="btn ghost small sidebar-toggle" data-sidebar-toggle aria-controls="chat-sidebar" aria-expanded="false" aria-label="{{ t.chat_history }}">{{ icon('sidebar') }}</button>
           {{ conn_status('mobile') }}
+          {% if request is defined and request.state.owner_review is defined and request.state.owner_review %}
+          <a class="btn ghost small" href="/review" target="_blank" rel="noopener noreferrer">{{ t.owner_data }}</a>
+          {% endif %}
           <h2 class="chat-topbar-title" data-chat-title>{{ active_thread.title if active_thread and active_thread.title else t.chat_new }}</h2>
           <div class="chat-topbar-meta">
             {% if is_agent %}<a class="chat-meta-chip chat-meta-aide" data-chat-aide hidden></a>{% endif %}

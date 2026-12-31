@@ -168,6 +168,7 @@ def test_share_form_is_one_shot_and_never_submits_a_turn(chromium, mobile):  # n
         expect(page.locator(".intake-review")).to_contain_text("Read this first")
         expect(page.locator(".intake-review")).to_contain_text("example.txt")
         assert page.url == base + "/pilot/?thread=pilot-empty"
+        assert not page.evaluate("window.dispatchEvent(new Event('beforeunload', {cancelable: true}))")
         page.locator(".intake-actions button").last.click()
         expect_draft(composer(page), "Read this first")
         expect(page.locator(".draft-files")).to_contain_text("example.txt")
@@ -273,7 +274,7 @@ def test_only_opted_in_drafts_recover_after_reload(chromium, mobile):  # noqa: F
         expect(page.locator('[data-mobile-delivery="waiting"]')).to_be_visible()
         key = "huo-client:mobile-receipt:v1:pilot-a"
         saved = page.evaluate("key=>JSON.parse(sessionStorage.getItem(key))", key)
-        assert saved and set(saved) == {"once", "at", "revision"}
+        assert saved and set(saved) == {"once", "at", "revision", "scope"}
         # Simulate the tab being suspended. Only the next foreground page may retry.
         page.goto("about:blank")
         context.set_offline(False)

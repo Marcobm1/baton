@@ -1,6 +1,7 @@
 """HF-40. Only the dedicated temporary origin can rehearse mobile delivery."""
 
 from contextlib import closing
+import re
 
 import pytest
 from starlette.testclient import TestClient
@@ -27,6 +28,14 @@ def site(tmp_path, bundle):  # noqa: F811
                "x-baton-csrf": ctx.csrf_token, "content-type": "text/plain"}
     with closing(TestClient(app, base_url=BASE, follow_redirects=False)) as client:
         yield client, ctx, preview, headers
+
+
+def receipt_scope(client):
+    entry = client.get("/pilot/")
+    assert entry.status_code == 200 and "no-store" in entry.headers["cache-control"]
+    match = re.search(r'<meta name="huo-receipt-scope" content="([a-f0-9]{32})">', entry.text)
+    assert match
+    return match[1]
 
 
 def test_no_mobile_capability_by_default(tmp_path, bundle):  # noqa: F811
@@ -78,6 +87,7 @@ def test_only_full_session_can_acknowledge_once(site):
     assert client.post(PATH, headers=headers, content=BODY).status_code == 403
     client.cookies.clear()
     login(client, ctx)
+    headers["x-huo-receipt-scope"] = receipt_scope(client)
     for first in (True, False):
         sent = client.post(PATH, headers=headers, content=BODY)
         assert sent.json() == {"once": ONCE, "first": first}
@@ -92,6 +102,7 @@ def test_only_full_session_can_acknowledge_once(site):
 @pytest.mark.parametrize("changes,body,status", [
     ({"origin": "http://other.invalid"}, BODY, 403), ({"sec-fetch-site": "cross-site"}, BODY, 403),
     ({"x-baton-csrf": "wrong"}, BODY, 403), ({"x-huo-build": "old"}, BODY, 409),
+    ({"x-huo-receipt-scope": "expired"}, BODY, 409),
     ({"x-huo-pilot": "old"}, BODY, 409), ({"content-type": "application/json"}, BODY, 400),
     ({}, "other:" + ONCE, 400), ({}, BODY + "more", 400), ({}, "pilot-b:words", 400),
     ({}, "x" * 65, 413),
@@ -99,5 +110,26 @@ def test_only_full_session_can_acknowledge_once(site):
 def test_bad_delivery_never_reserves_the_id(site, changes, body, status):
     client, ctx, _, headers = site
     login(client, ctx)
+    headers["x-huo-receipt-scope"] = receipt_scope(client)
     assert client.post(PATH, headers={**headers, **changes}, content=body).status_code == status
+    assert client.post(PATH, headers=headers, content=BODY).json()["first"] is True
+
+
+def test_pending_receipt_cannot_cross_a_session_or_reactivation(site, bundle):  # noqa: F811
+    client, ctx, preview, headers = site
+    login(client, ctx)
+    old = receipt_scope(client)
+    assert receipt_scope(client) == old
+    assert client.post(PATH, headers=headers, content=BODY).status_code == 409
+    client.cookies.clear()
+    client.cookies.set(COOKIE_NAME, make_session_token(ctx.access_key, device="another"))
+    other = receipt_scope(client)
+    assert other != old
+    headers["x-huo-receipt-scope"] = old
+    assert client.post(PATH, headers=headers, content=BODY).status_code == 409
+    preview.rollback()
+    assert preview.activate(*bundle)
+    headers["x-huo-receipt-scope"] = other
+    assert client.post(PATH, headers=headers, content=BODY).status_code == 409
+    headers["x-huo-receipt-scope"] = receipt_scope(client)
     assert client.post(PATH, headers=headers, content=BODY).json()["first"] is True

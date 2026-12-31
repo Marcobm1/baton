@@ -1,5 +1,8 @@
 """HF-40. Exercise the installed entry points on a disposable origin only."""
 
+from functools import lru_cache
+import secrets
+
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
@@ -30,6 +33,14 @@ def add_mobile(app: FastAPI, preview):
     ctx = app.state.ctx
     receipts = {}
 
+    @lru_cache(maxsize=256)
+    def scope(activation, device, issued, generation):
+        # Opaque retry boundary only. Eviction requires manual confirmation.
+        return secrets.token_hex(16)
+
+    def receipt_scope(session):
+        return scope(preview.generation, session.device, session.issued, session.generation)
+
     def pinned(request):
         active = preview.active
         if not active or request.headers.getlist("x-huo-pilot") != [active.digest] or (
@@ -41,6 +52,8 @@ def add_mobile(app: FastAPI, preview):
             raise HTTPException(401, "Session required")
         if only_looks(session.device):
             raise HTTPException(403, "Full session required")
+        if request.headers.getlist("x-huo-receipt-scope") != [receipt_scope(session)]:
+            raise HTTPException(409, "Receipt session changed")
         return session.device
 
     @app.post("/pilot/api/mobile-receipt")
@@ -76,3 +89,5 @@ def add_mobile(app: FastAPI, preview):
         first = key not in receipts
         receipts[key] = thread
         return {"once": once.decode(), "first": first}
+
+    return receipt_scope

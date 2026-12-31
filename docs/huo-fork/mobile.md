@@ -52,8 +52,10 @@ and portable HTML keep their previous behavior.
   acknowledges duplicates once per device and ID in a bounded in-memory
   ledger. A changed build or session stops retries and leaves the draft.
 - Only a text draft already opted into local saving can recover a pending
-  receipt across a reload. The tab stores the ID and timestamps for up to
-  one hour of retry eligibility. It checks the saved revision before reuse.
+  receipt across a reload. The tab stores the ID, timestamps and an opaque scope
+  for up to one hour of retry eligibility. It checks the saved revision,
+  device session and active receipt ledger before reuse. After a scope
+  change [HF-42](release.md) retains the text and drops the stale retry.
   Unsent attachments and quotes stay in memory. An offline cold start offers
   recovery. Work on a new chat needs a connection.
 

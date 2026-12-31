@@ -32,6 +32,7 @@ class Preview:
     def __init__(self, build: str, label: str):
         self.baseline = {"client": "jinja", "entry": "/chat", "server": build}
         self.label = label
+        self.generation = 0
         self.active: Snapshot | None = None
 
     def activate(self, directory: Path, digest: str) -> bool:
@@ -54,6 +55,7 @@ class Preview:
             self.rollback()
             logging.warning("Rejected web preview (%s)", type(error).__name__)
             return False
+        self.generation += 1
         self.active = Snapshot(digest, files)
         return True
 
@@ -61,27 +63,42 @@ class Preview:
         self.active = None
 
 
+class Profile:
+    """A second app may reopen only this disposable profile, without reseeding history."""
+
+    def __init__(self, tmp_path: Path):
+        self.root = Path(mkdtemp(prefix="hf22-", dir=tmp_path))
+        self.access_key = secrets.token_urlsafe(32)
+        self.seeded = False
+
+
 def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=False, pulls=False,
               terminal=False, browser=False, projects=False, inbox=False, inbox_clock=None, tasks=False,
               helpers=False, schedules=False, automations=False, learning=False, access=False, usage=False,
-              machines=False, machines_clock=None, desktop=False, mobile=False):
+              machines=False, machines_clock=None, desktop=False, mobile=False,
+              profile: Profile | None = None, revision: str | None = None):
     """Run only under the test harness with lifespan off, bound to loopback."""
-    root = Path(mkdtemp(prefix="hf22-", dir=tmp_path))
+    profile = profile or Profile(tmp_path)
+    root = profile.root
+    if root.resolve().parent != tmp_path.resolve():
+        raise ValueError("Rehearsal profiles cannot leave the temporary directory")
     settings = Settings(data_dir=root / "data", self_update=False, lang=language, terminal=False,
                         codex_home=root / "codex", claude_home=root / "claude", opencode_db=root / "opencode.db",
                         chat_scratch=str(root / "scratch"),
-                        access_key=secrets.token_urlsafe(32))
+                        access_key=profile.access_key)
     # Even a disabled updater normally asks Git for the server build at startup.
     disable_sealer = projects or inbox or tasks or helpers or schedules or automations or learning or access or usage or machines or desktop or mobile
     with ExitStack() as stack:
-        if review or git or pulls or terminal or browser or disable_sealer:
-            stack.enter_context(patch.object(web.SelfUpdate, "git", return_value=""))
+        if revision is not None or review or git or pulls or terminal or browser or disable_sealer:
+            stack.enter_context(patch.object(web.SelfUpdate, "git", return_value=revision or ""))
         if disable_sealer:
             # The runner has no sealer. Only the opt-in route can open its invented keys.
             stack.enter_context(patch.object(web.project_secrets, "windows", return_value=None))
         app = web.create_app(settings)
     ctx = app.state.ctx
-    _seed(settings.data_dir)
+    if not profile.seeded:
+        _seed(settings.data_dir)
+        profile.seeded = True
     # Jinja can render both providers without a sandbox, CLI or host catalogue.
     ctx.find_codex_fn = ctx.find_claude_fn = lambda: "fixture"
     ctx.find_agy_fn = ctx.find_opencode_fn = lambda: None
@@ -163,13 +180,15 @@ def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=F
             raise ValueError("Choose one shell per rehearsal")
         from hf40_fixture import add_mobile, landing
 
-        add_mobile(app, preview)
+        receipt_scope = add_mobile(app, preview)
 
     @app.get("/pilot/")
     async def entry(request: Request, thread: str = ""):
         snapshot = preview.active
         path = "/chat?thread=" + thread if re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", thread) else "/chat"
         if snapshot is None:
+            if mobile and thread == "pilot-empty" and request.query_params.getlist("shared") in (["1"], ["0"]):
+                path = "/chat?shared=" + request.query_params["shared"]
             return RedirectResponse(path, status_code=303, headers={"Cache-Control": "no-store"})
         if mobile and thread and path != "/chat":
             path += "&amp;classic=1"
@@ -225,7 +244,12 @@ def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=F
         if desktop and ctx.auth_enabled and not getattr(request.state, "looks", False):
             index = index.replace(b"</head>", b'<meta name="huo-windows" content="1"></head>')
         if mobile and ctx.auth_enabled and not getattr(request.state, "looks", False):
+            session = ctx.read_session(request)
+            if session is None:
+                return Response(status_code=401, headers={"Cache-Control": "no-store"})
+            scope = receipt_scope(session)
             meta = (f'<meta name="huo-mobile" content="{escape(ctx.csrf_token)}">'
+                    f'<meta name="huo-receipt-scope" content="{scope}">'
                     '<link rel="manifest" href="/manifest.webmanifest">')
             response = serve({"index.html": index.replace(b"</head>", meta.encode() + b"</head>")}, "index.html")
             # Android's built-in share form targets the existing worker. Without it
@@ -255,6 +279,9 @@ def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=F
         # A rehearsal cannot launch agents, start an updater or use any other write action.
         # Authentication, cookie renewal, logout, CSRF and all history reads still go through Baton.
         path = request.url.path
+        if mobile and not preview.active and request.method == "GET" and path == "/" and not request.url.query:
+            # The installed manifest always launches at /, even after rollback.
+            return RedirectResponse("/chat", status_code=303, headers={"Cache-Control": "no-store"})
         if mobile and preview.active:
             if target := landing(request):
                 return target
@@ -295,15 +322,17 @@ def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=F
             return Response(status_code=404)
         if path == "/chat":
             allowed = {"thread", "agent", "switch"}
+            if mobile and not preview.active and request.query_params.multi_items() in ([("shared", "1")], [("shared", "0")]):
+                allowed.add("shared")
             if mobile and request.query_params.getlist("classic") == ["1"]:
                 allowed.add("classic")
             if request.query_params.keys() - allowed:
                 return Response(status_code=400)
             request.state.chat_preview = preview.active is not None
-        pin = request.headers.get("X-Huo-Pilot")
-        if pin is not None or path == "/pilot/status" or path.startswith("/pilot/api/"):
+        pins = request.headers.getlist("X-Huo-Pilot")
+        if pins or path == "/pilot/status" or path.startswith("/pilot/api/"):
             snapshot = preview.active
-            if not snapshot or pin != snapshot.digest or not (
+            if not snapshot or pins != [snapshot.digest] or not (
                 history or path == "/pilot/status" or path.startswith("/pilot/api/")
             ):
                 return Response(status_code=409, headers={"Cache-Control": "no-store"})

@@ -203,7 +203,7 @@ def test_spanish_sample_and_file_links_are_offline(chromium):  # noqa: F811
         page.goto(sample + "#chat")
         fill_draft(composer(page), "Borrador")
         for query, title in (("atajos", "Atajos de teclado"), ("navigation.md", "docs/navigation.md")):
-            page.get_by_role("button", name="Búsqueda y comandos").click()
+            page.get_by_role("button", name="Búsqueda y comandos", exact=True).click()
             field = page.locator('[data-command-palette] [data-slot="autocomplete-input"]')
             field.fill(query)
             field.press("Enter")

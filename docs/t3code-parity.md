@@ -57,6 +57,11 @@ text areas, step marks and detail sections for Huo's lessons, reviews,
 notes and reading log. The reading column stays at most 46 rem wide.
 The pilot runs on examples. The live course and project links stay separate.
 
+The [settings pilot](huo-fork/settings.md) uses upstream section navigation,
+search ranking and shared settings controls. Huo supplies its own routes,
+translations, local shortcut map and window preferences. The signed-in
+rehearsal exercises synthetic device access. Live pairing stays in Huo.
+
 Full visual review remains open. The [inventory](huo-fork/coverage.md) assigns
 the historical sections to future verification without treating them as current results.
 

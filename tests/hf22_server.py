@@ -63,7 +63,7 @@ class Preview:
 
 def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=False, pulls=False,
               terminal=False, browser=False, projects=False, inbox=False, inbox_clock=None, tasks=False,
-              helpers=False, schedules=False, automations=False, learning=False):
+              helpers=False, schedules=False, automations=False, learning=False, access=False):
     """Run only under the test harness with lifespan off, bound to loopback."""
     root = Path(mkdtemp(prefix="hf22-", dir=tmp_path))
     settings = Settings(data_dir=root / "data", self_update=False, lang=language, terminal=False,
@@ -71,7 +71,7 @@ def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=F
                         chat_scratch=str(root / "scratch"),
                         access_key=secrets.token_urlsafe(32))
     # Even a disabled updater normally asks Git for the server build at startup.
-    disable_sealer = projects or inbox or tasks or helpers or schedules or automations or learning
+    disable_sealer = projects or inbox or tasks or helpers or schedules or automations or learning or access
     with ExitStack() as stack:
         if review or git or pulls or terminal or browser or disable_sealer:
             stack.enter_context(patch.object(web.SelfUpdate, "git", return_value=""))
@@ -144,9 +144,13 @@ def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=F
         from hf35_fixture import add_learning
 
         add_learning(app, preview)
+    if access:
+        from hf36_fixture import add_access
+
+        add_access(app, preview)
 
     @app.get("/pilot/")
-    async def entry(thread: str = ""):
+    async def entry(request: Request, thread: str = ""):
         snapshot = preview.active
         path = "/chat?thread=" + thread if re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", thread) else "/chat"
         if snapshot is None:
@@ -191,6 +195,9 @@ def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=F
         if learning:
             meta = f'<meta name="huo-learning" content="{escape(ctx.csrf_token)}">'
             index = index.replace(b"</head>", meta.encode() + b"</head>")
+        if access and ctx.auth_enabled and not getattr(request.state, "looks", False):
+            meta = f'<meta name="huo-access" content="{escape(ctx.csrf_token)}">'
+            index = index.replace(b"</head>", meta.encode() + b"</head>")
         return serve({"index.html": index}, "index.html")
 
     @app.get("/pilot/{release}/assets/{name}")
@@ -225,13 +232,14 @@ def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=F
         schedule_action = schedules and request.method == "POST" and path == "/pilot/api/debate-schedules"
         automation_action = automations and request.method == "POST" and path == "/pilot/api/automations"
         learning_action = learning and request.method == "POST" and path == "/pilot/api/learning"
+        access_path = access and path == "/pilot/api/access"
         pull_action = pulls and request.method == "POST" and re.fullmatch(
             r"/pilot/api/pulls/[1-9][0-9]{0,7}/do/[a-z]+", path
         )
         if request.method not in {"GET", "HEAD"} and not (
             save or git_action or pull_action or terminal_action or render or project_action
             or inbox_action or task_action or helper_action or schedule_action or automation_action
-            or learning_action
+            or learning_action or (access_path and request.method == "POST")
         ):
             return Response(status_code=405)
         history = re.fullmatch(r"/api/chat-threads(?:/[\w-]+(?:/card)?)?", path)
@@ -250,6 +258,10 @@ def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=F
             ):
                 return Response(status_code=409, headers={"Cache-Control": "no-store"})
             response = await call_next(request)
+            if access_path and response.status_code >= 400:
+                # Only successful access responses carry JSON. Preserve session and version headers.
+                headers = {k: v for k, v in response.headers.items() if k not in ("content-type", "content-length")}
+                response = Response(status_code=response.status_code, headers=headers)
             response.headers["X-Huo-Pilot"] = snapshot.digest
             response.headers["Cache-Control"] = "private, no-store"
             return response

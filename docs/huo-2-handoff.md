@@ -2978,10 +2978,27 @@ focused checks exercise those additions with and without a built package.
 The 46 offline regression cases passed. A private gallery opened all 25
 captures at 390 and 1440 px, including zoom and keyboard navigation.
 
-Next, prepare an opt-in owner review in HF-43. Review the
-[open defects](huo-fork/parity.md#open-defects-and-acceptance-gates),
-including visual acceptance. Keep the physical Android check in HF-45,
-the default change and classic removal separate.
+## HF-43 | Opt-in owner review (2026-12-31)
+
+Baton [#638](https://github.com/Marcobm1/baton/pull/638) merged at
+`564c97d0`. The branch `codex/hf43-owner` reuses the exact HF-42 client
+from [#39](https://github.com/Marcobm1/huo-client/pull/39). The
+[owner launcher](huo-fork/owner.md) signs in to an isolated profile
+with invented conversations. The review tab controls activation, return
+to classic and local feedback. It can never select an existing profile.
+The default app and automatic updates stay unchanged.
+
+The general run passed 5,067 cases with 703 skipped. Local checks also
+covered the launcher, 151 candidate and appearance cases and 155
+overlapping package, design and review cases. The private gallery
+opened 28 captures at both widths. An early Windows shutdown interrupted
+the last classic reads. The smoke check now waits for those reads and
+closes both pages before shutting down the local listener.
+
+Next, rehearse an upstream update on a disposable copy in HF-44.
+Owner feedback (HF-46), the [HF-41 defects](huo-fork/parity.md#open-defects-and-acceptance-gates),
+visual acceptance and the physical Android check (HF-45) remain open.
+Neither a default change nor later removal of classic has been approved.
 
 ## Update protocol
 

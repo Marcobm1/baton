@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="{{ lang }}" class="paper-night">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Huo · {{ t.owner_title }}</title>
+  <link rel="icon" href="/static/huo-icon.svg">
+  <link rel="stylesheet" href="/static/paper-night.css">
+  <link rel="stylesheet" href="/review/style.css">
+  <script defer src="/static/icons.js"></script>
+  <script defer src="/review/review.js"></script>
+</head>
+<body>
+  <header>
+    <div><img src="/static/huo-icon.svg" width="23" height="23" alt="">Huo <span>/</span> <b>HF-43</b></div>
+    <span><i data-icon="lock"></i>{{ t.owner_scope }}</span>
+  </header>
+  <main>
+    <section>
+      <div class="state"><span data-state data-on="{{ t.owner_active }}" data-off="{{ t.owner_off }}"
+          data-active="{{ 1 if active else 0 }}" role="status">{{ t.owner_active if active else t.owner_off }}</span>
+        <span>{{ t.owner_data }}</span></div>
+      <h1>{{ t.owner_title }}</h1>
+      <p>{{ t.owner_intro }}</p>
+      <form method="post" action="/review/start" target="_blank" rel="noopener">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="epoch" value="{{ epoch }}">
+        <label for="thread">{{ t.owner_choose }}</label>
+        <select id="thread" name="thread">
+          <option value="pilot-a">Atlas / {{ t.owner_full }}</option>
+          <option value="pilot-b">Atlas / {{ t.owner_notes }}</option>
+          <option value="pilot-empty">Atlas / {{ t.owner_blank }}</option>
+        </select>
+        <button class="primary"><i data-icon="columns"></i>
+          <span data-start data-on="{{ t.owner_reopen }}" data-off="{{ t.owner_enter }}">{{ t.owner_reopen if active else t.owner_enter }}</span>
+          <i data-icon="up-right"></i></button>
+        <a id="classic" href="/chat?thread=pilot-a" target="_blank" rel="noopener noreferrer">
+          <i data-icon="chat"></i>{{ t.owner_old }}<i data-icon="up-right"></i></a>
+        <details id="stop" {% if not active %}hidden{% endif %}>
+          <summary>{{ t.owner_leave }}</summary>
+          <p>{{ t.owner_rollback }}</p>
+          <button formaction="/review/stop" formtarget="_self"><i data-icon="pause"></i>{{ t.owner_leave }}</button>
+        </details>
+      </form>
+      <p id="stopped" role="status" hidden>{{ t.owner_stopped }}</p>
+      <p id="problem" role="alert" data-error="{{ t.owner_stale }}" data-closed="{{ t.owner_closed }}" hidden></p>
+    </section>
+    <section id="checklist">
+      <h2>{{ t.owner_heading }}</h2>
+      {% for item in (t.owner_check1, t.owner_check2, t.owner_check3, t.owner_check4) %}
+        <label class="row"><input type="checkbox">{{ item }}</label>
+      {% endfor %}
+      <div class="line"><label for="notes">{{ t.owner_feedback }}</label>
+        <select id="decision" aria-label="{{ t.owner_status }}">
+          <option>{{ t.owner_pending }}</option><option>{{ t.owner_issues }}</option><option>{{ t.owner_reviewed }}</option>
+        </select>
+      </div>
+      <textarea id="notes" rows="3" maxlength="4000" placeholder="{{ t.owner_placeholder }}"></textarea>
+      <div class="line">
+        <small>{{ t.owner_privacy }}</small>
+        <button type="button" id="copy"><i data-icon="copy"></i>{{ t.owner_copy }}</button>
+      </div>
+      <small id="result" role="status" data-copied="{{ t.owner_copied }}" data-failed="{{ t.owner_failed }}"></small>
+      <textarea id="manual" aria-label="{{ t.owner_feedback }}" hidden readonly></textarea>
+    </section>
+  </main>
+  <footer><span>{{ t.owner_foot }}</span><code>{{ revision }}</code></footer>
+</body>
+</html>

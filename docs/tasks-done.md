@@ -647,3 +647,4 @@ to these IDs; agents do not need to read it.
 - [x] [HF-40] 2026-12-31 [Rehearse Android and PWA integration](huo-fork/mobile.md) (after: HF-22, HF-36)
 - [x] [HF-41] 2026-12-31 [Audit the pilot against the feature inventory](huo-fork/parity.md) (after: HF-25, HF-26, HF-27, HF-28, HF-32, HF-33, HF-34, HF-35, HF-37, HF-38)
 - [x] [HF-42] 2026-12-31 [Rehearse a reversible pilot release candidate](huo-fork/release.md) (after: HF-39, HF-40, HF-41)
+- [x] [HF-43] 2026-12-31 [Prepare an opt-in pilot for owner review](huo-fork/owner.md) (after: HF-42)

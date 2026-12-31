@@ -113,7 +113,7 @@ worker on a temporary loopback origin. Old shell messages are fixtures.
 Keep the [HF-41 defects](parity.md#open-defects-and-acceptance-gates)
 open, including real service integration, composer quotas, durable history
 changes and the [100% visual requirement](appearance.md#acceptance-decision).
-HF-43 can prepare an opt-in review with explicit fallback. It must keep
+[HF-43](owner.md) offers an opt-in review with explicit fallback. It keeps
 normal links, data and automatic updates intact. Physical Android
 acceptance remains with the owner in HF-45. Any default change and any
 later removal of the classic client need separate decisions.

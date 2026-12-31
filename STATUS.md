@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Prepare an opt-in pilot for owner review (HF-43)"
+next: "Rehearse a reviewed upstream update in isolation (HF-44)"
 updated: 2026-12-31
 updated_by: codex
 open_source: true
@@ -27,9 +27,11 @@ links:
 
 ## Next
 ### Client pilot (HF)
-- [ ] [HF-43] Prepare an opt-in pilot for owner review (after: HF-42)
-  [Plan](docs/huo-fork.md). Review [open defects](docs/huo-fork/parity.md#open-defects-and-acceptance-gates). Verify authenticated opt-in and return to classic with old links and data. A default change and later removal each need approval.
+- [ ] [HF-44] Rehearse a reviewed upstream update in isolation (after: HF-43)
+  [Plan](docs/huo-fork.md). Compare revisions, check local patches and run the fork checks. Record conflicts and rollback without switching the installed client.
   Recommended: codex, gpt-6.3-astra, high
+  Repo: Marcobm1/huo-client
+- [ ] [HF-46] (Marco) Review the [sample chats](docs/huo-fork/owner.md) and report issues (after: HF-43)
 - [ ] [HF-45] (Marco) Check the approved pilot on a physical Android phone (after: HF-40)
   [Checklist](docs/huo-fork/mobile.md#physical-android-acceptance). Wait for an opt-in build. Check pairing, Back, keyboard, sharing, reconnect and notices without an emulator.
 ### Huo 2.0 (HX)
@@ -147,9 +149,9 @@ links:
 - 2026-12-23 (Marco): the logo is the green flame with the tail of a message and two eyes; every size comes from `huo-icon.svg` ([design](docs/design.md)).
 
 ## Log
+- 2026-12-31 (codex): [HF-43](docs/huo-fork/owner.md) opens a signed-in trial with sample chats, local feedback and rollback. No default change.
 - 2026-12-31 (codex): [HF-42](docs/huo-fork/release.md) tests rollback during a job, keeps drafts accessible and rejects stale edits and retries. The default stays unchanged.
 - 2026-12-31 (codex): [HF-41](docs/huo-fork/parity.md) checks both builds, 662 feature rows, 115 page files and 464 routes. All 20 views open. Live work and visual acceptance remain open.
 - 2026-12-31 (codex): [HF-40](docs/huo-fork/mobile.md) rehearses Android and web app navigation, keyboard, sharing, notices and offline receipts on a disposable origin. Physical acceptance stays separate.
 - 2026-12-31 (codex): [HF-39](docs/huo-fork/windows.md) connects the signed-in pilot to Windows controls, pop-outs and notices. Check chat, menu and update states against the visible width. The hosted shell check reuses the pinned package. No installer or cutover.
 - 2026-12-31 (codex): [HF-38](docs/huo-fork/machines.md) adds six machine panels and single-use confirmations to the simulation. The host and automatic updates stay unchanged.
-- 2026-12-31 (codex): [HF-37](docs/huo-fork/usage.md) adds daily usage, quota windows, model prices and evidence for ratings to the pilot. Sample overrides affect estimates only.

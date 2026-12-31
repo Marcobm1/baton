@@ -48,36 +48,41 @@ def test_review_the_four_states_on_the_signed_candidate(chromium, desktop, width
         page.on("request", record)
         signed_in(page, base, ctx)
 
-        def button(name):
-            return page.get_by_role("button", name=name, exact=True)
-
-        button("Details").press("Enter")
-        worker = page.locator("[data-worker=pilot-keys]")
-        expect(worker).to_be_visible()
-        capture(page, "rc-chat", theme)
-        worker.press("Enter")
-        expect(page.get_by_text("Restored keyboard focus", exact=False).first).to_be_visible()
-        capture(page, "rc-worker", theme)
-        page.reload()
-        composer(page).wait_for()
-        if width == 390:
-            button("Show conversations").tap()
-            page.locator(".row-tools [aria-haspopup=menu]").first.tap()
-            page.get_by_role("menuitem", name="Preview").tap()
-        else:
-            button("Filter conversations").focus()
-            page.keyboard.press("Tab")
-        expect(page.locator("[data-preview=pilot-a]")).to_be_visible()
-        capture(page, "rc-history", theme)
-        page.goto(base + "/pilot/?thread=pilot-empty")
-        composer(page).wait_for()
-        button("Model details").press("Enter")
-        page.locator('[data-provider-id="codex"]').first.click()
-        expect(page.locator('[data-model-id="Astra"]').first).to_be_visible()
-        capture(page, "rc-picker", theme)
-        page.keyboard.press("Escape")
-        expect(page.locator('[data-model-id="Astra"]')).to_have_count(0)
+        review_states(page, base, ctx.t, expect, width, theme, "rc")
         assert not unexpected
+
+
+def review_states(page, base, t, expect, width, theme, prefix):
+    """The owner should be able to reproduce the same four views as the candidate."""
+    def button(name):
+        return page.get_by_role("button", name=name, exact=True)
+
+    button(t["pilot_details"]).press("Enter")
+    worker = page.locator("[data-worker=pilot-keys]")
+    expect(worker).to_be_visible()
+    capture(page, prefix + "-chat", theme)
+    worker.press("Enter")
+    expect(page.get_by_text("Restored keyboard focus", exact=False).first).to_be_visible()
+    capture(page, prefix + "-worker", theme)
+    page.reload()
+    composer(page).wait_for()
+    if width == 390:
+        button(t["pilot_open"]).tap()
+        page.locator(".row-tools [aria-haspopup=menu]").first.tap()
+        page.get_by_role("menuitem", name=t["pilot_preview"]).tap()
+    else:
+        button(t["pilot_filter"]).focus()
+        page.keyboard.press("Tab")
+    expect(page.locator("[data-preview=pilot-a]")).to_be_visible()
+    capture(page, prefix + "-history", theme)
+    page.goto(base + "/pilot/?thread=pilot-empty")
+    composer(page).wait_for()
+    button(t["pilot_modelDetails"]).press("Enter")
+    page.locator('[data-provider-id="codex"]').first.click()
+    expect(page.locator('[data-model-id="Astra"]').first).to_be_visible()
+    capture(page, prefix + "-picker", theme)
+    page.keyboard.press("Escape")
+    expect(page.locator('[data-model-id="Astra"]')).to_have_count(0)
 
 
 @pytest.mark.parametrize("target", ["/", "/pilot/?thread=pilot-b"])

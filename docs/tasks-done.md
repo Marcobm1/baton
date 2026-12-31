@@ -594,6 +594,7 @@ to these IDs; agents do not need to read it.
 - [x] [HX-144] 2026-12-27 Compact the shared workspace and load conversation details on demand
 - [x] [HX-145] 2026-12-27 Browse models and connect accounts from a wider workspace
 - [x] [HX-146] 2026-12-31 Let [long debates](townhall.md#long-debates-hx-146-2026-12-31) run whole and move to the current Town Hall
+- [x] [HX-147] 2026-12-31 Verified a [two-round debate](townhall.md#hx-147-live-check) with Codex and OpenCode (after: HX-146)
 
 ### Workspace experience (UX)
 - [x] [UX-01] 2026-12-27 Keep drafts when switching providers

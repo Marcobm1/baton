@@ -2904,10 +2904,12 @@ signed-in package. F10 opens the menu. The native shell handles notices,
 editing, options, pop-outs, tray and updates. Only a user action asks for
 an update check. No installed copy, installer or startup path changed.
 Local checks include the web build, 403 Node tests, 56 desktop rules,
-5,004 general tests and 763 pilot cases. A focused rerun with both pop-out
-bridge variants passed all 16 checks. Reviewed both themes at 390
-and 1440 px, with 56 local gallery images including both palettes. The
-Electron run belongs to the hosted Windows job.
+5,004 general tests before the final browser assertions and 763 pilot cases.
+Ubuntu caught a mobile width assertion that could miss overflow. Compare
+content against the root client width and bound that by the test viewport.
+All 23 focused width, session and bridge cases passed after the fix,
+including both pop-out variants. Rechecked the gallery at 390 and 1440 px
+in both themes and palettes. Electron runs only in the hosted Windows job.
 
 HF-40 depends on HF-22 and HF-36. Test the mobile stack, keyboard and
 safe areas with browser fixtures. Keep pairing, Back, links, sharing,

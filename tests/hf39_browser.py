@@ -17,6 +17,11 @@ MINIMAL = {"shell": "desktop", "os": "windows", "version": "0.1.0"}
 CURRENT = {**MINIMAL, "update": {"state": "current", "version": "", "error": "", "percent": 0}}
 
 
+def assert_fits(page, width):
+    content, visible = page.evaluate("() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]")
+    assert content <= visible <= width
+
+
 def preload(page, payload=CURRENT):
     page.add_init_script("""if(window===top && !window.sent) {
   const handlers=[];
@@ -49,8 +54,10 @@ def test_title_controls_menu_and_updates(chromium, desktop, width, theme):  # no
     with closing(browser.new_context(**options(width, theme))) as context:
         page = context.new_page()
         page.add_init_script("""{
-          const overlay=Object.assign(new EventTarget(),{visible:true,getTitlebarAreaRect:()=>
-            new DOMRect(0,0,innerWidth-(innerWidth>550?144:100),innerWidth>550?40:48)});
+          const overlay=Object.assign(new EventTarget(),{visible:true,getTitlebarAreaRect:()=>{
+            const width=document.documentElement.clientWidth;
+            return new DOMRect(0,0,width-(width>550?144:100),width>550?40:48);
+          }});
           Object.defineProperty(navigator,'windowControlsOverlay',{value:overlay});
         }""")
         preload(page)
@@ -58,6 +65,7 @@ def test_title_controls_menu_and_updates(chromium, desktop, width, theme):  # no
         menu = page.locator(MENU)
         expect(menu).to_be_visible()
         expect(menu).to_have_accessible_name("Aplicación de Windows")
+        assert_fits(page, width)
         page.wait_for_function("sent.some(m=>m.do==='viewing' && m.link==='/chat?thread=pilot-a')")
         look = page.evaluate("sent.findLast(m=>m.do==='look')")
         assert look["dark"] == (theme == "dark")
@@ -73,6 +81,7 @@ def test_title_controls_menu_and_updates(chromium, desktop, width, theme):  # no
         page.keyboard.press("F10")
         popup = page.locator("[data-windows-popout]")
         expect(popup).to_be_visible()
+        assert_fits(page, width)
         assert page.locator(".win-classic").is_visible() == (width == 390)
         page.keyboard.press("Escape")
         expect(menu).to_be_focused()
@@ -83,6 +92,7 @@ def test_title_controls_menu_and_updates(chromium, desktop, width, theme):  # no
         page.locator("[data-windows-update]").click()
         check = page.locator("[data-windows-check]")
         expect(check).to_be_visible()
+        assert_fits(page, width)
         assert page.evaluate("sent.findLast(m=>m.do==='viewing').link") == ""
         assert not page.evaluate("sent.some(m=>m.do==='check')")
         check.click()
@@ -95,7 +105,7 @@ def test_title_controls_menu_and_updates(chromium, desktop, width, theme):  # no
                 expect(row).to_contain_text("5%")
             assert check.is_visible() == (state == "failed")
             assert "private/shell/path" not in page.locator("body").inner_text()
-            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            assert_fits(page, width)
         menu.click()
         expect(popup).to_be_disabled()
         assert page.evaluate("sent.filter(m=>!['viewing','hello','look'].includes(m.do))") == [

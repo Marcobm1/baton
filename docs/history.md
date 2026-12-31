@@ -1432,3 +1432,8 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ### Log
 - 2026-12-29 (codex): [HF-29](huo-fork/projects.md) adds Projects, dependency maps, guarded chat drafts and repository defaults. The pilot rehearses generated keys without exposing values.
 - 2026-12-29 (codex): [HF-28](huo-fork/browser.md) adds isolated Atlas previews, selection, console and device controls in chat. The rehearsal uses Huo's web view. The offline sample has script-free frames. [Browser CI](testing.md#browser-tests-in-ci) gets 30 minutes.
+
+## Archived from STATUS.md on 2026-12-31 (baton status compact)
+
+### Log
+- 2026-12-29 (codex): [HF-30](docs/huo-fork/inbox.md) brings decisions, proposals, read marks, snooze and notification links to the pilot. Tabs share a single alert in the signed-in rehearsal.

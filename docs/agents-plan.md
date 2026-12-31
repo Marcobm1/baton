@@ -593,9 +593,9 @@ failed or blocked, no turn answered it yet, the mandate has `allowed_replanning`
 valid and has a revision left. The turn runs in the background, outside the objective's lock
 (Stop never waits for it): one read-only turn of the active lead through
 `ReadOnlyLeadAdapter.propose_amendment`, with the same host-made snapshots as the first plan
-(Town Hall shows only those the mandate's reads cover) and a context with the rules, the
-current plan in the reply's own JSON shape, the results and review verdicts (quoted, 300
-characters each) and the named checks. Its answer goes to
+(Town Hall shows only those the mandate's reads cover) the current plan, which Town
+Hall itself shows whole in the reply's own JSON shape, and a context with the rules, the results and
+review verdicts (quoted, 300 characters each) and the named checks. Its answer goes to
 `WorkflowCoordinator.propose_amendment`, which refuses a wider grant, a stale plan or epoch, a
 task cap and a revision past the cap, and journals the refusal. Before that Huo puts back
 the accepted and attempted tasks the lead left out (they already ran; Town Hall refuses an

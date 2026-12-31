@@ -43,9 +43,11 @@ def main() -> int:
         return 2
     agent = args[args.index("--agent") + 1] if "--agent" in args else ""
     model = args[args.index("-m") + 1] if "-m" in args else ""
-    prompt = args[-1]
+    # A colleague's prompt arrives on stdin and its answer is read as JSON events; a worker's is the last argument.
+    events = "--format" in args
+    prompt = sys.stdin.read() if events else args[-1]
     with open(log, "a", encoding="utf-8") as f:
-        f.write(json.dumps({"args": args[:-1], "config": config}) + "\n")
+        f.write(json.dumps({"args": args if events else args[:-1], "config": config}) + "\n")
 
     if agent not in config.get("agents", {}):
         print(f"Agent {agent!r} not found", file=sys.stderr)
@@ -61,12 +63,15 @@ def main() -> int:
     cited = sorted(set(re.findall(r'"evidence_id": "(ev:[^"]+)"', prompt)))
     if cited:
         criteria = sorted(set(re.findall(r'"criterion_id": "([^"]+)"', prompt)))
-        print(json.dumps({"summary": "Checked against the host evidence.", "findings": [
-            {"criterion_id": c, "passed": True, "evidence_ids": cited, "summary": "ok"} for c in criteria]}))
+        answer = json.dumps({"summary": "Checked against the host evidence.", "findings": [
+            {"criterion_id": c, "passed": True, "evidence_ids": cited, "summary": "ok"} for c in criteria]})
     elif answer_file:
-        print(pathlib.Path(answer_file).read_text(encoding="utf-8"))
+        answer = pathlib.Path(answer_file).read_text(encoding="utf-8")
     else:
-        print(REPORT)
+        answer = REPORT
+    if events:
+        answer = json.dumps({"type": "text", "part": {"type": "text", "id": "p1", "messageID": "m1", "text": answer}})
+    print(answer)
     return 0
 
 

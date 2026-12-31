@@ -16,6 +16,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, StreamingResponse
 from townhall import Participant, SessionConfig, render_markdown
+from townhall.scheduler import check_schedule
 
 from .. import aides, chat_debate, chat_work, quotas, secret_scrub, team_history
 from ..chat_history import VALID_AGENTS
@@ -27,6 +28,7 @@ from ..task_models import opencode_groups, readable_model_name
 from ..townhall_bridge import (
     DEFAULT_GUEST_POOL,
     DEFAULT_TURN_TIMEOUT_SECONDS,
+    MAX_DEBATE_SECONDS,
     MAX_PARTICIPANTS,
     MAX_TURN_TIMEOUT_SECONDS,
     MIN_PARTICIPANTS,
@@ -36,12 +38,12 @@ from ..townhall_bridge import (
     build_core_participants,
     build_participants,
     build_schedule_spec,
+    clamp_debate_limit,
     clamp_turn_timeout,
     format_provider_quotas,
     pick_strong_model,
     resolve_moderator_id,
     short_time,
-    total_seconds,
 )
 from ..sse import PING
 from ..tongue import under
@@ -53,7 +55,6 @@ _log = logging.getLogger(__name__)
 CATALOG_TTL = 30
 SESSION_PAGE = 6
 OBJECTIVE_PAGE = 8
-DEBATE_SECONDS = 600        # what the forms start with
 
 _DEMO_MODELS: dict[str, list[dict[str, str]]] = {
     "claude-code": [
@@ -112,11 +113,11 @@ def _folder_key_for_workspace(ctx: AppContext, workspace: str) -> str:
 def _ends(ctx: AppContext, sid: str) -> str:
     """TC-14: until when the debate runs, and the synthesis at the latest. "" when Huo is not running it."""
     active = ctx.townhall.get_active(sid)
-    if active is None or active.done or not active.closes_at:
+    if active is None or active.done or not active.ends_by:
         return ""
     # Up to the whole minute: "14:05" is said of what can last until 14:05:00, not until 14:05:50.
     at, by = (time.strftime("%H:%M", time.localtime(math.ceil(moment / 60) * 60)) for moment in (active.closes_at, active.ends_by))
-    return ctx.t["th_limits_live"].format(at=at, by=by)
+    return ctx.t["th_limits_live" if active.closes_at else "th_limits_live_none"].format(at=at, by=by)
 
 
 def _folder_names(ctx: AppContext) -> dict[str, str]:
@@ -397,9 +398,8 @@ async def render_townhall(
         turn_timeout_min=MIN_TURN_TIMEOUT_SECONDS,
         turn_timeout_max=MAX_TURN_TIMEOUT_SECONDS,
         turn_timeout_default=DEFAULT_TURN_TIMEOUT_SECONDS,
-        limits=ctx.t["th_limits"].format(debate=short_time(DEBATE_SECONDS), synthesis=short_time(DEFAULT_TURN_TIMEOUT_SECONDS),
-                                         total=short_time(total_seconds(DEBATE_SECONDS, DEFAULT_TURN_TIMEOUT_SECONDS))),
-        debate_seconds=DEBATE_SECONDS,
+        limits=ctx.t["th_limits_none"].format(turn=short_time(DEFAULT_TURN_TIMEOUT_SECONDS)),
+        debate_seconds_max=MAX_DEBATE_SECONDS,
         defaults=choices["defaults"],
         go_count=len(choices["go_models"]),
         oc_count=len(choices["oc_models"]),
@@ -428,7 +428,7 @@ async def townhall_create(
     mode: str = Form("council"),
     rounds: int = Form(1),
     max_turns: int = Form(6),
-    max_seconds: float = Form(600.0),
+    max_seconds: float = Form(0.0),
     turn_timeout_seconds: float = Form(DEFAULT_TURN_TIMEOUT_SECONDS),
     moderator: str = Form("0"),
     participant_provider: Annotated[list[str] | None, Form()] = None,
@@ -473,7 +473,7 @@ async def townhall_create(
         guest_pool=guest_pool,
         debate_rounds=max(0, min(3, int(rounds))),
         max_turns=max(2, min(30, int(max_turns))),
-        max_duration_seconds=max(10.0, min(3600.0, float(max_seconds))),
+        max_duration_seconds=clamp_debate_limit(max_seconds),
         turn_timeout_seconds=clamp_turn_timeout(turn_timeout_seconds),
         moderator_id=resolve_moderator_id(moderator, participants),
         language=ctx.lang,
@@ -598,7 +598,7 @@ async def start_chat_debate(request: Request, body: chat_debate.Start, ctx: AppC
             people = _with_efforts(ctx, build_participants(pairs), [p.effort for p in body.people], choices["catalogs"])
             cfg = SessionConfig(topic=body.topic.strip(), participants=people, mode=body.mode, workspace=workspace,
                                 guest_pool=[], debate_rounds=body.rounds, max_turns=body.turns,
-                                max_duration_seconds=DEBATE_SECONDS, turn_timeout_seconds=DEFAULT_TURN_TIMEOUT_SECONDS,
+                                turn_timeout_seconds=DEFAULT_TURN_TIMEOUT_SECONDS,
                                 moderator_id=people[body.moderator].id, language=ctx.lang, isolate_workspace=True)
             sid = _start_debate(ctx, cfg)
             # Keep the receipt before linking. A lost response must never pay for the same debate twice.
@@ -750,7 +750,7 @@ async def townhall_schedule_create(
     mode: str = Form("council"),
     interval_hours: float = Form(168.0),
     allowed_hours: str = Form(""),
-    max_seconds: float = Form(600.0),
+    max_seconds: float = Form(0.0),
     turn_timeout_seconds: float = Form(DEFAULT_TURN_TIMEOUT_SECONDS),
     moderator: str = Form("0"),
     participant_provider: Annotated[list[str] | None, Form()] = None,
@@ -794,6 +794,10 @@ async def townhall_schedule_create(
         allowed_hours=allowed_hours,
         language=ctx.lang,
     )
+    try:
+        check_schedule(spec)          # e.g. hours written so that it would never run
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
     await asyncio.to_thread(ctx.townhall.store.save_schedule, spec)
     return RedirectResponse("/townhall", status_code=303)
 

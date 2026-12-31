@@ -12,6 +12,7 @@ scripts; folders and repositories live under pytest's temporary directory.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import time
@@ -309,6 +310,26 @@ def test_folder_deletion_needs_a_readable_folder_and_a_positive_absence(tmp_path
 
     monkeypatch.setattr("baton.orchestration_review.os.lstat", denied)
     assert _status(ok, _deletion("docs/gone.md", FOLDER_RES)) == FindingStatus.UNRESOLVABLE_EVIDENCE
+
+
+def test_evidence_the_host_cuts_is_marked_so_no_approval_can_rest_on_it(tmp_path):
+    (tmp_path / "long.log").write_bytes(b"ok\n" * 100_000)
+    (tmp_path / "short.log").write_bytes(b"ok\n" * 30_000)
+    report = b"done\n" * 60_000
+    reader = HostEvidenceReader(kind=ResourceKind.WORK_FOLDER, root=tmp_path, commit_sha="", report=report,
+                                checks=lambda name: report)
+
+    def resolved(evidence_id, locator, kind=EvidenceKind.ARTIFACT, **check):
+        raw = report if check or locator == "worker-report" else (tmp_path / locator).read_bytes()
+        found = reader.resolve(EvidenceItem(evidence_id, kind, locator, hashlib.sha256(raw).hexdigest(), "huo-local",
+                                            FOLDER_RES, AttemptKey(OBJECTIVE, "t", 1), **check))
+        assert found.usable
+        return found.truncated
+
+    assert resolved("ev:1", "long.log") is True and resolved("ev:2", "short.log") is False
+    assert resolved("ev:report:r1", "worker-report") is True
+    assert resolved("ev:3", "tests", EvidenceKind.CHECK, check_name="tests", input_revision="r",
+                    observed_outcome="pass") is True
 
 
 def test_repository_deletion_needs_the_recorded_commit(tmp_path):

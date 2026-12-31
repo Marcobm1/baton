@@ -1,6 +1,6 @@
 # Huo 2.0 | Resume work here
 
-Last edited 2026-12-29 by Codex. Read AGENTS.md and STATUS.md first.
+Last edited 2026-12-31 by Claude Code. Read AGENTS.md and STATUS.md first.
 STATUS.md owns priorities. This file records the state of the UI work at
 the last edit. Check the actual branch heads, reviews and CI before acting.
 
@@ -712,7 +712,19 @@ It also mends `chat_history.around` (HX-36): a mark in the middle of a line took
 
 Tests: `tests/test_tc17_team_history.py`.
 
+## HX-146 | Long debates are not cut
+
+Town Hall moved to `67a9a400`. Answers have 10 minutes by default and a debate has no limit of its own unless Marco
+writes one ([why](townhall.md#long-debates-hx-146-2026-12-31)). `ActiveTownHall.begin(config)` asks Town Hall's
+`longest_run` for the latest end, `clamp_debate_limit` reads the form (empty or 0 = no limit), and contained colleagues
+declare `max_prompt_chars`. `HostEvidenceReader` marks what it cuts, and the lead's amendment no longer carries the plan
+twice, because Town Hall shows it whole. Open: a live debate with the real CLIs after the update (Marco).
+Tests: `tests/test_tc14_time_limits.py`, `tests/test_hu08_containment.py`, `tests/test_hu09_publication.py`.
+
 ## TC-14 | How long a debate can take
+
+HX-146 changed the numbers: no round starts after the limit, and up to two more turns can follow it.
+
 
 "Total limit" was not the total: it closes the debate, and the moderator's synthesis is one more turn with its own limit
 (`engine.py` gives it the whole turn even when the debate used all its time). The field is now "Debate limit", both forms

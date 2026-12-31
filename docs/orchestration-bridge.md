@@ -122,6 +122,9 @@ colleague other than the worker, from a different provider, reviews it with
 Town Hall's AI-02 `EvidenceReviewer`; a pass must cite evidence, and errors
 fail closed. Each verdict is a journal note, so after a restart the same result
 gets the same verdict without asking again. The page shows it on each attempt.
+Since 2026-12-31 (HX-146) a pass that cites evidence the reviewer did not see whole is
+refused. A prompt takes about 200,000 characters in all, and the host marks what it cuts past
+256 KB, so a very large diff or log has to be split into smaller tasks.
 
 **Prompt-only colleagues** (`baton/colleague_transport.py`). Since HU-07 Town
 Hall refuses a colleague turn (plan or review) unless the transport gives the

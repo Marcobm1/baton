@@ -1436,5 +1436,6 @@ Full text of what `STATUS.md` now keeps as one line or no longer lists.
 ## Archived from STATUS.md on 2026-12-31 (baton status compact)
 
 ### Log
+- 2026-12-29 (codex): [HF-32](huo-fork/helpers.md) adds helper homes, separate notes and drafts, skills, optional reminders and Shift Left to the pilot. Helpers and Inbox share a proposal and its undo action.
 - 2026-12-29 (codex): [HF-31](huo-fork/tasks.md) adds task history, queue ordering, new tasks, retries and replay to the pilot. Rehearsal writes check the queue revision. The HX-63 browser test waits for the redrawn chart to report its height before opening full screen.
 - 2026-12-29 (codex): [HF-30](docs/huo-fork/inbox.md) brings decisions, proposals, read marks, snooze and notification links to the pilot. Tabs share a single alert in the signed-in rehearsal.

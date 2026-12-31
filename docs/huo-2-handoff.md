@@ -2836,10 +2836,30 @@ nine dedicated browser cases and the local 60-image gallery at mobile
 and desktop widths including light, dark and large text in forced colors.
 All 675 pilot cases passed together.
 
-HF-36 follows HF-22. Port settings search, sections, keyboard configuration,
-device pairing, read-only access and shell preferences. Hide unsupported
-controls. Test deep links, lost access, revoke and high contrast. Keep
-cloud enrolment, provider secrets and guest links out of scope.
+## HF-36 | Settings and access (2026-12-31)
+
+[Baton #629](https://github.com/Marcobm1/baton/pull/629) merged HF-35 at
+`1dd2dcf1`. The branch also includes the Town Hall changes from
+[#630](https://github.com/Marcobm1/baton/pull/630) at `3bce8150`.
+Both HF-36 branches use `codex/hf36-settings`.
+[Client #33](https://github.com/Marcobm1/huo-client/pull/33) builds on #32.
+Baton pins `9650470b5cd5315ce8b4f0c6a1ef4c5819dd647e`. Keep the fork stack
+open and merge Baton only after all five checks pass.
+
+[Settings and access](huo-fork/settings.md) reuse upstream search ranking,
+keyboard navigation and section controls. Open Alt+S, find a setting,
+remap Projects, reload and reset. In Devices, approve a read-only sample
+request and revoke it from a second tab. The signed-in rehearsal requires
+`access=True`. A stale write must wait for a fresh read and a new action.
+No real device is paired, no guest link is created and the live app is
+unchanged. Verified the build, 365 Node tests, 18 contract tests, 11
+dedicated browser cases and the local gallery with 78 images. HF-09 now
+selects the exact command button to distinguish it from its shortcut editor.
+
+HF-37 follows HF-36. Port usage, models and ranking using the original
+charts and tables with Huo quota windows, history, model inventory,
+overrides, delegation ratings and evidence. Check missing data, resets,
+local models and translated 5% labels. Keep the even-pace decision open.
 
 ## Update protocol
 

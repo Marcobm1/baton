@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Bring settings and access to the pilot (HF-36)"
+next: "Bring usage, models and ranking to the pilot (HF-37)"
 updated: 2026-12-31
 updated_by: codex
 open_source: true
@@ -27,10 +27,10 @@ links:
 
 ## Next
 ### Client pilot (HF)
-- [ ] [HF-36] Bring settings and access to the pilot (after: HF-22)
-  [Plan](docs/huo-fork.md). Port search, sections, keyboard configuration, device pairing, read-only access and shell preferences. Hide unsupported controls. Test a direct link, lost access, revoke and high contrast. Exclude cloud enrolment, provider secrets and guest links.
+- [ ] [HF-37] Bring usage, models and ranking to the pilot (after: HF-36)
+  [Plan](docs/huo-fork.md). Use upstream charts and tables for reported usage, resets, model inventory, overrides and delegation ratings with evidence. Check missing data, local models and translated 5% labels. Leave the even-pace decision open.
   Repo: Marcobm1/huo-client
-  Recommended: codex, gpt-6.2-sol, high
+  Recommended: codex, gpt-6.3-astra, high
 ### Huo 2.0 (HX)
 - [ ] [HX-34] (Marco) Live check of the night of 2026-12-22, with the real Claude Code and Codex
   [Checks](docs/task-notes.md#hx-34)
@@ -146,9 +146,9 @@ links:
 - 2026-12-23 (Marco): the logo is the green flame with the tail of a message and two eyes; every size comes from `huo-icon.svg` ([design](docs/design.md)).
 
 ## Log
+- 2026-12-31 (codex): [HF-36](docs/huo-fork/settings.md) adds settings search, keyboard and window preferences, and simulated device access with read-only pairing, expiry and revocation.
 - 2026-12-31 (codex): [HX-147](docs/townhall.md#hx-147-live-check) passed all seven live turns and displayed the deadline. A separate simulated turn finished after 128 seconds.
 - 2026-12-31 (claude-code): HX-146 moves to the current Town Hall. Debates keep every round and long prompts arrive whole, also in the sandbox. Approvals need evidence seen whole. No model calls.
 - 2026-12-30 (codex): [HF-35](docs/huo-fork/learning.md) adds Learn, review, notes and Readings to the pilot. Reading and answering have separate counters. The isolated exercise, hints and Python check use samples.
 - 2026-12-30 (codex): [HF-34](docs/huo-fork/schedules.md) adds a shared schedule form, a fixed clock and run history to separate task, reminder and workflow pages. The rehearsal simulates webhook recovery.
 - 2026-12-29 (codex): [HF-33](docs/huo-fork/town-hall.md) brings debate history, partial replies, dissent, goals and simulated schedules to Town Hall. Recommendations cannot start work.
-- 2026-12-29 (codex): [HF-32](docs/huo-fork/helpers.md) adds helper homes, separate notes and drafts, skills, optional reminders and Shift Left to the pilot. Helpers and Inbox share a proposal and its undo action.

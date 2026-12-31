@@ -641,3 +641,4 @@ to these IDs; agents do not need to read it.
 - [x] [HF-34] 2026-12-30 Bring [schedules and workflows](huo-fork/schedules.md) to the pilot (after: HF-31)
 - [x] [HF-35] 2026-12-30 [Bring Learn and Readings to the pilot](huo-fork/learning.md) (after: HF-29)
 - [x] [HF-36] 2026-12-31 [Bring settings and access to the pilot](huo-fork/settings.md) (after: HF-22)
+- [x] [HF-37] 2026-12-31 [Bring usage, models and ranking to the pilot](huo-fork/usage.md) (after: HF-36)

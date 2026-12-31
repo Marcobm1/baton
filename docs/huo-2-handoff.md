@@ -2856,10 +2856,27 @@ unchanged. Verified the build, 365 Node tests, 18 contract tests, 11
 dedicated browser cases and the local gallery with 78 images. HF-09 now
 selects the exact command button to distinguish it from its shortcut editor.
 
-HF-37 follows HF-36. Port usage, models and ranking using the original
-charts and tables with Huo quota windows, history, model inventory,
-overrides, delegation ratings and evidence. Check missing data, resets,
-local models and translated 5% labels. Keep the even-pace decision open.
+## HF-37 | Usage, models and ranking (2026-12-31)
+
+[Baton #632](https://github.com/Marcobm1/baton/pull/632) merged HF-36 at
+`80b191ce`. Both HF-37 branches use `codex/hf37-usage`.
+[Client #34](https://github.com/Marcobm1/huo-client/pull/34) builds on #33.
+Baton pins `36643b52783bb5e0a3351dc6009f010e66e7dc45`. Keep the fork stack
+open and merge Baton only after all five checks pass.
+
+[Usage, models and ranking](huo-fork/usage.md) reuse the provider chart,
+share bar, quota bars and tables. Compare the 5% window, a pending reset
+and a missing report. Check that prices only affect estimates. Rate one
+delegation and inspect its evidence from a second tab. The signed-in
+rehearsal requires `usage=True`. Only invented data is used. Keep the
+even-pace decision open and the existing app in place. Verified the build,
+381 Node tests, 13 contract cases, 12 dedicated browser cases and the
+local gallery with 71 images. All 729 pilot cases passed together.
+
+HF-38 follows HF-36. Move process inspection, diagnostics, tools, MCP,
+storage, cleaning and update status into shared panels. Explain unavailable
+actions, check fresh consent for risky operations and preserve the updater
+and key policies.
 
 ## Update protocol
 

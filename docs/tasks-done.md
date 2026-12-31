@@ -644,3 +644,4 @@ to these IDs; agents do not need to read it.
 - [x] [HF-37] 2026-12-31 [Bring usage, models and ranking to the pilot](huo-fork/usage.md) (after: HF-36)
 - [x] [HF-38] 2026-12-31 [Bring machines and tools to the pilot](huo-fork/machines.md) (after: HF-36)
 - [x] [HF-39] 2026-12-31 Integrate the pilot with the [Windows wrapper](huo-fork/windows.md) (after: HF-22, HF-36)
+- [x] [HF-40] 2026-12-31 [Rehearse Android and PWA integration](huo-fork/mobile.md) (after: HF-22, HF-36)

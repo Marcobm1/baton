@@ -57,6 +57,12 @@ text areas, step marks and detail sections for Huo's lessons, reviews,
 notes and reading log. The reading column stays at most 46 rem wide.
 The pilot runs on examples. The live course and project links stay separate.
 
+The [mobile rehearsal](huo-fork/mobile.md) keeps the shared sidebar,
+chat pane, composer, menus and settings. Huo supplies the existing Android
+bridge and web share target. Browser tests simulate the keyboard and
+native replies while the original service worker handles the share.
+Delivery uses opaque sample receipts. Physical acceptance remains open.
+
 The [Windows rehearsal](huo-fork/windows.md) reuses the upstream overlay,
 chat header, menu and settings layout. Huo keeps its Windows preload, tray,
 native edit menu, notices and updater. The hosted Windows check uses the

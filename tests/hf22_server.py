@@ -64,7 +64,7 @@ class Preview:
 def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=False, pulls=False,
               terminal=False, browser=False, projects=False, inbox=False, inbox_clock=None, tasks=False,
               helpers=False, schedules=False, automations=False, learning=False, access=False, usage=False,
-              machines=False, machines_clock=None, desktop=False):
+              machines=False, machines_clock=None, desktop=False, mobile=False):
     """Run only under the test harness with lifespan off, bound to loopback."""
     root = Path(mkdtemp(prefix="hf22-", dir=tmp_path))
     settings = Settings(data_dir=root / "data", self_update=False, lang=language, terminal=False,
@@ -72,7 +72,7 @@ def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=F
                         chat_scratch=str(root / "scratch"),
                         access_key=secrets.token_urlsafe(32))
     # Even a disabled updater normally asks Git for the server build at startup.
-    disable_sealer = projects or inbox or tasks or helpers or schedules or automations or learning or access or usage or machines or desktop
+    disable_sealer = projects or inbox or tasks or helpers or schedules or automations or learning or access or usage or machines or desktop or mobile
     with ExitStack() as stack:
         if review or git or pulls or terminal or browser or disable_sealer:
             stack.enter_context(patch.object(web.SelfUpdate, "git", return_value=""))
@@ -158,12 +158,21 @@ def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=F
 
         add_machines(app, preview, clock=machines_clock)
 
+    if mobile:
+        if desktop:
+            raise ValueError("Choose one shell per rehearsal")
+        from hf40_fixture import add_mobile, landing
+
+        add_mobile(app, preview)
+
     @app.get("/pilot/")
     async def entry(request: Request, thread: str = ""):
         snapshot = preview.active
         path = "/chat?thread=" + thread if re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", thread) else "/chat"
         if snapshot is None:
             return RedirectResponse(path, status_code=303, headers={"Cache-Control": "no-store"})
+        if mobile and thread and path != "/chat":
+            path += "&amp;classic=1"
         # The same bounded return route must work if the browser blocks the script.
         index = snapshot.files["index.html"].replace(b'<a href="/chat">', f'<a href="{path}">'.encode())
         if files:
@@ -215,6 +224,16 @@ def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=F
             index = index.replace(b"</head>", meta.encode() + b"</head>")
         if desktop and ctx.auth_enabled and not getattr(request.state, "looks", False):
             index = index.replace(b"</head>", b'<meta name="huo-windows" content="1"></head>')
+        if mobile and ctx.auth_enabled and not getattr(request.state, "looks", False):
+            meta = (f'<meta name="huo-mobile" content="{escape(ctx.csrf_token)}">'
+                    '<link rel="manifest" href="/manifest.webmanifest">')
+            response = serve({"index.html": index.replace(b"</head>", meta.encode() + b"</head>")}, "index.html")
+            # Android's built-in share form targets the existing worker. Without it
+            # the POST is still rejected before the app can read any form data.
+            policy = response.headers["Content-Security-Policy"]
+            response.headers["Content-Security-Policy"] = policy.replace(
+                "form-action 'none'", f"form-action {request.url.scheme}://{request.url.netloc}/share")
+            return response
         return serve({"index.html": index}, "index.html")
 
     @app.get("/pilot/{release}/assets/{name}")
@@ -236,6 +255,12 @@ def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=F
         # A rehearsal cannot launch agents, start an updater or use any other write action.
         # Authentication, cookie renewal, logout, CSRF and all history reads still go through Baton.
         path = request.url.path
+        if mobile and preview.active:
+            if target := landing(request):
+                return target
+            # Retain the original pairing form and its login CSRF / origin checks.
+            if (path == "/pair" and request.method in ("GET", "POST")) or (path == "/sw.js" and request.method == "GET"):
+                return await call_next(request)
         if request.method == "POST" and path in ("/login", "/logout"):
             return await call_next(request)
         save = files and request.method == "POST" and path == "/pilot/api/files/save"
@@ -250,7 +275,8 @@ def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=F
         automation_action = automations and request.method == "POST" and path == "/pilot/api/automations"
         learning_action = learning and request.method == "POST" and path == "/pilot/api/learning"
         private_path = ((access and path == "/pilot/api/access") or (usage and path == "/pilot/api/usage")
-                        or (machines and path == "/pilot/api/machines"))
+                        or (machines and path == "/pilot/api/machines")
+                        or (mobile and path == "/pilot/api/mobile-receipt"))
         pull_action = pulls and request.method == "POST" and re.fullmatch(
             r"/pilot/api/pulls/[1-9][0-9]{0,7}/do/[a-z]+", path
         )
@@ -261,14 +287,17 @@ def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=F
         ):
             return Response(status_code=405)
         history = re.fullmatch(r"/api/chat-threads(?:/[\w-]+(?:/card)?)?", path)
-        # The Windows shell owns the tray count and notifications. Use the existing
+        # Native shells own the badge and notifications. Use the existing
         # authenticated feed from this temporary profile, even in a pop-out.
-        shell_feed = desktop and preview.active is not None and path == "/api/app/feed"
+        shell_feed = (desktop or mobile) and preview.active is not None and path == "/api/app/feed"
         if not (history or shell_feed or path.startswith(("/pilot/", "/static/"))
                 or path in ("/login", "/chat", "/healthz", "/manifest.webmanifest")):
             return Response(status_code=404)
         if path == "/chat":
-            if request.query_params.keys() - {"thread", "agent", "switch"}:
+            allowed = {"thread", "agent", "switch"}
+            if mobile and request.query_params.getlist("classic") == ["1"]:
+                allowed.add("classic")
+            if request.query_params.keys() - allowed:
                 return Response(status_code=400)
             request.state.chat_preview = preview.active is not None
         pin = request.headers.get("X-Huo-Pilot")

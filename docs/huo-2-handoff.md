@@ -2911,10 +2911,30 @@ All 23 focused width, session and bridge cases passed after the fix,
 including both pop-out variants. Rechecked the gallery at 390 and 1440 px
 in both themes and palettes. Electron runs only in the hosted Windows job.
 
-HF-40 depends on HF-22 and HF-36. Test the mobile stack, keyboard and
-safe areas with browser fixtures. Keep pairing, Back, links, sharing,
-offline delivery, wake and notices. Leave physical Android acceptance
-to the owner and do not start an emulator.
+## HF-40 | Android and installed web app (2026-12-31)
+
+[Baton #635](https://github.com/Marcobm1/baton/pull/635) merged HF-39 at
+`715fd8a7`. Both HF-40 branches use `codex/hf40-mobile`.
+[Client #37](https://github.com/Marcobm1/huo-client/pull/37) builds on #36.
+Baton pins `26844bbf5214545080d0083366eb7430e4dad392`. Keep the fork stack
+open. Merge Baton only after all six checks pass, including windows-pilot.
+
+The [mobile rehearsal](huo-fork/mobile.md) uses `mobile=True` and a temporary
+signed-in profile. The existing worker handles sharing and offline recovery.
+The native bridge, keyboard and safe insets are simulated. Receipt retries
+keep text and files in the browser. The installed apps, update policy and
+network access stay unchanged.
+
+Local checks passed for the web build, portable client, 415 Node cases,
+5,017 general tests and 789 pilot cases. A final run of 96 focused checks
+includes all 13 mobile contract cases and 13 browser cases, with previous
+Android versions and offline startup added after the full run. Reviewed
+the local gallery and checked its controls at 390 and 1440 px. Physical
+Android acceptance is HF-45, pending an opt-in build.
+
+HF-41 audits the feature inventory against the build. Check the dependencies
+in STATUS.md and publish the supported routes, compatibility paths,
+deliberate omissions and defects before the HF-42 release rehearsal.
 
 ## Update protocol
 

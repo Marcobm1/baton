@@ -1,5 +1,7 @@
 # Everything T3 Code does, in Huo
 
+For the isolated client, see the [HF-41 review of all 662 original rows](huo-fork/parity.md). The historical tables below describe the earlier app.
+
 On 2026-12-22 Marco asked for all of T3 Code's functions in Huo. Five readers compared T3 Code (`1e3b5b8d`, MIT) with Huo
 (`7deeb0d`), feature by feature: 662 rows in [composer and conversation](t3code-parity/a-composer.md),
 [conversations and notices](t3code-parity/b-conversations.md), [panel, git and projects](t3code-parity/c-panel-git.md),

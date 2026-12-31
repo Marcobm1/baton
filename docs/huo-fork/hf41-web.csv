@@ -1,0 +1,116 @@
+file,owner,destination,result,reason
+_chat.settings.appearance.tsx,HF-05,#settings/appearance,working,Neutral and Huo palettes with light and dark modes.
+_macros.html,HF-06,#chat,partial,Common controls use the fork adapters. Classic macros still serve the original pages.
+error.html,HF-06,#chat,partial,Missing fragments show recovery. HTTP error pages still belong to classic.
+__root.tsx,HF-07,#chat,working,One workspace owns navigation and the adjustable rail in each build.
+_chat.$environmentId.$threadId.tsx,HF-07,#chat,partial,History links resolve within Huo. Upstream environment URLs and live writes are separate.
+_chat.index.tsx,HF-07,#chat,working,One workspace owns navigation and the adjustable rail in each build.
+_chat.tsx,HF-07,#chat,working,One workspace owns navigation and the adjustable rail in each build.
+threads.$environmentId.$threadId.tsx,HF-07,#chat,partial,History links resolve within Huo. Upstream environment URLs and live writes are separate.
+_rail.html,HF-07,#chat,working,One workspace owns navigation and the adjustable rail in each build.
+base.html,HF-07,#chat,working,One workspace owns navigation and the adjustable rail in each build.
+chat.html,HF-07,#chat,partial,History links resolve within Huo. Upstream environment URLs and live writes are separate.
+_chat.settings.archived.tsx,HF-08,#chat,partial,Search and archive exist. Temporary edits reset on reload.
+_chat.settings.threads.tsx,HF-08,#chat,partial,Search and archive exist. Temporary edits reset on reload.
+_threads.html,HF-08,#chat,partial,Search and archive exist. Temporary edits reset on reload.
+_chat.settings.keybindings.tsx,HF-09,#settings/shortcuts,working,Searchable bindings support conflict checks and reset.
+diagram_frame.html,HF-12,#chat,working,The renderer provides diagram and source controls.
+visual_frame.html,HF-12,#chat,partial,Safe answer rendering has a separate boundary for active content.
+_chat.draft.$draftId.tsx,HF-13,#chat,partial,The editor handles drafts and sample agent choices. Sends use rehearsal data.
+_chat.new.tsx,HF-13,#chat,partial,The editor handles drafts and sample agent choices. Sends use rehearsal data.
+_agents.html,HF-13,#chat,partial,The editor handles drafts and sample agent choices. Sends use rehearsal data.
+_model_picker.html,HF-14,#chat,working,The shared picker searches models and selects supported effort.
+_chat.settings.providers.tsx,HF-15,#settings,partial,Account checks use simulated host and container results. Real CLI checks stay in classic.
+welcome.tsx,HF-15,#settings,partial,Account checks use simulated host and container results. Real CLI checks stay in classic.
+_agent_accounts.html,HF-15,#settings,partial,Account checks use simulated host and container results. Real CLI checks stay in classic.
+_chat.settings.voice.tsx,HF-19,#chat,partial,Media controls require explicit browser permission. Provider configuration stays separate.
+_voice.html,HF-19,#chat,partial,Media controls require explicit browser permission. Provider configuration stays separate.
+_chat_debate.html,HF-20,#chat,partial,Chat proposals open a simulated debate and transcript.
+_chat.settings.diffs.tsx,HF-24,#changes,partial,Review has layout toggles. Dedicated diff preferences are incomplete.
+_chat.settings.projects.tsx,HF-25,#projects,partial,Project choices and worktree previews stop before host changes.
+_chat.settings.worktrees.tsx,HF-25,#projects,partial,Project choices and worktree previews stop before host changes.
+_chat.issues.tsx,HF-26,#issues,partial,Sample issue details have no live forge connection.
+_chat.pull-requests.tsx,HF-26,#pulls,partial,Review files and patches in example pull requests. Live reviews stay in classic.
+_pr_files.html,HF-26,#pulls,partial,Review files and patches in example pull requests. Live reviews stay in classic.
+_pr_patch.html,HF-26,#pulls,partial,Review files and patches in example pull requests. Live reviews stay in classic.
+pulls.html,HF-26,#pulls,partial,Review files and patches in example pull requests. Live reviews stay in classic.
+projects.$projectKey.tsx,HF-29,#projects,partial,Browse sample projects and status. Repository mutations remain with classic.
+project.html,HF-29,#projects,partial,Browse sample projects and status. Repository mutations remain with classic.
+projects.html,HF-29,#projects,partial,Browse sample projects and status. Repository mutations remain with classic.
+inbox.html,HF-30,#inbox,partial,Review sample proposals. Production decisions stay in classic.
+_execution.html,HF-31,#tasks,partial,The queue uses sample jobs and results. Real execution stays with the original service.
+_failed_logs.html,HF-31,#tasks,partial,The queue uses sample jobs and results. Real execution stays with the original service.
+_race.html,HF-31,classic,missing,The full race comparison still needs a client view.
+task.html,HF-31,#tasks,partial,The queue uses sample jobs and results. Real execution stays with the original service.
+task_new.html,HF-31,#tasks,partial,The queue uses sample jobs and results. Real execution stays with the original service.
+tasks.html,HF-31,#tasks,partial,The queue uses sample jobs and results. Real execution stays with the original service.
+aides.html,HF-32,#helpers,partial,Profiles and notes use isolated records. Classic keeps the real notebook.
+notes.html,HF-32,#helpers,partial,Profiles and notes use isolated records. Classic keeps the real notebook.
+orchestration.html,HF-33,#townhall,partial,Team views use a simulated run. Production coordination stays with classic.
+orchestration_live.html,HF-33,#townhall,partial,Team views use a simulated run. Production coordination stays with classic.
+townhall.html,HF-33,#townhall,partial,Example debates include history and transcripts without live models.
+townhall_detail.html,HF-33,#townhall,partial,Example debates include history and transcripts without live models.
+townhall_history.html,HF-33,#townhall,partial,Example debates include history and transcripts without live models.
+_chat.settings.scheduled-tasks.tsx,HF-34,#recurring,partial,Sample schedules and chat reminders share navigation. The real scheduler stays in classic.
+_chat.workflows.tsx,HF-34,#workflows,partial,Demonstration runs and retries omit general editing and external delivery.
+_scheduled_tabs.html,HF-34,#recurring,partial,Sample schedules and chat reminders share navigation. The real scheduler stays in classic.
+flows.html,HF-34,#workflows,partial,Demonstration runs and retries omit general editing and external delivery.
+recurring.html,HF-34,#recurring,partial,The pilot simulates due slots without scheduling real jobs.
+_learn.html,HF-35,#learn,partial,Sample lessons and readings exercise navigation. Real progress and helpers stay in classic.
+_learn_answer.html,HF-35,#learn,partial,Sample lessons and readings exercise navigation. Real progress and helpers stay in classic.
+_learn_help.html,HF-35,#learn,partial,Sample lessons and readings exercise navigation. Real progress and helpers stay in classic.
+_learn_log.html,HF-35,classic,missing,Reading model selection and PDF inputs still use classic.
+_learn_log_asks.html,HF-35,classic,missing,Reading questions and answer history still use classic.
+_learn_quiz.html,HF-35,#learn,partial,Sample lessons and readings exercise navigation. Real progress and helpers stay in classic.
+_learn_top.html,HF-35,#learn,partial,Sample lessons and readings exercise navigation. Real progress and helpers stay in classic.
+learn.html,HF-35,#learn,partial,Sample lessons and readings exercise navigation. Real progress and helpers stay in classic.
+learn_entry.html,HF-35,#learn,partial,Sample lessons and readings exercise navigation. Real progress and helpers stay in classic.
+learn_library.html,HF-35,#learn,partial,Sample lessons and readings exercise navigation. Real progress and helpers stay in classic.
+learn_part.html,HF-35,#learn,partial,Sample lessons and readings exercise navigation. Real progress and helpers stay in classic.
+learn_reading.html,HF-35,#learn,partial,Sample lessons and readings exercise navigation. Real progress and helpers stay in classic.
+learn_readings.html,HF-35,#learn,partial,Sample lessons and readings exercise navigation. Real progress and helpers stay in classic.
+learn_review.html,HF-35,#learn,partial,Sample lessons and readings exercise navigation. Real progress and helpers stay in classic.
+learn_session.html,HF-35,#learn,partial,Sample lessons and readings exercise navigation. Real progress and helpers stay in classic.
+learn_subject.html,HF-35,#learn,partial,Sample lessons and readings exercise navigation. Real progress and helpers stay in classic.
+learn_topic.html,HF-35,#learn,partial,Sample lessons and readings exercise navigation. Real progress and helpers stay in classic.
+_chat.settings.about.tsx,HF-36,#settings,missing,The full About screen still needs a client view.
+_chat.settings.access.tsx,HF-36,#settings/access,partial,Access and device changes are isolated demonstrations.
+_chat.settings.browser.tsx,HF-36,#settings,missing,A browser panel does not replace browser preferences.
+_chat.settings.chat.tsx,HF-36,#settings,partial,"Search, window and chat preferences cover a subset of the original options."
+_chat.settings.connections.tsx,HF-36,#settings,partial,Example accounts do not configure real connections or integrations.
+_chat.settings.devices.tsx,HF-36,#settings/access,partial,Access and device changes are isolated demonstrations.
+_chat.settings.general.tsx,HF-36,#settings,partial,"Search, window and chat preferences cover a subset of the original options."
+_chat.settings.integrations.tsx,HF-36,#settings,partial,Example accounts do not configure real connections or integrations.
+_chat.settings.open-source-licenses.tsx,HF-36,outside,superseded,Notices ship with each build. No separate upstream licence route is needed.
+_chat.settings.snap-shot.tsx,HF-36,#settings,missing,Snapshot and source control preferences are absent.
+_chat.settings.source-control.tsx,HF-36,#settings,missing,Snapshot and source control preferences are absent.
+_chat.settings.tsx,HF-36,#settings,partial,"Search, window and chat preferences cover a subset of the original options."
+pair.tsx,HF-36,/pair,partial,A mobile rehearsal can redeem a disposable invitation. Physical scanning is open.
+login.html,HF-36,/login,working,The signed-in package goes through the original Huo login handler.
+pair.html,HF-36,/pair,partial,A mobile rehearsal can redeem a disposable invitation. Physical scanning is open.
+settings.html,HF-36,#settings,partial,"Search, window and chat preferences cover a subset of the original options."
+_chat.usage.tsx,HF-37,#quotas,partial,Fixed usage reports exercise filters and limits. Live collection stays with classic.
+_charts.html,HF-37,#quotas,partial,Fixed usage reports exercise filters and limits. Live collection stays with classic.
+_usage.html,HF-37,#quotas,partial,Fixed usage reports exercise filters and limits. Live collection stays with classic.
+delegation.html,HF-37,#ranking,partial,Sample delegation scores do not include the full real ledger.
+delivery.html,HF-37,classic,missing,Delivery and evidence reports still require the original pages.
+evidence.html,HF-37,classic,missing,Delivery and evidence reports still require the original pages.
+models.html,HF-37,#models,partial,Inventory and prices are sample data.
+quotas.html,HF-37,#quotas,partial,Fixed usage reports exercise filters and limits. Live collection stays with classic.
+ranking.html,HF-37,#ranking,partial,Example ratings do not update live rankings.
+_chat.settings.diagnostics.tsx,HF-38,#machines,partial,"Diagnostic, maintenance and tool panels use examples. No host administration is attached."
+_chat.settings.maintenance.tsx,HF-38,#machines,partial,"Diagnostic, maintenance and tool panels use examples. No host administration is attached."
+_chat.settings.storage.tsx,HF-38,#machines,partial,"Diagnostic, maintenance and tool panels use examples. No host administration is attached."
+_chat.settings.tools.tsx,HF-38,#machines,partial,"Diagnostic, maintenance and tool panels use examples. No host administration is attached."
+inspection.html,HF-38,#machines,partial,"Diagnostic, maintenance and tool panels use examples. No host administration is attached."
+machines.html,HF-38,#machines,partial,"Diagnostic, maintenance and tool panels use examples. No host administration is attached."
+tools.html,HF-38,#machines,partial,"Diagnostic, maintenance and tool panels use examples. No host administration is attached."
+_chat.linked.$viaEnvironmentId.$linkedEnvironmentId.$linkedThreadId.tsx,HF-41,outside,deliberately excluded,Cross-environment upstream sessions are outside the Huo history boundary.
+_chat.settings.beta.tsx,HF-41,outside,deliberately excluded,Upstream beta and lab switches do not enable Huo features.
+_chat.settings.labs.tsx,HF-41,outside,deliberately excluded,Upstream beta and lab switches do not enable Huo features.
+_chat.settings.secrets.tsx,HF-41,outside,deliberately excluded,The client must not import provider credentials.
+approve-agent.tsx,HF-41,outside,deliberately excluded,Upstream host enrollment is separate from the opt-in Huo API.
+connect-agent.tsx,HF-41,outside,deliberately excluded,Upstream host enrollment is separate from the opt-in Huo API.
+connect.tsx,HF-41,outside,deliberately excluded,Upstream host enrollment is separate from the opt-in Huo API.
+guest.tsx,HF-41,outside,deliberately excluded,Guest links remain disabled by owner decision.
+wrapped.tsx,HF-41,outside,deliberately excluded,The upstream recap is outside the pilot.

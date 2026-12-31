@@ -645,3 +645,4 @@ to these IDs; agents do not need to read it.
 - [x] [HF-38] 2026-12-31 [Bring machines and tools to the pilot](huo-fork/machines.md) (after: HF-36)
 - [x] [HF-39] 2026-12-31 Integrate the pilot with the [Windows wrapper](huo-fork/windows.md) (after: HF-22, HF-36)
 - [x] [HF-40] 2026-12-31 [Rehearse Android and PWA integration](huo-fork/mobile.md) (after: HF-22, HF-36)
+- [x] [HF-41] 2026-12-31 [Audit the pilot against the feature inventory](huo-fork/parity.md) (after: HF-25, HF-26, HF-27, HF-28, HF-32, HF-33, HF-34, HF-35, HF-37, HF-38)

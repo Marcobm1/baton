@@ -2932,9 +2932,32 @@ Android versions and offline startup added after the full run. Reviewed
 the local gallery and checked its controls at 390 and 1440 px. Physical
 Android acceptance is HF-45, pending an opt-in build.
 
-HF-41 audits the feature inventory against the build. Check the dependencies
-in STATUS.md and publish the supported routes, compatibility paths,
-deliberate omissions and defects before the HF-42 release rehearsal.
+## HF-41 | Pilot parity audit (2026-12-31)
+
+[Baton #636](https://github.com/Marcobm1/baton/pull/636) merged HF-40 at
+`d055ab4f`. Both HF-41 branches use `codex/hf41-parity`.
+[Client #38](https://github.com/Marcobm1/huo-client/pull/38) builds on [#37](https://github.com/Marcobm1/huo-client/pull/37).
+Baton pins `c7fe11e6b3df5d6112960bfa0d83d455b951e755`. Keep the fork stack
+open and merge Baton only after all six checks pass.
+
+The [feature register](huo-fork/parity.md) reconciles 662 historical
+rows, 115 route and template files and 464 method/path pairs. All 20
+destinations opened in both builds at 390 and 1440 px in both modes.
+The six served files and notices match HF-40. No live services were
+connected. The quota chip, send limits, durable history changes, real
+adapters and visual matching remain open. No cutover or device approval.
+
+Local checks passed for 417 Node tests, both builds, the sealed package,
+799 pilot cases and 108 final focused cases. The private gallery opened
+all 188 images with responsive layout, keyboard navigation and zoom at
+390 and 1440 px. The general run had one delayed Chromium profile cleanup on
+Windows after 5,016 passes. That module passed alone (10 passed, two
+skipped). Keep the original assertion.
+
+HF-42 rehearses signed-in fallback, stale and old clients, self-update
+and offline rollback while a synthetic job continues on a disposable
+profile. The [open defects](huo-fork/parity.md#open-defects-and-acceptance-gates)
+and HF-45 physical check still need review before any switch.
 
 ## Update protocol
 

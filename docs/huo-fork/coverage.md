@@ -1,6 +1,6 @@
 # Inventory and migration register
 
-[Proposal](../huo-fork.md) · [Code comparison](sources.md) · [All Huo operations](routes.csv)
+[Proposal](../huo-fork.md) · [Code comparison](sources.md) · [All Huo operations](routes.csv) · [HF-41 results and open defects](parity.md)
 
 ## Scope and method
 
@@ -193,7 +193,7 @@ Read the registered `ROUTERS` and the metadata of the declared endpoints from th
 
 ## Historical features to recheck
 
-The [earlier audit](../t3code-parity.md) compared different versions. Its original 662 rows have been grouped by source section. They can overlap. Their old statuses are not today's status. Assign each row one current result at HF-41, with source, test and reason. Use **working**, **partial**, **missing**, **deliberately excluded** or **superseded**. Tracking a section here does not reopen owner decisions.
+The [earlier audit](../t3code-parity.md) compared different versions. Its original 662 rows have been grouped by source section. They can overlap. Their old statuses are not today's status. The [HF-41 register](parity.md#feature-register) assigns each row one result, source, test and reason. Use **working**, **partial**, **missing**, **deliberately excluded** or **superseded**. Tracking a section here does not reopen owner decisions.
 
 | Original section | Rows | First review |
 | --- | ---: | --- |

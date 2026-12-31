@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Rehearse a reversible pilot release candidate (HF-42)"
+next: "Prepare an opt-in pilot for owner review (HF-43)"
 updated: 2026-12-31
 updated_by: codex
 open_source: true
@@ -27,8 +27,8 @@ links:
 
 ## Next
 ### Client pilot (HF)
-- [ ] [HF-42] Rehearse a reversible pilot release candidate (after: HF-39, HF-40, HF-41)
-  [Plan](docs/huo-fork.md). Pin the reviewed build. Test self-update, signed-in fallback, stale tabs, old clients, a missing bundle and offline rollback with a synthetic job in a temporary profile. Keep the default unchanged.
+- [ ] [HF-43] Prepare an opt-in pilot for owner review (after: HF-42)
+  [Plan](docs/huo-fork.md). Review [open defects](docs/huo-fork/parity.md#open-defects-and-acceptance-gates). Verify authenticated opt-in and return to classic with old links and data. A default change and later removal each need approval.
   Recommended: codex, gpt-6.3-astra, high
 - [ ] [HF-45] (Marco) Check the approved pilot on a physical Android phone (after: HF-40)
   [Checklist](docs/huo-fork/mobile.md#physical-android-acceptance). Wait for an opt-in build. Check pairing, Back, keyboard, sharing, reconnect and notices without an emulator.
@@ -147,9 +147,9 @@ links:
 - 2026-12-23 (Marco): the logo is the green flame with the tail of a message and two eyes; every size comes from `huo-icon.svg` ([design](docs/design.md)).
 
 ## Log
+- 2026-12-31 (codex): [HF-42](docs/huo-fork/release.md) tests rollback during a job, keeps drafts accessible and rejects stale edits and retries. The default stays unchanged.
 - 2026-12-31 (codex): [HF-41](docs/huo-fork/parity.md) checks both builds, 662 feature rows, 115 page files and 464 routes. All 20 views open. Live work and visual acceptance remain open.
 - 2026-12-31 (codex): [HF-40](docs/huo-fork/mobile.md) rehearses Android and web app navigation, keyboard, sharing, notices and offline receipts on a disposable origin. Physical acceptance stays separate.
 - 2026-12-31 (codex): [HF-39](docs/huo-fork/windows.md) connects the signed-in pilot to Windows controls, pop-outs and notices. Check chat, menu and update states against the visible width. The hosted shell check reuses the pinned package. No installer or cutover.
 - 2026-12-31 (codex): [HF-38](docs/huo-fork/machines.md) adds six machine panels and single-use confirmations to the simulation. The host and automatic updates stay unchanged.
 - 2026-12-31 (codex): [HF-37](docs/huo-fork/usage.md) adds daily usage, quota windows, model prices and evidence for ratings to the pilot. Sample overrides affect estimates only.
-- 2026-12-31 (codex): [HF-36](docs/huo-fork/settings.md) adds settings search, keyboard and window preferences, and simulated device access with read-only pairing, expiry and revocation.

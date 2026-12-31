@@ -2954,10 +2954,34 @@ all 188 images with responsive layout, keyboard navigation and zoom at
 Windows after 5,016 passes. That module passed alone (10 passed, two
 skipped). Keep the original assertion.
 
-HF-42 rehearses signed-in fallback, stale and old clients, self-update
-and offline rollback while a synthetic job continues on a disposable
-profile. The [open defects](huo-fork/parity.md#open-defects-and-acceptance-gates)
-and HF-45 physical check still need review before any switch.
+## HF-42 | Reversible release rehearsal (2026-12-31)
+
+Baton [#637](https://github.com/Marcobm1/baton/pull/637) merged at
+`496e6a54`. Both HF-42 branches use `codex/hf42-release`. The open
+[client #39](https://github.com/Marcobm1/huo-client/pull/39) builds on
+#38. Baton pins `c17cc782f9da36793b6705ce23a91119a8540c20`.
+The [release checks](huo-fork/release.md) run in a disposable profile.
+A synthetic job keeps its progress during a return to classic chat.
+A fresh app opens the same data. Update, boot and shell outcomes are
+simulated. The existing updater and default routes are unchanged.
+
+The old candidate hid a background draft after rollback in all four
+size and theme combinations. The new one keeps the local editor and
+attachment available, blocks stale saves and drops retries tied to a
+retired ledger. An offline installed web entry can recover to classic.
+Keep the tab open for attachments held only in memory.
+
+Local checks passed for 419 Node tests, the build and offline sample,
+and 840 pilot and appearance cases across two runs. A general run
+passed 5,033 cases before the last contract additions. The final
+focused checks exercise those additions with and without a built package.
+The 46 offline regression cases passed. A private gallery opened all 25
+captures at 390 and 1440 px, including zoom and keyboard navigation.
+
+Next, prepare an opt-in owner review in HF-43. Review the
+[open defects](huo-fork/parity.md#open-defects-and-acceptance-gates),
+including visual acceptance. Keep the physical Android check in HF-45,
+the default change and classic removal separate.
 
 ## Update protocol
 

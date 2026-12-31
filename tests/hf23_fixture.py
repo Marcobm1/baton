@@ -164,7 +164,7 @@ def _check_size(current: dict, text: str) -> None:
         raise HTTPException(413, "Text too large")
 
 
-def add_files(app: FastAPI, root: Path, preview) -> None:
+def _seed_files(root: Path) -> None:
     root.mkdir(mode=0o700)
     for path, text in _TEXT.items():
         target = root / path
@@ -173,6 +173,11 @@ def add_files(app: FastAPI, root: Path, preview) -> None:
     (root / "data").mkdir()
     (root / "data/large.txt").write_bytes(b"x" * (workbench.MAX_TEXT + 1))
     (root / "data/sample.bin").write_bytes(b"\0Atlas\xff")
+
+
+def add_files(app: FastAPI, root: Path, preview) -> None:
+    if not root.exists():
+        _seed_files(root)
     app.state.hf23_root = root
     ctx = app.state.ctx
     # read_file reads the preview and its mark separately. Keep saves out of that interval.
@@ -225,7 +230,8 @@ def add_files(app: FastAPI, root: Path, preview) -> None:
         with edits:
             # The release could have been rolled back while receiving the request.
             snapshot = preview.active
-            if not snapshot or request.headers.get("x-huo-pilot") != snapshot.digest:
+            if (not snapshot or request.headers.getlist("x-huo-pilot") != [snapshot.digest]
+                    or request.headers.getlist("x-huo-build") != [preview.baseline["server"]]):
                 raise HTTPException(409, "Inactive rehearsal")
             current = _read(root, path)
             if not current["mark"]:

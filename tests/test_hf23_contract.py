@@ -24,7 +24,8 @@ def site(tmp_path, bundle):  # noqa: F811
     assert app.state.hf23_root.is_relative_to(tmp_path)
     with closing(TestClient(app, base_url=BASE, follow_redirects=False)) as client:
         login(client, app.state.ctx)
-        headers = {"X-Huo-Pilot": bundle[1], "Origin": BASE, "X-Baton-CSRF": app.state.ctx.csrf_token}
+        headers = {"X-Huo-Pilot": bundle[1], "X-Huo-Build": preview.baseline["server"],
+                   "Origin": BASE, "X-Baton-CSRF": app.state.ctx.csrf_token}
         yield client, app.state.hf23_root, headers, preview
 
 
@@ -124,15 +125,19 @@ def test_save_preserves_encoding_and_rejects_stale_edits(site):
     assert target.read_bytes() == b"Changed outside the browser"
 
 
-def test_session_digest_origin_and_csrf_are_all_required(site):
+def test_session_digest_build_origin_and_csrf_are_all_required(site):
     client, root, headers, _ = site
     before = (root / GUIDE).read_bytes()
     edit = {"path": GUIDE, "text": "forbidden", "mark": read(client, headers, GUIDE)["mark"]}
-    for key in ("X-Huo-Pilot", "X-Baton-CSRF", "Origin"):
+    for key in ("X-Huo-Pilot", "X-Huo-Build", "X-Baton-CSRF", "Origin"):
         other = headers.copy()
         del other[key]
         for bad in (other, {**other, key: "invalid"}):
-            assert client.post(API + "save", headers=bad, json=edit).status_code == (409 if key == "X-Huo-Pilot" else 403)
+            expected = 409 if key in ("X-Huo-Pilot", "X-Huo-Build") else 403
+            assert client.post(API + "save", headers=bad, json=edit).status_code == expected
+    for key in ("X-Huo-Pilot", "X-Huo-Build"):
+        duplicate = [*headers.items(), (key, "stale")]
+        assert client.post(API + "save", headers=duplicate, json=edit).status_code == 409
     for origin in ("https://127.0.0.1", "http://127.0.0.1:8000", "http://outside.invalid"):
         bad = {**headers, "Origin": origin, "X-Forwarded-Host": "outside.invalid"}
         assert client.post(API + "save", headers=bad, json=edit).status_code == 403

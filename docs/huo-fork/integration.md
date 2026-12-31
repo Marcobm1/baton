@@ -38,6 +38,9 @@ The separate offline and simulated turn tests still use their own adapters.
 
 ## Release and rollback
 
+[HF-42](release.md) exercises this boundary with a pinned candidate, a
+busy worker, a reopened profile, stale tabs and an offline web app.
+
 [CI](../../.github/workflows/hf04.yml) checks the full client commit, exports
 the Huo catalogue and local assets, checks for drift and builds the isolated
 web directory using its lockfile. The build verifies 126 upstream source files

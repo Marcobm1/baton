@@ -57,6 +57,12 @@ text areas, step marks and detail sections for Huo's lessons, reviews,
 notes and reading log. The reading column stays at most 46 rem wide.
 The pilot runs on examples. The live course and project links stay separate.
 
+The [Windows rehearsal](huo-fork/windows.md) reuses the upstream overlay,
+chat header, menu and settings layout. Huo keeps its Windows preload, tray,
+native edit menu, notices and updater. The hosted Windows check uses the
+same verified client as the browser tests. Local gallery images simulate
+the bridge. Visual acceptance and deployment remain separate.
+
 The [Machines pilot](huo-fork/machines.md) reuses the process tree,
 diagnostic table, resource history chart, tool controls and storage details.
 Huo adds a simulated worker, logs, local tool and MCP permissions, cache

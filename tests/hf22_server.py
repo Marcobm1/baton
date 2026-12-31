@@ -64,7 +64,7 @@ class Preview:
 def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=False, pulls=False,
               terminal=False, browser=False, projects=False, inbox=False, inbox_clock=None, tasks=False,
               helpers=False, schedules=False, automations=False, learning=False, access=False, usage=False,
-              machines=False, machines_clock=None):
+              machines=False, machines_clock=None, desktop=False):
     """Run only under the test harness with lifespan off, bound to loopback."""
     root = Path(mkdtemp(prefix="hf22-", dir=tmp_path))
     settings = Settings(data_dir=root / "data", self_update=False, lang=language, terminal=False,
@@ -72,7 +72,7 @@ def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=F
                         chat_scratch=str(root / "scratch"),
                         access_key=secrets.token_urlsafe(32))
     # Even a disabled updater normally asks Git for the server build at startup.
-    disable_sealer = projects or inbox or tasks or helpers or schedules or automations or learning or access or usage or machines
+    disable_sealer = projects or inbox or tasks or helpers or schedules or automations or learning or access or usage or machines or desktop
     with ExitStack() as stack:
         if review or git or pulls or terminal or browser or disable_sealer:
             stack.enter_context(patch.object(web.SelfUpdate, "git", return_value=""))
@@ -213,6 +213,8 @@ def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=F
         if machines and ctx.auth_enabled and not getattr(request.state, "looks", False):
             meta = f'<meta name="huo-machines" content="{escape(ctx.csrf_token)}">'
             index = index.replace(b"</head>", meta.encode() + b"</head>")
+        if desktop and ctx.auth_enabled and not getattr(request.state, "looks", False):
+            index = index.replace(b"</head>", b'<meta name="huo-windows" content="1"></head>')
         return serve({"index.html": index}, "index.html")
 
     @app.get("/pilot/{release}/assets/{name}")
@@ -259,7 +261,10 @@ def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=F
         ):
             return Response(status_code=405)
         history = re.fullmatch(r"/api/chat-threads(?:/[\w-]+(?:/card)?)?", path)
-        if not (history or path.startswith(("/pilot/", "/static/"))
+        # The Windows shell owns the tray count and notifications. Use the existing
+        # authenticated feed from this temporary profile, even in a pop-out.
+        shell_feed = desktop and preview.active is not None and path == "/api/app/feed"
+        if not (history or shell_feed or path.startswith(("/pilot/", "/static/"))
                 or path in ("/login", "/chat", "/healthz", "/manifest.webmanifest")):
             return Response(status_code=404)
         if path == "/chat":

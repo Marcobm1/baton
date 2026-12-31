@@ -4,8 +4,8 @@ status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
 next: "Bring settings and access to the pilot (HF-36)"
-updated: 2026-12-30
-updated_by: codex
+updated: 2026-12-31
+updated_by: claude-code
 open_source: true
 tags: [tooling, ai-agents]
 links:
@@ -20,9 +20,9 @@ links:
 ---
 
 ## Done recently
+- 2026-12-31: HX-146 [long debates are not cut](docs/townhall.md#long-debates-hx-146-2026-12-31), by size or by time
 - 2026-12-27: UX-01 to UX-06 [keep drafts, check both sign-ins, share model pickers and improve chat, mobile and history](docs/huo-workspace.md#delivery-plan)
 - 2026-12-27: HX-145 adds [provider browsing, account checks, compact history and wider pages](docs/huo-workspace.md)
-- 2026-12-27: HX-144 keeps [chat and debates in focus](docs/design.md#content-first-hx-144-2026-12-27) and fits more work in the history and project lists
 - Earlier: [work and log](docs/history.md), [finished tasks](docs/tasks-done.md), [decisions](docs/decisions.md).
 
 ## Next
@@ -40,6 +40,8 @@ links:
   [Steps](docs/task-notes.md#hx-130)
 - [ ] [HX-129] (Marco) Decide: whether what is scheduled goes in one place instead of four
   [What it is](docs/task-notes.md#hx-129)
+- [ ] [HX-147] (Marco) Live check: a long debate with the real CLIs (after: HX-146)
+  Two rounds and an OpenCode model. No answer stops at 120 s, and the page says by when it ends.
 ### Agents and orchestrator (AO)
 - [ ] [AO-25] (Marco) Live check: Plan first with the real Claude Code and Codex (after: AO-07)
   [Plan](docs/agents-plan.md#ao-07)
@@ -136,6 +138,7 @@ links:
 - "On this computer" (explicit, and the only mode for work folders) still runs approved commands as the host Windows user, by design ([confirm-on-host.md](docs/confirm-on-host.md)).
 
 ## Decisions
+- 2026-12-31 (Marco): long debates are not cut. Claude Code set ten minutes per answer and no overall limit unless he writes one ([why](docs/townhall.md#long-debates-hx-146-2026-12-31)).
 - 2026-12-27 (Marco): require [100% visual fidelity](docs/huo-fork/appearance.md) for shared client surfaces. Keep Huo identity and optional palettes.
 - 2026-12-24 (Marco): Projects has only the projects ([why](docs/inbox.md#projects-has-only-the-projects-hx-139-2026-12-24)); a voice message to the bot is turned with the package `av` ([why](docs/telegram-write.md#with-his-voice-hx-132-2026-12-24)).
 - 2026-12-24 (Marco): one inbox; what he has seen or put off is one state for all his devices ([why](docs/inbox.md)).
@@ -143,12 +146,11 @@ links:
 - 2026-12-23 (Marco): a new version is tested in a copy apart, with its own environment; what runs is moved only when it passed ([why](docs/self-update.md#tested-in-a-copy-apart-hx-99-2026-12-23)).
 - 2026-12-23 (Marco): helpers after Orca's bots: Huo works out how their work stands, and they look around only when he turns it on ([why](docs/helpers.md)).
 - 2026-12-23 (Marco): the logo is the green flame with the tail of a message and two eyes; every size comes from `huo-icon.svg` ([design](docs/design.md)).
-- 2026-12-22 (Marco): a desktop app and an Android app, told of each change; they are a shell (Electron, Kotlin) around the same pages ([contract](docs/apps.md)).
 
 ## Log
+- 2026-12-31 (claude-code): HX-146 moves to the current Town Hall. Debates keep every round and long prompts arrive whole, also in the sandbox. Approvals need evidence seen whole. No model calls.
 - 2026-12-30 (codex): [HF-35](docs/huo-fork/learning.md) adds Learn, review, notes and Readings to the pilot. Reading and answering have separate counters. The isolated exercise, hints and Python check use samples.
 - 2026-12-30 (codex): [HF-34](docs/huo-fork/schedules.md) adds a shared schedule form, a fixed clock and run history to separate task, reminder and workflow pages. The rehearsal simulates webhook recovery.
 - 2026-12-29 (codex): [HF-33](docs/huo-fork/town-hall.md) brings debate history, partial replies, dissent, goals and simulated schedules to Town Hall. Recommendations cannot start work.
 - 2026-12-29 (codex): [HF-32](docs/huo-fork/helpers.md) adds helper homes, separate notes and drafts, skills, optional reminders and Shift Left to the pilot. Helpers and Inbox share a proposal and its undo action.
 - 2026-12-29 (codex): [HF-31](docs/huo-fork/tasks.md) adds task history, queue ordering, new tasks, retries and replay to the pilot. Rehearsal writes check the queue revision. The HX-63 browser test waits for the redrawn chart to report its height before opening full screen.
-- 2026-12-29 (codex): [HF-30](docs/huo-fork/inbox.md) brings decisions, proposals, read marks, snooze and notification links to the pilot. Tabs share a single alert in the signed-in rehearsal.

@@ -39,6 +39,7 @@ from townhall import (
     TownHallStore,
     TurnResult,
 )
+from townhall.planning import longest_run
 from townhall.scheduler import is_schedule_due
 
 from .task_store import UpdateInProgress
@@ -72,8 +73,10 @@ DEFAULT_GUEST_POOL = (
 MIN_PARTICIPANTS = 2
 MAX_PARTICIPANTS = 4
 MIN_TURN_TIMEOUT_SECONDS = 10
-MAX_TURN_TIMEOUT_SECONDS = 600
-DEFAULT_TURN_TIMEOUT_SECONDS = 120
+MAX_TURN_TIMEOUT_SECONDS = 1800
+# HX-146: at 120 s, 10 of 72 calls in Marco's first debates were stopped and their answers lost.
+DEFAULT_TURN_TIMEOUT_SECONDS = 600
+MAX_DEBATE_SECONDS = 3600
 VALID_PROVIDERS = ("claude-code", "codex", "gemini", "opencode")
 PROVIDER_LABELS = {
     "claude-code": "Claude Code",
@@ -104,7 +107,7 @@ class ActiveTownHall:
     topic: str
     mode: str
     schedule_id: str = ""         # the schedule it runs for, if any
-    closes_at: float = 0.0        # TC-14: when the debate closes, and the synthesis ends at the latest
+    closes_at: float = 0.0        # TC-14: when no more rounds start (0 = no limit), and the synthesis ends at the latest
     ends_by: float = 0.0
     cancel_event: threading.Event = field(default_factory=threading.Event)
     events: list[dict[str, Any]] = field(default_factory=list)
@@ -113,10 +116,11 @@ class ActiveTownHall:
     finish_seq: int = 0
     cond: threading.Condition = field(default_factory=threading.Condition)
 
-    def begin(self, debate: float, turn: float) -> None:
+    def begin(self, config: SessionConfig) -> None:
         """TC-14: from now, the engine's clock is running."""
-        self.closes_at = time.time() + debate
-        self.ends_by = self.closes_at + turn
+        now = time.time()
+        self.closes_at = now + config.max_duration_seconds if config.max_duration_seconds else 0.0
+        self.ends_by = now + longest_run(config)
 
     def push(self, ev: SessionEvent) -> None:
         with self.cond:
@@ -454,7 +458,7 @@ class TownHallService:
         sid = prior.id if prior else uuid.uuid4().hex[:12]
         active = ActiveTownHall(session_id=sid, topic=config.topic.strip(), mode=config.mode,
                                 schedule_id=schedule_id)
-        active.begin(config.max_duration_seconds, config.turn_timeout_seconds)
+        active.begin(config)
         stub = SessionRecord(
             id=sid,
             topic=config.topic.strip(),
@@ -499,7 +503,7 @@ class TownHallService:
             def forward(event: SessionEvent) -> None:
                 nonlocal terminal
                 if event.type == "session_started":         # its copy of the folder was made before
-                    active.begin(config.max_duration_seconds, config.turn_timeout_seconds)
+                    active.begin(config)
                 if event.type in ("session_completed", "session_cancelled", "session_failed"):
                     terminal = event
                 else:
@@ -615,7 +619,7 @@ class TownHallService:
         """Start the schedules that are due; returns the new session ids (GN-59).
 
         It used to run them through the library's scheduler, inside the minute tick,
-        one after another: up to `max_duration_seconds` each, with no live events, no
+        one after another: for as long as each debate took, with no live events, no
         Cancel and an active count of 0. Now each one starts like **Run now** and the
         tick returns at once. When a schedule is due is still the library's rule
         (`is_schedule_due`: enabled, in its hours, interval elapsed).
@@ -650,9 +654,9 @@ class TownHallService:
 
 
 def total_seconds(debate: float, turn: float) -> float:
-    """TC-14: how long a session can take. The limit he sets closes the debate, not the session:
-    the moderator then writes the synthesis, one more turn with its own limit."""
-    return float(debate) + float(turn)
+    """TC-14: how long a session with a debate limit can take. No round starts after the limit, but the
+    one under way finishes, and then the moderator writes the synthesis: two more turns at most."""
+    return float(debate) + 2 * float(turn)
 
 
 def short_time(seconds: float) -> str:
@@ -672,6 +676,12 @@ def clamp_turn_timeout(value: float) -> float:
     return max(float(MIN_TURN_TIMEOUT_SECONDS), min(float(MAX_TURN_TIMEOUT_SECONDS), val))
 
 
+def clamp_debate_limit(value: float, least: float = 10.0) -> float:
+    """Seconds after which no round starts. 0 runs every planned round (HX-146)."""
+    val = float(value)
+    return max(least, min(float(MAX_DEBATE_SECONDS), val)) if math.isfinite(val) and val > 0 else 0.0
+
+
 def build_schedule_spec(
     *,
     name: str,
@@ -681,7 +691,7 @@ def build_schedule_spec(
     guest_pool: list[str] | None = None,
     mode: str = "council",
     debate_rounds: int = 1,
-    max_duration_seconds: float = 600.0,
+    max_duration_seconds: float = 0.0,
     turn_timeout_seconds: float = DEFAULT_TURN_TIMEOUT_SECONDS,
     moderator_id: str = "claude",
     interval_hours: float = 168.0,
@@ -697,7 +707,7 @@ def build_schedule_spec(
         workspace=workspace,
         guest_pool=list(guest_pool or ()),
         debate_rounds=max(0, min(3, int(debate_rounds))),
-        max_duration_seconds=max(30.0, min(3600.0, float(max_duration_seconds))),
+        max_duration_seconds=clamp_debate_limit(max_duration_seconds, 30.0),
         turn_timeout_seconds=clamp_turn_timeout(turn_timeout_seconds),
         moderator_id=moderator_id or "claude",
         interval_hours=max(1.0, float(interval_hours)),

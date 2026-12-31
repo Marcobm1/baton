@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from test_orchestration import Lead, approve, confirm, create, finish, make_app, plan_json
 from townhall.workflow import TaskState, WorkflowState
 from townhall.workflow_coordinator import WorkflowCoordinator
-from townhall.workflow_lead import _parse_plan_payload
+from townhall.workflow_lead import _parse_plan_payload, _plan_json
 from townhall.workflow_store import EventKind
 
 from baton import plan_amendment
@@ -196,7 +196,7 @@ def test_stop_during_the_lead_turn_works_as_before(tmp_path, monkeypatch):
 def test_the_plan_the_lead_is_shown_parses_back_to_the_same_tasks(tmp_path, monkeypatch):
     ctx, _, oid, _, _ = setup(tmp_path, monkeypatch)
     view = ctx.orchestration.load(oid)
-    data = plan_amendment.plan_payload(view.plan) | {"rationale": "Same."}
+    data = json.loads(_plan_json(view.plan)) | {"rationale": "Same."}
     plan, _ = _parse_plan_payload(data, objective=view.objective, proposer_id="claude-code", revision=2,
                                   parent_revision=1, lead_epoch=1)
     assert plan.tasks == view.plan.tasks and plan.completion == view.plan.completion

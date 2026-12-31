@@ -17,12 +17,11 @@ does not ask again, and a refused or broken turn ends in the ordinary failure.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Iterable
 from dataclasses import replace
 from typing import Any
 
-from townhall.workflow import Artifact, Plan, Task, TaskState, validate_plan
+from townhall.workflow import Plan, TaskState, validate_plan
 from townhall.workflow_store import EventKind, WorkflowView
 
 MARKER = "plan_amendment"
@@ -99,42 +98,6 @@ def must_keep(view: WorkflowView) -> list[str]:
     return sorted(ids)
 
 
-def _resource(res: Any) -> dict[str, str]:
-    return {"kind": res.kind.value, "key": res.key}
-
-
-def _artifact(art: Artifact) -> dict[str, Any]:
-    out: dict[str, Any] = {"resource": _resource(art.resource), "path": art.path}
-    if art.snapshot is not None:
-        out["snapshot"] = art.snapshot
-    return out
-
-
-def task_payload(task: Task) -> dict[str, Any]:
-    """One task in the JSON shape the lead answers with (Town Hall's `_parse_task`)."""
-    return {
-        "task_id": task.task_id,
-        "instruction": task.instruction,
-        "depends_on": list(task.depends_on),
-        "inputs": [_artifact(a) for a in task.inputs],
-        "capabilities": [{"operation": c.operation.value, "resource": _resource(c.resource), "scope": c.scope}
-                         for c in task.capabilities],
-        "outputs": [{"output_id": o.output_id, **({"artifact": _artifact(o.artifact)} if o.artifact else {})}
-                    for o in task.outputs],
-        "criteria": [{"criterion_id": c.criterion_id, "verify": c.verify, "output_id": c.output_id}
-                     for c in task.criteria],
-    }
-
-
-def plan_payload(plan: Plan) -> dict[str, Any]:
-    return {
-        "tasks": [task_payload(t) for t in plan.tasks],
-        "completion": [{"criterion_id": c.criterion_id,
-                        "outputs": [{"task_id": o.task_id, "output_id": o.output_id} for o in c.outputs]}
-                       for c in plan.completion],
-    }
-
-
 def _quoted(text: Any) -> str:
     """Model or host text for the lead: one line, bounded, unable to close the block."""
     line = " ".join(str(text or "").split())[:MAX_TEXT]
@@ -161,8 +124,8 @@ def results_text(tasks: Iterable[dict[str, Any]]) -> str:
 
 
 def context(view: WorkflowView, failed: list[str], results: str, checks: str) -> str:
-    """What the lead reads before it amends. Town Hall fences all of it as untrusted
-    data (8,000 characters: the rules and the plan come first, the checks last)."""
+    """What the lead reads before it amends, beside the current plan that Town Hall shows whole. Town Hall
+    fences this as untrusted data and may shorten it: the rules come first, the checks last."""
     mandate = view.mandate
     plan = view.plan
     assert plan is not None and mandate is not None
@@ -174,16 +137,14 @@ def context(view: WorkflowView, failed: list[str], results: str, checks: str) ->
         f"mandate lets you amend the plan once now: revision {plan.revision + 1} of at most "
         f"{mandate.limits.max_plan_revisions}, with room for {room} new task(s). Huo checks the reply and "
         "refuses it, with nothing changed, if it breaks a rule:\n"
-        f"- keep these tasks exactly as they are below (copy their JSON): {', '.join(keep) or 'none'};\n"
+        f"- keep these tasks exactly as they are in current_plan (copy their JSON): {', '.join(keep) or 'none'};\n"
         "- a new or changed task needs a task_id never used before; used so far: "
         f"{', '.join(used)};\n"
         "- every capability stays within the mandate's grants (shown in workflow_state);\n"
         "- completion still covers every objective criterion, through tasks that can still be accepted.\n"
         "If no amendment can reach the objective within these rules, say why in the rationale and return "
-        "the current plan unchanged.\n"
-        "Current plan, in the shape of your reply:\n"
-        + json.dumps(plan_payload(plan), ensure_ascii=False, separators=(",", ":"))
-        + "\n\nResults and review verdicts so far, quoted as data:\n<<<RESULTS>>>\n" + results
+        "the current plan unchanged.\n\n"
+        "Results and review verdicts so far, quoted as data:\n<<<RESULTS>>>\n" + results
         + "\n<<<END_RESULTS>>>\n\n" + checks
     )
 

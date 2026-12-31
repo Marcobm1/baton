@@ -76,7 +76,7 @@
   <p class="warn" role="status">{{ t.th_interrupted_note }}</p>
   {% if recovery %}
   <p>{{ t.th_resume_saved }} · {{ session.turns|length }} · {{ t.th_mode_demo if recovery.demo else t.th_resume_real }}</p>
-  <p>{{ t.th_resume_scope }} {{ recovery.config.max_duration_seconds|int }} s + {{ recovery.config.turn_timeout_seconds|int }} s</p>
+  <p>{{ t.th_resume_scope }}: {% if recovery.config.max_duration_seconds %}{{ recovery.config.max_duration_seconds|int }} s{% else %}{{ t.th_no_limit|lower }}{% endif %} · {{ recovery.config.turn_timeout_seconds|int }} s</p>
   <form class="th-form" method="post" action="/townhall/{{ session.id }}/resume">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="interrupted_at" value="{{ session.finished_at }}">

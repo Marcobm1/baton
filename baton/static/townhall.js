@@ -16,11 +16,11 @@
   document.querySelectorAll("[data-th-limits]").forEach(function (line) {
     var debate = document.getElementById(line.dataset.debate), turn = document.getElementById(line.dataset.turn);
     function show() {
-      var ok = debate.value && turn.value && debate.checkValidity() && turn.checkValidity();
+      var ok = turn.value && debate.checkValidity() && turn.checkValidity();
       line.hidden = !ok;                                // the field itself says what is wrong
       if (!ok) return;
-      line.textContent = line.dataset.text.replace("{debate}", shortTime(debate.value)).replace("{synthesis}", shortTime(turn.value))
-        .replace("{total}", shortTime(Number(debate.value) + Number(turn.value)));
+      line.textContent = (debate.value ? line.dataset.text : line.dataset.none).replace("{debate}", shortTime(debate.value))
+        .replace("{turn}", shortTime(turn.value)).replace("{total}", shortTime(Number(debate.value) + 2 * turn.value));
     }
     [debate, turn].forEach(function (field) { field.addEventListener("input", show); });
     show();                                             // the browser may have kept what he typed

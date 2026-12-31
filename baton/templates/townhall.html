@@ -72,7 +72,7 @@
 
 {# TC-14: what the two limits below mean together; townhall.js keeps it up to date. #}
 {% macro time_limits(debate, turn) %}
-<p class="muted small th-limits" role="status" data-th-limits data-debate="{{ debate }}" data-turn="{{ turn }}" data-text="{{ t.th_limits }}">{{ limits }}</p>
+<p class="muted small th-limits" role="status" data-th-limits data-debate="{{ debate }}" data-turn="{{ turn }}" data-text="{{ t.th_limits }}" data-none="{{ t.th_limits_none }}">{{ limits }}</p>
 {% endmacro %}
 
 {% macro session_item(s) %}
@@ -154,7 +154,7 @@
           </div>
           <div>
             <label for="th-max-seconds">{{ t.th_max_seconds }}</label>
-            <input id="th-max-seconds" name="max_seconds" type="number" min="10" max="3600" value="{{ debate_seconds }}">
+            <input id="th-max-seconds" name="max_seconds" type="number" min="10" max="{{ debate_seconds_max }}" placeholder="{{ t.th_no_limit }}">
           </div>
           <div>
             <label for="th-turn-timeout">{{ t.th_turn_timeout }}</label>
@@ -365,7 +365,7 @@
         </div>
         <div>
           <label for="sc-max">{{ t.th_max_seconds }}</label>
-          <input id="sc-max" name="max_seconds" type="number" min="30" max="3600" value="{{ debate_seconds }}">
+          <input id="sc-max" name="max_seconds" type="number" min="30" max="{{ debate_seconds_max }}" placeholder="{{ t.th_no_limit }}">
         </div>
         <div>
           <label for="sc-turn-timeout">{{ t.th_turn_timeout }}</label>

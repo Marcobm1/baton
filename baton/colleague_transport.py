@@ -42,7 +42,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
-from townhall.adapter import ParticipantAdapter
+from townhall.adapter import ParticipantAdapter, prompt_limit
 from townhall.cli_adapters import (
     ClaudeCLIAdapter,
     CodexCLIAdapter,
@@ -153,6 +153,8 @@ class ContainedColleagueAdapter:
         if max_turns < 1:
             raise ValueError("max_turns must be at least 1")
         self.provider = provider
+        # The prompt travels on the container's stdin, so it can be as long as on the host (HX-146).
+        self.max_prompt_chars = prompt_limit(_CLIS[provider][1])
         self._admit = admit
         self._scratch = Path(scratch_dir)
         self._image = opencode_image if provider == "opencode" else image
@@ -192,8 +194,8 @@ class ContainedColleagueAdapter:
                     return _refused(request, f"The colleague sandbox could not be built: {exc}")
                 if self.provider in HOST_COUNTED:
                     return self._run_counted(request, prefix, name, empty)
-                # The prompt reaches the CLI on stdin (or as one argument for agy and
-                # OpenCode), never through a shell; no workspace path is passed on.
+                # The prompt reaches the CLI on stdin, never through a shell; no workspace
+                # path is passed on.
                 result = adapter_cls(binary=prefix).run_turn(replace(request, workspace=""))
                 if result.error:
                     # A timed-out or failed docker client may leave its container running

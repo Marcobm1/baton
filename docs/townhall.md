@@ -11,7 +11,7 @@ Huo mounts the standalone open-source [`ai-townhall`](https://github.com/Marcobm
 3. **Live progress & durable storage:** Each session runs in a background worker thread backed by `<data_dir>/townhall.sqlite3` (SQLite WAL). The detail page subscribes to `GET /api/townhall/{id}/events` (SSE with `id:` sequence numbers, `?after=` / `Last-Event-ID` resume, and 10 s `: keepalive` heartbeats) while running: `townhall.js` auto-reconnects with exponential backoff, displays which participants are currently thinking with an elapsed timer, logs `guest_fallback` switches, and reloads cleanly once finished (even if the debate completed during a brief disconnect). `/townhall` no longer reloads itself while a debate runs, so a half-written form is never wiped; the list asks `/api/townhall` every 10 seconds and repaints only the status of running sessions.
 4. **Resilience & guest exclusions:**
    - Already-selected core participant models and any comma-separated IDs in `BATON_TOWNHALL_GUEST_EXCLUDE` (e.g. region-restricted OpenCode Go models such as `opencode-go/deepseek-v4-pro`) are automatically removed from the consensus guest voting pool.
-   - Inside `ai-townhall`, if the #1 consensus guest fails in Round 1 (for example due to a provider region restriction), the engine automatically falls back to the next Borda runner-up, budgets debate/synthesis prompts safely below Windows' 32 KB `CreateProcessW` argument limit, isolates empty-workspace runs in a clean temporary directory, falls back to a healthy moderator if needed, and terminates the full subprocess tree promptly on Cancel.
+   - Inside `ai-townhall`, if the #1 consensus guest fails in Round 1 (for example due to a provider region restriction), the engine automatically falls back to the next Borda runner-up, sends each prompt on standard input so a long debate is not cut (see [Long debates](#long-debates-hx-146-2026-12-31)), isolates empty-workspace runs in a clean temporary directory, falls back to a healthy moderator if needed, and terminates the full subprocess tree promptly on Cancel.
 5. **Huo bridges:**
    - **Convert to task →** (`/tasks/new?from_townhall={id}&repo=...`) turns a Town Hall conclusion and prioritized action plan into a prefilled task draft.
    - **Open in Chat** (`/chat?folder=...`) jumps straight to `/chat` in the same allowlisted workspace.
@@ -195,7 +195,7 @@ update. When a session ends, a waiting update is woken at once, as after a task.
 Why a generic guard rather than teaching the runner about Town Hall: the runner
 stays unaware of Town Hall, and other work outside the queue (chats, for
 example) can be added the same way. What we lose: a long debate can delay an
-update by up to its time limit (at most an hour). That is the same rule as for
+update until it ends. Its page says by when. That is the same rule as for
 tasks, and it is better than losing the debate.
 
 **After a restart anyway** (a crash, Stop in the Task Scheduler, a manual
@@ -207,7 +207,34 @@ page shows **Interrupted** and a note instead of the live log and **Cancel**.
 `interrupted` is a Baton status: the library's `SessionStatus` lists only the
 other four, but it stores the status as text and shows it as it is.
 
+## Long debates (HX-146, 2026-12-31)
+
+Marco asked that long debates are not cut. In the five debates saved on Marco's PC, 13 of 72
+calls were stopped by the time limit of a turn, 10 of them at the default 120 s, and a stopped
+answer is lost whole. One debate lost 8 of its 17 turns that way.
+
+- **Each answer has up to 10 minutes** by default (up to 30 in the form). The cost is that a
+  provider that hangs holds its round that long. **Cancel** ends it at once.
+- **No limit for the whole debate** unless Marco writes one (**Debate limit**). Every planned
+  round runs. The number of calls is known before the start and each has its own limit, so a
+  debate always ends. The page of a running debate says by when.
+- **A limit stops new rounds.** The round under way keeps its whole time and the moderator then
+  writes the synthesis. Before, the last round got only the seconds left, which spent the
+  calls and lost the answers.
+- **Prompts are no longer cut at 22,000 characters.** Town Hall sends them on standard input
+  instead of as an argument, so Windows' limit of 32,767 characters for a command does not
+  apply. Claude Code, Codex and OpenCode take 200,000 characters and Gemini 95,000. The same
+  holds for orchestration colleagues in the Docker sandbox. OpenCode 2.4.1, the version in the
+  image, received 147,000 characters whole from a local fake model (no quota used).
+- A schedule whose hours could never match (`9 to 21` instead of `09:00-21:00`) is refused when
+  it is saved.
+
+More in Town Hall's [architecture](https://github.com/Marcobm1/townhall/blob/main/docs/architecture.md#long-debates).
+
 ## Per-turn time limit (GN-92, 2026-12-02)
+
+The defaults and the behaviour near the limit changed on 2026-12-31: see [Long debates](#long-debates-hx-146-2026-12-31).
+
 
 From the [Orca and T3 Code review](orca-t3code-review.md) (#12): `SessionConfig`
 and `ScheduleSpec` in `ai-townhall` already had `turn_timeout_seconds`, but the

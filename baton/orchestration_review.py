@@ -57,7 +57,9 @@ log = logging.getLogger(__name__)
 
 HOST_CHECKER = "huo-evidence-check"
 REPORT_LOCATOR = "worker-report"
-MAX_CONTENT = 64 * 1024
+# More than any reviewer's prompt takes (`max_prompt_chars`), so Town Hall decides what fits. Evidence cut
+# here is marked, and Town Hall refuses a pass that cites evidence the reviewer did not see whole (HX-146).
+MAX_CONTENT = 256 * 1024
 
 
 def _sha(raw: bytes) -> str:
@@ -159,7 +161,7 @@ class HostEvidenceReader:
             # A repository check must name the recorded commit; anything else is stale.
             return ResolvedEvidence(
                 item, content=raw[:MAX_CONTENT].decode("utf-8", errors="replace"),
-                verified_digest=_sha(raw) == item.digest,
+                verified_digest=_sha(raw) == item.digest, truncated=len(raw) > MAX_CONTENT,
                 expected_revision=self.commit_sha if self.kind == ResourceKind.REPOSITORY else "",
             )
         if item.kind == EvidenceKind.DIFF:
@@ -171,14 +173,14 @@ class HostEvidenceReader:
             text = shown.stdout[:MAX_CONTENT].decode("utf-8", errors="replace")
             return ResolvedEvidence(
                 item, content=text or "(empty commit)",
-                verified_digest=_sha(item.locator.encode()) == item.digest,
+                verified_digest=_sha(item.locator.encode()) == item.digest, truncated=len(shown.stdout) > MAX_CONTENT,
                 expected_revision=self.commit_sha,
             )
         if item.locator == REPORT_LOCATOR and item.evidence_id.startswith("ev:report:"):
             if self.report is None:
                 return self._missing(item, "The worker report is not stored on the host.")
             return ResolvedEvidence(item, content=self.report[:MAX_CONTENT].decode("utf-8", errors="replace"),
-                                    verified_digest=_sha(self.report) == item.digest)
+                                    verified_digest=_sha(self.report) == item.digest, truncated=len(self.report) > MAX_CONTENT)
         if item.evidence_id.startswith("ev:deleted:"):
             absent, why = self._absent(item.locator)
             if absent is None:
@@ -194,7 +196,7 @@ class HostEvidenceReader:
         if raw is None:
             return self._missing(item, f"Artifact {item.locator!r} is not available.")
         return ResolvedEvidence(item, content=raw[:MAX_CONTENT].decode("utf-8", errors="replace") or "(empty file)",
-                                verified_digest=_sha(raw) == item.digest)
+                                verified_digest=_sha(raw) == item.digest, truncated=len(raw) > MAX_CONTENT)
 
 
 def recorded_verdicts(journal: WorkflowJournal, objective_id: str) -> dict[str, dict[str, Any]]:

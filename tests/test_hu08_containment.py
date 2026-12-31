@@ -237,6 +237,19 @@ def test_contained_colleague_runs_on_an_empty_read_only_folder(tmp_path):
     assert call["folder"] != tmp_path and not call["folder"].exists()
 
 
+def test_a_long_prompt_reaches_the_contained_cli_whole(tmp_path):
+    """HX-146: past 32,767 characters Windows refuses a command line, and Town Hall used to cut at 22,000."""
+    adapters = contained_adapters(lambda p, m: (None, lambda: None), tmp_path)
+    assert {name: a.max_prompt_chars for name, a in adapters.items()} == {
+        "claude-code": 200_000, "codex": 200_000, "opencode": 200_000, "gemini": 95_000}
+    adapter = ContainedColleagueAdapter("claude-code", admit=lambda p, m: (None, lambda: None), scratch_dir=tmp_path,
+                                        command_builder=lambda *a, **k: [sys.executable, "-c", SCRIPTED_CLI, "--"],
+                                        stop_container_fn=lambda name: None)
+    result = adapter.run_turn(TurnRequest("s", "lead_plan", 1, Participant("claude-code", "Claude", "claude-code", ""),
+                                          "system", "x" * 150_000, timeout_seconds=30))
+    assert result.content.endswith(f"prompt:{150_000 + len('system') + 2}"), result.error
+
+
 def test_contained_colleague_refuses_without_signals_and_host_clis_are_refused(tmp_path):
     built = []
     adapter = ContainedColleagueAdapter(

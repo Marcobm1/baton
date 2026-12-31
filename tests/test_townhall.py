@@ -765,7 +765,7 @@ def test_the_page_follows_a_scheduled_run_live_and_can_stop_it(tmp_path, monkeyp
 
 
 def test_townhall_turn_timeout_form_clamping_and_schedule_persistence(tmp_path, monkeypatch):
-    """GN-92: per-turn timeout defaults to 120 s, caps at 600 s, and is exposed on both forms."""
+    """GN-92, HX-146: a turn gets 600 s by default and 1800 s at most, on both forms."""
     from baton.townhall_bridge import (
         DEFAULT_TURN_TIMEOUT_SECONDS,
         MAX_TURN_TIMEOUT_SECONDS,
@@ -810,8 +810,8 @@ def test_townhall_turn_timeout_form_clamping_and_schedule_persistence(tmp_path, 
         "participant_provider": ["gemini", "codex"],
         "participant_model": ["gemini-4-neon", "gpt-5.6-astra"],
     }
-    # Omitted -> 120 s default; explicit 360 -> 360 s; out of range -> clamped to [10, 600].
-    for submitted, expected in ((None, 120.0), ("360", 360.0), ("9999", 600.0), ("2", 10.0)):
+    # Omitted -> 600 s default; explicit 360 -> 360 s; out of range -> clamped to [10, 1800].
+    for submitted, expected in ((None, 600.0), ("360", 360.0), ("9999", 1800.0), ("2", 10.0)):
         payload = dict(base_form)
         if submitted is not None:
             payload["turn_timeout_seconds"] = submitted
@@ -823,9 +823,9 @@ def test_townhall_turn_timeout_form_clamping_and_schedule_persistence(tmp_path, 
 
     # Schedules persist turn_timeout_seconds with the same default and upper bound.
     schedule_cases = (
-        ("Default sched", None, 120.0),
+        ("Default sched", None, 600.0),
         ("Slow models", "420", 420.0),
-        ("Capped sched", "1500", 600.0),
+        ("Capped sched", "2500", 1800.0),
     )
     for name, submitted, _expected in schedule_cases:
         payload = {

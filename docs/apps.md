@@ -59,6 +59,10 @@ minutes with `wait=0`, and there is nothing to parse but JSON.
 
 ## The bridge: `window.HuoShell`
 
+The [Windows pilot](huo-fork/windows.md) exercises this protocol in an
+isolated profile on GitHub Actions. The installed app keeps its normal
+entry point and update channel.
+
 The page and its shell talk with JSON texts. The object has the shape of Android's
 `WebViewCompat.addWebMessageListener`, which only the origin of Huo gets, never a frame inside
 the page (an agent's drawing runs in one):

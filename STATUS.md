@@ -3,7 +3,7 @@ name: Baton (hub + quotas)
 status: active
 priority: high
 summary: Open-source hub that shows every STATUS.md in my GitHub repos, plus Claude, Codex, Gemini and OpenCode Go quota windows.
-next: "Integrate the pilot with the Windows wrapper (HF-39)"
+next: "Integrate the pilot with Android and the PWA (HF-40)"
 updated: 2026-12-31
 updated_by: codex
 open_source: true
@@ -27,8 +27,8 @@ links:
 
 ## Next
 ### Client pilot (HF)
-- [ ] [HF-39] Integrate the pilot with the Windows wrapper (after: HF-22, HF-36)
-  [Plan](docs/huo-fork.md). Adapt the title bar, shortcuts, native menus, notifications, pop-outs and update entry. Check both bridge versions, the tray, addresses and pop-out origins. Build desktop only in GitHub Actions.
+- [ ] [HF-40] Integrate the pilot with Android and the PWA (after: HF-22, HF-36)
+  [Plan](docs/huo-fork.md). Preserve pairing, Back, deep links, sharing, offline outbox, wake and notices. Test compact and wide panes, keyboard and safe areas in browser fixtures. Keep physical Android acceptance separate. No emulator.
   Recommended: codex, gpt-6.3-astra, high
 ### Huo 2.0 (HX)
 - [ ] [HX-34] (Marco) Live check of the night of 2026-12-22, with the real Claude Code and Codex
@@ -145,9 +145,9 @@ links:
 - 2026-12-23 (Marco): the logo is the green flame with the tail of a message and two eyes; every size comes from `huo-icon.svg` ([design](docs/design.md)).
 
 ## Log
+- 2026-12-31 (codex): [HF-39](docs/huo-fork/windows.md) connects the signed-in pilot to Windows controls, pop-outs and notices. The hosted shell check uses the same pinned web package. No installer or cutover.
 - 2026-12-31 (codex): [HF-38](docs/huo-fork/machines.md) adds six machine panels and single-use confirmations to the simulation. The host and automatic updates stay unchanged.
 - 2026-12-31 (codex): [HF-37](docs/huo-fork/usage.md) adds daily usage, quota windows, model prices and evidence for ratings to the pilot. Sample overrides affect estimates only.
 - 2026-12-31 (codex): [HF-36](docs/huo-fork/settings.md) adds settings search, keyboard and window preferences, and simulated device access with read-only pairing, expiry and revocation.
 - 2026-12-31 (codex): [HX-147](docs/townhall.md#hx-147-live-check) passed all seven live turns and displayed the deadline. A separate simulated turn finished after 128 seconds.
 - 2026-12-31 (claude-code): HX-146 moves to the current Town Hall. Debates keep every round and long prompts arrive whole, also in the sandbox. Approvals need evidence seen whole. No model calls.
-- 2026-12-30 (codex): [HF-35](docs/huo-fork/learning.md) adds Learn, review, notes and Readings to the pilot. Reading and answering have separate counters. The isolated exercise, hints and Python check use samples.

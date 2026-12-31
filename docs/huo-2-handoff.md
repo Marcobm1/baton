@@ -2891,9 +2891,28 @@ of 133 images across both themes and the neutral and Huo palettes. The
 full rerun passed all 753 pilot cases after synchronizing the sidebar test
 with focus restoration when closing Details.
 
-HF-39 depends on HF-22 and HF-36. Check the existing Windows wrapper with
-both bridge versions, safe pop-out origins, tray, links and update entry.
-Keep desktop builds in GitHub Actions and leave the installed app in place.
+## HF-39 | Windows shell (2026-12-31)
+
+[Baton #634](https://github.com/Marcobm1/baton/pull/634) merged HF-38 at
+`1a32eba2`. Both HF-39 branches use `codex/hf39-windows`.
+[Client #36](https://github.com/Marcobm1/huo-client/pull/36) builds on #35.
+Baton pins `96d385fc6d86ca3aa6029fc3e00975e8312d72e2`. Keep the fork stack
+open. Merge Baton only after all six checks pass, including windows-pilot.
+
+The [Windows rehearsal](huo-fork/windows.md) needs `desktop=True` and the
+signed-in package. F10 opens the menu. The native shell handles notices,
+editing, options, pop-outs, tray and updates. Only a user action asks for
+an update check. No installed copy, installer or startup path changed.
+Local checks include the web build, 403 Node tests, 56 desktop rules,
+5,004 general tests and 763 pilot cases. A focused rerun with both pop-out
+bridge variants passed all 16 checks. Reviewed both themes at 390
+and 1440 px, with 56 local gallery images including both palettes. The
+Electron run belongs to the hosted Windows job.
+
+HF-40 depends on HF-22 and HF-36. Test the mobile stack, keyboard and
+safe areas with browser fixtures. Keep pairing, Back, links, sharing,
+offline delivery, wake and notices. Leave physical Android acceptance
+to the owner and do not start an emulator.
 
 ## Update protocol
 

@@ -59,6 +59,9 @@ on:
       - "tests/test_hf37_contract.py"
       - "tests/hf38_*.py"
       - "tests/test_hf38_contract.py"
+      - "tests/hf39_*"
+      - "tests/test_hf39_*.py"
+      - "apps/desktop/**"
       - "tests/hf32_*.py"
       - "tests/test_hf32_contract.py"
       - "tests/hf30_*.py"
@@ -98,6 +101,8 @@ permissions: {}
 
 jobs:
   pilot:
+    outputs:
+      digest: ${{ steps.package.outputs.digest }}
     runs-on: ubuntu-latest
     timeout-minutes: 25  # Keep the serial browser suite and its failure report on slower runners.
     permissions:
@@ -109,7 +114,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: Marcobm1/huo-client
-          ref: 1fe4c4bf1204f31deddf0b4fca9e04d35fe3ff32
+          ref: 96d385fc6d86ca3aa6029fc3e00975e8312d72e2
           path: .hf-source
           persist-credentials: false
           sparse-checkout-cone-mode: false
@@ -322,7 +327,7 @@ jobs:
           python-version: "3.13"
       - name: Prepare isolated fixtures and build inputs
         run: |
-          test "$(git -C .hf-source rev-parse HEAD)" = 1fe4c4bf1204f31deddf0b4fca9e04d35fe3ff32
+          test "$(git -C .hf-source rev-parse HEAD)" = 96d385fc6d86ca3aa6029fc3e00975e8312d72e2
           pip install -e ".[dev]"
           python tests/hf04_export.py .hf-source/huo
           git -C .hf-source diff --exit-code -- huo/src/projectMaps.json huo/src/atlasPreview.json huo/src/catalogue.json huo/src/huo.svg huo/src/gemini.svg huo/src/lobe-icons-LICENSE.txt huo/src/looks.css huo/fonts
@@ -349,7 +354,7 @@ jobs:
           HF04_OUTPUT: .baton-artifacts/pilot
           BATON_REQUIRE_BROWSER: "1"
           BATON_VISUAL_SMOKE: "1"
-        run: python -m pytest -n0 -vv --durations=12 tests/test_hf04_contract.py tests/hf04_browser.py tests/hf06_browser.py tests/hf07_browser.py tests/hf08_browser.py tests/hf09_browser.py tests/hf10_browser.py tests/hf11_browser.py tests/hf12_browser.py tests/hf12_output_browser.py tests/hf13_browser.py tests/hf14_browser.py tests/hf14_workspace_browser.py tests/hf15_browser.py tests/hf16_browser.py tests/test_hf17_contract.py tests/hf17_browser.py tests/test_hf18_contract.py tests/hf18_browser.py tests/test_hf19_media.py tests/hf19_browser.py tests/test_hf20_contract.py tests/hf20_browser.py tests/test_hf21_contract.py tests/hf21_browser.py tests/test_hf22_package.py tests/test_hf22_session.py tests/hf22_browser.py tests/test_hf23_contract.py tests/hf23_browser.py tests/test_hf24_contract.py tests/hf24_browser.py tests/test_hf25_contract.py tests/hf25_browser.py tests/test_hf26_contract.py tests/hf26_browser.py tests/test_hf27_contract.py tests/hf27_browser.py tests/test_hf28_contract.py tests/hf28_browser.py tests/test_hf29_contract.py tests/hf29_browser.py tests/test_hf30_contract.py tests/hf30_browser.py tests/test_hf31_contract.py tests/hf31_browser.py tests/test_hf32_contract.py tests/hf32_browser.py tests/test_hf33_contract.py tests/hf33_browser.py tests/test_hf34_contract.py tests/hf34_browser.py tests/test_hf35_contract.py tests/hf35_browser.py tests/test_hf36_contract.py tests/hf36_browser.py tests/test_hf37_contract.py tests/hf37_browser.py tests/test_hf38_contract.py tests/hf38_browser.py -k "not test_measure_manually"
+        run: python -m pytest -n0 -vv --durations=12 tests/test_hf04_contract.py tests/hf04_browser.py tests/hf06_browser.py tests/hf07_browser.py tests/hf08_browser.py tests/hf09_browser.py tests/hf10_browser.py tests/hf11_browser.py tests/hf12_browser.py tests/hf12_output_browser.py tests/hf13_browser.py tests/hf14_browser.py tests/hf14_workspace_browser.py tests/hf15_browser.py tests/hf16_browser.py tests/test_hf17_contract.py tests/hf17_browser.py tests/test_hf18_contract.py tests/hf18_browser.py tests/test_hf19_media.py tests/hf19_browser.py tests/test_hf20_contract.py tests/hf20_browser.py tests/test_hf21_contract.py tests/hf21_browser.py tests/test_hf22_package.py tests/test_hf22_session.py tests/hf22_browser.py tests/test_hf23_contract.py tests/hf23_browser.py tests/test_hf24_contract.py tests/hf24_browser.py tests/test_hf25_contract.py tests/hf25_browser.py tests/test_hf26_contract.py tests/hf26_browser.py tests/test_hf27_contract.py tests/hf27_browser.py tests/test_hf28_contract.py tests/hf28_browser.py tests/test_hf29_contract.py tests/hf29_browser.py tests/test_hf30_contract.py tests/hf30_browser.py tests/test_hf31_contract.py tests/hf31_browser.py tests/test_hf32_contract.py tests/hf32_browser.py tests/test_hf33_contract.py tests/hf33_browser.py tests/test_hf34_contract.py tests/hf34_browser.py tests/test_hf35_contract.py tests/hf35_browser.py tests/test_hf36_contract.py tests/hf36_browser.py tests/test_hf37_contract.py tests/hf37_browser.py tests/test_hf38_contract.py tests/hf38_browser.py tests/test_hf39_contract.py tests/hf39_browser.py -k "not test_measure_manually"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: huo-signed-in-rehearsal
@@ -366,3 +371,47 @@ jobs:
             .hf-source/huo/dist/manifest.json
             .baton-artifacts/pilot/*.png
           if-no-files-found: error
+
+  windows-pilot:
+    needs: pilot
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24.21.0"
+          package-manager-cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      # The digest comes separately from the build job. Never repack or trust the download alone.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: huo-signed-in-rehearsal
+          path: .baton-artifacts/hf22
+      - run: python -m pip install -e ".[dev]"
+      - name: Check shell contracts and prepare Electron without publishing
+        working-directory: apps/desktop
+        shell: bash
+        run: |
+          npm test
+          npm ci --ignore-scripts --no-fund --no-audit
+          node node_modules/electron/install.js
+      - name: Exercise the verified client in the existing Windows window
+        env:
+          HF22_DIGEST: ${{ needs.pilot.outputs.digest }}
+          HF22_PACKAGE: ${{ github.workspace }}/.baton-artifacts/hf22
+          PYTHONUTF8: "1"
+        run: node --test --test-force-exit --test-timeout=210000 tests/hf39_electron.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: huo-windows-pilot
+          path: apps/desktop/shots/*.png
+          retention-days: 7
+          if-no-files-found: warn

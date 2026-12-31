@@ -21,7 +21,7 @@ import json
 import stat
 from pathlib import Path
 
-CLIENT_REVISION = "1fe4c4bf1204f31deddf0b4fca9e04d35fe3ff32"
+CLIENT_REVISION = "96d385fc6d86ca3aa6029fc3e00975e8312d72e2"
 CONTRACT = "huo-pilot-v1"  # Exact match. No earlier or later contract is supported.
 _WEB = (
     "index.html",

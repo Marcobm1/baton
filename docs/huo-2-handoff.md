@@ -1,6 +1,6 @@
 # Huo 2.0 | Resume work here
 
-Last edited 2026-12-31 by Claude Code. Read AGENTS.md and STATUS.md first.
+Last edited 2026-12-31 by Codex. Read AGENTS.md and STATUS.md first.
 STATUS.md owns priorities. This file records the state of the UI work at
 the last edit. Check the actual branch heads, reviews and CI before acting.
 
@@ -718,7 +718,8 @@ Town Hall moved to `67a9a400`. Answers have 10 minutes by default and a debate h
 writes one ([why](townhall.md#long-debates-hx-146-2026-12-31)). `ActiveTownHall.begin(config)` asks Town Hall's
 `longest_run` for the latest end, `clamp_debate_limit` reads the form (empty or 0 = no limit), and contained colleagues
 declare `max_prompt_chars`. `HostEvidenceReader` marks what it cuts, and the lead's amendment no longer carries the plan
-twice, because Town Hall shows it whole. Open: a live debate with the real CLIs after the update (Marco).
+twice, because Town Hall shows it whole. The [HX-147 live check](townhall.md#hx-147-live-check) passed on
+2026-12-31 with Codex and OpenCode. A separate simulated turn crossed the old 120-second limit.
 Tests: `tests/test_tc14_time_limits.py`, `tests/test_hu08_containment.py`, `tests/test_hu09_publication.py`.
 
 ## TC-14 | How long a debate can take

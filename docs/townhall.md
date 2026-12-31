@@ -231,6 +231,19 @@ answer is lost whole. One debate lost 8 of its 17 turns that way.
 
 More in Town Hall's [architecture](https://github.com/Marcobm1/townhall/blob/main/docs/architecture.md#long-debates).
 
+### HX-147 live check
+
+On 2026-12-31, Huo at `3bce8150` ran a two-round council through the form route with
+isolated storage. Codex (`gpt-6-luna`) and OpenCode (`opencode-go/qwen4-max`) completed
+all seven turns in 158.45 seconds. Both openings, all four critiques and the synthesis
+quoted markers from the start, middle and end of a 37,071-character synthetic question.
+The running page showed a 10:46 deadline. The final page, API, saved record and Markdown
+export agreed.
+
+The longest live turn took 46.14 seconds. To test the former 120-second cutoff separately,
+the OpenCode adapter ran a simulated process that stayed silent for 128 seconds.
+Huo was still waiting at 121 seconds and saved the reply at 128.08 seconds.
+
 ## Per-turn time limit (GN-92, 2026-12-02)
 
 The defaults and the behaviour near the limit changed on 2026-12-31: see [Long debates](#long-debates-hx-146-2026-12-31).

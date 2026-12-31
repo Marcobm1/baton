@@ -63,7 +63,8 @@ class Preview:
 
 def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=False, pulls=False,
               terminal=False, browser=False, projects=False, inbox=False, inbox_clock=None, tasks=False,
-              helpers=False, schedules=False, automations=False, learning=False, access=False, usage=False):
+              helpers=False, schedules=False, automations=False, learning=False, access=False, usage=False,
+              machines=False, machines_clock=None):
     """Run only under the test harness with lifespan off, bound to loopback."""
     root = Path(mkdtemp(prefix="hf22-", dir=tmp_path))
     settings = Settings(data_dir=root / "data", self_update=False, lang=language, terminal=False,
@@ -71,7 +72,7 @@ def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=F
                         chat_scratch=str(root / "scratch"),
                         access_key=secrets.token_urlsafe(32))
     # Even a disabled updater normally asks Git for the server build at startup.
-    disable_sealer = projects or inbox or tasks or helpers or schedules or automations or learning or access or usage
+    disable_sealer = projects or inbox or tasks or helpers or schedules or automations or learning or access or usage or machines
     with ExitStack() as stack:
         if review or git or pulls or terminal or browser or disable_sealer:
             stack.enter_context(patch.object(web.SelfUpdate, "git", return_value=""))
@@ -152,6 +153,10 @@ def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=F
         from hf37_fixture import add_usage
 
         add_usage(app, preview)
+    if machines:
+        from hf38_fixture import add_machines
+
+        add_machines(app, preview, clock=machines_clock)
 
     @app.get("/pilot/")
     async def entry(request: Request, thread: str = ""):
@@ -205,6 +210,9 @@ def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=F
         if usage and ctx.auth_enabled and not getattr(request.state, "looks", False):
             meta = f'<meta name="huo-usage" content="{escape(ctx.csrf_token)}">'
             index = index.replace(b"</head>", meta.encode() + b"</head>")
+        if machines and ctx.auth_enabled and not getattr(request.state, "looks", False):
+            meta = f'<meta name="huo-machines" content="{escape(ctx.csrf_token)}">'
+            index = index.replace(b"</head>", meta.encode() + b"</head>")
         return serve({"index.html": index}, "index.html")
 
     @app.get("/pilot/{release}/assets/{name}")
@@ -239,7 +247,8 @@ def rehearsal(tmp_path: Path, *, language="en", files=False, review=False, git=F
         schedule_action = schedules and request.method == "POST" and path == "/pilot/api/debate-schedules"
         automation_action = automations and request.method == "POST" and path == "/pilot/api/automations"
         learning_action = learning and request.method == "POST" and path == "/pilot/api/learning"
-        private_path = (access and path == "/pilot/api/access") or (usage and path == "/pilot/api/usage")
+        private_path = ((access and path == "/pilot/api/access") or (usage and path == "/pilot/api/usage")
+                        or (machines and path == "/pilot/api/machines"))
         pull_action = pulls and request.method == "POST" and re.fullmatch(
             r"/pilot/api/pulls/[1-9][0-9]{0,7}/do/[a-z]+", path
         )
